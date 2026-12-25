@@ -44,10 +44,11 @@ function isApplicationAddress(value: string, requestOrigin: string): boolean {
 }
 
 // Any authenticated member of the organization may start a checkout for their own dues: the service reads the transaction in the caller's organization
-// (its own tenant transaction, ended before the processor is called, so the route does not set `rlsOrgContext`) and refuses everyone but the payer.
+// (its own tenant transaction, ended before the processor is called, so the wrapper opens none) and refuses everyone but the payer.
 export const POST = withApi(
   {
     auth: { required: true },
+    rlsOrgContext: false,
     body: checkoutSchema,
     rateLimit: RATE_LIMITS.FINANCIAL_WRITE,
     registry: { audience: 'member', productionStatus: 'active', evidenceRequired: false, orgScoping: 'caller-org' },

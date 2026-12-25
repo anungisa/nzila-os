@@ -8,6 +8,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import { db } from '@/db'
 import type { RLSTx } from '@/lib/db/with-rls-context'
 import { inAppNotifications } from '@/db/schema/domains/communications/notifications'
+import { bilingualLine, bilingualText } from '@/lib/services/bilingual-notification'
 
 export interface ExpiryWarning {
   organizationId: string
@@ -35,8 +36,11 @@ export async function claimExpiryWarning(
     .values({
       organizationId: warning.organizationId,
       userId: warning.userId,
-      title: 'Reward credits are about to expire',
-      message: `${warning.expiringAmount} credits expire on ${warning.expirationDate.toISOString().slice(0, 10)}.`,
+      title: bilingualLine('Reward credits are about to expire', 'Des crédits de reconnaissance arrivent à échéance'),
+      message: bilingualText(
+        `${warning.expiringAmount} credits expire on ${warning.expirationDate.toISOString().slice(0, 10)}.`,
+        `${warning.expiringAmount} crédits arrivent à échéance le ${warning.expirationDate.toISOString().slice(0, 10)}.`,
+      ),
       type: 'warning',
       data: {
         dedupeKey: expiryWarningKey(warning, tierDays),

@@ -392,6 +392,14 @@ resource pgExtensions 'Microsoft.DBforPostgreSQL/flexibleServers/configurations@
   properties: { value: 'VECTOR', source: 'user-override' }
   dependsOn: [database]
 }
+// The application reads single records through row security, which makes PostgreSQL overestimate them and compile each one
+// for a second or more. The application turns this off on its own connections; the server covers every other one.
+resource pgNoQueryCompilation 'Microsoft.DBforPostgreSQL/flexibleServers/configurations@2023-12-01-preview' = {
+  parent: pgServer
+  name: 'jit'
+  properties: { value: 'off', source: 'user-override' }
+  dependsOn: [pgExtensions]
+}
 
 // ── Role assignments for the application identity ───────────────────────────
 var roleKvSecretsUser = '4633458b-17de-408a-b874-0445c86b69e6'

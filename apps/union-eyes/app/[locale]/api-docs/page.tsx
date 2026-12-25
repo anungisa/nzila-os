@@ -48,14 +48,13 @@ export default function ApiDocsPage() {
       {/* OpenAPI JSON link */}
       <div className="container mx-auto px-4 py-8 space-y-4">
         <p>
-          The OpenAPI schema is served at:{' '}
+          {t("schemaServedAt")}{' '}
           <Link href="/api/docs" className="text-primary underline">
             /api/docs
           </Link>
         </p>
         <p className="text-sm text-muted-foreground">
-          Load this URL in Swagger Editor, Redoc, Postman, or any OpenAPI
-          viewer for interactive exploration.
+          {t("loadInViewer")}
         </p>
       </div>
 

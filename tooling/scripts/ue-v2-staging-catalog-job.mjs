@@ -46,7 +46,7 @@ import {
   writeReport,
 } from './ue-v2-staging-catalog-exec.mjs'
 
-export const REPOSITORY = 'anungis437/nzila-os'
+export const REPOSITORY = 'anungisa/nzila-os'
 export const ENVIRONMENT_NAME = 'nzila-ue-v2-staging-env'
 export const STAGING_HOST = 'nzila-ue-v2-staging-db-d562ba7f.postgres.database.azure.com'
 export const KEY_VAULT_SECRET = 'https://nzila-ue-v2-staging-kv.vault.azure.net/secrets/database-url'

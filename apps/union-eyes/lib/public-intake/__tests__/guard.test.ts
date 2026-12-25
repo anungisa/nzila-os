@@ -20,8 +20,10 @@ describe('public intake guard', () => {
     expect(m.checkRateLimit).toHaveBeenCalledWith('ip:unknown', expect.objectContaining({ identifier: 'public-intake-write' }))
   })
 
-  it('keys the bucket on the client address, preferring the edge-set header', async () => {
-    expect(clientAddress(post('{}', { 'cf-connecting-ip': '1.1.1.1', 'x-forwarded-for': '2.2.2.2' }))).toBe('1.1.1.1')
+  // Replaced: this test let cf-connecting-ip win. No proxy of ours writes that header, so whoever sent it chose their own bucket.
+  it('keys the bucket on the address the proxy recorded, whatever other header the caller adds', async () => {
+    expect(clientAddress(post('{}', { 'cf-connecting-ip': '1.1.1.1', 'x-real-ip': '1.1.1.1', 'x-forwarded-for': '2.2.2.2' }))).toBe('2.2.2.2')
+    expect(clientAddress(post('{}', { 'cf-connecting-ip': '1.1.1.1' }))).toBe('unknown')
     expect(clientAddress(post('{}'))).toBe('unknown')
   })
 

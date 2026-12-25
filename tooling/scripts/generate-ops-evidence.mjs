@@ -3,6 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { qualifyOpsEvidenceInput } from './lib/ops-evidence-input.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const ROOT = resolve(__dirname, '../..')
@@ -171,8 +172,13 @@ function renderMarkdown(snapshot) {
 }
 
 async function main() {
-  const dora = readJsonIfExists(resolve(OPS_OUTPUTS, 'dora-metrics.json'))
-  const cost = readJsonIfExists(resolve(OPS_OUTPUTS, 'cost-allocation.json'))
+  const inputContext = { repository: process.env.GITHUB_REPOSITORY, now: Date.now() }
+  const doraInput = qualifyOpsEvidenceInput(readJsonIfExists(resolve(OPS_OUTPUTS, 'dora-metrics.json')), { ...inputContext, kind: 'DORA' })
+  const costInput = qualifyOpsEvidenceInput(readJsonIfExists(resolve(OPS_OUTPUTS, 'cost-allocation.json')), { ...inputContext, kind: 'cost' })
+  const dora = doraInput.value
+  const cost = costInput.value
+  const doraReason = doraInput.qualification.reason ?? 'DORA input collection/window is current.'
+  const costReason = costInput.qualification.reason ?? 'Cost input collection/window is current.'
   const build = await fetchBuildMetricsFromGitHub()
 
   const deploysPerWeek = toNumber(dora?.metrics?.deployment_frequency?.value)
@@ -189,12 +195,15 @@ async function main() {
       generator: 'tooling/scripts/generate-ops-evidence.mjs',
       freshness_days: 7,
       window_days: 30,
+      repository: inputContext.repository ?? null,
+      input_qualification: { dora: doraInput.qualification, cost: costInput.qualification },
+      source_qualification: `${build.source}. ${doraReason} ${costReason}`,
     },
     metrics: {
       deploy_frequency_30d: source(
         deploysPerWeek,
         dora ? 'ops/outputs/dora-metrics.json: metrics.deployment_frequency.value (deploys/week)' : 'ops/outputs/dora-metrics.json',
-        dora ? null : 'Run pnpm collect:dora to generate ops/outputs/dora-metrics.json.',
+        dora ? null : doraReason,
       ),
       build_success_rate_30d: source(
         build.buildSuccessRate,
@@ -209,12 +218,12 @@ async function main() {
       change_failure_rate_30d: source(
         changeFailureRate,
         dora ? 'ops/outputs/dora-metrics.json: metrics.change_failure_rate.value' : 'ops/outputs/dora-metrics.json',
-        dora ? null : 'Run pnpm collect:dora to generate ops/outputs/dora-metrics.json.',
+        dora ? null : doraReason,
       ),
       mttr_minutes: source(
         mttrMinutes,
         dora ? 'ops/outputs/dora-metrics.json: metrics.mttr.value (hours -> minutes)' : 'ops/outputs/dora-metrics.json',
-        mttrMinutes === null ? 'Incident tracker integration required; dora-metrics currently reports null mttr.' : null,
+        mttrMinutes === null ? (dora ? 'Incident tracker integration required; dora-metrics currently reports null mttr.' : doraReason) : null,
       ),
       uptime_30d: source(
         null,
@@ -244,7 +253,7 @@ async function main() {
       monthly_infra_cost_estimate: source(
         costMonthly,
         cost ? 'ops/outputs/cost-allocation.json: total_monthly_cost_usd' : 'ops/outputs/cost-allocation.json',
-        costMonthly === null ? 'Run pnpm collect:cost with Azure API enabled to populate real monthly cost.' : null,
+        costMonthly === null ? (cost ? 'The admitted cost export does not contain a measurable monthly total.' : costReason) : null,
       ),
       incidents_last_30d: source(
         null,

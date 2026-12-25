@@ -4,13 +4,20 @@
  * id the API knows (not the id the checklist shows), says in the server's words why a step was refused or a request failed, and shows the one support address the
  * product has — nothing invented.
  */
+import type { ComponentProps } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
 
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } }))
 
-import OnboardingConsole from './onboarding-console'
+import OnboardingPage from './onboarding-console'
+import { DashboardRoleProvider } from '@/components/dashboard/dashboard-role'
+
+/** The console as the dashboard shell serves it to an organization administrator. */
+const OnboardingConsole = (props: ComponentProps<typeof OnboardingPage>) => <DashboardRoleProvider role="admin"><OnboardingPage {...props} /></DashboardRoleProvider>
+
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl());
 
 const fetchMock = vi.fn()
 
@@ -79,7 +86,7 @@ describe('OnboardingConsole: what it shows', () => {
     fetchMock.mockResolvedValueOnce(refusal(500, 'Failed to load onboarding checklist'))
     render(<OnboardingConsole supportEmail="help@example.test" />)
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load onboarding checklist')
+    expect(await screen.findByRole('alert')).toHaveTextContent('The service is temporarily unavailable. Try again shortly.')
     expect(screen.queryByText('Pilot Readiness')).not.toBeInTheDocument()
     expect(screen.getByText('help@example.test')).toBeInTheDocument()
   })

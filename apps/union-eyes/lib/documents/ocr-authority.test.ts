@@ -14,6 +14,7 @@ const kernel = (over: Partial<NonNullable<OcrAuthorityFacts['linkedCase']>> = {}
 
 const facts = (over: Partial<OcrAuthorityFacts> = {}): OcrAuthorityFacts => ({
   privacyLabel: 'team_confidential',
+  canonicalReadAllowed: true,
   isUploader: false,
   linkedCase: null,
   grant: null,
@@ -44,59 +45,66 @@ describe('decideOcrProcessing — linked documents', () => {
   });
 
   it('never widens visibility: a restricted label still has to pass the classification policy', () => {
-    const decision = decideOcrProcessing(facts({ privacyLabel: 'highly_sensitive', linkedCase: kernel({ canProcessOcr: true, canViewPrivateDocuments: false }) }));
+    const decision = decideOcrProcessing(facts({ privacyLabel: 'highly_sensitive', canonicalReadAllowed: false, linkedCase: kernel({ canProcessOcr: true, canViewPrivateDocuments: false }) }));
     expect(decision).toEqual({ allowed: false, reason: 'classification' });
   });
 
-  it('refuses privileged and highly sensitive documents without an explicit document grant', () => {
-    for (const privacyLabel of ['privileged', 'highly_sensitive']) {
-      expect(decideOcrProcessing(facts({ privacyLabel, linkedCase: kernel({ canProcessOcr: true }) }))).toEqual({ allowed: false, reason: 'classification' });
+  it('refuses privileged OCR even for a primary owner or an explicit processing grantee', () => {
+    for (const isPrimaryOwner of [false, true]) {
+      for (const grant of [null, { canView: true, canProcessOcr: true }])
+        expect(decideOcrProcessing(facts({ privacyLabel: 'privileged', linkedCase: kernel({ canProcessOcr: true, isPrimaryOwner }), grant })))
+          .toEqual({ allowed: false, reason: 'classification' });
     }
-    // Only an explicit grant that also carries processing opens a restricted label.
-    expect(decideOcrProcessing(facts({ privacyLabel: 'privileged', linkedCase: kernel({ canProcessOcr: true }), grant: { canView: true, canProcessOcr: true } }))).toMatchObject({ allowed: true });
-    expect(decideOcrProcessing(facts({ privacyLabel: 'privileged', linkedCase: kernel({ canProcessOcr: true }), grant: { canView: true, canProcessOcr: false } }))).toMatchObject({ allowed: true, basis: 'kernel_case_authority' });
+    expect(decideOcrProcessing(facts({ privacyLabel: 'highly_sensitive', linkedCase: kernel({ canProcessOcr: true }) })))
+      .toEqual({ allowed: false, reason: 'classification' });
   });
 
   it('refuses an unknown or missing classification', () => {
     expect(decideOcrProcessing(facts({ privacyLabel: null, linkedCase: kernel({ canProcessOcr: true }) }))).toEqual({ allowed: false, reason: 'classification' });
     expect(decideOcrProcessing(facts({ privacyLabel: 'secret', linkedCase: kernel({ canProcessOcr: true }) }))).toEqual({ allowed: false, reason: 'classification' });
   });
+  it.each([false, undefined])('requires the separate canonical source read verdict: %s', canonicalReadAllowed => {
+    expect(decideOcrProcessing(facts({ canonicalReadAllowed, linkedCase: kernel({ canProcessOcr: true, isPrimaryOwner: true }) })))
+      .toEqual({ allowed: false, reason: 'classification' });
+  });
+  it('refuses canonical privileged or counsel classes even under an otherwise readable label', () => {
+    for (const canonicalClass of ['privileged', 'counsel_controlled'] as const)
+      expect(decideOcrProcessing(facts({ canonicalClass, linkedCase: kernel({ canProcessOcr: true, isPrimaryOwner: true }) })))
+        .toEqual({ allowed: false, reason: 'classification' });
+  });
 });
 
 describe('decideOcrProcessing — unlinked documents', () => {
-  it('denies the uploader until the institution adopts a member processing policy', () => {
-    expect(decideOcrProcessing(facts({ isUploader: true }))).toEqual({ allowed: false, reason: 'member_policy_not_adopted' });
-  });
-
-  it('allows the uploader under an adopted policy, within its classification ceiling', () => {
-    const policy = { adopted: true, ownUploadCeiling: 'lro_confidential' as const };
-    expect(decideOcrProcessing(facts({ isUploader: true, memberPolicy: policy }))).toEqual({ allowed: true, basis: 'adopted_member_policy' });
-    // The ceiling is a limit, not a grant: a label the classification policy hides from a case-less member stays hidden.
-    expect(decideOcrProcessing(facts({ isUploader: true, memberPolicy: policy, privacyLabel: 'lro_confidential' }))).toEqual({ allowed: false, reason: 'classification' });
-    expect(decideOcrProcessing(facts({ isUploader: true, memberPolicy: policy, privacyLabel: 'privileged' }))).toEqual({ allowed: false, reason: 'policy_ceiling' });
-  });
-
-  it('defaults an adopted policy’s ceiling to team_confidential', () => {
-    expect(decideOcrProcessing(facts({ isUploader: true, memberPolicy: { adopted: true }, privacyLabel: 'lro_confidential' }))).toEqual({ allowed: false, reason: 'policy_ceiling' });
-  });
-
-  it('gives no processing authority to someone who is neither the uploader nor a grantee', () => {
-    expect(decideOcrProcessing(facts({ memberPolicy: { adopted: true } }))).toEqual({ allowed: false, reason: 'no_processing_authority' });
-    expect(decideOcrProcessing(facts({ grant: { canView: true, canProcessOcr: false } }))).toEqual({ allowed: false, reason: 'no_processing_authority' });
-  });
-
-  it('allows an explicit processing grant', () => {
-    expect(decideOcrProcessing(facts({ grant: { canView: true, canProcessOcr: true } }))).toEqual({ allowed: true, basis: 'explicit_processing_grant' });
+  it.each([
+    { isUploader: true },
+    { isUploader: true, memberPolicy: { adopted: true, ownUploadCeiling: 'team_confidential' as const } },
+    { memberPolicy: { adopted: true } },
+    { grant: { canView: true, canProcessOcr: false } },
+    { grant: { canView: true, canProcessOcr: true } },
+  ])('retains the live-case floor regardless of uploader, policy or document grant: %j', over => {
+    expect(decideOcrProcessing(facts(over))).toEqual({ allowed: false, reason: 'no_case_authority' });
   });
 });
 
 describe('facts are derived from verified context only', () => {
   const ctx = (over: Partial<DocumentAuthorityContext> = {}): DocumentAuthorityContext => ({
-    documentId: 'd', privacyLabel: 'team_confidential', uploadedBy: 'u1', linkedEntityType: null, linkedCaseId: null, grant: null, kernel: null, ...over,
+    documentId: 'd', canonicalReadAllowed: true, privacyLabel: 'team_confidential', uploadedBy: 'u1', linkedEntityType: null, linkedCaseId: null, grant: null, kernel: null, ...over,
   });
 
   it('judges a document linked to a non-case entity as unlinked', () => {
     expect(ocrFactsFrom(ctx({ linkedEntityType: 'member' }), 'u1').linkedCase).toBeNull();
+  });
+
+  it.each(['case', 'grievance'])('retains a closed case boundary for %s when its kernel is absent', (linkedEntityType) => {
+    const derived = ocrFactsFrom(ctx({ linkedEntityType, linkedCaseId: 'c1', grant: {canView: true, canProcessOcr: true}, kernel: null }), 'u1');
+    expect(derived.linkedCase).toMatchObject({canViewCase: false, canProcessOcr: false});
+    expect(decideOcrProcessing(derived)).toEqual({allowed: false, reason: 'no_case_authority'});
+  });
+
+  it('retains a resolved legacy case boundary even when its stored type is non-case and the kernel is absent', () => {
+    const legacy = ctx({ canonicalReadAllowed: false, linkedEntityType: 'policy_library', linkedEntityId: 'c1', linkedCaseId: 'c1', grant: {canView: true, canProcessOcr: true} });
+    expect(decideOcrProcessing(ocrFactsFrom(legacy, 'u1'))).toEqual({allowed: false, reason: 'no_case_authority'});
+    expect(decideTranscriptAccess(legacy, 'u1')).toEqual({canRead: false, canWrite: false, canPublish: false});
   });
 
   it('reads the uploader from the document, and the policy defaults to not adopted', () => {
@@ -107,12 +115,17 @@ describe('facts are derived from verified context only', () => {
 
 describe('decideTranscriptAccess — read, write and publish are separate', () => {
   const linked = (over: Record<string, boolean> = {}): DocumentAuthorityContext => ({
-    documentId: 'd', privacyLabel: 'team_confidential', uploadedBy: 'u1', linkedEntityType: 'grievance', linkedCaseId: 'c1', grant: null,
+    documentId: 'd', canonicalReadAllowed: true, privacyLabel: 'team_confidential', uploadedBy: 'u1', linkedEntityType: 'grievance', linkedCaseId: 'c1', grant: null,
     kernel: { isPrimaryOwner: false, canViewCase: true, canViewPrivateDocuments: true, canModifyDocuments: false, canUploadDocuments: false, ...over } as never,
   });
 
   it('lets a case viewer read but not write or publish', () => {
     expect(decideTranscriptAccess(linked(), 'u2')).toEqual({ canRead: true, canWrite: false, canPublish: false });
+  });
+  it('withholds derived text and all mutations when canonical source read is denied or missing', () => {
+    for (const canonicalReadAllowed of [false, undefined])
+      expect(decideTranscriptAccess({ ...linked({ canModifyDocuments: true, canUploadDocuments: true }), canonicalReadAllowed }, 'u2'))
+        .toEqual({ canRead: false, canWrite: false, canPublish: false });
   });
 
   it('lets kernel document modification write, and only kernel evidence authority publish', () => {
@@ -125,9 +138,18 @@ describe('decideTranscriptAccess — read, write and publish are separate', () =
   });
 
   it('lets an unlinked document’s uploader write, and never publish it as case evidence', () => {
-    const unlinked: DocumentAuthorityContext = { documentId: 'd', privacyLabel: 'team_confidential', uploadedBy: 'u1', linkedEntityType: null, linkedCaseId: null, grant: null, kernel: null };
+    const unlinked: DocumentAuthorityContext = { documentId: 'd', canonicalReadAllowed: true, privacyLabel: 'team_confidential', uploadedBy: 'u1', linkedEntityType: null, linkedCaseId: null, grant: null, kernel: null };
     expect(decideTranscriptAccess(unlinked, 'u1')).toEqual({ canRead: true, canWrite: true, canPublish: false });
     expect(decideTranscriptAccess(unlinked, 'u2').canWrite).toBe(false);
+  });
+
+  it('treats a non-case library link as an organization-level document: its uploader works on it, another member does not', () => {
+    const library: DocumentAuthorityContext = { documentId: 'd', canonicalReadAllowed: true, privacyLabel: 'team_confidential', uploadedBy: 'u1',
+      linkedEntityType: 'policy_library', linkedEntityId: 'library-1', linkedCaseId: null, grant: null, kernel: null };
+    expect(decideTranscriptAccess(library, 'u1')).toEqual({canRead: true, canWrite: true, canPublish: false});
+    expect(decideTranscriptAccess({ ...library, canonicalReadAllowed: false }, 'u2')).toEqual({canRead: false, canWrite: false, canPublish: false});
+    const personal: DocumentAuthorityContext = { ...library, linkedEntityType: 'member', linkedEntityId: 'membership-1', privacyLabel: 'public_internal' };
+    expect(decideTranscriptAccess({ ...personal, canonicalReadAllowed: false }, 'u2')).toEqual({canRead: false, canWrite: false, canPublish: false});
   });
 
   it('denies everything for an unknown classification', () => {

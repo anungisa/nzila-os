@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-11-27T00:00:00.000Z",
+  "generatedAt": "2026-12-25T00:00:00.000Z",
   "appCount": 28,
   "packageCount": 225,
   "workspacePackageCount": 260,
-  "workflowCount": 77,
-  "contractTestCount": 309,
-  "tsTestFileCount": 3871,
-  "pythonTestFileCount": 54,
+  "workflowCount": 79,
+  "contractTestCount": 323,
+  "tsTestFileCount": 4500,
+  "pythonTestFileCount": 60,
   "apps": [
     {
       "name": "abr",
@@ -692,7 +692,7 @@
         "workload-intelligence"
       ],
       "purpose": "Full-stack union case management platform — grievance lifecycle, collective bargaining, evidence-sealed audit trails, and leadership analytics. Built for Canadian labour unions operating under federal and provincial employment law.",
-      "codeFileCount": 6730
+      "codeFileCount": 8356
     },
     {
       "name": "union-eyes-demo",
@@ -867,6 +867,7 @@
     "canary-deploy.yml",
     "capital-discipline.yml",
     "ci.yml",
+    "codeql.yml",
     "compliance-drift.yml",
     "compliance.yml",
     "console-weekly-digest.yml",
@@ -914,6 +915,7 @@
     "security-design-review.yml",
     "tax-reference-freshness.yml",
     "trivy.yml",
+    "ue-acceptance-authority.yml",
     "ue-bootstrap-v2-provenance.yml",
     "ue-build-push-proof.yml",
     "ue-full-regression.yml",

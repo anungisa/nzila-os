@@ -1,4 +1,4 @@
-import { withRLSContext } from '@/lib/db/with-rls-context'
+import { withRLSContext, type RLSTx } from '@/lib/db/with-rls-context'
 import { decideCase } from '@/lib/authority/store/route-adapter'
 
 /**
@@ -10,10 +10,12 @@ export async function visibleCaseIds(organizationId: string, userId: string, cas
   if (unique.length === 0) return new Set()
   return withRLSContext({ organizationId }, async (tx) => {
     const visible = new Set<string>()
-    for (const caseId of unique) {
-      const verdict = await decideCase(tx, { userId, organizationId, caseId, action: 'case:read_internal' })
-      if (verdict.effect === 'allow') visible.add(caseId)
-    }
+    for (const caseId of unique) if (await mayReadCaseIn(tx, organizationId, userId, caseId)) visible.add(caseId)
     return visible
   })
+}
+
+/** The same decision for one case, inside the caller's transaction. A case that may not be read is answered as one that does not exist. */
+export async function mayReadCaseIn(tx: RLSTx, organizationId: string, userId: string, caseId: string): Promise<boolean> {
+  return (await decideCase(tx, { userId, organizationId, caseId, action: 'case:read_internal' })).effect === 'allow'
 }

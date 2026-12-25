@@ -12,7 +12,7 @@
  */
 import { ApiError } from '@/lib/api/framework'
 import { isPlatformAdminUser } from '@/lib/api-auth-guard'
-import { persistAtomicAudit } from '@/lib/audit/atomic-audit'
+import { persistIndependentAudit } from '@/lib/audit/independent-audit'
 import {
   isPlatformOrganization,
   PLATFORM_CAPABILITIES,
@@ -95,18 +95,17 @@ async function recordPlatformAuthority(
   outcome: 'success' | 'failure',
   details: Record<string, string>,
 ) {
-  await withRLSContext({ organizationId: actor.organizationId, userId: actor.userId }, (tx) =>
-    persistAtomicAudit(
-      tx,
-      {
-        organizationId: actor.organizationId,
-        userId: actor.userId,
-        action: `${capability}.${outcome === 'success' ? 'authorized' : 'denied'}`,
-        resourceType: 'platform_authority',
-        details,
-      },
-      outcome,
-    ),
+  // Committed at once: a refusal rolls the request back, and an authorized request goes on to write its own records for the same
+  // organization on the system connection, which would otherwise wait for this one until the request ended.
+  await persistIndependentAudit(
+    {
+      organizationId: actor.organizationId,
+      userId: actor.userId,
+      action: `${capability}.${outcome === 'success' ? 'authorized' : 'denied'}`,
+      resourceType: 'platform_authority',
+      details,
+    },
+    outcome,
   )
 }
 

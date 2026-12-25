@@ -55,13 +55,6 @@ export const POST = withApi(
       // Member chat text can name individuals and their circumstances.
       dataClass: 'member_personal',
     });
-    const auditRefId = await auditAIInvocation({
-      userId,
-      organizationId,
-      origin: 'chatbot',
-      model: process.env.AZURE_OPENAI_DEPLOYMENT ?? 'gpt-4',
-      dataClass: 'internal',
-    });
     let assistantMessage;
     try {
       assistantMessage = await chatbotService.sendMessage({
@@ -79,6 +72,14 @@ export const POST = withApi(
       if (refused) throw ApiError.conflict(refused.body.error.message);
       throw error;
     }
+    // Recorded when there is an answer; the attempt and its failure are recorded by the service around the call itself.
+    const auditRefId = await auditAIInvocation({
+      userId,
+      organizationId,
+      origin: 'chatbot',
+      model: process.env.AZURE_OPENAI_DEPLOYMENT ?? 'gpt-4',
+      dataClass: 'member_personal',
+    });
 
     return standardSuccessResponse({ data: assistantMessage }, {
       aiGenerated: true,

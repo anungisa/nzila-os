@@ -21,12 +21,11 @@ vi.mock('@/lib/api/framework', () => ({
     externalService: (_s: string, message: string) => Object.assign(new Error(message), { status: 502 }),
   },
 }));
-vi.mock('@/db/db', () => ({ db: { select: () => ({ from: () => ({ where: () => ({ limit: async () => m.interview }) }) }) } }));
 vi.mock('drizzle-orm', () => ({ and: vi.fn(), eq: vi.fn() }));
 vi.mock('@/db/schema', () => ({ exitInterviews: { id: 'id', createdBy: 'createdBy', status: 'status', organizationId: 'organizationId' }, exitInterviewDocuments: {} }));
 vi.mock('@/lib/db/with-rls-context', () => ({
   withRLSContext: async (_c: unknown, fn: (tx: unknown) => Promise<unknown>) =>
-    fn({ insert: () => ({ values: (row: Record<string, unknown>) => ({ returning: async () => { if (m.insertFails) throw new Error('db down'); m.inserted.push(row); return [{ id: 'doc-1', ...row }]; } }) }) }),
+    fn({ select: () => ({ from: () => ({ where: () => ({ limit: async () => m.interview }) }) }), insert: () => ({ values: (row: Record<string, unknown>) => ({ returning: async () => { if (m.insertFails) throw new Error('db down'); m.inserted.push(row); return [{ id: 'doc-1', ...row }]; } }) }) }),
 }));
 vi.mock('@/lib/audit/atomic-audit', () => ({ persistAtomicAudit: m.audit }));
 vi.mock('@/lib/api-auth-guard', () => ({ ROLE_HIERARCHY: { member: 1, steward: 2 }, normalizeRole: (r: string) => r }));

@@ -1,3 +1,7 @@
+import { DOCUMENT_COPY_CUSTODIAN } from './document-copy-roles'
+import { EXIT_CLOSURE_EXECUTOR } from './institution-exit-roles'
+import { RETENTION_PRIMARY_EXECUTOR } from './retention-primary-roles'
+import {readStructuralCasePersonSql} from './formal-person-source-interface'
 /** Current, additive case persistence boundary. Released 0049 is provenance, never an executable producer. */
 import { ROLE_CAPACITIES } from '../../lib/authority/capacity'
 import { ACTIVE_CASE_RESPONDENT_SQL, ACTIVE_RECUSAL_SQL, PRIMARY_CASE_HANDLER_ONLY_ACTIONS } from '../../lib/authority/common'
@@ -28,7 +32,7 @@ const trustedOwner=`current_user='ue_v2_owner' OR EXISTS(SELECT FROM pg_roles WH
 export const CASE_DOMAIN_AUTHORIZED_BODY=`
 #variable_conflict use_variable
 DECLARE actor text:=NULLIF(current_setting('app.current_user_id',true),''); member_role text; checked_at timestamptz;
-  delegated uuid; delegator text; s record; c record; g record; has_claim boolean; has_grievance boolean;
+  delegated uuid; delegator text; s record; c record; g record; has_claim boolean; has_grievance boolean; person_identity jsonb;
   privileged boolean:=false; confidential boolean:=false; primary_only boolean:=requested_action IN (${primaryActions});
   power text:=replace(requested_action,'case:',''); allowed boolean:=false;
   prior_org text:=current_setting('ue.case_domain_org',true); prior_case text:=current_setting('ue.case_domain_case',true);
@@ -67,6 +71,10 @@ BEGIN
   SELECT id,created_by,grievant_id,represented_member_user_id,has_legal_implications,is_confidential INTO g
     FROM public.grievances WHERE organization_id=row_org AND id=target_case_id;has_grievance:=FOUND;
   IF NOT has_claim AND NOT has_grievance THEN EXIT decision; END IF;
+  IF has_grievance THEN
+    ${readStructuralCasePersonSql('row_org','target_case_id','person_identity')}
+    IF person_identity IS NULL THEN EXIT decision; END IF;
+  END IF;
   IF (SELECT count(*) FROM public.case_authority_scopes WHERE organization_id=row_org AND case_id=target_case_id)>1 THEN EXIT decision; END IF;
   IF has_claim AND has_grievance THEN
     IF s.id IS NULL OR s.claim_id IS DISTINCT FROM target_case_id OR s.grievance_id IS NOT NULL
@@ -75,7 +83,7 @@ BEGIN
       OR g.represented_member_user_id IS DISTINCT FROM c.member_id THEN EXIT decision; END IF;
   ELSIF s.id IS NOT NULL AND ((has_claim AND s.claim_id IS DISTINCT FROM target_case_id) OR (has_grievance AND s.grievance_id IS DISTINCT FROM target_case_id)) THEN EXIT decision; END IF;
   IF (s.unit_id IS NOT NULL AND s.unit_org IS DISTINCT FROM row_org) OR (s.territory_id IS NOT NULL AND s.territory_org IS DISTINCT FROM row_org) THEN EXIT decision; END IF;
-  IF has_grievance AND g.represented_member_user_id IS NOT NULL AND g.grievant_id IS NOT NULL AND g.represented_member_user_id<>g.grievant_id::text THEN EXIT decision; END IF;
+  -- An unresolved person withholds only that derived member relationship; independent staff/creator authority remains subject to every restriction below.
   IF s.territory_id IS NOT NULL AND s.live_territory IS NULL THEN s.live_territory:=NULL; END IF;
   IF EXISTS(SELECT FROM public.ue_authority_recusals WHERE organization_id=row_org AND principal_user_id=actor
       AND resource_type='case' AND resource_id=target_case_id AND ${activeRecusal})
@@ -83,7 +91,7 @@ BEGIN
       AND respondent_user_id=actor AND ${activeRespondent}) THEN EXIT decision; END IF;
   privileged:=has_grievance AND COALESCE(g.has_legal_implications,false);confidential:=has_grievance AND COALESCE(g.is_confidential,false);
   IF requested_action='case:comment' AND NOT privileged AND
-    ((has_claim AND c.member_id=actor) OR (NOT has_claim AND (g.created_by=actor OR COALESCE(g.represented_member_user_id,g.grievant_id::text)=actor))) THEN allowed:=true; END IF;
+    ((has_claim AND c.member_id=actor) OR (NOT has_claim AND (g.created_by=actor OR (person_identity->>'canonicalUserId')=actor))) THEN allowed:=true; END IF;
   IF requested_action<>'case:assign' AND member_role IN (${handlerRoles}) AND EXISTS(SELECT FROM public.ue_authority_resource_relationships r
     WHERE r.organization_id=row_org AND r.resource_type='case' AND r.resource_id=target_case_id AND r.principal_user_id=actor AND ${live('r')}
       AND r.origin='explicit' AND r.granted_by IS NOT NULL AND r.granted_by<>actor
@@ -124,13 +132,25 @@ END;
 `
 
 export const CASE_CLOSURE_WRITE_BODY=`
-DECLARE target uuid; actor text:=NULLIF(current_setting('app.current_user_id',true),''); closed_statuses text[]:=ARRAY['closed','rejected','withdrawn','denied','closed_no_case']; sensitive boolean;
+DECLARE target uuid; actor text:=NULLIF(current_setting('app.current_user_id',true),''); closed_statuses text[]:=ARRAY['closed','rejected','withdrawn','denied','closed_no_case']; sensitive boolean; proof_key text;
 BEGIN
+  IF TG_TABLE_NAME='claims' AND TG_OP<>'INSERT' THEN
+    FOREACH proof_key IN ARRAY ARRAY['decision_proof','escalationDecisionProof'] LOOP
+      IF NOT COALESCE(OLD.metadata ? proof_key,false) THEN CONTINUE; END IF;
+      IF TG_OP='DELETE' THEN RAISE EXCEPTION 'CASE_DECISION_PROOF_SOURCE_RETAINED' USING ERRCODE='42501'; END IF;
+      IF OLD.id IS DISTINCT FROM NEW.id OR OLD.claim_id IS DISTINCT FROM NEW.claim_id OR OLD.organization_id IS DISTINCT FROM NEW.organization_id
+        OR NOT COALESCE(NEW.metadata ? proof_key,false)
+        OR OLD.metadata->proof_key IS DISTINCT FROM NEW.metadata->proof_key
+        OR (jsonb_typeof(OLD.metadata) IS DISTINCT FROM 'object' AND OLD.metadata IS DISTINCT FROM NEW.metadata)
+        THEN RAISE EXCEPTION 'CASE_DECISION_PROOF_SOURCE_RETAINED' USING ERRCODE='42501'; END IF;
+    END LOOP;
+    IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+  END IF;
   IF ${trustedOwner} THEN RETURN NEW; END IF;
   IF TG_TABLE_NAME='claims' THEN target:=NEW.claim_id;
     IF TG_OP='UPDATE' AND (NEW.id IS DISTINCT FROM OLD.id OR NEW.claim_id IS DISTINCT FROM OLD.claim_id OR NEW.organization_id IS DISTINCT FROM OLD.organization_id OR NEW.member_id IS DISTINCT FROM OLD.member_id) THEN RAISE EXCEPTION 'CASE_IDENTITY_IMMUTABLE' USING ERRCODE='42501'; END IF;
   ELSE target:=NEW.id;
-    IF TG_OP='UPDATE' AND (NEW.id IS DISTINCT FROM OLD.id OR NEW.organization_id IS DISTINCT FROM OLD.organization_id OR NEW.created_by IS DISTINCT FROM OLD.created_by OR NEW.grievant_id IS DISTINCT FROM OLD.grievant_id OR NEW.represented_member_user_id IS DISTINCT FROM OLD.represented_member_user_id) THEN RAISE EXCEPTION 'CASE_IDENTITY_IMMUTABLE' USING ERRCODE='42501'; END IF;
+    IF TG_OP='UPDATE' AND (NEW.id IS DISTINCT FROM OLD.id OR NEW.organization_id IS DISTINCT FROM OLD.organization_id OR NEW.created_by IS DISTINCT FROM OLD.created_by OR NEW.grievant_id IS DISTINCT FROM OLD.grievant_id OR NEW.represented_member_user_id IS DISTINCT FROM OLD.represented_member_user_id OR NEW.source_system IS DISTINCT FROM OLD.source_system OR NEW.external_case_id IS DISTINCT FROM OLD.external_case_id) THEN RAISE EXCEPTION 'CASE_IDENTITY_IMMUTABLE' USING ERRCODE='42501'; END IF;
   END IF;
   IF actor IS NULL OR user_management.auth_business_org_authorized(NEW.organization_id,NULL::text[]) IS NOT TRUE THEN RAISE EXCEPTION 'LIVE_CASE_ACTOR_REQUIRED' USING ERRCODE='42501'; END IF;
   PERFORM pg_advisory_xact_lock(hashtextextended('ue.case-mail.principal:'||actor,0));
@@ -292,7 +312,7 @@ export const CASE_PRIMARY_DOMAIN_GUARDS:PhysicalGuardContract={
   functions:[functionSpec('ue_guard_case_closure_write',CASE_CLOSURE_WRITE_BODY),functionSpec('ue_claims_stamp_status_changed',CLAIM_STATUS_STAMP_BODY),
     functionSpec('ue_guard_case_disclosure_write',CASE_DISCLOSURE_WRITE_BODY),functionSpec('ue_guard_claim_journal_immutable',CLAIM_JOURNAL_IMMUTABLE_BODY)],
   constraints:[],triggers:[
-    trigger('claims','ue_case_primary_closure','ue_guard_case_closure_write','INSERT OR UPDATE'),
+    trigger('claims','ue_case_primary_closure','ue_guard_case_closure_write','INSERT OR DELETE OR UPDATE'),
     trigger('grievances','ue_case_primary_closure','ue_guard_case_closure_write','INSERT OR UPDATE'),
     trigger('claims','ue_claims_stamp_status_changed','ue_claims_stamp_status_changed','INSERT OR UPDATE'),
     {...trigger('claims','ue_claims_record_status_transition','ue_claims_record_status_transition','INSERT OR UPDATE'),tgtype:21,
@@ -356,7 +376,8 @@ export function compileCaseDomainSupportSql():string{
   ${supportFunctions.map(fn=>`CREATE FUNCTION public.${fn.name}(${fn.args}) RETURNS ${fn.returns} LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog AS $ue_case_domain$${fn.body}$ue_case_domain$;
     ALTER FUNCTION public.${fn.name}(${fn.args}) OWNER TO ${owner}; REVOKE ALL ON FUNCTION public.${fn.name}(${fn.args}) FROM PUBLIC,union_eyes_runtime,union_eyes_system;
     GRANT EXECUTE ON FUNCTION public.${fn.name}(${fn.args}) TO ue_v2_owner;
-    ${fn.callable?`GRANT EXECUTE ON FUNCTION public.${fn.name}(${fn.args}) TO union_eyes_runtime;`:''}`).join('\n')}
+    ${fn.callable?`GRANT EXECUTE ON FUNCTION public.${fn.name}(${fn.args}) TO union_eyes_runtime;`:''}
+    ${fn.name==='ue_case_domain_row_current'?`GRANT EXECUTE ON FUNCTION public.${fn.name}(${fn.args}) TO ${RETENTION_PRIMARY_EXECUTOR},${DOCUMENT_COPY_CUSTODIAN},${EXIT_CLOSURE_EXECUTOR};`:''}`).join('\n')}
   REVOKE CREATE ON SCHEMA public FROM ${owner};`
 }
 
@@ -367,6 +388,7 @@ export const CASE_DOMAIN_SUPPORT_CATALOG_QUERY=`SELECT p.proname AS name,p.prosr
   has_function_privilege('union_eyes_system',p.oid,'EXECUTE') AS system_execute,has_function_privilege('ue_v2_owner',p.oid,'EXECUTE') AS installer_execute,
   NOT EXISTS(SELECT FROM aclexplode(COALESCE(p.proacl,acldefault('f',p.proowner))) a WHERE
     (a.grantee NOT IN(p.proowner,(SELECT oid FROM pg_roles WHERE rolname='union_eyes_runtime'),(SELECT oid FROM pg_roles WHERE rolname='ue_v2_owner'))
+      AND NOT(p.proname='ue_case_domain_row_current' AND EXISTS(SELECT FROM pg_roles retention_caller WHERE retention_caller.rolname IN('${RETENTION_PRIMARY_EXECUTOR}','${DOCUMENT_COPY_CUSTODIAN}','${EXIT_CLOSURE_EXECUTOR}') AND retention_caller.oid=a.grantee))
       AND NOT(p.proname='ue_case_domain_authorized' AND EXISTS(SELECT FROM pg_roles external_caller
         WHERE external_caller.rolname='ue_external_read_reader' AND external_caller.oid=a.grantee)))
     OR (a.is_grantable AND a.grantee<>p.proowner)) AS exact_acl

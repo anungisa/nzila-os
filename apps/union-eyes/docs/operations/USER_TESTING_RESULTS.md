@@ -1,5 +1,10 @@
 # UnionEyes — User Testing Results
 
+> **Status note (2026-12-24).** This page is a dated record. Its verdicts are not the current position of Union Eyes. The gate
+> `UE_SAAS_OPERATIONAL_READINESS` reads `NO_GO`: see [the programme page](../../../../docs/union-eyes/README.md). Do not quote a GO, READY or production
+> verdict from this page as current.
+
+
 *Version: 1.0 | Status: **RESULTS PENDING — sessions not yet conducted***
 *Created: 2026-05-17 | Plan Reference: [USER_TESTING_PLAN.md](./USER_TESTING_PLAN.md)*
 
@@ -379,4 +384,4 @@ This document is pre-populated with the full testing structure and per-session s
 
 See [USER_TESTING_PLAN.md](./USER_TESTING_PLAN.md) for session scheduling, task instructions, success criteria, and the issue severity rubric.
 
-See [PILOT_SCOPE.md](./PILOT_SCOPE.md) for the quantitative pilot success metrics that this testing validates against.
+See [PILOT_SCOPE.md](../procurement/PILOT_SCOPE.md) for the quantitative pilot success metrics that this testing validates against.

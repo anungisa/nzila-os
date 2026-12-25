@@ -7,6 +7,7 @@ const m = vi.hoisted(() => ({
   updateVotingSession: vi.fn(),
   deleteVotingSession: vi.fn(),
   persistAtomicAudit: vi.fn(),
+  readOpeningFactsIn: vi.fn(),
   tx: { marker: 'tx' },
 }));
 
@@ -18,6 +19,7 @@ vi.mock('@/lib/services/voting-service', () => ({
 }));
 vi.mock('@/lib/db/with-rls-context', () => ({ withRLSContext: async (_ctx: unknown, fn: (tx: unknown) => Promise<unknown>) => fn(m.tx) }));
 vi.mock('@/lib/audit/atomic-audit', () => ({ persistAtomicAudit: m.persistAtomicAudit }));
+vi.mock('@/lib/voting/eligibility-resolution', () => ({ readOpeningFactsIn: m.readOpeningFactsIn }));
 vi.mock('@/lib/evidence', () => ({ buildUnionEvidencePack: vi.fn(async () => undefined) }));
 vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock('@/lib/api/errors', () => ({
@@ -59,6 +61,28 @@ describe('voting/sessions/[id] PATCH and DELETE (UE-CONV-K-009)', () => {
     expect(response.status).toBe(200);
     expect(m.updateVotingSession).toHaveBeenCalledWith('s1', 'org_1', expect.objectContaining({ title: 'Renamed' }));
     expect(m.persistAtomicAudit).toHaveBeenCalledWith(m.tx, expect.objectContaining({ organizationId: 'org_1', userId: 'user_1', action: 'voting_session.update', resourceId: 's1' }));
+  });
+
+  const whole = { options: 2, listed: 40, undecided: 0 };
+  it('opens a draft whose choices and voter list are settled', async () => {
+    m.readOpeningFactsIn.mockResolvedValue(whole);
+    const { PATCH } = await route();
+    expect((await call(PATCH as never, 'PATCH', { status: 'active' })).status).toBe(200);
+  });
+
+  it.each([
+    ['conducted externally', { settings: { conduct: { method: 'external', timeZone: 'America/Toronto', appealWindowDays: 14, tieRule: 'runoff', acclamationWhenUnopposed: false } } }, whole, 'never opened for ballots here'],
+    ['without ballot options', {}, { ...whole, options: 0 }, 'no ballot options'],
+    ['without a voter list', {}, { ...whole, listed: 0 }, 'eligibility snapshot'],
+    ['with undecided voters', {}, { ...whole, undecided: 3 }, '3 member(s) on the list are undecided'],
+  ])('refuses to open a session %s and writes nothing', async (_name, change, facts, message) => {
+    Object.assign(session, change);
+    m.readOpeningFactsIn.mockResolvedValue(facts);
+    const { PATCH } = await route();
+    const response = await call(PATCH as never, 'PATCH', { status: 'active' });
+    expect(response.status).toBe(409);
+    expect(((await response.json()) as { error: string }).error).toContain(message);
+    expect(m.updateVotingSession).not.toHaveBeenCalled();
   });
 
   it('refuses to reopen a closed session and writes nothing', async () => {

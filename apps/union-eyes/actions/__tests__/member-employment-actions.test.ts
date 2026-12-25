@@ -3,7 +3,13 @@ import { canonicalActionScope, ACTION_ORG, ACTION_ACTOR } from './fixtures/canon
 import { UserRole } from '@/lib/auth/roles'
 import { assertRegisteredEmploymentGrant } from '@/lib/member-employment/authorize-employment-access'
 vi.mock('server-only', () => ({}))
-const port = vi.hoisted(() => ({ create: vi.fn(), list: vi.fn(), update: vi.fn() }))
+const port = vi.hoisted(() => ({ create: vi.fn(), list: vi.fn(), update: vi.fn(), suspended: false }))
+// The matter tables a title's standing is read from; the rule that asks them stays real.
+vi.mock('@/lib/db/with-rls-context', async (original) => ({
+  ...(await original<typeof import('@/lib/db/with-rls-context')>()),
+  withRLSContext: (_scope: unknown, work: (tx: unknown) => unknown) => work({}),
+}))
+vi.mock('@/lib/governed-matters/office-suspension', () => ({ officeSuspendedIn: async () => port.suspended }))
 vi.mock('@/db/queries/member-employment-queries', async (original) => ({
   ...(await original<typeof import('@/db/queries/member-employment-queries')>()),
   createJobClassification: port.create,
@@ -20,6 +26,7 @@ const input = { organizationId: ACTION_ORG, jobTitle: 'Electrician', jobCode: 'E
 beforeEach(() => {
   process.env.UE_CANONICAL_BOOTSTRAP_V2 = '1'
   vi.clearAllMocks()
+  port.suspended = false
   port.create.mockImplementation(async (grant) => {
     assertRegisteredEmploymentGrant(grant)
     return { id: 'classification' }
@@ -86,6 +93,13 @@ describe('classification actions consume actual canonical organizational authori
         () => actions.createJobClassificationAction({ ...input, organizationId: foreign }),
         { role: UserRole.ADMIN },
       ),
+    ).toMatchObject({ isSuccess: false, message: 'Forbidden' })
+    expect(port.create).not.toHaveBeenCalled()
+  })
+  it('refuses an administrator whose offices are suspended', async () => {
+    port.suspended = true
+    expect(
+      await canonicalActionScope(() => actions.createJobClassificationAction(input), { role: UserRole.ADMIN }),
     ).toMatchObject({ isSuccess: false, message: 'Forbidden' })
     expect(port.create).not.toHaveBeenCalled()
   })

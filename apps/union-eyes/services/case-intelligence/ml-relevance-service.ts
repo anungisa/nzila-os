@@ -1,7 +1,7 @@
 import { isFeatureEnabled } from '@/lib/services/feature-flags-service';
 import { logger } from '@/lib/logger';
 import { clampScore } from '@/services/case-intelligence/similarity-provider';
-import type { CaseIntelligenceConfig, ExtractedFeatures, IntelligenceContext } from '@/services/case-intelligence/types';
+import type { CaseIntelligenceConfig, ExtractedFeatures, IntelligenceContext, MatchReason } from '@/services/case-intelligence/types';
 
 export const CASE_INTELLIGENCE_FEATURE_FLAG = 'case_intelligence_v1';
 
@@ -30,11 +30,11 @@ export async function computeMlScore(params: {
   features: ExtractedFeatures;
   candidateId: string;
   config: CaseIntelligenceConfig;
-}) {
+}): Promise<{ mlScore: number; reasons: MatchReason[]; available: boolean }> {
   if (!params.config.mlEnabled) {
     return {
       mlScore: 0,
-      reasons: ['ML reranking disabled; deterministic ranking in effect'],
+      reasons: ['fixed_rules_only'],
       available: false,
     };
   }
@@ -51,11 +51,11 @@ export async function computeMlScore(params: {
 
     return {
       mlScore,
-      reasons: [
-        params.features.semanticSimilarity > 0.2 ? 'Semantic similarity signal' : null,
-        params.features.patternSimilarity > 0.2 ? 'Pattern cluster similarity' : null,
-        params.features.usedInSimilarCase ? 'Behavioral precedent usage' : null,
-      ].filter(Boolean) as string[],
+      reasons: ([
+        params.features.semanticSimilarity > 0.2 ? 'similar_text' : null,
+        params.features.patternSimilarity > 0.2 ? 'similar_pattern' : null,
+        params.features.usedInSimilarCase ? 'used_as_precedent' : null,
+      ] satisfies Array<MatchReason | null>).filter((reason) => reason !== null),
       available: true,
     };
   } catch (error) {
@@ -67,7 +67,7 @@ export async function computeMlScore(params: {
 
     return {
       mlScore: 0,
-      reasons: ['ML unavailable; deterministic fallback applied'],
+      reasons: ['model_unavailable'],
       available: false,
     };
   }

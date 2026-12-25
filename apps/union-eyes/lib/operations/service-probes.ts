@@ -5,6 +5,7 @@
  * A probe that cannot run because the service is not configured says so ('degraded', with the reason). It never calls the service healthy.
  */
 import type { HealthCheckState } from '@nzila/os-core/health'
+import { logger } from '@/lib/logger'
 
 export interface ProbeResult {
   state: HealthCheckState
@@ -59,7 +60,9 @@ export async function probeCache(): Promise<ProbeResult> {
       client.disconnect()
     }
   } catch (error) {
-    return { state: 'degraded', ms: elapsed(start), note: `Redis unreachable: rate limiting is degraded (${error instanceof Error ? error.message || 'connection failed' : 'connection failed'})` }
+    // The answer is public: the reason, which may name a host, goes to the log only.
+    logger.warn('The rate-limit store did not answer its probe', { reason: error instanceof Error ? error.message : 'connection failed' })
+    return { state: 'degraded', ms: elapsed(start), note: 'Redis unreachable: rate limiting is degraded' }
   }
 }
 

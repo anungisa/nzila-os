@@ -30,6 +30,7 @@ import {
 } from "@/db/schema";
 import { eq, and, desc, sql, or, inArray } from "drizzle-orm";
 import { createHash } from "crypto";
+import { bilingualLine, bilingualText } from '@/lib/services/bilingual-notification';
 import { NotificationService } from "@/lib/services/notification-service";
 import { logger } from "@/lib/logger";
 
@@ -299,19 +300,11 @@ export class GdprRequestManager {
         recipientEmail: process.env.DPO_EMAIL || process.env.ADMIN_EMAIL || 'admin@unioneyes.app',
         type: 'email',
         priority: 'high',
-        subject: 'New GDPR Data Access Request',
-        body: `A new GDPR data access request has been submitted by user ${data.userId}. Please review and respond within 30 days (deadline: ${deadline.toLocaleDateString()}).`,
-        htmlBody: `
-          <h2>New GDPR Data Access Request</h2>
-          <p>A new GDPR data access request has been submitted.</p>
-          <ul>
-            <li><strong>User ID:</strong> ${data.userId}</li>
-            <li><strong>Organization ID:</strong> ${data.organizationId}</li>
-            <li><strong>Request Type:</strong> Data Access (Article 15)</li>
-            <li><strong>Deadline:</strong> ${deadline.toLocaleDateString()}</li>
-          </ul>
-          <p>Please review this request and respond accordingly.</p>
-        `,
+        subject: bilingualLine('New personal data access request', 'Nouvelle demande d’accès aux renseignements personnels'),
+        body: bilingualText(
+          `User ${data.userId} of organization ${data.organizationId} has submitted a personal data access request. Please review and respond by ${deadline.toLocaleDateString('en-CA')}.`,
+          `L’utilisateur ${data.userId} de l’organisation ${data.organizationId} a présenté une demande d’accès à ses renseignements personnels. Veuillez l’examiner et y répondre au plus tard le ${deadline.toLocaleDateString('fr-CA')}.`,
+        ),
         metadata: {
           requestId: request.id,
           requestType: 'access',

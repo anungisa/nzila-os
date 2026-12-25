@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -51,6 +51,7 @@ interface DuesPaymentPortalProps {
 
 export default function DuesPaymentPortal({ userId }: DuesPaymentPortalProps) {
   const t = useTranslations('dashboard.dues');
+  const uiLocale = useLocale();
   const tCommon = useTranslations('common');
   const [balance, setBalance] = useState<DuesBalanceContext | null>(null);
   const [loading, setLoading] = useState(true);
@@ -136,7 +137,7 @@ export default function DuesPaymentPortal({ userId }: DuesPaymentPortalProps) {
               </p>
             )}
             <p className="text-xs text-muted-foreground mt-2">
-              {t('sourceNative', { date: new Date(balance.asOf).toLocaleString() })}
+              {t('sourceNative', { date: new Date(balance.asOf).toLocaleString(uiLocale) })}
             </p>
           </CardContent>
         </Card>
@@ -157,7 +158,7 @@ export default function DuesPaymentPortal({ userId }: DuesPaymentPortalProps) {
               {balance.lastPayment
                 ? t('lastPayment', {
                     amount: formatCurrency(balance.lastPayment.amount),
-                    date: new Date(balance.lastPayment.date).toLocaleDateString(),
+                    date: new Date(balance.lastPayment.date).toLocaleDateString(uiLocale),
                   })
                 : t('noLastPayment')}
             </p>

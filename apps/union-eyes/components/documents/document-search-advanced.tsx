@@ -14,6 +14,8 @@
 
 "use client";
 
+import { useTranslations } from 'next-intl';
+import { useDocumentTagWords } from '@/components/documents/privacy-label-words';
 import * as React from "react";
 import {
   Search,
@@ -26,7 +28,7 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
+import { Badge, badgeVariants } from "@/components/ui/badge";
 import {
   Select,
   SelectContent,
@@ -41,6 +43,7 @@ import {
 } from "@/components/ui/popover";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import { ScrollRegion } from '@/components/ui/scroll-region';
 
 export interface SearchFilters {
   query: string;
@@ -88,6 +91,8 @@ export function DocumentSearchAdvanced({
   owners = [],
   tags = [],
 }: DocumentSearchAdvancedProps) {
+  const tx = useTranslations('screens.documentSearchAdvanced');
+  const tagWords = useDocumentTagWords();
   const [filters, setFilters] = React.useState<SearchFilters>({ query: "" });
   const [showSuggestions, setShowSuggestions] = React.useState(false);
   const [_saveDialogOpen, setSaveDialogOpen] = React.useState(false);
@@ -125,8 +130,8 @@ export function DocumentSearchAdvanced({
         <div className="flex gap-2">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-            <Input
-              placeholder="Search documents..."
+            <Input aria-label={tx('searchDocuments')}
+              placeholder={tx('searchDocuments')}
               value={filters.query}
               onChange={(e) => {
                 setFilters({ ...filters, query: e.target.value });
@@ -137,6 +142,8 @@ export function DocumentSearchAdvanced({
             />
             {filters.query && (
               <button
+                type="button"
+                aria-label={tx('clearSearch')}
                 onClick={() => setFilters({ ...filters, query: "" })}
                 className="absolute right-3 top-1/2 -translate-y-1/2"
               >
@@ -148,9 +155,7 @@ export function DocumentSearchAdvanced({
           <Popover>
             <PopoverTrigger asChild>
               <Button variant="outline">
-                <Filter className="h-4 w-4 mr-2" />
-                Filters
-                {activeFilterCount > 0 && (
+                <Filter className="h-4 w-4 mr-2" />{tx('filters')}{activeFilterCount > 0 && (
                   <Badge variant="secondary" className="ml-2">
                     {activeFilterCount}
                   </Badge>
@@ -159,11 +164,11 @@ export function DocumentSearchAdvanced({
             </PopoverTrigger>
             <PopoverContent className="w-80" align="end">
               <div className="space-y-4">
-                <h4 className="font-semibold">Advanced Filters</h4>
+                <h4 className="font-semibold">{tx('advancedFilters')}</h4>
 
                 {/* File Types */}
                 <div>
-                  <Label className="mb-2 block">File Types</Label>
+                  <Label className="mb-2 block">{tx('fileTypes')}</Label>
                   <div className="flex flex-wrap gap-2">
                     {fileTypes.map((type) => (
                       <label
@@ -198,8 +203,8 @@ export function DocumentSearchAdvanced({
                 {/* Date Range */}
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <Label>From Date</Label>
-                    <Input
+                    <Label htmlFor="document-search-advanced-from-date">{tx('fromDate')}</Label>
+                    <Input id="document-search-advanced-from-date"
                       type="date"
                       onChange={(e) =>
                         setFilters({
@@ -210,8 +215,8 @@ export function DocumentSearchAdvanced({
                     />
                   </div>
                   <div>
-                    <Label>To Date</Label>
-                    <Input
+                    <Label htmlFor="document-search-advanced-to-date">{tx('toDate')}</Label>
+                    <Input id="document-search-advanced-to-date"
                       type="date"
                       onChange={(e) =>
                         setFilters({
@@ -226,7 +231,7 @@ export function DocumentSearchAdvanced({
                 {/* Owners */}
                 {owners.length > 0 && (
                   <div>
-                    <Label>Owner</Label>
+                    <Label htmlFor="document-search-advanced-owner">{tx('owner')}</Label>
                     <Select
                       onValueChange={(value) =>
                         setFilters({
@@ -235,11 +240,11 @@ export function DocumentSearchAdvanced({
                         })
                       }
                     >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Any owner..." />
+                      <SelectTrigger id="document-search-advanced-owner">
+                        <SelectValue placeholder={tx('anyOwner')} />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value={ANY_OWNER}>Any Owner</SelectItem>
+                        <SelectItem value={ANY_OWNER}>{tx('anyOwner2')}</SelectItem>
                         {owners.map((owner) => (
                           <SelectItem key={owner.id} value={owner.id}>
                             {owner.name}
@@ -253,13 +258,14 @@ export function DocumentSearchAdvanced({
                 {/* Tags */}
                 {tags.length > 0 && (
                   <div>
-                    <Label className="mb-2 block">Tags</Label>
-                    <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto">
+                    <Label className="mb-2 block">{tx('tags')}</Label>
+                    <ScrollRegion className="flex flex-wrap gap-2 max-h-32 overflow-y-auto">
                       {tags.map((tag) => (
-                        <Badge
+                        <button
                           key={tag}
-                          variant={filters.tags?.includes(tag) ? "default" : "outline"}
-                          className="cursor-pointer"
+                          type="button"
+                          aria-pressed={filters.tags?.includes(tag) ?? false}
+                          className={badgeVariants({ variant: filters.tags?.includes(tag) ? "default" : "outline" })}
                           onClick={() => {
                             const current = filters.tags || [];
                             setFilters({
@@ -270,33 +276,27 @@ export function DocumentSearchAdvanced({
                             });
                           }}
                         >
-                          {tag}
-                        </Badge>
+                          {tagWords(tag)}
+                        </button>
                       ))}
-                    </div>
+                    </ScrollRegion>
                   </div>
                 )}
 
                 <div className="flex gap-2 pt-2">
-                  <Button size="sm" onClick={handleSearch} className="flex-1">
-                    Apply Filters
-                  </Button>
+                  <Button size="sm" onClick={handleSearch} className="flex-1">{tx('applyFilters')}</Button>
                   <Button
                     size="sm"
                     variant="outline"
                     onClick={() => setFilters({ query: filters.query })}
-                  >
-                    Clear
-                  </Button>
+                  >{tx('clear')}</Button>
                 </div>
               </div>
             </PopoverContent>
           </Popover>
 
           <Button onClick={handleSearch}>
-            <Search className="h-4 w-4 mr-2" />
-            Search
-          </Button>
+            <Search className="h-4 w-4 mr-2" />{tx('search')}</Button>
         </div>
 
         {/* Suggestions Dropdown */}
@@ -346,7 +346,7 @@ export function DocumentSearchAdvanced({
           ))}
           {filters.tags?.map((tag) => (
             <Badge key={tag} variant="secondary">
-              #{tag}
+              #{tagWords(tag)}
               <button
                 onClick={() =>
                   setFilters({
@@ -364,18 +364,14 @@ export function DocumentSearchAdvanced({
             variant="ghost"
             size="sm"
             onClick={() => setFilters({ query: filters.query })}
-          >
-            Clear all
-          </Button>
+          >{tx('clearAll')}</Button>
           {onSaveSearch && (
             <Button
               variant="outline"
               size="sm"
               onClick={() => setSaveDialogOpen(true)}
             >
-              <Bookmark className="h-3 w-3 mr-1" />
-              Save Search
-            </Button>
+              <Bookmark className="h-3 w-3 mr-1" />{tx('saveSearch')}</Button>
           )}
         </div>
       )}
@@ -383,7 +379,7 @@ export function DocumentSearchAdvanced({
       {/* Saved Searches */}
       {savedSearches.length > 0 && (
         <div>
-          <Label className="mb-2 block">Saved Searches</Label>
+          <Label className="mb-2 block">{tx('savedSearches')}</Label>
           <div className="flex flex-wrap gap-2">
             {savedSearches.map((saved) => (
               <Button

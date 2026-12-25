@@ -14,7 +14,7 @@ import type { Server } from 'node:net'
 import path from 'node:path'
 
 const certificateProgram = `
-import datetime, ipaddress, json
+import datetime, ipaddress, json, sys
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
@@ -25,7 +25,7 @@ now = datetime.datetime.now(datetime.timezone.utc)
 cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name)
     .public_key(key.public_key()).serial_number(x509.random_serial_number())
     .not_valid_before(now - datetime.timedelta(minutes=1))
-    .not_valid_after(now + datetime.timedelta(hours=1))
+    .not_valid_after(now + datetime.timedelta(minutes=int(sys.argv[1])))
     .add_extension(x509.BasicConstraints(ca=True, path_length=0), critical=True)
     .add_extension(x509.SubjectAlternativeName([
         x509.DNSName("vault.ue-v2.localhost"),
@@ -70,10 +70,20 @@ function pythonBinary(): string {
   throw new Error("openLocalVaultFixture: neither 'python3' nor 'python' is on PATH")
 }
 
+export function localVaultCertificateProfile(options: { purpose?: 'RETAINED_PRODUCER_QUALIFICATION' } = {}) {
+  assert.ok(options && typeof options === 'object' && !Array.isArray(options)
+    && Object.keys(options).every(key => key === 'purpose'), 'Closed owned certificate purpose required')
+  assert.ok(options.purpose === undefined || options.purpose === 'RETAINED_PRODUCER_QUALIFICATION', 'Unknown owned certificate purpose')
+  // Default served job: <=4h plus1h cleanup. Original finite-retry producer
+  // job: <=6h plus30m cleanup. Neither changes any worker clock or backoff.
+  return { purpose: options.purpose ?? 'SERVED_RUNTIME_QUALIFICATION', validityMinutes: options.purpose ? 390 : 300 }
+}
+
 /** Owned wire-protocol fixture, not an SDK/encryption replacement or production custody proof. */
-export async function openLocalVaultFixture(statePath: string) {
+export async function openLocalVaultFixture(statePath: string, options: { purpose?: 'RETAINED_PRODUCER_QUALIFICATION' } = {}) {
+  const certificateProfile = localVaultCertificateProfile(options)
   const certificate = JSON.parse(
-    execFileSync(pythonBinary(), ['-I', '-c', certificateProgram], {
+    execFileSync(pythonBinary(), ['-I', '-c', certificateProgram, String(certificateProfile.validityMinutes)], {
       encoding: 'utf8',
       timeout: 30000,
       maxBuffer: 16384,
@@ -221,6 +231,7 @@ export async function openLocalVaultFixture(statePath: string) {
     throw error
   }
   return {
+    certificateProfile,
     observations,
     secrets: [identityHeader, bearer, certificate.key],
     environment: {

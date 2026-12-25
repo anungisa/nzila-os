@@ -115,7 +115,7 @@ export function readCreatedDocument(body: unknown): CreatedDocumentRef | null {
 }
 
 export type OcrInterpretation =
-  | { kind: 'review'; text: string; revisionNo: number | null }
+  | { kind: 'review'; text: string; revisionNo: number | null; versionId: string }
   | { kind: 'unavailable' }
   | { kind: 'denied' }
   | { kind: 'failed' };
@@ -134,11 +134,12 @@ export function interpretOcr(status: number, body: unknown): OcrInterpretation {
   const data = (body as { data?: unknown }).data;
   if (!data || typeof data !== 'object') return { kind: 'failed' };
   const record = data as Record<string, unknown>;
+  if (typeof record.versionId !== 'string' || !UUID.test(record.versionId)) return { kind: 'failed' };
   if (REFUSED_FLAGS.some((flag) => record[flag] === true)) return { kind: 'failed' };
   if (typeof record.text !== 'string') return { kind: 'failed' };
   if (REFUSED_MEMBERS.some((member) => member in record)) return { kind: 'failed' };
   const revisionNo = typeof record.revisionNo === 'number' && Number.isInteger(record.revisionNo) ? record.revisionNo : null;
-  return { kind: 'review', text: record.text, revisionNo };
+  return { kind: 'review', text: record.text, revisionNo, versionId: record.versionId };
 }
 
 export type TranscriptSaveResult =
@@ -167,44 +168,52 @@ export function ocrCopy(locale: string) {
   if (french) {
     return {
       title: 'Versement OCR',
+      existing: 'Texte machine du document',
+      extract: 'Demander le texte non vérifié',
       classification: 'Classification',
       chooseClassification: 'Choisissez une classification avant le versement.',
       choose: 'Choisir ou capturer un document',
       empty: 'Le fichier est vide.',
-      oversize: 'Le fichier depasse 50 Mo.',
-      unsupported: 'Ce type de fichier n est pas accepte.',
-      uploading: 'Versement autorise en cours.',
-      saved: 'Le document canonique est enregistre. Le texte OCR n est pas une preuve.',
+      oversize: 'Le fichier dépasse 50 Mo.',
+      unsupported: 'Ce type de fichier n’est pas accepté.',
+      waiting: 'En attente du versement.',
+      uploading: 'Versement autorisé en cours.',
+      saved: 'Le document canonique est enregistré. Le texte OCR n’est pas une preuve.',
+      caseRequired: 'Le document est enregistré. Demandez le traitement depuis un dossier autorisé auquel le document est lié.',
       processing: 'Extraction en cours.',
-      review: 'Texte extrait non verifie. Il ne devient pas une preuve.',
-      noText: 'Aucun texte extrait. Ce n est pas un enregistrement verifie.',
-      unavailable: 'Le moteur OCR n est pas disponible pour ce fichier.',
-      denied: 'Vous n avez pas l autorisation de traiter ce document.',
-      failed: 'Le traitement OCR a echoue. Le document enregistre reste inchange.',
-      notSaved: 'Le document n a pas ete enregistre. Les objets stockes ne peuvent pas etre supprimes depuis cet ecran.',
-      transcript: 'Correction enregistree comme brouillon de revision. Elle n est ni examinee ni une preuve.',
-      transcriptStale: 'La transcription a change depuis son chargement. Rechargez avant de corriger.',
-      transcriptDenied: 'Vous n avez pas l autorisation de modifier cette transcription.',
-      transcriptFailed: 'La correction n a pas ete enregistree. Le texte original est inchange.',
+      review: 'Texte extrait non vérifié. Il ne devient pas une preuve.',
+      noText: 'Aucun texte extrait. Ce n’est pas un enregistrement vérifié.',
+      unavailable: 'Le moteur OCR n’est pas disponible pour ce fichier.',
+      denied: 'Vous n’avez pas l’autorisation de traiter ce document.',
+      failed: 'Le traitement OCR a échoué. Le document enregistré reste inchangé.',
+      notSaved: 'Le document n’a pas été enregistré. Les objets stockés ne peuvent pas être supprimés depuis cet écran.',
+      transcript: 'Correction enregistrée comme brouillon de révision. Elle n’est ni examinée ni une preuve.',
+      transcriptStale: 'La transcription a changé depuis son chargement. Rechargez la page avant de corriger.',
+      transcriptDenied: 'Vous n’avez pas l’autorisation de modifier cette transcription.',
+      transcriptFailed: 'La correction n’a pas été enregistrée. Le texte original est inchangé.',
       cancel: 'Annuler',
-      cancelled: 'Traitement annule.',
-      retry: 'Reessayer',
+      cancelled: 'Traitement annulé.',
+      retry: 'Réessayer',
       save: 'Enregistrer la correction',
-      duplicate: 'Ce fichier est deja en cours de traitement.',
-      folder: 'Le dossier demande n est pas un champ du referentiel canonique.',
+      duplicate: 'Ce fichier est déjà en cours de traitement.',
+      folder: 'Le dossier demandé n’est pas un champ du référentiel canonique.',
       limitation: 'Le texte OCR, la correction et le document original restent distincts.',
     };
   }
   return {
     title: 'OCR upload',
+    existing: 'Document machine text',
+    extract: 'Request unverified text',
     classification: 'Classification',
     chooseClassification: 'Choose a classification before upload.',
     choose: 'Choose or capture a document',
     empty: 'The file is empty.',
     oversize: 'The file is larger than 50 MB.',
     unsupported: 'This file type is not accepted.',
+    waiting: 'Waiting to be uploaded.',
     uploading: 'Authorized upload in progress.',
     saved: 'The canonical document is saved. OCR text is not evidence.',
+    caseRequired: 'The document is saved. Request processing from an authorized case linked to the document.',
     processing: 'Extraction in progress.',
     review: 'Unverified extracted text. It does not become evidence.',
     noText: 'No text was extracted. This is not a verified record.',

@@ -50,7 +50,7 @@ Cross-border residency transfer is disabled in the production data plane by poli
 
 - All AI features are **advisory only** — no automated decisions
 - Every AI output is surfaced with confidence indicators and requires human confirmation
-- AI models run on **Azure OpenAI within the same Canadian tenant** — your data is never used to train public models
+- AI is optional. When it is on, prompts are processed by **Azure OpenAI in the United States** — your data is never used to train public models
 - Full audit trail on all AI-assisted actions
 
 ---
@@ -82,7 +82,7 @@ No subprocessor receives member grievance data, case files, or personally identi
 ### Responsible Disclosure
 
 Security issues: [security@unioneyes.app](mailto:security@unioneyes.app)  
-24-hour acknowledgement / 72-hour patch target for critical issues.
+No acknowledgement or correction time is promised until service targets are approved ([proposed targets](../../../union-eyes/step2/UE_PROPOSED_SERVICE_TARGETS.md)).
 
 Full security policy: [SECURITY.md](https://github.com/anungis437/nzila-os/blob/main/SECURITY.md)
 

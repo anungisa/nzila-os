@@ -44,10 +44,11 @@ const INTENTIONALLY_EMPTY = new Set(['correspondencePage.composer.templates.blan
 
 /** Reviewed: brand and page titles, product names, numeric/plural formats and the intentionally French Québec banner. */
 const REVIEWED_IDENTICAL = new Set([
-  'workAidPage.metaTitle', 'claims.types.discriminationRace', 'precedents.viewer.citationCount', 'settingsIntegrationsPage.providers.outlook',
-  'notificationsPage.metaTitle', 'pensionMemberPage.metaTitle', 'adminMigrationsPage.metaTitle', 'settings.storageProviders.gcs',
-  'marketing.solutions.index.metaTitle', 'qcBilingualBanner.message', 'qcBilingualBanner.switchAction', 'qcBilingualBanner.law25Note',
+  'claims.types.discriminationRace', 'precedents.viewer.citationCount', 'settingsIntegrationsPage.providers.outlook',
+  'settings.storageProviders.gcs', 'qcBilingualBanner.message', 'qcBilingualBanner.switchAction', 'qcBilingualBanner.law25Note',
   'negotiationTimeline.proposalDescription', 'campaignDashboard.card.progressOf',
+  // "Observation 1 / 4": the same word in both languages.
+  'screens.iCRAProfile.observationValueCount',
 ])
 
 describe('en-CA / fr-CA bilingual completeness', () => {
@@ -69,6 +70,11 @@ describe('en-CA / fr-CA bilingual completeness', () => {
     const mismatched = [...E].filter(([k, v]) => JSON.stringify(args(v)) !== JSON.stringify(args(F.get(k) ?? ''))).map(([k]) => k)
     expect(mismatched).toEqual([])
   })
+  it('no message quotes away an argument: an apostrophe against a brace shows the reader the braces, not the value', () => {
+    const quoted = [E, F].flatMap(catalog => [...catalog].filter(([, text]) => /'\{[A-Za-z_]\w*\}'/.test(text)).map(([key]) => key))
+    expect(quoted).toEqual([])
+  })
+
   it('a multi-word string identical in both languages is reviewed as language-neutral (the list may only shrink)', () => {
     const identical = [...E].filter(([k, v]) => F.get(k) === v && /[a-z]{4,}/i.test(v) && v.split(/\s+/).length >= 3).map(([k]) => k)
     expect(identical.filter((k) => !REVIEWED_IDENTICAL.has(k))).toEqual([])

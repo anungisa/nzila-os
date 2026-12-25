@@ -32,7 +32,7 @@ export async function generateMetadata({
 
 const PAGE_COPY = {
   'en-CA': {
-    metadataTitle: 'Governance & Continuity | UnionEyes',
+    metadataTitle: 'Governance & Continuity',
     metadataDescription:
       'Constitutional operations infrastructure for federated democratic organizations — resolutions, committees, mandates, and continuity of organizational memory across leadership transitions.',
     badge: 'Governance & Continuity',
@@ -92,7 +92,7 @@ const PAGE_COPY = {
     trustLink: 'Trust & Stewardship →',
   },
   'fr-CA': {
-    metadataTitle: 'Gouvernance et continuité | UnionEyes',
+    metadataTitle: 'Gouvernance et continuité',
     metadataDescription:
       'Infrastructure d’opérations constitutionnelles pour les organisations démocratiques fédérées : résolutions, comités, mandats et continuité de la mémoire organisationnelle pendant les transitions.',
     badge: 'Gouvernance et continuité',
@@ -220,12 +220,12 @@ export default async function GovernancePage({ params }: { params: Promise<{ loc
 
         <div className="border-t border-gray-100 pt-10 flex flex-col sm:flex-row items-center gap-4">
           <Link
-            href="../organizational-continuity"
+            href={`/${locale}/organizational-continuity`}
             className="text-sm text-electric font-semibold hover:underline"
           >
             {copy.continuityLink}
           </Link>
-          <Link href="../trust" className="text-sm text-electric font-semibold hover:underline">
+          <Link href={`/${locale}/trust`} className="text-sm text-electric font-semibold hover:underline">
             {copy.trustLink}
           </Link>
         </div>

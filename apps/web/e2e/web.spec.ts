@@ -84,9 +84,12 @@ test.describe('Web E2E', () => {
   test('site search opens from the keyboard, ranks results and navigates', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`${BASE}/`);
-    await page.keyboard.press('Control+k');
     const dialog = page.getByRole('dialog', { name: /Search nzilaventures.com|Rechercher sur nzilaventures.com/ });
-    await expect(dialog).toBeVisible();
+    // A key pressed before the page attaches its listener is lost, and the shortcut toggles: press again only while closed.
+    await expect(async () => {
+      if (!(await dialog.isVisible())) await page.keyboard.press('Control+k');
+      await expect(dialog).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 15_000 });
     await expect(page.getByRole('combobox')).toBeFocused();
     await page.keyboard.type('security');
     await expect(page.getByRole('option').first()).toContainText(/Security controls|Contrôles de sécurité/);

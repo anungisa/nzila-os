@@ -7,6 +7,7 @@ import { RetiredCapabilityNotice } from '@/components/system/retired-capability-
  */
 import React, { ReactNode } from "react";
 import { auth, currentUser } from '@nzila/platform-auth/entra/server';
+import { AuthOrgBindingError } from '@nzila/platform-auth/org-binding';
 import { redirect } from "next/navigation";
 import { logger } from "@/lib/logger";
 import { getOrganizationIdForUser, DEFAULT_ORGANIZATION_ID } from "@/lib/organization-utils";
@@ -14,6 +15,7 @@ import { getUserRole } from "@/lib/auth/rbac-server";
 import { UserRole } from "@/lib/auth/roles";
 import { currentStateContextEnabled } from '@/lib/auth/canonical-bootstrap';
 import { getCanonicalOrganizationContext } from '@/lib/auth/canonical-context';
+import { exercisableRole } from '@/lib/auth/office-standing';
 import { isDeployedRuntime } from '@/lib/runtime/production-guard';
 import { MemberDirectoryBootstrap } from '@/components/members/member-directory-bootstrap';
 import { hasDirectoryMembership } from '@/lib/members/own-directory-profile';
@@ -21,6 +23,7 @@ import {
   ensureOrganizationMembership,
   isSeedMembershipLinkingAllowed,
   loadOrCreateProfile,
+  readDashboardStanding,
   readOrganizationProvince,
 } from '@/lib/dashboard/layout-bootstrap';
 
@@ -39,11 +42,21 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   if (currentStateContextEnabled()) {
     // Canonical membership is live authority. The legacy billing profile is not an
     // identity prerequisite, and email must never relink a profile or membership.
-    const context = await getCanonicalOrganizationContext({ expectedActorUserId: userId });
-    const organizationProvince = await readOrganizationProvince(context.organizationId);
+    let context: Awaited<ReturnType<typeof getCanonicalOrganizationContext>>;
+    try {
+      context = await getCanonicalOrganizationContext({ expectedActorUserId: userId });
+    } catch (error) {
+      // The existing access-request flow handles a missing/revoked membership or an ineligible stored role.
+      // Infrastructure, session and actor failures keep their original error semantics.
+      if (error instanceof AuthOrgBindingError && (error.code === 'MEMBERSHIP_REQUIRED' || error.code === 'ROLE_REQUIRED'))
+        return redirect('/pilot-request');
+      throw error;
+    }
+    const standing = await readDashboardStanding({ organizationId: context.organizationId, userId: context.userId });
+    const role = await exercisableRole(context);
     return <OperationalShell userEmail={context.email}
-      userRole={context.role} organizationProvince={organizationProvince}>
-      <MemberDirectoryBootstrap enabled={hasDirectoryMembership(context.role)} scopeKey={`${context.organizationId}:${context.userId}`}>
+      userRole={role as UserRole} organizationProvince={standing.provinceTerritory}>
+      <MemberDirectoryBootstrap enabled={hasDirectoryMembership(context.role) && !standing.directoryProfileComplete} scopeKey={`${context.organizationId}:${context.userId}`}>
         {children}<RetiredCapabilityNotice />
       </MemberDirectoryBootstrap></OperationalShell>;
   }

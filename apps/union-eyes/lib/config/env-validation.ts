@@ -21,6 +21,22 @@ import { logger } from '@/lib/logger';
  * This serves as the single source of truth for all required and optional vars
  */
 const envSchema = z.object({
+  UE_EMAIL_CANARY_CONFIGURATION: z.string().optional(),
+  UE_EMAIL_CANARY_INBOX_TOKEN: z.string().optional(),
+  UE_DOCUMENT_COPY_CUSTODY_ENABLED: z.enum(['true', 'false']).optional(),
+  UE_DOCUMENT_COPY_DISPOSITION_ENABLED: z.enum(['true', 'false']).optional(),
+  UE_INSTITUTION_EXIT_PROVIDER_ORIGIN: z.string().url().refine(value => { const url = new URL(value); return url.protocol === 'https:' && !url.username && !url.password && url.origin === value }, 'Institution provider requires an exact HTTPS origin').optional(),
+  UE_INSTITUTION_EXIT_PROVIDER_BEARER: z.string().min(1).optional(),
+  UE_INSTITUTION_EXIT_PROVIDER_PRINCIPAL: z.string().min(1).optional(),
+  UE_INSTITUTION_EXIT_DESTINATION: z.string().min(1).optional(),
+  UE_INSTITUTION_EXIT_WITNESS_ID: z.string().min(1).optional(),
+  UE_INSTITUTION_EXIT_WITNESS_PUBLIC_KEY_BASE64: z.string().min(1).optional(),
+  UE_NAR_V2_SIGNING_ENABLED: z.enum(['true', 'false']).optional(),
+  UE_NAR_PREPARED_SETTLEMENT_ENABLED: z.enum(['true', 'false']).optional(),
+  UE_PRIVACY_NOTICE_DELIVERY_ENABLED: z.enum(['0', '1']).optional(),
+  UE_PRIVACY_NOTICE_PROVIDER_ORIGIN: z.string().url().refine(value => { const url = new URL(value); return url.protocol === 'https:' && !url.username && !url.password && url.origin === value }, 'Privacy provider requires an exact HTTPS origin').optional(),
+  UE_PRIVACY_NOTICE_PROVIDER_ID: z.string().min(1).optional(),
+  UE_PRIVACY_NOTICE_PROVIDER_TOKEN: z.string().min(1).optional(),
   // ============== CRITICAL - App Configuration ==============
   NODE_ENV: z.enum(['development', 'production', 'staging', 'test'])
     .default('development'),

@@ -8,6 +8,9 @@ import { latestWorkloadByOrg, computeWorkloadFairness } from '../workload/engine
 import { listCaseRiskSnapshots } from '../case-risk/engine'
 import { disengagedMembersCount } from '../engagement/engine'
 import { listAuditEntries } from '../audit'
+import { repositoryStoreRoot, setUeCognitionStoreRoot } from '../utils'
+
+setUeCognitionStoreRoot(repositoryStoreRoot())
 
 const orgId = process.argv[2] ?? '458a56cb-251a-4c91-a0b5-81bb8ac39087'
 const tenantId = process.env.NZILA_TENANT_ID ?? 'default'
@@ -38,9 +41,9 @@ console.log(`Disengaged/lost members: ${disengagedMembersCount(orgId) ?? 'not me
 console.log(`Audit entries: ${audits.length}`)
 if (kpi) {
   console.log('Latest KPI snapshot:')
-  console.log(`  window=${kpi.windowDays}d ROI≈$${kpi.estimatedRoiCad.toFixed(0)} CAD`)
-  console.log(`  high-risk surfaced early=${kpi.highRiskCasesSurfacedEarly}`)
-  console.log(`  precedent retrievals=${kpi.precedentRetrievalsCount} (${kpi.precedentHoursSaved.toFixed(1)}h saved)`)
+  console.log(`  window=${kpi.windowDays}d ROI≈${kpi.estimatedRoiCad === null ? 'not measured' : `$${kpi.estimatedRoiCad.toFixed(0)} CAD`}`)
+  console.log(`  high-risk surfaced early=${kpi.highRiskCasesSurfacedEarly ?? 'not measured'}`)
+  console.log(`  precedent retrievals=${kpi.precedentRetrievalsCount ?? 'not recorded'}${kpi.precedentHoursSaved === null ? '' : ` (${kpi.precedentHoursSaved.toFixed(1)}h saved)`}`)
 } else {
   console.log('No KPI snapshot yet for this org.')
 }

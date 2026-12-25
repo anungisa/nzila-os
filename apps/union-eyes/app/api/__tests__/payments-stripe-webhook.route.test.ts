@@ -101,6 +101,7 @@ const m = vi.hoisted(() => {
     generateClaimToken: vi.fn(),
     computeClaimExpiry: vi.fn(),
     deliverIcraClaimCredential: vi.fn(),
+    deliverWorkbookClaimCredential: vi.fn(async (): Promise<unknown> => ({ delivered: true })),
   };
 });
 
@@ -129,6 +130,7 @@ vi.mock('@/lib/audit-logger', () => ({
 vi.mock('@/lib/hubspot/syncIcraPurchase', () => ({ syncIcraPurchase: m.syncIcraPurchase }));
 vi.mock('@/lib/hubspot/syncWorkbookPurchase', () => ({ syncWorkbookPurchase: m.syncWorkbookPurchase }));
 vi.mock('@/lib/icra/claim-delivery', () => ({ deliverIcraClaimCredential: m.deliverIcraClaimCredential }));
+vi.mock('@/lib/workbook/claim-delivery', () => ({ deliverWorkbookClaimCredential: m.deliverWorkbookClaimCredential }));
 vi.mock('@/lib/icra/claim-tokens', () => ({
   generateClaimToken: m.generateClaimToken,
   computeClaimExpiry: m.computeClaimExpiry,
@@ -477,6 +479,27 @@ describe('payments/webhooks/stripe route', () => {
       paymentReference: 'pi_123',
       email: 'buyer@example.com',
     }));
+    // The buyer is sent the link the claim page redeems; without it the paid workbook could never be claimed.
+    expect(m.deliverWorkbookClaimCredential).toHaveBeenCalledTimes(1);
+    expect(m.deliverWorkbookClaimCredential).toHaveBeenCalledWith(expect.objectContaining({ workbookId: 'workbook-1', buyerEmail: 'buyer@example.com' }));
+  });
+
+  it.each([
+    ['refused', async () => ({ delivered: false, reason: 'SEND_FAILED' })],
+    ['throwing', async () => { throw new Error('sender down'); }],
+  ])('keeps the paid workbook and says so in the log when the claim e-mail is %s', async (_name, answer) => {
+    const { POST } = await loadRoute('whsec_test');
+    m.queueSelect([workbookIntent()]);
+    m.queueInsert([{ id: 'purchase-1', workbookId: 'workbook-1' }]);
+    m.queueUpdate([{ id: 'workbook-1' }]);
+    m.deliverWorkbookClaimCredential.mockImplementationOnce(answer);
+    const payload = JSON.stringify({ id: 'evt_workbook_mail', type: 'checkout.session.completed', data: { object: {
+      id: 'cs_test_mail', payment_intent: 'pi_mail', amount_total: 12500, currency: 'cad', customer_email: 'buyer@example.com',
+      metadata: { product: 'workbook', checkout_intent_ref: WORKBOOK_CHECKOUT_REF, organization_name: 'Union Eyes' },
+    } } });
+    const response = await POST(makeStripeRequest(payload, 'whsec_test'));
+    expect(response.status).toBe(200);
+    expect(m.logger.error).toHaveBeenCalledWith('[stripe-webhook] Workbook claim credential not delivered', { workbookId: 'workbook-1', reason: 'SEND_FAILED' });
   });
 
   it('treats an exact replay (same payment, same workbook) as an idempotent no-op', async () => {
@@ -509,6 +532,7 @@ describe('payments/webhooks/stripe route', () => {
     expect(mockDb.update).not.toHaveBeenCalled();
     expect(m.generateClaimToken).toHaveBeenCalledTimes(1); // computed, but never persisted
     expect(m.syncWorkbookPurchase).not.toHaveBeenCalled();
+    expect(m.deliverWorkbookClaimCredential).not.toHaveBeenCalled();
   });
 
   it('rejects a payment reference already owned by another workbook', async () => {
@@ -581,6 +605,7 @@ describe('payments/webhooks/stripe route', () => {
       error: 'Workbook fulfillment failed',
     });
     expect(m.syncWorkbookPurchase).not.toHaveBeenCalled();
+    expect(m.deliverWorkbookClaimCredential).not.toHaveBeenCalled();
     // Reservation rolled back with the failed transaction.
     expect(m.state.insertResults).toEqual([[{ id: 'purchase-1', workbookId: 'workbook-1' }]]);
   });

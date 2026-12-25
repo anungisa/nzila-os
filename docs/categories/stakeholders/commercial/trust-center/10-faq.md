@@ -69,9 +69,10 @@ the auth flow.
 
 ### Do you train AI models on our data?
 
-No. AI features run on Azure OpenAI inside the same Canadian Azure
-tenant. Customer data is not used to train any model published outside
-the tenant.
+No. AI features are optional and off by default. When an organization
+turns one on, Azure OpenAI processes the prompt in the United States.
+Customer data is not used to train any model published outside the
+tenant.
 
 ### Is the AI making decisions for us?
 
@@ -144,7 +145,5 @@ negotiable on enterprise contracts.
 
 ## What if you find a vulnerability?
 
-Email [security@unioneyes.app](mailto:security@unioneyes.app). We
-acknowledge within 24 hours and target 72-hour patch for critical
-issues. Coordinated disclosure preferred. Full policy:
+Email [security@unioneyes.app](mailto:security@unioneyes.app). Coordinated disclosure preferred. Full policy:
 [SECURITY.md](https://github.com/anungis437/nzila-os/blob/main/SECURITY.md).

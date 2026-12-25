@@ -9,6 +9,8 @@
 
 'use client';
 
+import { useLocale, useTranslations } from 'next-intl';
+import { useCodeLabel } from '@/lib/client/code-labels';
 import React, { useState, useEffect } from 'react';
 import { format, startOfMonth, endOfMonth, startOfWeek, endOfWeek, addDays, isSameDay } from 'date-fns';
 import { Button } from '@/components/ui/button';
@@ -16,6 +18,7 @@ import { Badge } from '@/components/ui/badge';
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, List, Clock } from 'lucide-react';
  
 import { cn } from '@/lib/utils';
+import { ScrollRegion } from '@/components/ui/scroll-region';
 
 type ViewType = 'month' | 'week' | 'day' | 'agenda';
 
@@ -45,6 +48,8 @@ export function CalendarView({
   onDateClick,
   onCreateEvent,
 }: CalendarViewProps) {
+  const uiLocale = useLocale();
+  const tx = useTranslations('screens.calendarView');
   const [view, setView] = useState<ViewType>('month');
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [displayedEvents, setDisplayedEvents] = useState<CalendarEvent[]>([]);
@@ -97,16 +102,14 @@ export function CalendarView({
       <div className="flex items-center justify-between p-4 border-b">
         <div className="flex items-center space-x-4">
           <h2 className="text-2xl font-bold">
-            {format(selectedDate, view === 'month' ? 'MMMM yyyy' : 'MMMM d, yyyy')}
+            {selectedDate.toLocaleDateString(uiLocale, view === 'month' ? { month: 'long', year: 'numeric' } : { dateStyle: 'long' })}
           </h2>
           <div className="flex space-x-2">
-            <Button variant="outline" size="sm" onClick={handlePrevious}>
+            <Button variant="outline" size="sm" aria-label={tx('previousPeriod')} onClick={handlePrevious}>
               <ChevronLeft className="h-4 w-4" />
             </Button>
-            <Button variant="outline" size="sm" onClick={handleToday}>
-              Today
-            </Button>
-            <Button variant="outline" size="sm" onClick={handleNext}>
+            <Button variant="outline" size="sm" onClick={handleToday}>{tx('today')}</Button>
+            <Button variant="outline" size="sm" aria-label={tx('nextPeriod')} onClick={handleNext}>
               <ChevronRight className="h-4 w-4" />
             </Button>
           </div>
@@ -119,37 +122,29 @@ export function CalendarView({
             size="sm"
             onClick={() => setView('month')}
           >
-            <CalendarIcon className="h-4 w-4 mr-2" />
-            Month
-          </Button>
+            <CalendarIcon className="h-4 w-4 mr-2" />{tx('month')}</Button>
           <Button
             variant={view === 'week' ? 'default' : 'outline'}
             size="sm"
             onClick={() => setView('week')}
           >
-            <Clock className="h-4 w-4 mr-2" />
-            Week
-          </Button>
+            <Clock className="h-4 w-4 mr-2" />{tx('week')}</Button>
           <Button
             variant={view === 'day' ? 'default' : 'outline'}
             size="sm"
             onClick={() => setView('day')}
-          >
-            Day
-          </Button>
+          >{tx('day')}</Button>
           <Button
             variant={view === 'agenda' ? 'default' : 'outline'}
             size="sm"
             onClick={() => setView('agenda')}
           >
-            <List className="h-4 w-4 mr-2" />
-            Agenda
-          </Button>
+            <List className="h-4 w-4 mr-2" />{tx('agenda')}</Button>
         </div>
       </div>
 
       {/* Calendar Content */}
-      <div className="flex-1 overflow-auto p-4">
+      <ScrollRegion className="flex-1 overflow-auto p-4">
         {view === 'month' && (
           <MonthView
             date={selectedDate}
@@ -181,7 +176,7 @@ export function CalendarView({
             onEventClick={onEventClick}
           />
         )}
-      </div>
+      </ScrollRegion>
     </div>
   );
 }
@@ -203,6 +198,8 @@ function MonthView({
   onDateClick?: (date: Date) => void;
   onCreateEvent?: (date: Date) => void;
 }) {
+  const tx = useTranslations('screens.calendarView');
+  const uiLocale = useLocale();
   const monthStart = startOfMonth(date);
   const monthEnd = endOfMonth(date);
   const calendarStart = startOfWeek(monthStart);
@@ -224,7 +221,7 @@ function MonthView({
   return (
     <div className="grid grid-cols-7 gap-2">
       {/* Day Headers */}
-      {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
+      {[tx('sun'), tx('mon'), tx('tue'), tx('wed'), tx('thu'), tx('fri'), tx('sat')].map(day => (
         <div key={day} className="text-center font-semibold text-sm py-2">
           {day}
         </div>
@@ -235,6 +232,10 @@ function MonthView({
         const dayEvents = getEventsForDay(day);
         const isCurrentMonth = day.getMonth() === date.getMonth();
         const isToday = isSameDay(day, new Date());
+        const openDay = () => {
+          onDateClick?.(day);
+          if (dayEvents.length === 0) onCreateEvent?.(day);
+        };
 
         return (
           <div
@@ -244,31 +245,35 @@ function MonthView({
               !isCurrentMonth && 'bg-muted/20 text-muted-foreground',
               isToday && 'border-primary border-2'
             )}
-            onClick={() => {
-              onDateClick?.(day);
-              if (dayEvents.length === 0) {
-                onCreateEvent?.(day);
-              }
-            }}
+            onClick={openDay}
           >
-            <div className="text-sm font-medium mb-1">{format(day, 'd')}</div>
+            <button
+              type="button"
+              className="text-sm font-medium mb-1"
+              aria-label={tx('openDay', { date: day.toLocaleDateString(uiLocale, { dateStyle: 'full' }), count: dayEvents.length })}
+              onClick={(e) => {
+                e.stopPropagation();
+                openDay();
+              }}
+            >
+              {format(day, 'd')}
+            </button>
             <div className="space-y-1">
               {dayEvents.slice(0, 3).map(event => (
-                <div
+                <button
+                  type="button"
                   key={event.id}
-                  className="text-xs p-1 rounded bg-primary/10 hover:bg-primary/20 cursor-pointer truncate"
+                  className="block w-full text-left text-xs p-1 rounded bg-primary/10 hover:bg-primary/20 cursor-pointer truncate"
                   onClick={(e) => {
                     e.stopPropagation();
                     onEventClick?.(event);
                   }}
                 >
                   {event.title}
-                </div>
+                </button>
               ))}
               {dayEvents.length > 3 && (
-                <div className="text-xs text-muted-foreground">
-                  +{dayEvents.length - 3} more
-                </div>
+                <div className="text-xs text-muted-foreground">{tx('countMore', { count: dayEvents.length - 3 })}</div>
               )}
             </div>
           </div>
@@ -293,6 +298,7 @@ function WeekView({
   onEventClick?: (event: CalendarEvent) => void;
   onCreateEvent?: (date: Date) => void;
 }) {
+  const uiLocale = useLocale();
   const weekStart = startOfWeek(date);
   const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
   const hours = Array.from({ length: 24 }, (_, i) => i);
@@ -310,7 +316,7 @@ function WeekView({
       <div className="col-span-1"></div>
       {days.map((day, index) => (
         <div key={index} className="text-center p-2 border-b">
-          <div className="font-semibold">{format(day, 'EEE')}</div>
+          <div className="font-semibold">{day.toLocaleDateString(uiLocale, { weekday: 'short' })}</div>
           <div className={cn('text-2xl', isSameDay(day, new Date()) && 'text-primary')}>
             {format(day, 'd')}
           </div>
@@ -321,7 +327,7 @@ function WeekView({
       {hours.map(hour => (
         <React.Fragment key={hour}>
           <div className="text-right pr-2 text-xs text-muted-foreground py-2">
-            {format(new Date().setHours(hour, 0), 'h a')}
+            {new Date(new Date().setHours(hour, 0)).toLocaleTimeString(uiLocale, { hour: 'numeric' })}
           </div>
           {days.map((day, dayIndex) => {
             const dayEvents = getEventsForDayAndHour(day, hour);
@@ -336,16 +342,17 @@ function WeekView({
                 }}
               >
                 {dayEvents.map(event => (
-                  <div
+                  <button
+                    type="button"
                     key={event.id}
-                    className="text-xs p-1 mb-1 rounded bg-primary text-primary-foreground cursor-pointer"
+                    className="block w-full text-left text-xs p-1 mb-1 rounded bg-primary text-primary-foreground cursor-pointer"
                     onClick={(e) => {
                       e.stopPropagation();
                       onEventClick?.(event);
                     }}
                   >
                     {event.title}
-                  </div>
+                  </button>
                 ))}
               </div>
             );
@@ -371,6 +378,7 @@ function DayView({
   onEventClick?: (event: CalendarEvent) => void;
   onCreateEvent?: (date: Date) => void;
 }) {
+  const uiLocale = useLocale();
   const hours = Array.from({ length: 24 }, (_, i) => i);
 
   const getEventsForHour = (hour: number) => {
@@ -387,7 +395,7 @@ function DayView({
         return (
           <div key={hour} className="flex items-start space-x-4">
             <div className="w-20 text-right text-sm text-muted-foreground pt-2">
-              {format(new Date().setHours(hour, 0), 'h:mm a')}
+              {new Date(new Date().setHours(hour, 0)).toLocaleTimeString(uiLocale, { timeStyle: 'short' })}
             </div>
             <div
               className="flex-1 border rounded-lg min-h-16 p-2 hover:bg-muted/50 cursor-pointer"
@@ -398,9 +406,10 @@ function DayView({
               }}
             >
               {hourEvents.map(event => (
-                <div
+                <button
+                  type="button"
                   key={event.id}
-                  className="p-2 mb-2 rounded-lg bg-primary text-primary-foreground cursor-pointer hover:bg-primary/90"
+                  className="block w-full text-left p-2 mb-2 rounded-lg bg-primary text-primary-foreground cursor-pointer hover:bg-primary/90"
                   onClick={(e) => {
                     e.stopPropagation();
                     onEventClick?.(event);
@@ -408,13 +417,13 @@ function DayView({
                 >
                   <div className="font-semibold">{event.title}</div>
                   <div className="text-xs opacity-90">
-                    {format(new Date(event.startTime), 'h:mm a')} -{' '}
-                    {format(new Date(event.endTime), 'h:mm a')}
+                    {new Date(event.startTime).toLocaleTimeString(uiLocale, { timeStyle: 'short' })} -{' '}
+                    {new Date(event.endTime).toLocaleTimeString(uiLocale, { timeStyle: 'short' })}
                   </div>
                   {event.location && (
                     <div className="text-xs opacity-80 mt-1">{event.location}</div>
                   )}
-                </div>
+                </button>
               ))}
             </div>
           </div>
@@ -435,6 +444,9 @@ function AgendaView({
   events: CalendarEvent[];
   onEventClick?: (event: CalendarEvent) => void;
 }) {
+  const tx = useTranslations('screens.calendarView');
+  const code = useCodeLabel();
+  const uiLocale = useLocale();
   // Group events by date
   const groupedEvents = events.reduce((acc, event) => {
     const dateKey = format(new Date(event.startTime), 'yyyy-MM-dd');
@@ -456,7 +468,7 @@ function AgendaView({
         return (
           <div key={dateKey}>
             <h3 className="text-lg font-semibold mb-3 sticky top-0 bg-background py-2">
-              {format(date, 'EEEE, MMMM d, yyyy')}
+              {new Date(date).toLocaleDateString(uiLocale, { dateStyle: 'full' })}
             </h3>
             <div className="space-y-2">
               {dayEvents.map(event => (
@@ -467,14 +479,16 @@ function AgendaView({
                 >
                   <div className="flex items-start justify-between">
                     <div className="flex-1">
-                      <h4 className="font-semibold">{event.title}</h4>
+                      <h4 className="font-semibold">
+                        <button type="button" className="text-left hover:underline" onClick={(e) => { e.stopPropagation(); onEventClick?.(event); }}>{event.title}</button>
+                      </h4>
                       <div className="text-sm text-muted-foreground mt-1">
                         {event.isAllDay ? (
-                          'All day'
+                          tx('allDay')
                         ) : (
                           <>
-                            {format(new Date(event.startTime), 'h:mm a')} -{' '}
-                            {format(new Date(event.endTime), 'h:mm a')}
+                            {new Date(event.startTime).toLocaleTimeString(uiLocale, { timeStyle: 'short' })} -{' '}
+                            {new Date(event.endTime).toLocaleTimeString(uiLocale, { timeStyle: 'short' })}
                           </>
                         )}
                       </div>
@@ -483,7 +497,7 @@ function AgendaView({
                       )}
                     </div>
                     <Badge variant={event.status === 'confirmed' ? 'default' : 'secondary'}>
-                      {event.eventType}
+                      {code('calendarEventType', event.eventType)}
                     </Badge>
                   </div>
                 </div>
@@ -493,9 +507,7 @@ function AgendaView({
         );
       })}
       {sortedDates.length === 0 && (
-        <div className="text-center text-muted-foreground py-12">
-          No events scheduled
-        </div>
+        <div className="text-center text-muted-foreground py-12">{tx('noEventsScheduled')}</div>
       )}
     </div>
   );

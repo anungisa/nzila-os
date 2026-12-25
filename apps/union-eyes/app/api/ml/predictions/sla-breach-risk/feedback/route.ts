@@ -6,6 +6,7 @@ import { and, desc, eq, sql } from 'drizzle-orm';
 import { mlPredictions, modelMetadata, mlPredictionFeedback } from '@/db/schema';
 import { withRLSContext } from '@/lib/db/with-rls-context';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
+import { mayReadCaseIn } from '@/lib/cognition/case-visibility';
 import { trackPilotEvent } from '@/lib/services/pilot-tracking';
 import { logger } from '@/lib/logger';
 import { isUniqueViolation } from '@/lib/db/unique-violation';
@@ -84,7 +85,9 @@ export const POST = withApi(
             ),
           )
           .limit(1);
-        if (!prediction) throw ApiError.notFound('Prediction not found');
+        // The outcome is a fact about the case, so only someone who may read that case records it.
+        if (!prediction?.subjectId || !userId || !(await mayReadCaseIn(tx, organizationId, userId, prediction.subjectId)))
+          throw ApiError.notFound('Prediction not found');
 
         // Feedback scores a model that exists, and a prediction can only be scored against the version it recorded.
         const version = body.modelVersion ?? prediction.modelVersion ?? 'sla-risk-v1';

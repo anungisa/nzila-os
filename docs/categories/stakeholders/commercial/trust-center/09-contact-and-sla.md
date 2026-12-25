@@ -1,6 +1,8 @@
 # 09 — Contact and SLA
 
-_Trust Center · Last revised: 2026-04-24_
+_Trust Center · Last revised: 2026-11-29_
+
+> **Status (2026-11-29): non-contractual targets.** There is no contractual SLA for Union Eyes. The figures on this page are internal targets, not commitments, and have not been measured against delivered performance. Binding service levels exist only in a signed agreement. Published documents currently disagree on several figures; until they are reconciled, each item below is pending confirmation. One proposed table, in English and French, awaits founder approval: [proposed service targets](../../../../union-eyes/step2/UE_PROPOSED_SERVICE_TARGETS.md).
 
 ## Channels
 
@@ -16,7 +18,7 @@ PGP key for `security@`: published at
 [unioneyes.app/.well-known/security.txt](https://unioneyes.app/.well-known/security.txt)
 (when public site is live).
 
-## Response targets
+## Response targets (internal, not approved)
 
 | Severity | Definition | First response | Status update | Resolution target |
 |---|---|---|---|---|
@@ -31,10 +33,10 @@ PGP key for `security@`: published at
 - **Human on-call**: business hours (Eastern Time, Mon–Fri). Critical-severity alerts page on-call out-of-hours.
 - **Maintenance windows**: announced ≥ 5 business days ahead; default window Sunday 02:00–04:00 ET.
 
-## Notification commitments
+## Notification
 
-- Customer-impacting incidents: notification within **2 business hours** of confirmation.
-- Confirmed security incident affecting member data: written notification within **24 hours** of confirmation, with a follow-up post-incident review within 10 business days.
+- Customer-impacting incidents: the customer is told once the incident is confirmed (period pending approval).
+- Confirmed security incident affecting member data: written notification (period pending approval; the DPA template states 72 hours), with a follow-up post-incident review within 10 business days.
 - Subprocessor changes: minimum **30 days** advance notice for material changes.
 
 ## Escalation

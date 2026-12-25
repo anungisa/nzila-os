@@ -11,7 +11,8 @@
 "use client";
 
 import * as React from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { ShieldCheck, Clock, FileText, AlertTriangle } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -50,9 +51,9 @@ export interface ComplianceSummaryCardProps {
 
 function adherenceColor(pct: number | null): string {
   if (pct === null) return "text-muted-foreground";
-  if (pct >= 90) return "text-green-600";
-  if (pct >= 70) return "text-amber-600";
-  return "text-red-600";
+  if (pct >= 90) return "text-green-700";
+  if (pct >= 70) return "text-amber-700";
+  return "text-red-700";
 }
 
 const SEVERITY_VARIANT: Record<string, "destructive" | "secondary" | "outline"> = {
@@ -71,6 +72,8 @@ export function ComplianceSummaryCard({
   className,
 }: ComplianceSummaryCardProps) {
   const t = useTranslations("leadershipDashboard.compliance");
+  const code = useCodeLabel();
+  const uiLocale = useLocale();
   const gauges: Array<{
     icon: React.ElementType;
     label: string;
@@ -87,7 +90,7 @@ export function ComplianceSummaryCard({
       icon: ShieldCheck,
       label: t("avgResponseTime"),
       value: metrics.avgResponseTime === null ? "—" : `${metrics.avgResponseTime}d`,
-      color: metrics.avgResponseTime === null ? "text-muted-foreground" : metrics.avgResponseTime <= 5 ? "text-green-600" : "text-amber-600",
+      color: metrics.avgResponseTime === null ? "text-muted-foreground" : metrics.avgResponseTime <= 5 ? "text-green-700" : "text-amber-700",
     },
     {
       icon: FileText,
@@ -99,7 +102,7 @@ export function ComplianceSummaryCard({
       icon: AlertTriangle,
       label: t("openAlerts"),
       value: metrics.openAlerts === null ? "—" : String(metrics.openAlerts),
-      color: metrics.openAlerts === null ? "text-muted-foreground" : metrics.openAlerts === 0 ? "text-green-600" : "text-red-600",
+      color: metrics.openAlerts === null ? "text-muted-foreground" : metrics.openAlerts === 0 ? "text-green-700" : "text-red-700",
     },
   ];
 
@@ -151,11 +154,11 @@ export function ComplianceSummaryCard({
                   variant={SEVERITY_VARIANT[alert.severity] ?? "outline"}
                   className="text-[9px] py-0 px-1.5 shrink-0"
                 >
-                  {alert.severity}
+                  {code('level', alert.severity)}
                 </Badge>
                 <span className="truncate flex-1">{alert.title}</span>
                 <span className="text-muted-foreground shrink-0">
-                  {new Date(alert.createdAt).toLocaleDateString()}
+                  {new Date(alert.createdAt).toLocaleDateString(uiLocale)}
                 </span>
               </div>
             ))}

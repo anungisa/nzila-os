@@ -51,7 +51,7 @@ export function usePilotTracking() {
       if (!isPilotMode || !userId || !organizationId) return;
 
       try {
-        await fetch("/api/pilot/events", {
+        const response = await fetch("/api/pilot/events", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -62,6 +62,8 @@ export function usePilotTracking() {
             metadata,
           }),
         });
+        // Read to the end: an unread body keeps the browser's request open and its connection occupied.
+        await response.text();
       } catch {
         // Tracking failures should never block the user
       }

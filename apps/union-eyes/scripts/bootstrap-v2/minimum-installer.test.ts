@@ -8,6 +8,12 @@ import { CANONICAL_BOOTSTRAP_ROLES } from './execution-roles'
 import { AUTH_EXECUTION_ROLES } from './auth-sql'
 import { FRAMEWORK_ROLES } from './framework-contract'
 import { inspectInstallerDelegations } from './manifest-security'
+import { EXIT_CATALOGUE_READER, EXIT_CLOSURE_EXECUTOR } from '../../db/auth/institution-exit-roles'
+import { RETENTION_PRIMARY_EXECUTOR } from '../../db/auth/retention-primary-roles'
+import { DOCUMENT_COPY_CUSTODIAN } from '../../db/auth/document-copy-roles'
+import { BRANCH_REPORTING_CUSTODIAN } from '../../db/auth/branch-reporting-roles'
+import { SSO_SESSION_CUSTODIAN } from '../../db/auth/sso-session-roles'
+import { SCHEDULED_INBOUND_OWNER } from '../../db/auth/scheduled-inbound-expiry-routine'
 
 describe('bounded minimum installer prerequisites', () => {
   it('independently rejects missing, extra, duplicate, administrative and execution-principal delegations', () => {
@@ -61,12 +67,19 @@ describe('bounded minimum installer prerequisites', () => {
     )
     expect(sql).not.toContain('WITH ADMIN TRUE')
   })
-  it('limits installation-owner delegation to the four exact non-login function owners', () => {
+  it('limits installation-owner delegation to the eleven exact non-login function owners', () => {
     expect(INSTALLER_FUNCTION_OWNER_ROLES).toEqual([
       AUTH_EXECUTION_ROLES.riskReader,
       AUTH_EXECUTION_ROLES.providerReader,
       AUTH_EXECUTION_ROLES.orgAuthorityReader,
       FRAMEWORK_ROLES.reader,
+      EXIT_CATALOGUE_READER,
+      EXIT_CLOSURE_EXECUTOR,
+      RETENTION_PRIMARY_EXECUTOR,
+      DOCUMENT_COPY_CUSTODIAN,
+      BRANCH_REPORTING_CUSTODIAN,
+      SSO_SESSION_CUSTODIAN,
+      SCHEDULED_INBOUND_OWNER,
     ])
     const sql = compileMinimumRoleProvisioningSql()
     const inherited = sql

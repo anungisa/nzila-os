@@ -61,6 +61,16 @@ describe('voting/sessions list withholds tallies (UE-CONV-K-009, G12)', () => {
     expect(JSON.stringify(body)).not.toMatch(/"(votes|percentage)"/);
   });
 
+  it('says that a certified external result is recorded and discloses none of its counts', async () => {
+    m.listVotingSessions.mockResolvedValue({
+      sessions: [{ id: 's1', status: 'closed', metadata: { externalResult: { options: [{ label: 'For', votes: 41 }], provider: 'Paper committee' } } }, { id: 's2', status: 'draft', metadata: {} }], total: 2, page: 1, limit: 20,
+    });
+    const { GET } = await import('../voting/sessions/route');
+    const body = await (await (GET as never as (r: NextRequest) => Promise<Response>)(new NextRequest('http://localhost/api/voting/sessions'))).json();
+    expect(body.sessions.map((s: { externalResultRecorded: boolean }) => s.externalResultRecorded)).toEqual([true, false]);
+    expect(JSON.stringify(body)).not.toMatch(/metadata|externalResult"|Paper committee|41/);
+  });
+
   it('answers a listing failure as a failure: an empty list would read as "no ballots"', async () => {
     m.listVotingSessions.mockRejectedValue(new Error('Failed to list voting sessions'));
     const { GET } = await import('../voting/sessions/route');

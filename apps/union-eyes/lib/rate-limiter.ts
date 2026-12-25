@@ -24,6 +24,8 @@ interface RedisPipeline {
   zremrangebyscore(key: string, min: number, max: number): void;
   zcard(key: string): void;
   zadd(key: string, opts: { score: number; member: string }): void;
+  zrem(key: string, member: string): void;
+  zrange(key: string, start: number, stop: number): void;
   expire(key: string, seconds: number): void;
   exec(): Promise<any[]>;
 }
@@ -87,6 +89,8 @@ function createRedisClient(): RedisClient | null {
           zremrangebyscore(key, min, max) { p.zremrangebyscore(key, min, max); },
           zcard(key) { p.zcard(key); },
           zadd(key, opts) { p.zadd(key, opts.score, opts.member); },
+          zrem(key, member) { p.zrem(key, member); },
+          zrange(key, start, stop) { p.zrange(key, start, stop); },
           expire(key, seconds) { p.expire(key, seconds); },
           async exec() {
             try {
@@ -153,6 +157,12 @@ export interface RateLimitConfig {
    * pressure.
    */
   failOpen?: boolean;
+  /**
+   * Whether a refused request takes a place in the window. By default it does: a caller who keeps trying stays refused, as a control
+   * on guessing should. A bucket many people share says `false`: otherwise the refused requests of a busy office keep everybody in
+   * it refused, below the stated limit. The limit itself is the same either way.
+   */
+  countRefused?: boolean;
 }
 
 /**
@@ -213,7 +223,7 @@ export async function checkRateLimit(
   key: string,
   config: RateLimitConfig
 ): Promise<RateLimitResult> {
-  const { limit, window, identifier, failOpen: configFailOpen = false } = config;
+  const { limit, window, identifier, failOpen: configFailOpen = false, countRefused = true } = config;
   const redisKey = `ratelimit:${identifier}:${key}`;
 
   // If no Redis client configured at all, behaviour depends on failOpen flag.
@@ -263,7 +273,8 @@ export async function checkRateLimit(
       pipeline.zcard(redisKey);
       
       // Add current request timestamp
-      pipeline.zadd(redisKey, { score: now, member: `${now}-${Math.random()}` });
+      const member = `${now}-${Math.random()}`;
+      pipeline.zadd(redisKey, { score: now, member });
       
       // Set expiry (window + 10 seconds buffer)
       pipeline.expire(redisKey, window + 10);
@@ -274,6 +285,17 @@ export async function checkRateLimit(
       const currentCount = (results[1] as number) || 0;
       const allowed = currentCount < limit;
       const remaining = Math.max(0, limit - currentCount - 1);
+
+      if (!allowed && !countRefused) {
+        // Give the place back, and say when the oldest admitted request leaves the window.
+        const settle = redis.pipeline();
+        settle.zrem(redisKey, member);
+        settle.zrange(redisKey, 0, 0);
+        const settled = await withTimeout(settle.exec(), RATE_LIMIT_STORE_TIMEOUT_MS + 500);
+        const oldest = Number.parseInt(String((settled[1] as string[] | undefined)?.[0] ?? ''), 10);
+        const resetIn = Number.isFinite(oldest) ? Math.min(window, Math.max(1, Math.ceil((oldest + window * 1000 - now) / 1000))) : window;
+        return { allowed: false, current: currentCount, limit, remaining: 0, resetIn };
+      }
 
       return {
         allowed,

@@ -17,5 +17,8 @@ export function readinessPolicy(env: NodeJS.ProcessEnv = process.env) {
     decisionProof: base || enabled(env.READY_REQUIRE_DECISION_PROOF),
     storage: base || enabled(env.READY_REQUIRE_STORAGE),
     scanner: base || enabled(env.READY_REQUIRE_SCANNER),
+    // Member PII fields are encrypted through the Key Vault-backed service;
+    // a revision whose key material failed to initialise is not ready.
+    fieldEncryption: base || enabled(env.READY_REQUIRE_FIELD_ENCRYPTION),
   }
 }

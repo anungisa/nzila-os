@@ -24,6 +24,10 @@ import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { closeAuthClients } from '../../../../packages/db/src/auth-client'
 import { acceptInvite, createInvite, canManageOrganizationInvites, listOrganizationInvites, reissueInvite, revokeInvite } from '../../../../packages/platform-auth/src/invites/service'
+import { BRANCH_REPORTING_CUSTODIAN } from '../../db/auth/branch-reporting-roles'
+import { DOCUMENT_COPY_CUSTODIAN } from '../../db/auth/document-copy-roles'
+import { EXIT_CLOSURE_EXECUTOR, EXIT_CATALOGUE_READER } from '../../db/auth/institution-exit-roles'
+import { RETENTION_PRIMARY_EXECUTOR } from '../../db/auth/retention-primary-roles'
 import { AUTH_EXECUTION_ROLES, compileAuthBootstrapSql } from './auth-sql'
 import { compileSyntheticAuthFixtureSql } from './auth-fixture'
 import { withAuthContext } from '../../../../packages/platform-auth/src/auth-db'
@@ -64,6 +68,14 @@ describe.skipIf(!enabled)('invitation redemption concurrency against disposable 
     await peer.connect()
     await owner.query(compileSyntheticAuthFixtureSql())
     await owner.query('CREATE ROLE union_eyes_runtime NOLOGIN NOSUPERUSER NOBYPASSRLS; CREATE ROLE union_eyes_system NOLOGIN NOSUPERUSER NOBYPASSRLS;')
+    // The full installer creates these fixed grant recipients before auth bootstrap.
+    // Keep them unassigned in the disposable invitation database.
+    for (const role of [
+      RETENTION_PRIMARY_EXECUTOR, EXIT_CLOSURE_EXECUTOR, EXIT_CATALOGUE_READER,
+      DOCUMENT_COPY_CUSTODIAN, BRANCH_REPORTING_CUSTODIAN,
+    ]) {
+      await owner.query(`CREATE ROLE ${role} NOLOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS`)
+    }
     await owner.query(compileAuthBootstrapSql())
     await owner.query(`CREATE ROLE auth_concurrency_login LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS PASSWORD 'synthetic-only';
       CREATE ROLE auth_concurrency_system_login LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS PASSWORD 'synthetic-only';

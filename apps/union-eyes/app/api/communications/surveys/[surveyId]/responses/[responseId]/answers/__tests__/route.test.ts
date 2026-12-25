@@ -182,6 +182,9 @@ describe('survey response answers route', () => {
       await expect(
         POST(ctx({ questionId: QUESTION_ID, answerText: 'x' }, { request: request({ [RESPONSE_CAPABILITY_HEADER]: 'right-token' }) })),
       ).resolves.toMatchObject({ id: 'answer-1' });
+      const record = m.persistAtomicAudit.mock.calls[0][1];
+      expect(record).toMatchObject({ userId: 'system:anonymous-survey', resourceType: 'surveys', details: { anonymous: true } });
+      for (const identifying of ['user_1', RESPONSE_ID, 'answer-1']) expect(JSON.stringify(record)).not.toContain(identifying);
     });
   });
 

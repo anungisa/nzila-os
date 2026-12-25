@@ -156,7 +156,12 @@ test('R-51: bargaining proposal CRUD enforces its parent negotiation organizatio
     ) as RecordShape
     expect(fresh.negotiationId).toBe(nPrimary)
     expect(fresh.title).toBe('Legitimate text amendment')
-    expect((await secondary.get(`/api/bargaining/proposals/${pPrimary}`)).status()).not.toBe(200)
+    const reverseTenant = await secondary.get(`/api/bargaining/proposals/${pPrimary}`)
+    expect(reverseTenant.status()).toBe(404)
+    expect(await reverseTenant.json()).toMatchObject({ code: 'NOT_FOUND' })
+    const unchanged = await primary.get(`/api/bargaining/proposals/${pPrimary}`)
+    expect(unchanged.status()).toBe(200)
+    expect(unwrap(await unchanged.json())).toEqual(fresh)
   } finally {
     await cleanupBargainingQaRecords(records)
     await Promise.all([primary.dispose(), secondary.dispose(), admin.dispose()])

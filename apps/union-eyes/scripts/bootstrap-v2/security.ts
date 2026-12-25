@@ -1,3 +1,6 @@
+import { EXIT_LIFECYCLE_TABLE } from '../../db/auth/institution-exit-lifecycle'
+import { compileCurrentReviewVisibilitySql } from '../../db/auth/review-visibility-current'
+import { foreignKeyTuplePredicate, groupedForeignKeys } from './foreign-key-groups'
 import { ENFORCEMENT_GEOMETRY_OVERRIDES } from '../rls-enforcement/enforcement-geometry-overrides'
 import { hash, quote, type SourceTable, type V2Plan } from './source'
 import {
@@ -14,8 +17,15 @@ import { RUNTIME_COLUMN_PRIVILEGE_CONTRACTS, SYSTEM_COLUMN_ONLY_READ_CONTRACTS, 
 import { assertExternalSyncLogColumnAuthority, EXTERNAL_SYNC_LOG_SYSTEM_READ_COLUMNS } from './external-sync-log-storage-contract'
 import { assertCurrentRewardSource } from './rewards-storage-contract'
 import { assertCurrentModuleAdmissionSource } from './module-admission-storage-contract'
+import { memberLifecyclePolicy } from './member-lifecycle-storage-contract'
+import { governedMatterPolicy } from './governed-matter-storage-contract'
+import { institutionExitParentPurpose } from './institution-exit-storage-contract'
+import { supportGrantSystemReadColumns } from './support-grant-storage-contract'
 import { compileBusinessSessionPolicy } from '../../db/auth/business-session-policy'
 import { compileContainedParentPolicy, type ContainedParentPolicy } from './contained-parent-policies'
+import { DECISION_PROOF_OBLIGATION_COLUMNS, DECISION_PROOF_OBLIGATION_TABLE } from '../../db/rls-storage-authority/decision-proof-obligations'
+import { PROOF_RECOVERY_TABLES, PROOF_RECOVERY_ORIGINAL_METADATA_COLUMNS, PROOF_RECOVERY_ORIGINAL_SYSTEM_COLUMNS, PROOF_RECOVERY_STORE_COLUMNS, PROOF_RECOVERY_SYSTEM_TRANSITIONS } from '../../db/auth/decision-proof-recovery-storage'
+import { DECISION_PROOF_OBLIGATION_PRODUCER_PREDICATE } from '../../db/auth/decision-proof-obligation-storage'
 
 const ref = (table: string) => `public.${quote(table)}`
 const org = "nullif(current_setting('app.current_org_id', true), '')"
@@ -37,6 +47,8 @@ export interface SecurityRule {
   runtimeColumnPrivileges?: { privilege: 'SELECT' | 'INSERT'; columns: string[] }[]
   systemPrivileges: string[]
   systemSelectColumns?: string[]
+  systemUpdateColumns?: string[]
+  systemInsertColumns?: string[]
   source: string
   status: 'COMPLETE' | 'DENY_UNRESOLVED'
 }
@@ -87,11 +99,11 @@ export function compileSecurity(plan: V2Plan) {
       'fkColumn' in override
     )
       parents = parents.filter((column) => column.column === override.fkColumn)
-    const candidates = parents.flatMap((fk) => {
+    const candidates = groupedForeignKeys(parents).flatMap((fk) => {
       const parent = plan.tables.find((entry) => entry.name === fk.table)
       if (!parent || !geometry(parent, [...visited, table.name])) return []
       return [
-        `EXISTS (SELECT 1 FROM ${ref(parent.name)} AS v2_parent WHERE v2_parent.${quote(fk.referencedColumn)} = ${quote(table.name)}.${quote(fk.column)})`,
+        `EXISTS (SELECT 1 FROM ${ref(parent.name)} AS v2_parent WHERE ${fk.constraintColumns.map(column => `v2_parent.${quote(column.referencedColumn)} = ${quote(table.name)}.${quote(column.column)}`).join(' AND ')})`,
       ]
     })
     return candidates.length === 1 ? candidates[0] : null
@@ -173,6 +185,73 @@ export function compileSecurity(plan: V2Plan) {
     }
     const authority = table.authority
     const classification = authority?.classification ?? 'UNOWNED_CURRENT_SOURCE'
+    if (table.name === DECISION_PROOF_OBLIGATION_TABLE) {
+      const columns = DECISION_PROOF_OBLIGATION_COLUMNS
+      const recovery = PROOF_RECOVERY_TABLES.every(name => plan.tables.some(source => source.name === name))
+      const workerRead = [...columns.systemSelect, ...(recovery ? PROOF_RECOVERY_ORIGINAL_SYSTEM_COLUMNS : [])]
+      const parent = plan.tables.find(source => source.name === 'claims')
+      if (!plan.authExecution || table.source !== 'apps/union-eyes/db/schema/decision-proof-obligations-schema.ts'
+        || classification !== 'TENANT_RLS_REQUIRED' || authority?.dbExecutionPrincipal !== 'MIXED'
+        || authority.requiredRuntimePrivileges.length !== 0 || authority.requiredSystemPrivileges.length !== 0
+        || Object.values(columns).some(names => names.some(name => !table.columns.some(column => column.name === name)))
+        || !['organization_id', 'claim_id', 'status', 'metadata', 'resolution_outcome'].every(name => parent?.columns.some(column => column.name === name)))
+        throw new Error('UE_V2_CANONICAL_DECISION_PROOF_STORAGE_REQUIRED')
+      const relation = ref(table.name)
+      const allColumns = table.columns.map(column => quote(column.name)).join(', ')
+      const grant = (role: string, privilege: string, names: readonly string[]) =>
+        `GRANT ${privilege} (${names.map(quote).join(', ')}) ON TABLE ${relation} TO ${role};`
+      statements.push(
+        `ALTER TABLE ${relation} ENABLE ROW LEVEL SECURITY;`,
+        `ALTER TABLE ${relation} FORCE ROW LEVEL SECURITY;`,
+        `REVOKE ALL ON TABLE ${relation} FROM PUBLIC, union_eyes_runtime, union_eyes_system;`,
+        ...['SELECT', 'INSERT', 'UPDATE', 'REFERENCES'].map(privilege =>
+          `REVOKE ${privilege} (${allColumns}) ON TABLE ${relation} FROM PUBLIC, union_eyes_runtime, union_eyes_system;`),
+        grant('union_eyes_runtime', 'INSERT', columns.runtimeInsert),
+        grant('union_eyes_system', 'SELECT', workerRead),
+        grant('union_eyes_system', 'UPDATE', columns.systemUpdate),
+        ...(recovery ? [grant('union_eyes_runtime', 'SELECT', PROOF_RECOVERY_ORIGINAL_METADATA_COLUMNS)] : []),
+      )
+      rules.push({
+        table: table.name, classification, status: 'COMPLETE', source: authority.reason,
+        predicate: null, writePredicate: DECISION_PROOF_OBLIGATION_PRODUCER_PREDICATE,
+        checkPredicate: DECISION_PROOF_OBLIGATION_PRODUCER_PREDICATE,
+        runtimePrivileges: [], systemPrivileges: [],
+        runtimeColumnPrivileges: [{ privilege: 'INSERT', columns: [...columns.runtimeInsert] },
+          ...(recovery ? [{ privilege: 'SELECT' as const, columns: [...PROOF_RECOVERY_ORIGINAL_METADATA_COLUMNS] }] : [])],
+        systemSelectColumns: workerRead, systemUpdateColumns: [...columns.systemUpdate],
+      })
+      continue
+    }
+    if (PROOF_RECOVERY_TABLES.some(name => name === table.name)) {
+      const names = PROOF_RECOVERY_STORE_COLUMNS[table.name]
+      if (table.source !== 'apps/union-eyes/db/schema/decision-proof-recovery-schema.ts' || classification !== 'TENANT_RLS_REQUIRED'
+        || authority?.dbExecutionPrincipal !== 'MIXED' || !names || names.some(name => !table.columns.some(column => column.name === name)))
+        throw new Error('UE_V2_CANONICAL_PROOF_RECOVERY_STORAGE_REQUIRED')
+      const event = table.name === 'ue_decision_proof_attempt_events'
+      const attempt = table.name === 'ue_decision_proof_recovery_attempts'
+      // The registered literal companion installs the exact column ACL and phase-specific policies.
+      statements.push(`ALTER TABLE ${ref(table.name)} ENABLE ROW LEVEL SECURITY;`, `ALTER TABLE ${ref(table.name)} FORCE ROW LEVEL SECURITY;`,
+        `REVOKE ALL ON TABLE ${ref(table.name)} FROM PUBLIC, union_eyes_runtime, union_eyes_system;`)
+      rules.push({ table: table.name, classification, status: 'COMPLETE', source: authority.reason,
+        predicate: null, writePredicate: null, checkPredicate: null, runtimePrivileges: [], systemPrivileges: [],
+        runtimeColumnPrivileges: [{ privilege: 'SELECT', columns: [...names] }, { privilege: 'INSERT', columns: [...names] }],
+        systemSelectColumns: [...names], ...(attempt ? { systemUpdateColumns: [...PROOF_RECOVERY_SYSTEM_TRANSITIONS] } : {}),
+        // Trigger-only recording is a guarded capability, not direct caller event authority.
+        ...(event ? { systemInsertColumns: [...names], source: authority.reason + ' History INSERT requires the owned recording trigger.' } : {}),
+      })
+      continue
+    }
+    if (table.name === EXIT_LIFECYCLE_TABLE) {
+      if (table.source !== 'apps/union-eyes/db/schema/institution-exit-lifecycle-schema.ts' || classification !== 'TENANT_RLS_REQUIRED'
+        || authority?.dbExecutionPrincipal !== 'MIXED' || authority.requiredRuntimePrivileges.length !== 0 || authority.requiredSystemPrivileges.length !== 0)
+        throw new Error('UE_V2_CANONICAL_EXIT_LIFECYCLE_STORAGE_REQUIRED')
+      // The registered exit companion installs these two table grants with its own boundary, session policy and guard.
+      statements.push(`ALTER TABLE ${ref(table.name)} ENABLE ROW LEVEL SECURITY;`, `ALTER TABLE ${ref(table.name)} FORCE ROW LEVEL SECURITY;`,
+        `REVOKE ALL ON TABLE ${ref(table.name)} FROM PUBLIC, union_eyes_runtime, union_eyes_system;`)
+      rules.push({ table: table.name, classification, status: 'COMPLETE', source: authority.reason,
+        predicate: null, writePredicate: null, checkPredicate: null, runtimePrivileges: ['SELECT', 'INSERT'], systemPrivileges: [] })
+      continue
+    }
     let predicate: string | null = null
     let writePredicate: string | null = null
     let complete =
@@ -187,7 +266,10 @@ export function compileSecurity(plan: V2Plan) {
       authority?.requiredSystemPrivileges === 'TBD'
         ? []
         : [...(authority?.requiredSystemPrivileges ?? [])]
+    const lifecycleProjection = memberLifecyclePolicy(table, plan.tables, Boolean(plan.authExecution))
+      ?? governedMatterPolicy(table, plan.tables, Boolean(plan.authExecution))
     const syncLogProjection=assertExternalSyncLogColumnAuthority(table,runtimePrivileges,systemPrivileges)
+    const supportMetadataColumns=supportGrantSystemReadColumns(table)
     const runtimeColumnContract = RUNTIME_COLUMN_PRIVILEGE_CONTRACTS[table.name]
     const systemColumnContract = SYSTEM_COLUMN_ONLY_READ_CONTRACTS[table.name]
     if (runtimeColumnContract || systemColumnContract) {
@@ -205,11 +287,11 @@ export function compileSecurity(plan: V2Plan) {
           ...(runtimePrivileges.includes('INSERT') && runtimeColumnContract.insert ? [{ privilege: 'INSERT' as const, columns: [...runtimeColumnContract.insert] }] : []),
         ] : []
     const runtimeTablePrivileges = runtimePrivileges.filter(privilege => !runtimeColumnPrivileges.some(contract => contract.privilege === privilege))
-    const systemTablePrivileges = systemColumnContract || syncLogProjection ? systemPrivileges.filter(privilege => privilege !== 'SELECT') : systemPrivileges
+    const systemTablePrivileges = systemColumnContract || syncLogProjection || supportMetadataColumns ? systemPrivileges.filter(privilege => privilege !== 'SELECT') : systemPrivileges
     const columnReadContract = SYSTEM_COLUMN_READ_CONTRACTS.find(
       (entry) => entry.table === table.name,
     )
-    const systemSelectColumns = syncLogProjection ? [...EXTERNAL_SYNC_LOG_SYSTEM_READ_COLUMNS] : systemColumnContract && systemPrivileges.includes('SELECT')
+    const systemSelectColumns = supportMetadataColumns ? [...supportMetadataColumns] : syncLogProjection ? [...EXTERNAL_SYNC_LOG_SYSTEM_READ_COLUMNS] : systemColumnContract && systemPrivileges.includes('SELECT')
       ? [...systemColumnContract]
       : columnReadContract &&
       systemPrivileges.some((privilege) => privilege === 'INSERT' || privilege === 'UPDATE') &&
@@ -220,7 +302,10 @@ export function compileSecurity(plan: V2Plan) {
       throw new Error(`UE_V2_RUNTIME_SOURCE_COLUMN_REQUIRED:${table.name}`)
     if (systemSelectColumns.some((name) => !table.columns.some((column) => column.name === name)))
       throw new Error(`UE_V2_SYSTEM_PREDICATE_COLUMN_REQUIRED:${table.name}`)
-    if (
+    if (lifecycleProjection) {
+      predicate = lifecycleProjection.predicate
+      writePredicate = lifecycleProjection.writePredicate
+    } else if (
       ['TENANT_RLS_REQUIRED', 'PARENT_OWNED_RLS_REQUIRED', 'USER_RLS_REQUIRED'].includes(
         classification,
       )
@@ -288,21 +373,32 @@ export function compileSecurity(plan: V2Plan) {
       runtimePrivileges.some((privilege) => (privilege === 'SELECT' ? !predicate : !writePredicate))
     )
       complete = false
-    const containedParentChecks = table.foreignKeys.flatMap((foreignKey) => {
+    const containedParentChecks = groupedForeignKeys(table.foreignKeys).flatMap((foreignKey) => {
       const parent = plan.tables.find((entry) => entry.name === foreignKey.table)
       if (parent?.authority?.classification !== 'CONTAINED_NO_AUTHORITY') return []
-      const column = table.columns.find((entry) => entry.name === foreignKey.column)
-      if (!column || typeof column.notNull !== 'boolean')
-        throw new Error(`UE_V2_CONTAINED_PARENT_COLUMN_REQUIRED:${table.name}:${foreignKey.column}`)
-      if (!parent.columns.some((entry) => entry.name === foreignKey.referencedColumn))
-        throw new Error(`UE_V2_CONTAINED_PARENT_KEY_REQUIRED:${parent.name}:${foreignKey.referencedColumn}`)
+      for (const part of foreignKey.constraintColumns) {
+        const column = table.columns.find((entry) => entry.name === part.column)
+        if (!column || typeof column.notNull !== 'boolean')
+          throw new Error(`UE_V2_CONTAINED_PARENT_COLUMN_REQUIRED:${table.name}:${part.column}`)
+        if (!parent.columns.some((entry) => entry.name === part.referencedColumn))
+          throw new Error(`UE_V2_CONTAINED_PARENT_KEY_REQUIRED:${parent.name}:${part.referencedColumn}`)
+      }
       // A contained parent has no ordinary or system visibility. Retaining a
       // physical FK does not authorize associating a new child with that row.
-      return [column.notNull ? 'false' : `(${quote(column.name)} IS NULL)`]
+      return [foreignKey.constraintColumns.every(part => table.columns.find(column => column.name === part.column)?.notNull)
+        ? 'false' : '(' + foreignKey.constraintColumns.filter(part => !table.columns.find(column => column.name === part.column)?.notNull).map(part => `${quote(part.column)} IS NULL`).join(' OR ') + ')']
     })
     let checkPredicate = writePredicate
     if (complete && checkPredicate) {
-      const parentChecks = table.foreignKeys.flatMap((foreignKey) => {
+      const parentChecks = groupedForeignKeys(table.foreignKeys).flatMap((foreignKey) => {
+        const lifecycleParentPurpose = lifecycleProjection?.parentPurpose(foreignKey)
+        if (lifecycleParentPurpose) return [lifecycleParentPurpose]
+        const exitMetadataPurpose = institutionExitParentPurpose(table, foreignKey, plan.tables, Boolean(plan.authExecution))
+        if (exitMetadataPurpose) return [exitMetadataPurpose]
+        if (foreignKey.constraintColumns.length > 1 && (foreignKey.table === 'user_management.users'
+          || (table.name === 'correspondence' && foreignKey.table === 'profiles'))) {
+          throw new Error(`UE_V2_AUTH_PARENT_TUPLE_SEMANTICS_REQUIRED:${table.name}:${foreignKey.table}`)
+        }
         // These are participant attributions, not access to another person's
         // private profile. The FK still requires the contact anchor to exist;
         // canonical membership proves the referenced participant is active in
@@ -341,6 +437,34 @@ export function compileSecurity(plan: V2Plan) {
           )
         )
           return []
+        if (foreignKey.constraintColumns.length > 1) {
+          for (const part of foreignKey.constraintColumns) {
+            if (!table.columns.some(column => column.name === part.column)
+              || !parent.columns.some(column => column.name === part.referencedColumn)) {
+              throw new Error(`UE_V2_FOREIGN_KEY_TUPLE_COLUMN_REQUIRED:${table.name}:${part.column}`)
+            }
+          }
+          if (parent.name === table.name) {
+            const parts = foreignKey.constraintColumns
+            const helper = `ue_v2_visible_parent_${hash(JSON.stringify([parent.name, parts])).slice(0, 16)}`
+            const types = parts.map(part => parent.columns.find(column => column.name === part.referencedColumn)!.type)
+            if (!selfReferenceHelpers.has(helper)) {
+              // Keep the query behind the same invoker boundary as scalar self parents:
+              // an UPDATE policy must not recursively expand its own SELECT scan.
+              const parameters = types.map((type, index) => `parent_key_${index} ${type}`).join(', ')
+              const matching = parts.map((part, index) => `v2_parent.${quote(part.referencedColumn)} = parent_key_${index}`).join(' AND ')
+              statements.push(
+                `CREATE FUNCTION public.${quote(helper)}(${parameters}) RETURNS boolean LANGUAGE plpgsql STABLE STRICT SECURITY INVOKER SET search_path = pg_catalog, pg_temp AS $ue_v2$ BEGIN RETURN EXISTS (SELECT 1 FROM ${ref(parent.name)} v2_parent WHERE ${matching}); END $ue_v2$;`,
+                `REVOKE ALL ON FUNCTION public.${quote(helper)}(${types.join(', ')}) FROM PUBLIC, union_eyes_system;`,
+                `GRANT EXECUTE ON FUNCTION public.${quote(helper)}(${types.join(', ')}) TO union_eyes_runtime;`,
+              )
+              selfReferenceHelpers.add(helper)
+            }
+            return ['(' + parts.map(part => `${quote(part.column)} IS NULL`).join(' OR ') +
+              ` OR public.${quote(helper)}(${parts.map(part => quote(part.column)).join(', ')}))`]
+          }
+          return [foreignKeyTuplePredicate(table.name, foreignKey, quote, ref)]
+        }
         if (parent.name === table.name) {
           const helper = `ue_v2_visible_parent_${hash(`${parent.name}:${foreignKey.referencedColumn}`).slice(0, 16)}`
           const key = parent.columns.find((column) => column.name === foreignKey.referencedColumn)
@@ -463,5 +587,7 @@ export function compileSecurity(plan: V2Plan) {
       status: complete ? 'COMPLETE' : 'DENY_UNRESOLVED',
     })
   }
+  const reviewVisibility = compileCurrentReviewVisibilitySql(plan.tables)
+  if (reviewVisibility) statements.push(reviewVisibility)
   return { rules, statements, blockers, containedParentPolicies }
 }

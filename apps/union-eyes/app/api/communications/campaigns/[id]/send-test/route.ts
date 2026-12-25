@@ -25,6 +25,7 @@ const sendTestBody = z.object({ testEmail: z.string().email() }).strict();
 export const POST = withApi(
   {
     auth: { required: true, minRole: 'steward' },
+    rlsOrgContext: false,
     body: sendTestBody,
     openapi: { tags: ['Notifications'], summary: 'Send a campaign test message to one explicit address' },
   },
@@ -32,7 +33,8 @@ export const POST = withApi(
     if (!organizationId || !userId) throw ApiError.forbidden('Organization membership required');
     if (!isValidEmail(input.testEmail)) throw ApiError.badRequest('testEmail is not a valid address');
 
-    return withRLSContext({ organizationId, userId }, async (tx) => {
+    // The intent commits before the message leaves; the outcome is recorded after, also when the answer is an error.
+    const message = await withRLSContext({ organizationId, userId }, async (tx) => {
       const [campaign] = await tx
         .select({
           id: campaigns.id,
@@ -62,24 +64,34 @@ export const POST = withApi(
       }
       if (!subject || !html) throw ApiError.badRequest('Campaign has no subject/body content to send (directly or via its template)');
 
-      const result = await sendEmail({
-        to: [{ email: input.testEmail, name: input.testEmail }],
-        subject: `[TEST] ${subject}`,
-        html,
-      });
-
       await persistAtomicAudit(tx, {
         organizationId,
         userId,
-        action: 'communications.campaign.send_test',
+        action: 'communications.campaign.send_test_requested',
         resourceType: 'campaigns',
         resourceId: campaign.id,
-        details: { success: result.success, providerError: result.success ? undefined : result.error },
+        details: {},
       });
-
-      if (!result.success) throw ApiError.internal(result.error ?? 'Test send failed');
-      return { data: { sent: true, testEmail: input.testEmail } };
+      return { campaignId: campaign.id, subject, html };
     });
+
+    const result = await sendEmail({
+      to: [{ email: input.testEmail, name: input.testEmail }],
+      subject: `[TEST] ${message.subject}`,
+      html: message.html,
+    });
+
+    await withRLSContext({ organizationId, userId }, (tx) => persistAtomicAudit(tx, {
+      organizationId,
+      userId,
+      action: 'communications.campaign.send_test',
+      resourceType: 'campaigns',
+      resourceId: message.campaignId,
+      details: { success: result.success, providerError: result.success ? undefined : result.error },
+    }, result.success ? 'success' : 'failure'));
+
+    if (!result.success) throw ApiError.internal(result.error ?? 'Test send failed');
+    return { data: { sent: true, testEmail: input.testEmail } };
   },
 );
 

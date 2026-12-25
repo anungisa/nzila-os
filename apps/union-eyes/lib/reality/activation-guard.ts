@@ -8,8 +8,7 @@
  * durably so the attempt is visible. When a consumer ships, `inEffect` flips and this guard stops refusing without any change here.
  */
 import { ApiError } from '@/lib/api/framework';
-import { withRLSContext } from '@/lib/db/with-rls-context';
-import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
+import { persistRefusalAudit } from '@/lib/audit/independent-audit';
 import type { ConfigurationEffect } from './configuration-effect';
 
 /** The names among `keys` that the request sets to true. */
@@ -26,7 +25,7 @@ export function activationRefusal(effect: ConfigurationEffect, asked: readonly s
 }
 
 /**
- * Refuses a request that turns on something the platform cannot act on, after recording the attempt in its own transaction (the refusal
+ * Refuses a request that turns on something the platform cannot act on, and records the attempt in a transaction of its own (the refusal
  * rolls the request back, so the record must not depend on it). A request that asks for nothing to be turned on passes through.
  */
 export async function refuseUnavailableActivation(input: {
@@ -39,15 +38,13 @@ export async function refuseUnavailableActivation(input: {
   resourceId?: string;
 }): Promise<void> {
   if (input.effect.inEffect || input.asked.length === 0) return;
-  await withRLSContext({ organizationId: input.organizationId, userId: input.userId }, (tx) =>
-    persistAtomicAudit(tx, {
-      organizationId: input.organizationId,
-      userId: input.userId,
-      action: input.action,
-      resourceType: input.resourceType,
-      resourceId: input.resourceId,
-      details: { blockedOperation: input.effect.blockedOperation.operation, capability: input.effect.capability, requested: [...input.asked] },
-    }, 'failure'),
-  );
+  await persistRefusalAudit({
+    organizationId: input.organizationId,
+    userId: input.userId,
+    action: input.action,
+    resourceType: input.resourceType,
+    resourceId: input.resourceId,
+    details: { blockedOperation: input.effect.blockedOperation.operation, capability: input.effect.capability, requested: [...input.asked] },
+  });
   throw activationRefusal(input.effect, input.asked);
 }

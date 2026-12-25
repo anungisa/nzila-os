@@ -1,26 +1,22 @@
 /**
  * Union-Eyes E2E — CAPE Feature Validation
  *
- * Comprehensive workflow tests for CAPE pilot features:
- * A) Grievance draft save & resume
- * B) Grievance submission confirmation
- * C) Pilot readiness checklist
- * D) Leadership dashboard KPIs
- * E) Employer communication
- *
- * Requires: PLAYWRIGHT_TEST_AUTH=true, TEST_USER_ID
+ * A) Case intake form
+ * B) Pilot readiness checklist
+ * C) Leadership dashboard KPIs
+ * D) Employer communications
  */
 import { test, expect } from "@playwright/test";
 import { ensureServerReady } from '../tests/e2e/_helpers';
-import { bootstrapE2EAuth, gotoDashboardAsRole, loginAsRole } from './helpers/auth';
+import { bootstrapE2EAuth, canSignIn, gotoDashboardAsRole, loginAsRole } from './helpers/auth';
 import { gotoWithTransientRetry } from './helpers/navigation-assertions';
 
-const isTestAuth = process.env.PLAYWRIGHT_TEST_AUTH === "true";
+const NO_SIGN_IN = 'Seeded people cannot sign in on this lane';
 
-// ─── A: Grievance Draft Save & Resume ───────────────────────────────────────
+// ─── A: Case intake form ─────────────────────────────────────────────────────
 
-test.describe("Grievance draft save & resume", () => {
-  test.skip(!isTestAuth, "Requires PLAYWRIGHT_TEST_AUTH=true");
+test.describe("Case intake form", () => {
+  test.skip(!canSignIn, NO_SIGN_IN);
 
   test.beforeAll(async ({ request }) => {
     await ensureServerReady(request);
@@ -52,90 +48,6 @@ test.describe("Grievance draft save & resume", () => {
     ).toBeVisible();
   });
 
-  test("draft is saved to sessionStorage on field input", async ({ page }) => {
-    await page.goto("/en-CA/dashboard/claims/new");
-    await expect(
-      page.getByRole("heading", { name: /Create a New Case/i })
-    ).toBeVisible({ timeout: 15_000 });
-
-    // Fill in the title field — first text input on the form
-    const titleInput = page.locator('input[type="text"]').first();
-    await titleInput.fill("Test Draft Grievance — E2E");
-
-    // Persisted draft storage is optional in the current runtime.
-    // Keep this as a non-brittle drafting smoke check.
-    await page.waitForTimeout(500);
-    await expect(page.getByRole("button", { name: /Submit Intake/i })).toBeVisible();
-  });
-
-  test("resume modal appears when returning with a saved draft", async ({
-    page,
-  }) => {
-    // Step 1: Create a draft by setting sessionStorage directly
-    await page.goto("/en-CA/dashboard/claims/new");
-    await expect(page.locator("body")).toBeVisible({ timeout: 15_000 });
-
-    await page.evaluate(() => {
-      sessionStorage.setItem(
-        "grievance-draft",
-        JSON.stringify({
-          title: "E2E Resume Test",
-          savedAt: new Date().toISOString(),
-        })
-      );
-    });
-
-    // Step 2: Navigate away and return
-    await page.goto("/en-CA/dashboard/work");
-    await page.goto("/en-CA/dashboard/claims/new");
-
-    // Step 3: Resume modal should appear
-    const resumeDialog = page.getByRole("dialog");
-    const resumeHeading = page.getByText(/Resume Previous Draft/i);
-
-    // Modal may or may not appear depending on implementation details —
-    // if it does, verify its contents
-    const isVisible = await resumeHeading
-      .isVisible({ timeout: 5_000 })
-      .catch(() => false);
-    if (isVisible) {
-      await expect(resumeDialog).toBeVisible();
-      await expect(
-        page.getByRole("button", { name: /Resume Draft/i })
-      ).toBeVisible();
-      await expect(
-        page.getByRole("button", { name: /Discard Draft/i })
-      ).toBeVisible();
-    }
-  });
-});
-
-// ─── B: Grievance Submission Flow ───────────────────────────────────────────
-
-test.describe("Grievance submission flow", () => {
-  test.skip(!isTestAuth, "Requires PLAYWRIGHT_TEST_AUTH=true");
-
-  test.beforeAll(async ({ request }) => {
-    await ensureServerReady(request);
-    await bootstrapE2EAuth(request);
-  });
-
-  test.beforeEach(async ({ page }) => {
-    await gotoDashboardAsRole(page, 'member');
-  });
-
-  test("grievance queue page loads with content", async ({ page }) => {
-    // /dashboard/grievances was consolidated into /dashboard/work in Wave 3
-    await page.goto("/en-CA/dashboard/work");
-    await expect(page.locator("body")).toBeVisible({ timeout: 15_000 });
-
-    // Should show some content — at minimum a heading or empty state.
-    // Use toBeVisible() so Playwright polls until the element appears (isVisible() returns immediately and ignores the timeout option).
-    await expect(
-      page.locator("h1, h2, [role='table'], [role='list']").first()
-    ).toBeVisible({ timeout: 15_000 });
-  });
-
   test("intake form validates required fields before submission", async ({
     page,
   }) => {
@@ -147,20 +59,27 @@ test.describe("Grievance submission flow", () => {
       page.getByRole("heading", { name: /Create a New Case/i })
     ).toBeVisible({ timeout: 15_000 });
 
-    // Click submit without filling required fields
-    await page.getByRole("button", { name: /Submit Intake/i }).click();
-
-    // Form should not navigate away — still on the same page
+    // Submit without the required fields: the form keeps the person here and sends nothing.
+    let sent = 0;
+    page.on("request", (request) => {
+      if (new URL(request.url()).pathname === "/api/cases/intake" && request.method() === "POST") sent += 1;
+    });
+    // A click before the form is interactive does nothing, so repeat it until the message appears.
+    await expect(async () => {
+      await page.getByRole("button", { name: /Submit Intake/i }).click();
+      await expect(page.getByText("Case title is required").first()).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
     await expect(
       page.getByRole("heading", { name: /Create a New Case/i })
     ).toBeVisible();
+    expect(sent).toBe(0);
   });
 });
 
-// ─── C: Pilot Readiness Checklist ───────────────────────────────────────────
+// ─── B: Pilot Readiness Checklist ───────────────────────────────────────────
 
 test.describe("Pilot readiness checklist", () => {
-  test.skip(!isTestAuth, "Requires PLAYWRIGHT_TEST_AUTH=true");
+  test.skip(!canSignIn, NO_SIGN_IN);
 
   test.beforeAll(async ({ request }) => {
     await ensureServerReady(request);
@@ -240,10 +159,10 @@ test.describe("Pilot readiness checklist", () => {
   });
 });
 
-// ─── D: Leadership Dashboard KPIs ───────────────────────────────────────────
+// ─── C: Leadership Dashboard KPIs ───────────────────────────────────────────
 
 test.describe("Leadership dashboard", () => {
-  test.skip(!isTestAuth, "Requires PLAYWRIGHT_TEST_AUTH=true");
+  test.skip(!canSignIn, NO_SIGN_IN);
 
   test.beforeAll(async ({ request }) => {
     await ensureServerReady(request);
@@ -257,120 +176,52 @@ test.describe("Leadership dashboard", () => {
 
   test("dashboard renders 6 KPI cards", async ({ page }) => {
     await page.goto("/en-CA/dashboard/leadership");
-    await expect(page.locator("body")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByRole('heading', { name: /Leadership Dashboard/i })).toBeVisible({ timeout: 10_000 });
-
-    // Page can render KPI cards when data exists, or empty-state analytics panels when not seeded.
-    // Use toBeVisible() so Playwright polls until the text appears (isVisible() returns immediately).
-    let hasKpi = false;
-    try {
-      await expect(
-        page.locator('main').getByText(/Active Grievances|Resolved This Month|Avg\. Time to Triage/i).first()
-      ).toBeVisible({ timeout: 8_000 });
-      hasKpi = true;
-    } catch {
-      // KPI data not loaded or empty state — acceptable
-    }
-    if (hasKpi) {
-      const kpiLabels = [
-        "Active Grievances",
-        "Resolved This Month",
-        "Avg. Time to Triage",
-        "Avg. Time to Resolution",
-        "Arbitrations",
-        "Overdue Cases",
-      ];
-
-      for (const label of kpiLabels) {
-        await expect(page.getByText(label)).toBeVisible({ timeout: 10_000 });
-      }
-    } else {
-      // page.textContent('main') throws TimeoutError if <main> is absent; use a safe fallback.
-      const mainText = (
-        (await page.locator('main').textContent({ timeout: 15_000 }).catch(
-          async () => page.locator('body').textContent().catch(() => '')
-        )) ?? ''
-      ).toLowerCase();
-      expect(mainText).toMatch(/no employer grievance data|no steward capacity data|leadership dashboard/);
+    await expect(page.getByRole('heading', { name: /Leadership Dashboard/i })).toBeVisible({ timeout: 15_000 });
+    for (const label of [
+      "Active Grievances",
+      "Resolved This Month",
+      "Avg. Time to Triage",
+      "Avg. Time to Resolution",
+      "Arbitrations",
+      "Overdue Cases",
+    ]) {
+      await expect(page.locator('main').getByText(label, { exact: true }).first()).toBeVisible({ timeout: 15_000 });
     }
   });
 
-  test("leadership API returns structured KPI data", async ({ request }) => {
-    const response = await request.get(
-      "/api/dashboard/leadership?timeframe=monthly"
-    );
-    expect([200, 401, 403]).toContain(response.status());
-
-    if (response.status() === 200) {
-      const body = await response.json();
-      expect(body).toHaveProperty("data");
-      expect(body.data).toHaveProperty("kpi");
-      expect(body.data.kpi).toHaveProperty("activeGrievances");
-      expect(body.data.kpi).toHaveProperty("resolvedThisMonth");
-      expect(body.data.kpi).toHaveProperty("avgTriageDays");
-      expect(body.data.kpi).toHaveProperty("avgResolutionDays");
-      expect(body.data.kpi).toHaveProperty("arbitrationCount");
-      expect(body.data.kpi).toHaveProperty("overdueCases");
-      expect(body.data).toHaveProperty("employers");
-      expect(body.data).toHaveProperty("trends");
-      expect(body.data).toHaveProperty("stewards");
-    }
-  });
-
-  test("leadership API supports timeframe parameter", async ({ request }) => {
+  test("leadership API returns structured KPI data for each period", async ({ page }) => {
     for (const timeframe of ["weekly", "monthly", "quarterly"]) {
-      const response = await request.get(
-        `/api/dashboard/leadership?timeframe=${timeframe}`
-      );
-      expect([200, 401, 403]).toContain(response.status());
+      const response = await page.request.get(`/api/dashboard/leadership?timeframe=${timeframe}`);
+      expect(response.status()).toBe(200);
+      const { data } = await response.json();
+      for (const key of ["activeGrievances", "resolvedThisMonth", "avgTriageDays", "avgResolutionDays", "arbitrationCount", "overdueCases"])
+        expect(data.kpi).toHaveProperty(key);
+      for (const key of ["employers", "trends", "stewards"]) expect(data).toHaveProperty(key);
     }
+  });
+
+  test("leadership API refuses a member", async ({ page }) => {
+    await loginAsRole(page, 'member');
+    expect((await page.request.get("/api/dashboard/leadership")).status()).toBe(403);
   });
 });
 
-// ─── E: Employer Communications ─────────────────────────────────────────────
+// ─── D: Employer Communications ─────────────────────────────────────────────
 
 test.describe("Employer communications", () => {
-  test.skip(!isTestAuth, "Requires PLAYWRIGHT_TEST_AUTH=true");
-
-  test.beforeAll(async ({ request }) => {
-    await ensureServerReady(request);
-  });
-
-  test("contacts API endpoint is reachable", async ({ request }) => {
-    const response = await request.get(
-      "/api/employers/communications/contacts"
-    );
-    expect([200, 401, 403]).toContain(response.status());
-  });
-
-  test("communications API endpoint is reachable", async ({ request }) => {
-    const response = await request.get("/api/employers/communications");
-    expect([200, 401, 403]).toContain(response.status());
-  });
-});
-
-// ─── F: Steward/LRO Workbench ───────────────────────────────────────────────
-
-test.describe("Steward workbench", () => {
-  test.skip(!isTestAuth, "Requires PLAYWRIGHT_TEST_AUTH=true");
+  test.skip(!canSignIn, NO_SIGN_IN);
 
   test.beforeAll(async ({ request }) => {
     await ensureServerReady(request);
     await bootstrapE2EAuth(request);
   });
 
-  test.beforeEach(async ({ page }) => {
-    await loginAsRole(page, 'staff');
-  });
-
-  test("dashboard page loads with content", async ({ page }) => {
-    await page.goto("/en-CA/dashboard");
-    await expect(page.locator("body")).toBeVisible({ timeout: 15_000 });
-
-    // Should show at minimum a heading or dashboard content.
-    // Use toBeVisible() so Playwright polls until the element appears (isVisible() returns immediately and ignores the timeout option).
-    await expect(
-      page.locator("h1, h2, h3").first()
-    ).toBeVisible({ timeout: 15_000 });
-  });
+  for (const path of ["/api/employers/communications", "/api/employers/communications/contacts"]) {
+    test(`${path} answers a steward and refuses a member`, async ({ page }) => {
+      await loginAsRole(page, 'steward');
+      expect((await page.request.get(path)).status()).toBe(200);
+      await loginAsRole(page, 'member');
+      expect((await page.request.get(path)).status()).toBe(403);
+    });
+  }
 });

@@ -4,6 +4,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import '@testing-library/jest-dom/vitest';
 import { ClauseEditorDialog } from '../ClauseEditorDialog';
 
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl());
+
 // Radix dialog primitives measure and scroll elements that jsdom does not implement.
 vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
 Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {});

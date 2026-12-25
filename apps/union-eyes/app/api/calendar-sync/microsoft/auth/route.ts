@@ -1,3 +1,4 @@
+import { calendarProviderUnavailable } from '@/lib/external-calendar-sync/provider-availability';
 import { issueCalendarOAuthState, setCalendarOAuthStateCookie } from '@/lib/external-calendar-sync/oauth-state';
 /**
  * Microsoft Outlook Calendar OAuth Authorization
@@ -25,16 +26,14 @@ export const GET = withRoleAuth('member', async (request: NextRequest, context: 
 
     const organizationId = typeof context.organizationId === 'string' ? context.organizationId : null;
     if (!organizationId) return standardErrorResponse(ErrorCode.FORBIDDEN, 'Organization context required');
+    const unavailable = calendarProviderUnavailable('microsoft');
+    if (unavailable) return unavailable;
     const state = issueCalendarOAuthState('microsoft', userId, organizationId);
     const authUrl = await getAuthorizationUrl(state);
     const response = NextResponse.redirect(authUrl);
     setCalendarOAuthStateCookie(response, 'microsoft', state);
     return response;
   } catch (error) {
-    // Missing OAuth client configuration is an unavailable integration, not an internal fault.
-    if (error instanceof Error && /^Missing required Microsoft calendar OAuth environment variables/.test(error.message)) {
-      return NextResponse.json({ error: 'Microsoft calendar integration is not configured' }, { status: 503 });
-    }
     return standardErrorResponse(
       ErrorCode.INTERNAL_ERROR,
       'Failed to initiate Microsoft Calendar authorization',

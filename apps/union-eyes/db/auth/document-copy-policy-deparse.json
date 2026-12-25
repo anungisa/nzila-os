@@ -1,0 +1,195 @@
+{
+  "document_intakes.ue_document_copy_lock": [
+    {
+      "name": "ue_document_copy_lock",
+      "check": "false",
+      "roles": [
+        "ue_document_copy_custodian"
+      ],
+      "using": "(((organization_id)::text = NULLIF(current_setting('ue.document.copy.org'::text, true), ''::text)) AND ((id)::text = NULLIF(current_setting('ue.document.copy.intake'::text, true), ''::text)))",
+      "polcmd": "w",
+      "relation": "document_intakes",
+      "polpermissive": true
+    }
+  ],
+  "ue_document_copy_custody.ue_document_copy_exact": [
+    {
+      "name": "ue_document_copy_exact",
+      "check": "(((organization_id)::text = NULLIF(current_setting('ue.document.copy.org'::text, true), ''::text)) AND ((intake_id)::text = NULLIF(current_setting('ue.document.copy.intake'::text, true), ''::text)))",
+      "roles": [
+        "ue_document_copy_custodian"
+      ],
+      "using": "((organization_id)::text = NULLIF(current_setting('ue.document.copy.org'::text, true), ''::text))",
+      "polcmd": "*",
+      "relation": "ue_document_copy_custody",
+      "polpermissive": true
+    }
+  ],
+  "ue_document_copy_bindings.ue_document_copy_exact": [
+    {
+      "name": "ue_document_copy_exact",
+      "check": "(((organization_id)::text = NULLIF(current_setting('ue.document.copy.org'::text, true), ''::text)) AND ((intake_id)::text = NULLIF(current_setting('ue.document.copy.intake'::text, true), ''::text)))",
+      "roles": [
+        "ue_document_copy_custodian"
+      ],
+      "using": "((organization_id)::text = NULLIF(current_setting('ue.document.copy.org'::text, true), ''::text))",
+      "polcmd": "*",
+      "relation": "ue_document_copy_bindings",
+      "polpermissive": true
+    }
+  ],
+  "document_intakes.ue_document_copy_source": [
+    {
+      "name": "ue_document_copy_source",
+      "check": null,
+      "roles": [
+        "ue_document_copy_custodian"
+      ],
+      "using": "((organization_id)::text = NULLIF(current_setting('ue.document.copy.org'::text, true), ''::text))",
+      "polcmd": "r",
+      "relation": "document_intakes",
+      "polpermissive": true
+    }
+  ],
+  "document_versions.ue_document_copy_source": [
+    {
+      "name": "ue_document_copy_source",
+      "check": null,
+      "roles": [
+        "ue_document_copy_custodian"
+      ],
+      "using": "((organization_id)::text = NULLIF(current_setting('ue.document.copy.org'::text, true), ''::text))",
+      "polcmd": "r",
+      "relation": "document_versions",
+      "polpermissive": true
+    }
+  ],
+  "documents.ue_document_copy_source": [
+    {
+      "name": "ue_document_copy_source",
+      "check": null,
+      "roles": [
+        "ue_document_copy_custodian"
+      ],
+      "using": "((organization_id)::text = NULLIF(current_setting('ue.document.copy.org'::text, true), ''::text))",
+      "polcmd": "r",
+      "relation": "documents",
+      "polpermissive": true
+    }
+  ],
+  "ue_governance_instrument_versions.ue_document_copy_source": [
+    {
+      "name": "ue_document_copy_source",
+      "check": null,
+      "roles": [
+        "ue_document_copy_custodian"
+      ],
+      "using": "((organization_id)::text = NULLIF(current_setting('ue.document.copy.org'::text, true), ''::text))",
+      "polcmd": "r",
+      "relation": "ue_governance_instrument_versions",
+      "polpermissive": true
+    }
+  ],
+  "audit_logs.ue_document_copy_source": [
+    {
+      "name": "ue_document_copy_source",
+      "check": null,
+      "roles": [
+        "ue_document_copy_custodian"
+      ],
+      "using": "((organization_id)::text = NULLIF(current_setting('ue.document.copy.org'::text, true), ''::text))",
+      "polcmd": "r",
+      "relation": "audit_logs",
+      "polpermissive": true
+    }
+  ],
+  "ue_legal_holds.ue_document_copy_source": [
+    {
+      "name": "ue_document_copy_source",
+      "check": null,
+      "roles": [
+        "ue_document_copy_custodian"
+      ],
+      "using": "((organization_id)::text = NULLIF(current_setting('ue.document.copy.org'::text, true), ''::text))",
+      "polcmd": "r",
+      "relation": "ue_legal_holds",
+      "polpermissive": true
+    }
+  ],
+  "document_links.ue_document_copy_source": [
+    {
+      "name": "ue_document_copy_source",
+      "check": null,
+      "roles": [
+        "ue_document_copy_custodian"
+      ],
+      "using": "((organization_id)::text = NULLIF(current_setting('ue.document.copy.org'::text, true), ''::text))",
+      "polcmd": "r",
+      "relation": "document_links",
+      "polpermissive": true
+    }
+  ],
+  "case_documents.ue_document_copy_source": [
+    {
+      "name": "ue_document_copy_source",
+      "check": null,
+      "roles": [
+        "ue_document_copy_custodian"
+      ],
+      "using": "((organization_id)::text = NULLIF(current_setting('ue.document.copy.org'::text, true), ''::text))",
+      "polcmd": "r",
+      "relation": "case_documents",
+      "polpermissive": true
+    }
+  ],
+  "claims.ue_document_copy_source": [
+    {
+      "name": "ue_document_copy_source",
+      "check": null,
+      "roles": [
+        "ue_document_copy_custodian"
+      ],
+      "using": "((organization_id)::text = NULLIF(current_setting('ue.document.copy.org'::text, true), ''::text))",
+      "polcmd": "r",
+      "relation": "claims",
+      "polpermissive": true
+    }
+  ],
+  "document_versions.ue_document_copy_lock": [
+    {
+      "name": "ue_document_copy_lock",
+      "check": "false",
+      "roles": [
+        "ue_document_copy_custodian"
+      ],
+      "using": "(((organization_id)::text = NULLIF(current_setting('ue.document.copy.org'::text, true), ''::text)) AND ((id)::text = NULLIF(current_setting('ue.document.copy.version'::text, true), ''::text)))",
+      "polcmd": "w",
+      "relation": "document_versions",
+      "polpermissive": true
+    }
+  ],
+  "documents.ue_document_copy_lock": [
+    {
+      "name": "ue_document_copy_lock",
+      "check": "false",
+      "roles": [
+        "ue_document_copy_custodian"
+      ],
+      "using": "(((organization_id)::text = NULLIF(current_setting('ue.document.copy.org'::text, true), ''::text)) AND (EXISTS ( SELECT\n   FROM ue_document_copy_bindings b\n  WHERE ((b.organization_id = documents.organization_id) AND (b.document_id = documents.id) AND ((b.version_id)::text = NULLIF(current_setting('ue.document.copy.version'::text, true), ''::text))))))",
+      "polcmd": "w",
+      "relation": "documents",
+      "polpermissive": true
+    },
+    {
+      "name": "ue_document_copy_lock",
+      "check": "false",
+      "roles": [
+        "ue_document_copy_custodian"
+      ],
+      "using": "(((organization_id)::text = NULLIF(current_setting('ue.document.copy.org'::text, true), ''::text)) AND (EXISTS ( SELECT\n   FROM public.ue_document_copy_bindings b\n  WHERE ((b.organization_id = documents.organization_id) AND (b.document_id = documents.id) AND ((b.version_id)::text = NULLIF(current_setting('ue.document.copy.version'::text, true), ''::text))))))",
+      "polcmd": "w",
+      "relation": "documents",
+      "polpermissive": true
+    }
+  ]
+}

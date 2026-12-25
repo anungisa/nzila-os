@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom/vitest';
+vi.mock('next-intl', () => ({ useLocale: () => 'en-CA' }));
 
 import { HazardPriorityBadge } from '../HazardPriorityBadge';
 import { IncidentStatusBadge } from '../IncidentStatusBadge';
@@ -42,9 +43,9 @@ describe('IncidentStatusBadge', () => {
     expect(screen.getByText(label)).toBeInTheDocument();
   });
 
-  it('shows a status it does not know as stored, not as Pending', () => {
+  it('says that it does not know a status, never Pending', () => {
     render(<IncidentStatusBadge status="awaiting_union" />);
-    expect(screen.getByText('awaiting union')).toBeInTheDocument();
+    expect(screen.getByText('Unknown status')).toBeInTheDocument();
     expect(screen.queryByText('Pending')).toBeNull();
   });
 });

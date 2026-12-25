@@ -9,6 +9,7 @@
  */
 
 import * as React from 'react';
+import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
  
 import { Heart, Shield, Eye, Users } from 'lucide-react';
@@ -31,7 +32,7 @@ const variantStyles: Record<CalloutVariant, { bg: string; border: string; icon: 
   solidarity: {
     bg: 'bg-red-50',
     border: 'border-red-200 border-l-red-500',
-    icon: 'text-red-600',
+    icon: 'text-red-700',
   },
   trust: {
     bg: 'bg-emerald-50',
@@ -102,53 +103,8 @@ export function HumanCenteredCallout({
   );
 }
 
-/**
- * Preset callouts for common messaging
- */
-export const CalloutPresets = {
-  BuiltWithUnions: () => (
-    <HumanCenteredCallout
-      variant="solidarity"
-      title="Built with unions, not for unions"
-      description="Every feature co-designed with union representatives who understand the real challenges of case management and member advocacy."
-    />
-  ),
-
-  NoSurveillance: () => (
-    <HumanCenteredCallout
-      variant="trust"
-      title="No surveillance, no dark patterns"
-      description="We track system effectiveness, not individual behavior. No productivity scoring, no leaderboards, no weaponized metrics."
-    />
-  ),
-
-  TransparencyFirst: () => (
-    <HumanCenteredCallout
-      variant="transparency"
-      title="Transparency as infrastructure"
-      description="All governance decisions, data handling practices, and system safeguards are visible and auditable. Trust through openness."
-    />
-  ),
-
-  OrganizersCentral: () => (
-    <HumanCenteredCallout
-      variant="human"
-      title="Organizers are the central actors"
-      description="Technology serves people, never replaces them. Representatives make the decisions, the system provides support."
-    />
-  ),
-};
-
-/**
- * Example usage:
- * 
- * <HumanCenteredCallout
- *   variant="solidarity"
- *   title="Democratic by design"
- *   description="FSM enforcement means fairness protection. Rules apply equally to everyone."
- * />
- * 
- * Or use presets:
- * 
- * <CalloutPresets.BuiltWithUnions />
- */
+/** The callout the trust page opens with. */
+export function TransparencyCallout() {
+  const t = useTranslations('screens.calloutPresets');
+  return <HumanCenteredCallout variant="transparency" title={t('transparencyTitle')} description={t('transparencyDescription')} />;
+}

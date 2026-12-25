@@ -1,3 +1,6 @@
+import {requirePrivateC01Environment} from '../../../../tooling/scripts/lib/ue-c01-private-run.mjs'
+import { nextRawOutputInspector } from './next-raw-output-inspector'
+export { nextRawOutputInspector } from './next-raw-output-inspector'
 import assert from 'node:assert/strict'
 import { execFileSync, spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
@@ -24,9 +27,11 @@ import { openNativeRuntimeFixture } from './native-runtime-fixture'
 import { openLocalVaultFixture } from './local-vault-fixture'
 import { openOwnedRedisFixture } from './owned-redis-fixture'
 import { runNextHttpSmoke, seedNextHttpSmoke, type HttpObservation } from './next-http-smoke'
-import { browserProofPassed, runBrowserAcceptance } from './browser-acceptance'
-import { AUTHENTICATED_CASEWORK_PROFILE } from './authenticated-casework-load'
+import { runBrowserAcceptance } from './browser-acceptance'
+import {proofObject,nextRawArtifactNames,verifyNextEngineeringArtifacts,type NextEngineeringExpectation} from './engineering-proof.mjs'
+export {DECLARED_NOT_IMPLEMENTED_OBSERVATIONS,verifyNextEngineeringComponents,verifyNextEngineeringArtifacts,type NextEngineeringExpectation} from './engineering-proof.mjs'
 import { closeAuthClients } from '../../../../packages/db/src/auth-client'
+import { retainNextBuildArtifact } from '../../../../tooling/scripts/lib/ue-served-runtime-admission.mjs'
 import {
   classifyConnectionEnvironment,
   collectConnectionEnvironmentSurface,
@@ -66,7 +71,7 @@ interface OwnedNextDatabaseUrls {
   authSystemUrl?: string
 }
 
-export function nextOutputSanitizer(urls: OwnedNextDatabaseUrls, additionalSecrets: string[]) {
+export function nextOutputSanitizer(urls: OwnedNextDatabaseUrls, additionalSecrets: string[], confidentialValues: string[] = []) {
   const secrets = [...new Set([
     ...additionalSecrets,
     ...[urls.runtimeUrl, urls.systemUrl, urls.authUrl, urls.authSystemUrl]
@@ -76,9 +81,35 @@ export function nextOutputSanitizer(urls: OwnedNextDatabaseUrls, additionalSecre
         return [encoded, decodeURIComponent(encoded)]
       }),
   ].filter(Boolean))]
+  const withheldValues = [...new Set([...secrets, ...confidentialValues])]
+  const inspectors: ReturnType<typeof nextRawOutputInspector>[] = []
+  const dynamicValues = new Set<string>()
   return {
-    redact: (value: string) => secrets.reduce((text, secret) => text.replaceAll(secret, '[REDACTED]'), value),
-    countPersistedSecrets: (value: string) => secrets.reduce((count, secret) => count + Number(value.includes(secret)), 0),
+    registerCredential: (value: string) => {
+      if (!value || withheldValues.includes(value)) return
+      withheldValues.push(value); secrets.push(value); dynamicValues.add(value)
+      for (const inspector of inspectors) inspector.registerCredential(value)
+    },
+    dynamicCredentialValues: () => dynamicValues.size,
+    rawInspector: () => { const inspector = nextRawOutputInspector(secrets, confidentialValues); inspectors.push(inspector); return inspector },
+    redact: (value: string) => withheldValues.reduce((text, secret) => text.replaceAll(secret, '[REDACTED]'), value),
+    countPersistedSecrets: (value: string) => withheldValues.reduce((count, secret) => count + Number(value.includes(secret)), 0),
+    assertRetainedTreeSecretFree: (directory: string) => {
+      let filesChecked = 0
+      const visit = (current: string) => {
+        for (const entry of readdirSync(current, { withFileTypes: true })) {
+          const file = path.join(current, entry.name)
+          if (entry.isDirectory()) visit(file)
+          else if (entry.isFile()) {
+            const bytes = readFileSync(file)
+            assert.ok(withheldValues.every(secret => !bytes.includes(Buffer.from(secret))), 'Retained build contains known synthetic secret bytes')
+            filesChecked++
+          }
+        }
+      }
+      visit(directory)
+      return { filesChecked, knownSyntheticSecretMatches: 0, scope: 'Known actual fixture secret bytes; retained build stays private and is never uploaded.' }
+    },
   }
 }
 
@@ -86,12 +117,6 @@ export function nextOutputSanitizer(urls: OwnedNextDatabaseUrls, additionalSecre
  * HTTP smoke steps that prove an honest 501 NOT_IMPLEMENTED for a capability the base release does not offer (never a 200).
  * Only these exact steps may answer 501; any other 5xx fails component qualification.
  */
-export const DECLARED_NOT_IMPLEMENTED_OBSERVATIONS: ReadonlySet<string> = new Set([
-  'legacy-documents-endpoint-not-implemented',
-  // Member dues payment is excluded from the base release (finance/dues); the route must refuse with 501, never credit a ledger.
-  'dues-initiation-not-implemented',
-])
-
 export function syntheticNextEnvironment(
   urls: OwnedNextDatabaseUrls,
   port: number,
@@ -136,6 +161,8 @@ export function syntheticNextEnvironment(
     // Production provisions this from Key Vault (bicep nar-signing-secret); the owned runtime generates its own, so case
     // intake can seal its NAR decision proof. Without it every intake answers 500 "Missing NAR signing secret".
     NAR_SIGNING_SECRET: randomBytes(48).toString('hex'),
+    // Deadline and correspondence queues seal their durable intents before any database or provider work.
+    EVIDENCE_SEAL_KEY: randomBytes(48).toString('hex'),
     NEXT_PUBLIC_APP_URL: `http://127.0.0.1:${port}`,
     AUTH_URL: `http://127.0.0.1:${port}`,
     AUTH_TRUST_HOST: 'true',
@@ -158,15 +185,20 @@ export function syntheticNextEnvironment(
 }
 
 export function observedNetworkEvents(output: string) {
-  return [...output.matchAll(/^UE_V2_NETWORK_AUDIT:(\{[^\r\n]*\})$/gm)].map((match) => {
+  try { return [...output.matchAll(/^UE_V2_NETWORK_AUDIT:([^\r\n]*)$/gm)].map((match) => {
     const event: unknown = JSON.parse(match[1])
     assert.ok(event && typeof event === 'object')
     const entry = event as Record<string, unknown>
     assert.equal(typeof entry.allowed, 'boolean')
     assert.equal(typeof entry.targetDigest, 'string')
     assert.match(entry.targetDigest as string, /^[a-f0-9]{64}$/)
-    return entry
+    assert.ok(Number.isInteger(entry.pid) && Number(entry.pid)>0)
+    assert.ok(['PIPE','TCP','DNS_LOOKUP','DNS_RESOLVE','UDP'].includes(String(entry.transport)))
+    assert.ok(['LOOPBACK','NON_LOOPBACK'].includes(String(entry.targetClass)))
+    assert.ok(entry.port===null||Number.isInteger(entry.port))
+    return {pid:entry.pid,transport:entry.transport,targetDigest:entry.targetDigest,targetClass:entry.targetClass,port:entry.port,allowed:entry.allowed}
   })
+  } catch { throw Error('NETWORK_OBSERVATION_DECODE_OR_VALIDATION_FAILED') }
 }
 
 export function environmentClassifications(env: NodeJS.ProcessEnv) {
@@ -234,217 +266,6 @@ function trackedSourceChanges() {
   return execFileSync('git', ['diff', 'HEAD', '--name-only', '--', ...sourcePaths],
     { cwd: root, encoding: 'utf8' }).trim().split('\n').filter(Boolean)
 }
-function proofObject(value: unknown, label: string): Record<string, unknown> {
-  assert.ok(value && typeof value === 'object' && !Array.isArray(value), `${label}: object required`)
-  return value as Record<string, unknown>
-}
-function proofArray(value: unknown, label: string): unknown[] {
-  assert.ok(Array.isArray(value), `${label}: array required`)
-  return value
-}
-function proofNumber(value: unknown, label: string, integer = false): number {
-  assert.ok(typeof value === 'number' && Number.isFinite(value) && value >= 0 &&
-    (!integer || Number.isSafeInteger(value)), `${label}: measured nonnegative number required`)
-  return value
-}
-function proofHash(value: unknown, label: string) {
-  assert.ok(typeof value === 'string' && /^[a-f0-9]{64}$/.test(value), `${label}: SHA-256 required`)
-}
-export interface NextEngineeringExpectation {
-  executionId: string
-  sourceSha: string
-  sourcePlanDigest: string
-  sourcePlanFileSha256: string
-  boundarySourceDigest: string
-}
-
-/** Existing engineering components only. This never establishes overall acceptance or staging GO. */
-export function verifyNextEngineeringComponents(raw: unknown, rawExit: unknown, expected: NextEngineeringExpectation) {
-  const result = proofObject(raw, 'runtime receipt'), exit = proofObject(rawExit, 'raw CLI exit')
-  assert.match(expected.sourceSha, /^[a-f0-9]{40}$/)
-  assert.match(expected.executionId, /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/)
-  assert.equal(exit.code, 1, 'Default CLI must preserve its actual acceptance-unproven exit1')
-  assert.equal(exit.signal, null, 'Cancelled runtime cannot qualify')
-  assert.equal(exit.launchError, null, 'Failed runtime launch cannot qualify')
-  assert.equal(result.contractVersion, '2.0')
-  assert.equal(result.status, 'HTTP_SMOKE_PASS_FINAL_ACCEPTANCE_NOT_PROVEN')
-  assert.equal(result.executionId, expected.executionId, 'Stale execution receipt')
-  assert.equal(result.sourceSha, expected.sourceSha, 'Candidate source mismatch')
-  for (const key of ['sourcePlanDigest', 'sourcePlanFileSha256', 'boundarySourceDigest'] as const) {
-    proofHash(expected[key], key)
-    assert.equal(result[key], expected[key], `${key}: source mismatch`)
-  }
-  assert.equal(result.sourceCommitmentsVerified, true)
-  assert.deepEqual(result.trackedSourceChangesAtStart, [])
-  assert.deepEqual(result.trackedSourceChangesAtEnd, [])
-  assert.deepEqual(result.requestFlags, { browserAcceptance: true, authenticatedCaseworkLoad: true })
-  for (const key of ['sourceSnapshotDigest', 'buildArtifactDigest']) proofHash(result[key], key)
-  assert.equal(result.legacyPredevInvoked, false)
-  assert.deepEqual(result.mandatorySecurityBypasses, [])
-  assert.equal(result.rawSyntheticSecretsPersisted, 0)
-  assert.ok(!('error' in result), 'Runtime execution reported an error')
-  assert.equal(result.nextBuild, 'PASS')
-  assert.equal(result.buildExitCode, 0)
-  assert.equal(result.nextRuntimeReady, 'PASS')
-  assert.deepEqual(result.initialHttpProbe, { path: '/api/version', status: 200 })
-  assert.equal(result.serverRuntimeSmoke, 'PASS')
-  const disk = proofObject(result.buildDiskWatchdog, 'build disk watchdog')
-  assert.equal(disk.status, 'BUILD_EXITED')
-  assert.equal(disk.cancellationReason, null)
-  assert.ok(proofNumber(disk.minimumObservedAvailableBytes, 'disk measurement') >= 1024 ** 3)
-  const http = proofObject(result.httpSmoke, 'HTTP smoke')
-  assert.equal(http.status, 'PASS')
-  assert.equal(http.ordinaryWrite, 'PERSISTED_RELOADED_CANONICAL_ACTOR_AND_ORGANIZATION')
-  assert.equal(http.systemWrite, 'AUTHORIZED_AND_PERSISTED_ORDINARY_CALLER_DENIED')
-  const platformStaff = proofObject(http.platformStaff, 'platform-staff journey')
-  assert.equal(platformStaff.mechanism, 'PLATFORM_EXECUTIVE_APPOINTMENT')
-  assert.deepEqual(proofArray(platformStaff.refusals, 'platform-staff refusals').slice().sort(),
-    ['FOREIGN_TENANT', 'REMOVED_EXECUTIVE', 'UNAPPOINTED', 'UNAUTHORIZED'])
-  const observations = proofArray(result.httpObservations, 'HTTP observations')
-  assert.ok(observations.length > 0, 'Actual HTTP observations required')
-  for (const value of observations) {
-    const row = proofObject(value, 'HTTP observation')
-    const status = proofNumber(row.status, 'HTTP status', true)
-    assert.ok(status >= 100 && (status < 500 || (status === 501 && DECLARED_NOT_IMPLEMENTED_OBSERVATIONS.has(String(row.name)))),
-      `HTTP observation ${String(row.name)} answered ${status}`)
-  }
-  const browser = proofObject(result.browserAcceptance, 'browser acceptance')
-  assert.equal(browser.status, 'PASS')
-  assert.equal(browser.engine, 'Chromium')
-  assert.ok(typeof browser.engineVersion === 'string' && /^\d+\./.test(browser.engineVersion))
-  assert.equal(browserProofPassed(browser as unknown as Parameters<typeof browserProofPassed>[0]), true,
-    'All four actual browser profiles and every declared check must pass')
-  const load = proofObject(result.authenticatedCaseworkLoad, 'authenticated load')
-  assert.deepEqual(http.authenticatedCaseworkLoad, load)
-  assert.equal(load.status, 'PASS')
-  assert.deepEqual(load.profile, AUTHENTICATED_CASEWORK_PROFILE)
-  assert.equal(load.profileDigest, hash(JSON.stringify(AUTHENTICATED_CASEWORK_PROFILE)))
-  for (const key of ['sourceFixturesVerified', 'governedPrimaryAssignmentVerified', 'tenantDenialsBeforeAndAfter'])
-    assert.equal(load[key], true)
-  assert.equal(load.thresholdsRelaxed, false)
-  assert.equal(load.credentialOrCaseContentPersisted, false)
-  assert.deepEqual(load.roles, ['member', 'steward'])
-  assert.equal(load.environment, 'OWNED_DISPOSABLE_LOCALHOST_NEXT_AND_CANONICAL_POSTGRESQL')
-  const stages = proofArray(load.stages, 'load stages')
-  assert.equal(stages.length, AUTHENTICATED_CASEWORK_PROFILE.stages.length)
-  const warmup = { concurrency: 1, durationSeconds: AUTHENTICATED_CASEWORK_PROFILE.warmupSeconds,
-    requestsPerSecond: AUTHENTICATED_CASEWORK_PROFILE.warmupRequestsPerSecond }
-  let totalRequests = 0
-  for (const [index, definition] of [warmup, ...AUTHENTICATED_CASEWORK_PROFILE.stages].entries()) {
-    const stage = proofObject(index === 0 ? load.warmup : stages[index - 1], 'measured stage')
-    assert.deepEqual({ concurrency: stage.concurrency, durationSeconds: stage.durationSeconds,
-      requestsPerSecond: stage.requestsPerSecond }, definition, 'Full unchanged stage required')
-    const scheduled = definition.durationSeconds * definition.requestsPerSecond
-    assert.equal(stage.scheduledRequests, scheduled)
-    const requests = proofNumber(stage.requests, 'measured requests', true)
-    assert.ok(requests > 0)
-    totalRequests += requests
-    assert.equal(requests + proofNumber(stage.skipped, 'missed schedule slots', true), scheduled)
-    assert.equal(stage.errors, 0)
-    assert.equal(stage.errorRate, 0)
-    assert.deepEqual(stage.failureMetadata, [])
-    assert.equal(stage.scheduledThroughputRatio, requests / scheduled)
-    const elapsed = proofNumber(stage.actualDurationSeconds, 'measured elapsed duration')
-    // The last slot is scheduled one interval before the nominal end. Compare at timer resolution.
-    assert.ok(Math.ceil(elapsed * 1000) >= Math.floor((definition.durationSeconds - 1 / definition.requestsPerSecond) * 1000))
-    let previous = 0
-    for (const key of ['p50Ms', 'p90Ms', 'p95Ms', 'p99Ms', 'maxMs']) {
-      const measured = proofNumber(stage[key], key)
-      assert.ok(measured >= previous, 'Percentiles must be ordered')
-      previous = measured
-    }
-    proofHash(stage.sampleSha256, 'latency sample digest')
-    const buckets = proofObject(stage.latencyBuckets, 'latency buckets')
-    assert.deepEqual(Object.keys(buckets).sort(), ['<=100ms', '101-500ms', '501-1500ms', '>1500ms'].sort())
-    assert.equal(Object.values(buckets).reduce<number>((sum, value) => sum + proofNumber(value, 'bucket samples', true), 0), requests)
-    assert.equal(typeof stage.passed, 'boolean')
-    if (index > 0) {
-      assert.equal(stage.passed, true)
-      assert.ok(requests / scheduled >= AUTHENTICATED_CASEWORK_PROFILE.minimumScheduledThroughputRatio)
-      assert.ok((stage.p95Ms as number) <= AUTHENTICATED_CASEWORK_PROFILE.p95Ms)
-      assert.ok((stage.p99Ms as number) <= AUTHENTICATED_CASEWORK_PROFILE.p99Ms)
-    }
-  }
-  assert.ok(totalRequests <= AUTHENTICATED_CASEWORK_PROFILE.maxRequests)
-  const ports = proofArray(result.ownedLocalPorts, 'owned local ports').map((port) => proofNumber(port, 'owned port', true))
-  assert.ok(ports.length >= 2 && ports.every((port) => port > 1024 && port <= 65535))
-  assert.equal(new Set(ports).size, ports.length)
-  for (const key of ['buildBoundaryLoads', 'serverBoundaryLoads']) {
-    const loads = proofArray(result[key], key)
-    assert.ok(loads.length > 0, 'Actual child boundary loads required')
-    for (const value of loads) {
-      const row = proofObject(value, 'boundary load')
-      assert.ok(proofNumber(row.pid, 'child pid', true) > 0)
-      assert.equal(row.sourceDigest, expected.boundarySourceDigest)
-      assert.deepEqual(proofArray(row.ownedPorts, 'boundary owned ports').slice().sort(), ports.slice().sort())
-    }
-  }
-  const network = proofArray(result.networkObservations, 'network observations')
-  assert.ok(network.length > 0, 'Actual transport observations required')
-  for (const value of network) {
-    const row = proofObject(value, 'transport row'), event = proofObject(row.event, 'transport observation')
-    assert.ok(row.phase === 'BUILD' || row.phase === 'SERVER')
-    assert.equal(event.allowed, true, 'Denied external attempts cannot qualify')
-    assert.equal(event.targetClass, 'LOOPBACK')
-    proofHash(event.targetDigest, 'observed target digest')
-    if (event.transport === 'DNS_LOOKUP') assert.equal(event.port, null)
-    else { assert.equal(event.transport, 'TCP'); assert.ok(ports.includes(proofNumber(event.port, 'observed port', true))) }
-  }
-  assert.equal(result.observedAllowedConnections, network.length)
-  assert.equal(result.observedDeniedNetworkAttempts, 0)
-  assert.equal(result.externalConnectionTargets, 0)
-  const environment = proofArray(result.environment, 'child environment').map((row) => proofObject(row, 'environment classification'))
-  for (const key of ['DATABASE_URL', 'SYSTEM_DATABASE_URL', 'AUTH_DATABASE_URL', 'AUTH_SYSTEM_DATABASE_URL', 'REDIS_URL'])
-    assert.equal(environment.filter((row) => row.key === key && row.classification === 'OWNED_LOOPBACK_FIXTURE').length, 1)
-  assert.ok(environment.every((row) => ['ABSENT', 'OWNED_LOOPBACK_FIXTURE', 'OWNED_PUBLIC_CA_CERTIFICATE',
-    'OWNED_SYNTHETIC_AUTHENTICATION_SECRET'].includes(String(row.classification))))
-  const cleanup = proofObject(result.cleanup, 'owned cleanup')
-  for (const key of ['ownedServerExited', 'ownedAuthClientsClosed', 'ownedDatabaseRemoved', 'ownedSnapshotRemoved', 'ownedStateRemoved'])
-    assert.equal(cleanup[key], true, `${key}: cleanup not confirmed`)
-  assert.deepEqual(cleanup.errors, [])
-  const vault = proofObject(result.vaultCleanup, 'owned vault cleanup')
-  assert.equal(vault.ownedIdentityExited, true)
-  assert.equal(vault.ownedVaultExited, true)
-  const redis = proofObject(result.redisCleanup, 'owned redis cleanup')
-  assert.equal(redis.ownedRedisRemoved, true)
-  assert.ok(proofNumber(redis.keysObservedBeforeRemoval, 'owned redis keys', true) > 0, 'The production rate limiter never used the owned Redis')
-  const vaultUse = proofObject(result.vaultObservations, 'owned vault observations')
-  assert.ok(proofNumber(vaultUse.identityAccepted, 'vault identity', true) > 0, 'The application never authenticated to the owned vault')
-  assert.ok(proofNumber(vaultUse.wrapsAccepted, 'vault wraps', true) + proofNumber(vaultUse.unwrapsAccepted, 'vault unwraps', true) > 0,
-    'The application never used the owned vault key')
-  assert.equal(http.vault, 'OWNED_VAULT_ENCRYPTED_WRITE_DECRYPTED_RELOAD')
-  const progress = proofObject(result.processProgressLog, 'sanitized raw progress')
-  assert.equal(progress.path, `artifacts/ue-v2-next-progress-${expected.executionId}.log`)
-  proofHash(progress.sha256, 'progress log digest')
-  assert.equal(progress.phase, 'SERVER')
-  return { status: 'PASS_REQUIRED_ENGINEERING_COMPONENTS', sourceSha: expected.sourceSha,
-    executionId: expected.executionId, globalAcceptanceStatus: result.status, rawCliExitCode: exit.code,
-    scope: 'Owned disposable V2 build, HTTP, four browser profiles and unchanged authenticated casework load only.',
-    stagingAcceptance: 'NOT_PROVEN', productionDeployment: false }
-}
-
-const nextRawArtifactNames = ['runtime-exit.json', 'runtime-receipt.json', 'runtime-command.log', 'runtime-progress.log']
-export function verifyNextEngineeringArtifacts(directory: string, expected: NextEngineeringExpectation) {
-  const index = proofObject(JSON.parse(readFileSync(path.join(directory, 'raw-artifacts.json'), 'utf8')), 'raw artifact index')
-  assert.equal(index.sourceSha, expected.sourceSha)
-  assert.equal(index.executionId, expected.executionId)
-  const artifacts = proofArray(index.artifacts, 'raw artifacts').map((value) => proofObject(value, 'raw artifact'))
-  assert.deepEqual(artifacts.map((row) => row.file).sort(), nextRawArtifactNames.slice().sort())
-  for (const artifact of artifacts) {
-    assert.ok(typeof artifact.file === 'string' && nextRawArtifactNames.includes(artifact.file))
-    const file = path.join(directory, artifact.file)
-    assert.ok(lstatSync(file).isFile() && !lstatSync(file).isSymbolicLink(), 'Owned raw artifact must be a regular file')
-    const data = readFileSync(file)
-    assert.equal(data.length, artifact.bytes, 'Raw artifact byte count changed')
-    assert.equal(createHash('sha256').update(data).digest('hex'), artifact.sha256, 'Raw artifact bytes changed')
-  }
-  const receipt = proofObject(JSON.parse(readFileSync(path.join(directory, 'runtime-receipt.json'), 'utf8')), 'runtime receipt')
-  assert.equal(proofObject(receipt.processProgressLog, 'progress').sha256,
-    hash(readFileSync(path.join(directory, 'runtime-progress.log'), 'utf8')))
-  return verifyNextEngineeringComponents(receipt,
-    JSON.parse(readFileSync(path.join(directory, 'runtime-exit.json'), 'utf8')), expected)
-}
-
 async function unusedPort() {
   const server = net.createServer()
   await new Promise<void>((resolve, reject) => {
@@ -525,6 +346,7 @@ async function stop(child: ChildProcess | undefined) {
 }
 
 export async function runNextAcceptance() {
+  requirePrivateC01Environment(process.env)
   const ownership = process.env.UE_V2_NEXT_EXECUTION_ID ?? randomUUID()
   assert.match(ownership, /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/)
   const authenticatedCaseworkLoad = process.env.UE_V2_AUTHENTICATED_CASEWORK_LOAD === '1'
@@ -564,6 +386,7 @@ export async function runNextAcceptance() {
   let phase = 'BUILD'
   let redact = (value: string) => value
   let countPersistedSecrets: ((value: string) => number) | undefined
+  const rawOutputPhases: Array<{ phase: string; pid: number | null; closed: boolean; cancellationFailed: boolean; inspector: ReturnType<typeof nextRawOutputInspector> }> = []
   try {
     result.sourceSha = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8' }).trim()
     result.trackedSourceChangesAtStart = trackedSourceChanges()
@@ -573,7 +396,7 @@ export async function runNextAcceptance() {
     result.resourceProfile = resources
     result.diskAdmission = nextDiskAdmission(availableDiskBytes(), 'ADMISSION')
     assert.ok((result.diskAdmission as { allowed: boolean }).allowed, 'Owned Next job requires at least 2 GiB free disk before admission')
-    fixture = await openNativeRuntimeFixture(plan, { auth: true })
+    fixture = await openNativeRuntimeFixture(plan, { auth: true, installation: 'APPLY_V2' })
     const port = await unusedPort()
     mkdirSync(app, { recursive: true })
     for (const relative of ['apps/union-eyes', 'packages', 'tooling']) {
@@ -632,11 +455,12 @@ export async function runNextAcceptance() {
       env.AUTH_MFA_ENCRYPTION_KEY,
       env.VOTING_SECRET,
       env.NAR_SIGNING_SECRET,
+      env.EVIDENCE_SEAL_KEY,
       env.CRON_SECRET,
       httpFixture.password,
       httpFixture.mfaSecret,
       ...vault.secrets,
-    ].filter((value): value is string => Boolean(value)))
+    ].filter((value): value is string => Boolean(value)), Object.values(httpFixture.confidentialMarkers))
     redact = sanitizer.redact
     countPersistedSecrets = sanitizer.countPersistedSecrets
     const next = createRequire(import.meta.url).resolve('next/dist/bin/next')
@@ -648,19 +472,35 @@ export async function runNextAcceptance() {
         stdio: ['ignore', 'pipe', 'pipe'],
         detached: globalThis.process.platform !== 'win32',
       })
-      process.stdout?.on('data', (bytes: Buffer) => {
+      const raw = { phase, pid: process.pid ?? null, closed: false, cancellationFailed: false, inspector: sanitizer.rawInspector() }
+      rawOutputPhases.push(raw)
+      process.once('close', () => { raw.closed = true })
+      let cancelling = false
+      const consume = (channel: 'stdout' | 'stderr') => (bytes: Buffer) => {
+        raw.inspector.observe(channel, bytes)
         output += bytes.toString()
-        writeFileSync(path.join(snapshot, 'next-process.log'), redact(output))
-      })
-      process.stderr?.on('data', (bytes: Buffer) => {
-        output += bytes.toString()
-        writeFileSync(path.join(snapshot, 'next-process.log'), redact(output))
-      })
+        // Issued values can arrive after their raw server writes. Keep output
+        // in bounded private memory until every observer has completed and the
+        // child has closed; no live progress file can predate registration.
+        if (Buffer.byteLength(output) > 64 * 1024 * 1024) { raw.cancellationFailed = true; void stop(process).catch(() => {}) }
+        if (raw.inspector.hasMatches() && !cancelling) {
+          cancelling = true
+          void stop(process).catch(() => { raw.cancellationFailed = true })
+        }
+      }
+      process.stdout?.on('data', consume('stdout'))
+      process.stderr?.on('data', consume('stderr'))
       return process
     }
     const verifyBoundary = () => {
       const loaded = [...output.matchAll(/^UE_V2_BOUNDARY_LOADED:(\{[^\r\n]*\})$/gm)].map(
-        (match) => JSON.parse(match[1]) as { pid: number; sourceDigest: string },
+        (match) => {
+          const entry = JSON.parse(match[1]) as {pid:number;sourceDigest:string;ownedPorts:number[]}
+          assert.ok(Number.isInteger(entry.pid) && entry.pid > 1, 'BOUNDARY_PID_REQUIRED')
+          assert.match(entry.sourceDigest, /^[a-f0-9]{64}$/)
+          assert.ok(Array.isArray(entry.ownedPorts) && entry.ownedPorts.every(port => Number.isInteger(port) && port > 1024 && port <= 65535), 'BOUNDARY_PORTS_REQUIRED')
+          return {pid:entry.pid,sourceDigest:entry.sourceDigest,ownedPorts:entry.ownedPorts}
+        },
       )
       assert.ok(
         loaded.some(
@@ -712,8 +552,20 @@ export async function runNextAcceptance() {
     networkObservations.push(...observedNetworkEvents(output).map((event) => ({ phase, event })))
     result.buildBoundaryLoads = verifyBoundary()
     assert.equal(buildExitCode, 0, 'Actual production Next build failed')
+    // This run serves with `next start`, which never reads the standalone copy. Built from linked dependencies, that copy
+    // points back into the checkout, so it is dropped: what is measured and retained is exactly what is served.
+    rmSync(path.join(app, '.next', 'standalone'), { recursive: true, force: true })
     result.buildArtifactDigest = digestTree(path.join(app, '.next'))
     result.nextBuild = 'PASS'
+    const buildExport = process.env.UE_V2_NEXT_BUILD_EXPORT_DIR
+    if (buildExport) {
+      assert.equal(buildExport, path.join(root, 'artifacts/ue-v2-next-ci/retained-build'), 'Fixed private engineering build export required')
+      result.retainedBuildSecretCheck = sanitizer.assertRetainedTreeSecretFree(path.join(app, '.next'))
+      result.retainedBuild = retainNextBuildArtifact({ buildDirectory: path.join(app, '.next'), exportDirectory: buildExport,
+        sourceSha: String(result.sourceSha), executionId: ownership, sourceSnapshotDigest: String(result.sourceSnapshotDigest),
+        sourcePlanDigest: String(result.sourcePlanDigest), sourcePlanFileSha256: String(result.sourcePlanFileSha256),
+        boundarySourceDigest: String(result.boundarySourceDigest), buildArtifactDigest: String(result.buildArtifactDigest) })
+    }
     phase = 'SERVER'
     child = launch(['start', '--hostname', '127.0.0.1', '--port', String(port)])
     for (let attempt = 0; attempt < 120; attempt++) {
@@ -730,7 +582,7 @@ export async function runNextAcceptance() {
     })
     result.initialHttpProbe = { path: '/api/version', status: response.status }
     assert.equal(response.status, 200, 'Actual version HTTP probe failed')
-    result.serverOutput = redact(output)
+    result.serverOutput = 'WITHHELD_RAW_SERVER_TEXT_COUNTS_AND_DIGESTS_ONLY'
     const httpObservations: HttpObservation[] = []
     result.httpObservations = httpObservations
     const httpSmoke = await runNextHttpSmoke(
@@ -740,27 +592,30 @@ export async function runNextAcceptance() {
       httpObservations,
       {
         cronSecret: env.CRON_SECRET,
+        observeCredential: sanitizer.registerCredential,
         ...(authenticatedCaseworkLoad
           ? { authenticatedCaseworkLoad: { runtimeUrl: fixture.runtimeUrl, authUrl: fixture.authUrl! } }
           : {}),
       },
     )
+    result.dynamicIssuedCredentialValues = sanitizer.dynamicCredentialValues()
     result.httpSmoke = httpSmoke
     result.authenticatedCaseworkLoad = httpSmoke.authenticatedCaseworkLoad
     // Collect independent browser evidence even when a completed load profile misses its thresholds.
     if (browserAcceptance) result.browserAcceptance = await runBrowserAcceptance({
       origin: `http://127.0.0.1:${port}`, seed: fixture.seed, fixture: httpFixture,
       runtimeUrl: fixture.runtimeUrl, authUrl: fixture.authUrl!, stateDirectory: statePath,
+      observeCredential: sanitizer.registerCredential,
     })
     assert.equal(httpSmoke.status, 'PASS', 'Actual authenticated casework load profile failed')
     if (browserAcceptance) assert.equal((result.browserAcceptance as { status: string }).status, 'PASS', 'Actual V2 browser journeys failed')
-    result.serverOutput = redact(output)
+    result.serverOutput = 'WITHHELD_RAW_SERVER_TEXT_COUNTS_AND_DIGESTS_ONLY'
     result.serverRuntimeSmoke = 'PASS'
     // Remaining canonical action/environment proofs are separately bound. Positive finance is excluded.
     result.status = 'HTTP_SMOKE_PASS_FINAL_ACCEPTANCE_NOT_PROVEN'
   } catch (error) {
-    result.error = redact(error instanceof Error ? error.message : String(error))
-    result.lastProcessOutput = redact(output)
+    result.error = phase==='SERVER'?'SERVER_QUALIFICATION_FAILED_PRIVATE_OUTPUT_WITHHELD':redact(error instanceof Error ? error.message : String(error))
+    result.lastProcessOutput = phase==='SERVER'?'WITHHELD_RAW_SERVER_TEXT_COUNTS_AND_DIGESTS_ONLY':redact(output)
     if (browserAcceptance && (result.browserAcceptance as { status: string }).status === 'PENDING')
       result.browserAcceptance = { status: 'INCOMPLETE', reason: 'Requested browser journeys did not reach execution; see sanitized run error.' }
     if (
@@ -779,8 +634,23 @@ export async function runNextAcceptance() {
     let authClientsClosed = false
     try {
       await stop(child)
-    } catch (error) {
-      failures.push(String(error))
+    } catch {
+      failures.push('OWNED_NEXT_STOP_FAILED')
+    }
+    const inspected = rawOutputPhases.map(({ inspector, ...identity }) => ({ ...identity, ...inspector.evidence() }))
+    const rawLogsPassed = JSON.stringify(inspected.map(row => row.phase)) === JSON.stringify(['BUILD', 'SERVER'])
+      && inspected.every(row => row.closed && !row.cancellationFailed && row.pid && row.channels.reduce((sum, channel) => sum + channel.bytes, 0) > 0
+        && row.matches.credentials === 0 && row.matches.confidentialPayloads === 0 && !row.overflow && row.allHistoricalBytesRetained
+        && (row.phase !== 'SERVER' || row.dynamicCredentialValues > 0))
+    result.serverOutputPublication='WITHHELD_RAW_TEXT_COUNTS_AND_DIGESTS_ONLY'
+    result.rawOutputInspection = { version: 'UE_RAW_OUTPUT_INSPECTION/1', scope: 'OWNED_NEXT_CHILD_STDOUT_STDERR_BEFORE_REDACTION',
+      status: rawLogsPassed ? 'PASS' : 'FAIL_OR_INCOMPLETE', transformedBeforeInspection: false, allObservedBytesScanned: inspected.every(row => row.allHistoricalBytesRetained && !row.overflow),
+      phases: inspected, limitations: ['Known actual synthetic fixture credentials and two confidential request values only.',
+        'Does not attest absence of every partial private prefix from transient progress files.',
+        'Observed dynamically issued challenge/session values are included; unknown secrets, other served processes, third-party logs and deployed residency are not asserted.'] }
+    if (!rawLogsPassed) {
+      result.status = 'FAIL_RAW_OUTPUT_INSPECTION'
+      failures.push('Owned child raw-output confidentiality was not verified')
     }
     try {
       if (phase === 'SERVER' || !('buildExitCode' in result))
@@ -799,9 +669,9 @@ export async function runNextAcceptance() {
           .filter(({ event }) => event.allowed === true && event.targetClass !== 'LOOPBACK')
           .map(({ event }) => event.targetDigest),
       ).size
-    } catch (error) {
+    } catch {
       result.externalConnectionTargets = 'NOT_OBSERVED'
-      failures.push(`Network observation decoding failed: ${String(error)}`)
+      failures.push('NETWORK_OBSERVATION_DECODE_OR_VALIDATION_FAILED')
     }
     result.networkProofLimitations = [
       'Node transport observations do not qualify native binaries or arbitrary child executables.',
@@ -810,48 +680,48 @@ export async function runNextAcceptance() {
     try {
       result.vaultObservations = vault?.observations
       result.vaultCleanup = await vault?.dispose()
-    } catch (error) {
-      failures.push(String(error))
+    } catch {
+      failures.push('OWNED_VAULT_FINALIZATION_FAILED')
     }
     try {
       result.redisCleanup = await redis?.dispose()
-    } catch (error) {
-      failures.push(String(error))
+    } catch {
+      failures.push('OWNED_REDIS_FINALIZATION_FAILED')
     }
     try {
       await closeAuthClients()
       authClientsClosed = true
-    } catch (error) {
-      failures.push(String(error))
+    } catch {
+      failures.push('OWNED_AUTH_CLIENT_CLOSE_FAILED')
     }
     try {
       if (fixture) {
         await fixture.dispose()
         databaseRemoved = true
       }
-    } catch (error) {
-      failures.push(String(error))
+    } catch {
+      failures.push('OWNED_DATABASE_REMOVAL_FAILED')
     }
     try {
       if (output) {
         const progress = path.join(root, 'artifacts', `ue-v2-next-progress-${ownership}.log`)
-        const sanitized = redact(output)
+        const sanitized = phase==='SERVER'?JSON.stringify({phase,rawServerTextWithheld:true,rawInspection:inspected}):redact(output)
         if (countPersistedSecrets) assert.equal(countPersistedSecrets(sanitized), 0)
         writeFileSync(progress, sanitized)
         result.processProgressLog = { path: path.relative(root, progress), sha256: hash(sanitized), phase }
       }
-    } catch (error) {
-      failures.push(String(error))
+    } catch {
+      failures.push('SAFE_PROGRESS_PERSISTENCE_FAILED')
     }
     try {
       rmSync(snapshot, { recursive: true, force: true })
-    } catch (error) {
-      failures.push(String(error))
+    } catch {
+      failures.push('OWNED_SNAPSHOT_REMOVAL_FAILED')
     }
     try {
       rmSync(statePath, { recursive: true, force: true })
-    } catch (error) {
-      failures.push(String(error))
+    } catch {
+      failures.push('OWNED_STATE_REMOVAL_FAILED')
     }
     result.cleanup = {
       ownedServerExited: !child || child.exitCode !== null || child.signalCode !== null,
@@ -871,7 +741,11 @@ export async function runNextAcceptance() {
     const receipt = await format(redact(JSON.stringify(result)), { parser: 'json' })
     if (countPersistedSecrets)
       assert.equal(countPersistedSecrets(receipt), 0, 'Synthetic secret reached persisted receipt')
-    writeFileSync(path.join(folder, 'UE_V2_NEXT_RUNTIME_ACCEPTANCE.json'), receipt)
+    // The default diagnostic CLI keeps its historical report. The CI wrapper
+    // preserves its fresh raw receipt outside source so later exact-candidate
+    // native and served guards can verify an unchanged checkout.
+    if (process.env.UE_V2_NEXT_CI_RECEIPT_ONLY !== '1')
+      writeFileSync(path.join(folder, 'UE_V2_NEXT_RUNTIME_ACCEPTANCE.json'), receipt)
     writeFileSync(path.join(root, 'artifacts', `ue-v2-next-receipt-${ownership}.json`), receipt)
     // The returned/default-CLI summary must use the same sanitized values as the persisted proof.
     Object.assign(result, JSON.parse(receipt) as Record<string, unknown>)
@@ -898,13 +772,16 @@ export function runNextEngineeringCI() {
       boundarySourceDigest: hash(readFileSync(new URL('./next-network-boundary.cjs', import.meta.url), 'utf8')) }
     // Run the historical CLI unchanged as a real child; never normalize its actual exit status.
     const child = spawnSync(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url)], {
-      cwd: process.cwd(), env: { ...process.env, UE_V2_NEXT_EXECUTION_ID: executionId },
+      cwd: process.cwd(), env: { ...process.env, UE_V2_NEXT_EXECUTION_ID: executionId, UE_V2_NEXT_CI_RECEIPT_ONLY: '1',
+        ...(process.argv.includes('--retain-qualified-build')
+          ? { UE_V2_NEXT_BUILD_EXPORT_DIR: path.join(directory, 'retained-build') } : {}),
+      },
       encoding: 'utf8', maxBuffer: 16 * 1024 ** 2, timeout: 70 * 60_000,
     })
     rawExit = { code: child.status, signal: child.signal,
       launchError: child.error ? (child.error as NodeJS.ErrnoException).code ?? 'CHILD_EXECUTION_ERROR' : null }
     writeFileSync(path.join(directory, 'runtime-exit.json'), JSON.stringify(rawExit, null, 2) + '\n')
-    const runtimeBytes = readFileSync(path.join(folder, 'UE_V2_NEXT_RUNTIME_ACCEPTANCE.json'), 'utf8')
+    const runtimeBytes = readFileSync(path.join(root, 'artifacts', `ue-v2-next-receipt-${executionId}.json`), 'utf8')
     const runtime = proofObject(JSON.parse(runtimeBytes), 'fresh runtime receipt')
     assert.equal(runtime.executionId, executionId, 'No fresh execution receipt; historical proof cannot substitute')
     writeFileSync(path.join(directory, 'runtime-receipt.json'), runtimeBytes)

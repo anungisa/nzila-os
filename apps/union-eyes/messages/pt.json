@@ -1,6 +1,6 @@
 {
   "workAidPage": {
-    "metaTitle": "WorkAid | UnionEyes",
+    "metaTitle": "WorkAid",
     "metaDescription": "Consentimento, documentos e estado dos encaminhamentos do lado sindical. Nada nesta tela é enviado a um advogado.",
     "memberTitle": "Consentimento WorkAid",
     "memberSubtitle": "Revise o consentimento do seu próprio caso, os documentos que você liberou e se há um encaminhamento registrado.",
@@ -109,7 +109,7 @@
     "readOnlyNotice": "As suas informações pessoais são mostradas abaixo. Para alterar o nome, o email ou o telefone, ou para pedir uma cópia dos seus dados ou alterações à sua conta, contacte o administrador do seu sindicato."
   },
   "claimsPage": {
-    "metaTitle": "Casos | UnionEyes",
+    "metaTitle": "Casos",
     "metaDescription": "Acompanhe os casos de representação e o seu andamento.",
     "memberTitle": "A minha representação",
     "memberSubtitle": "Acompanhe os casos que você abriu e o andamento deles",
@@ -137,7 +137,7 @@
     "deadlineUnavailableBody": "O cálculo de prazos ainda não está disponível. O seu representante confirmará os prazos de apresentação aplicáveis a este caso."
   },
   "workspaceNav": {
-    "metaTitle": "Área de trabalho | UnionEyes",
+    "metaTitle": "Área de trabalho",
     "metaDescription": "Uma superfície de trabalho para o sindicato.",
     "title": "Área de trabalho",
     "intro": "Uma superfície de trabalho para o sindicato. Cada seção responde a uma única pergunta operacional. Os rótulos indicam se a seção está no papel, é um rascunho de orientação, ou está indisponível.",
@@ -251,7 +251,28 @@
     "voiceToText": "Voz para Texto",
     "useVoiceRecorder": "Usar Gravador de Voz",
     "hideVoiceRecorder": "Ocultar Gravador de Voz",
-    "voiceDescription": "Prefere falar? Use a gravação de voz para transcrever automaticamente sua descrição."
+    "voiceDescription": "Prefere falar? Use a gravação de voz para transcrever automaticamente sua descrição.",
+    "dataTable": {
+      "searchPlaceholder": "Pesquisar...",
+      "clearSearch": "Limpar pesquisa",
+      "filters": "Filtros",
+      "filterColumns": "Filtrar colunas",
+      "filterColumn": "Filtrar {column}...",
+      "export": "Exportar",
+      "exportCsv": "Exportar em CSV",
+      "exportExcel": "Exportar em Excel",
+      "columns": "Colunas",
+      "toggleColumns": "Mostrar colunas",
+      "selection": "{selected} linha(s) selecionada(s) de {total}",
+      "clearSelection": "Limpar seleção",
+      "noResults": "Nenhum resultado.",
+      "rowsPerPage": "Linhas por página",
+      "page": "Página {page} de {total}",
+      "firstPage": "Ir para a primeira página",
+      "previousPage": "Ir para a página anterior",
+      "nextPage": "Ir para a página seguinte",
+      "lastPage": "Ir para a última página"
+    }
   },
   "navigation": {
     "home": "Início",
@@ -573,6 +594,7 @@
     "contactSteward": "Contact Representative",
     "submitSuccess": "Caso Criado com Sucesso!",
     "submitSuccessMessage": "Seu caso foi recebido e atribuído a um representante sindical.",
+    "submitEvidencePending": "Seu caso foi registrado. A verificação ainda está em andamento; você não precisa enviá-lo novamente.",
     "redirecting": "Redirecionando para seus casos...",
     "transcriptionFailed": "Não foi possível transcrever a gravação. Digite sua descrição.",
     "microphoneAccessDenied": "Não foi possível acessar o microfone. Permita o acesso ao microfone e tente novamente.",
@@ -652,7 +674,44 @@
       "updateSuccess": "Caso atualizado com sucesso",
       "deleteSuccess": "Caso deletado com sucesso",
       "loadError": "Falha ao carregar casos"
-    }
+    },
+    "table": {
+      "selectAll": "Selecionar tudo",
+      "selectRow": "Selecionar a linha",
+      "claimNumber": "Caso n.º",
+      "member": "Membro",
+      "type": "Tipo",
+      "status": "Estado",
+      "priority": "Prioridade",
+      "incidentDate": "Data do incidente",
+      "assignedTo": "Responsável",
+      "created": "Criação",
+      "triageQueue": "Fila de triagem",
+      "anonymous": "Anónimo",
+      "unassigned": "Não atribuído",
+      "assigned": "Atribuído",
+      "openMenu": "Abrir menu",
+      "actions": "Ações",
+      "viewDetails": "Ver detalhes",
+      "edit": "Editar",
+      "markReview": "Marcar como em análise",
+      "markResolved": "Marcar como resolvido",
+      "delete": "Eliminar",
+      "searchMembers": "Pesquisar por nome do membro..."
+    },
+    "loadDetailFailed": "Não foi possível carregar este caso. Tente novamente.",
+    "submitFailedTitle": "Seu caso não foi enviado",
+    "submitFailed": "Nada foi registrado. Verifique seus dados e sua conexão e tente novamente.",
+    "signInRequired": "Entre novamente antes de enviar um caso.",
+    "submitUnconfirmed": "O servidor não confirmou o caso. Consulte os seus casos ou reenvie os mesmos dados nesta aba para recuperar a solicitação original.",
+    "intakeScopeUnavailable": "Não foi possível confirmar a conta ou a organização ativa. Reabra o formulário antes de enviar.",
+    "intakeUnconfirmedTitle": "A solicitação não foi confirmada",
+    "intakeRecoveryUnavailable": "Esta aba não conseguiu salvar ou ler os dados de recuperação. Consulte os seus casos antes de tentar novamente.",
+    "intakeDifferentPayload": "Esta aba tem uma solicitação não confirmada com dados diferentes. Consulte os seus casos ou informe os dados originais. Uma nova solicitação não cancelará a anterior.",
+    "intakeStartSeparate": "Iniciar uma solicitação separada",
+    "intakeRecoveredTitle": "Solicitação anterior recuperada",
+    "intakeRecoveredAttachments": "A solicitação anterior foi recuperada. Confira os anexos e adicione os arquivos que faltam a partir do caso.",
+    "intakeRecoveryCleanupFailed": "O caso foi confirmado, mas esta aba não conseguiu limpar os dados de recuperação."
   },
   "members": {
     "title": "Membros",
@@ -1421,7 +1480,7 @@
     "savedReportsHint": "Seus relatórios salvos aparecerão aqui. Crie um novo relatório para começar."
   },
   "correspondencePage": {
-    "metaTitle": "Correspondência | UnionEyes",
+    "metaTitle": "Correspondência",
     "metaDescription": "Elabore, revise, assine e envie correspondência oficial",
     "title": "Correspondência",
     "subtitle": "Elabore, revise, assine e envie cartas e comunicações oficiais"
@@ -1493,7 +1552,7 @@
     }
   },
   "duesPortalPage": {
-    "metaTitle": "Minhas Contribuições | UnionEyes",
+    "metaTitle": "Minhas Contribuições",
     "metaDescription": "Veja e pague suas contribuições sindicais",
     "title": "Minhas Contribuições",
     "subtitle": "Veja o saldo das suas contribuições, histórico de pagamentos e faça pagamentos"
@@ -1679,21 +1738,21 @@
     "selectOrgPrompt": "Por favor, selecione uma organização para ver seus cursos."
   },
   "financialBudgetsPage": {
-    "metaTitle": "Gestão de Orçamento | UnionEyes",
+    "metaTitle": "Gestão de Orçamento",
     "metaDescription": "Gerencie orçamentos organizacionais e planejamento financeiro",
     "accessDeniedTitle": "Acesso Negado",
     "accessDeniedBody": "Você precisa de permissões de Oficial Financeiro (nível 85+) para acessar a gestão de orçamento.",
     "loading": "Carregando..."
   },
   "financialVendorsPage": {
-    "metaTitle": "Gestão de Fornecedores | UnionEyes",
+    "metaTitle": "Gestão de Fornecedores",
     "metaDescription": "Gerencie informações de fornecedores e supridores",
     "accessDeniedTitle": "Acesso Negado",
     "accessDeniedBody": "Você precisa de permissões de Oficial Financeiro (nível 85+) para acessar a gestão de fornecedores.",
     "loading": "Carregando..."
   },
   "governancePage": {
-    "metaTitle": "Governança | UnionEyes",
+    "metaTitle": "Governança",
     "metaDescription": "Gerencie estatutos, políticas e governança organizacional",
     "title": "Governança",
     "subtitle": "Gerencie estatutos organizacionais, políticas e signatários autorizados",
@@ -1704,7 +1763,7 @@
     }
   },
   "healthSafetyPage": {
-    "metaTitle": "Saúde e Segurança | UnionEyes",
+    "metaTitle": "Saúde e Segurança",
     "metaDescription": "Monitoramento de saúde e segurança no local de trabalho e gerenciamento de incidentes"
   },
   "structurePage": {
@@ -1965,7 +2024,7 @@
   },
   "sectorAnalyticsPage": {
     "title": "Análise do Setor",
-    "subtitle": "Tendências da indústria, dados salariais e inteligência estratégica em todos os setores",
+    "subtitle": "Setores e tipos das organizações atendidas pela plataforma",
     "tabs": {
       "overview": "Visão Geral",
       "sectors": "Divisão por Setor",
@@ -2415,6 +2474,10 @@
     "title": "A telemetria de uso não é coletada",
     "body": "O Union Eyes não registra visualizações de página, logins nem a adoção de funcionalidades, portanto os dados de uso não são exibidos. Os demais dados desta página são lidos do banco de dados."
   },
+  "platformTenantContent": {
+    "title": "Os registros próprios das organizações não são mostrados",
+    "body": "Membros, casos e acordos coletivos pertencem a cada organização. Uma função de plataforma não dá, por si só, o direito de vê-los, nem mesmo como totais: esta página mostra apenas o que a própria plataforma registra."
+  },
   "analyticsAdminPage": {
     "title": "Análise da Plataforma",
     "subtitle": "Análises entre organizações",
@@ -2427,7 +2490,8 @@
       "table": {
         "organization": "Organização",
         "type": "Tipo",
-        "members": "Membros"
+        "members": "Membros",
+        "status": "Status"
       }
     },
     "platformSummary": {
@@ -2435,7 +2499,8 @@
       "organizations": "Organizações",
       "members": "Membros",
       "grievances": "Reclamações",
-      "agreements": "Acordos"
+      "agreements": "Acordos",
+      "activeOrganizations": "Organizações ativas"
     }
   },
   "educationCertificatesPage": {
@@ -2543,31 +2608,31 @@
     }
   },
   "aiAssistantPage": {
-    "metaTitle": "Assistente de IA | UnionEyes",
+    "metaTitle": "Assistente de IA",
     "metaDescription": "Suporte assistido por IA para casos e fluxos de trabalho orientados"
   },
   "cbaIntelligencePage": {
-    "metaTitle": "Inteligência CBA | UnionEyes",
+    "metaTitle": "Inteligência CBA",
     "metaDescription": "Analise acordos coletivos com fontes, ingestão, revisão e benchmarks"
   },
   "intelligencePage": {
-    "metaTitle": "Inteligência | UnionEyes",
+    "metaTitle": "Inteligência",
     "metaDescription": "Pesquisa, análise e inteligência estratégica direcionada para operações sindicais"
   },
   "inboxPage": {
-    "metaTitle": "Caixa de Entrada | UnionEyes",
+    "metaTitle": "Caixa de Entrada",
     "metaDescription": "Feed de sinal unificado - tudo que precisa da sua atenção"
   },
   "prioritiesPage": {
-    "metaTitle": "Prioridades | UnionEyes",
+    "metaTitle": "Prioridades",
     "metaDescription": "Itens de alta prioridade e próximas melhores ações para representantes e oficiais"
   },
   "outcomesPage": {
-    "metaTitle": "Resultados | UnionEyes",
+    "metaTitle": "Resultados",
     "metaDescription": "Resultados, desfechos financeiros e relatórios de impacto para membros"
   },
   "committeesPage": {
-    "metaTitle": "Comitês | UnionEyes",
+    "metaTitle": "Comitês",
     "metaDescription": "Gerencie comitês sindicais e suas adesões"
   },
   "docsApiPage": {
@@ -2579,11 +2644,11 @@
     "subtitle": "Condições de bloqueio e aviso para execução de folha de pagamento/remessa."
   },
   "bargainingPage": {
-    "metaTitle": "Painel de Negociações | UnionEyes",
+    "metaTitle": "Painel de Negociações",
     "metaDescription": "Gerencie negociações ativas e atividades de negociação"
   },
   "expensesPage": {
-    "metaTitle": "Gestão de Despesas | UnionEyes",
+    "metaTitle": "Gestão de Despesas",
     "metaDescription": "Envie e aprove solicitações de despesas",
     "tabs": {
       "submit": "Enviar Despesa",
@@ -2624,15 +2689,15 @@
     "upcomingSessions": "Próximas sessões"
   },
   "analyticsPage": {
-    "metaTitle": "Análises | UnionEyes",
+    "metaTitle": "Análises",
     "metaDescription": "Visualize painéis de análise e tendências de desempenho em nível de delegado"
   },
   "dashboardCalendarPage": {
-    "metaTitle": "Calendário | UnionEyes",
+    "metaTitle": "Calendário",
     "metaDescription": "Gerencie eventos e horários no calendário do painel"
   },
   "agreementsPage": {
-    "metaTitle": "Acordos Coletivos | UnionEyes",
+    "metaTitle": "Acordos Coletivos",
     "metaDescription": "Navegue e gerencie acordos coletivos"
   },
   "legacyRedirect": {
@@ -2667,43 +2732,43 @@
     }
   },
   "clauseLibraryPage": {
-    "metaTitle": "Biblioteca de Cláusulas | UnionEyes",
+    "metaTitle": "Biblioteca de Cláusulas",
     "metaDescription": "Pesquise linguagem de cláusulas compartilhadas e referências de negociação"
   },
   "clcIntelligencePage": {
-    "metaTitle": "Inteligência CLC | UnionEyes",
+    "metaTitle": "Inteligência CLC",
     "metaDescription": "Revise inteligência a nível de congresso e análises de movimento"
   },
   "smsPage": {
-    "metaTitle": "Comunicações SMS | UnionEyes",
+    "metaTitle": "Comunicações SMS",
     "metaDescription": "Gerencie alcance por SMS, campanhas e fluxos de conversação"
   },
   "crossUnionAnalyticsPage": {
-    "metaTitle": "Análise Inter-Sindical | UnionEyes",
+    "metaTitle": "Análise Inter-Sindical",
     "metaDescription": "Compare tendências e desempenho entre sindicatos e locais"
   },
   "employerExecutionPage": {
-    "metaTitle": "Execução do Empregador | UnionEyes",
+    "metaTitle": "Execução do Empregador",
     "metaDescription": "Revise execução de folha de pagamento, remessa e conformidade do empregador"
   },
   "financialOverviewPage": {
-    "metaTitle": "Gestão Financeira | UnionEyes",
+    "metaTitle": "Gestão Financeira",
     "metaDescription": "Revise KPIs financeiros, inadimplências, pagamentos e operações financeiras executivas"
   },
   "knowledgePage": {
-    "metaTitle": "Conhecimento | UnionEyes",
+    "metaTitle": "Conhecimento",
     "metaDescription": "Pesquise acordos, recursos de aprendizado, cláusulas, precedentes e conhecimento de calendário"
   },
   "knowledgeBasePage": {
-    "metaTitle": "Base de Conhecimento | UnionEyes",
+    "metaTitle": "Base de Conhecimento",
     "metaDescription": "Navegue pela biblioteca de documentos sindicais e materiais de referência"
   },
   "notificationsPage": {
-    "metaTitle": "Notificações | UnionEyes",
+    "metaTitle": "Notificações",
     "metaDescription": "Revise alertas, atualizações e atividades de notificação voltadas para membros"
   },
   "membersPage": {
-    "metaTitle": "Diretório de Membros | UnionEyes",
+    "metaTitle": "Diretório de Membros",
     "metaDescription": "Visualize e gerencie contatos e informações dos membros do sindicato"
   },
   "membersNewPage": {
@@ -2742,91 +2807,91 @@
     "workInformationSection": "Informações de Trabalho"
   },
   "organizingPage": {
-    "metaTitle": "Organização | UnionEyes",
+    "metaTitle": "Organização",
     "metaDescription": "Coordene campanhas, alcance aos membros e atividades de organização"
   },
   "pensionMemberPage": {
-    "metaTitle": "Pensão | UnionEyes",
+    "metaTitle": "Pensão",
     "metaDescription": "Revise benefícios, contribuições e atividades de conta dos membros da pensão"
   },
   "pilotPage": {
-    "metaTitle": "Programa Piloto | UnionEyes",
+    "metaTitle": "Programa Piloto",
     "metaDescription": "Pilote métricas de saúde, marcos e acompanhamento de progresso"
   },
   "pensionAdminPage": {
-    "metaTitle": "Administração de Pensão | UnionEyes",
+    "metaTitle": "Administração de Pensão",
     "metaDescription": "Administre operações de pensão, registros e fluxos de trabalho de fiduciários"
   },
   "pensionTrusteePage": {
-    "metaTitle": "Administrador de Pensão | UnionEyes",
+    "metaTitle": "Administrador de Pensão",
     "metaDescription": "Revisar governança de administradores, supervisão de fundos e tarefas de administração de pensões"
   },
   "pilotOnboardingPage": {
-    "metaTitle": "Integração de Pilotos | UnionEyes",
+    "metaTitle": "Integração de Pilotos",
     "metaDescription": "Lista de verificação de prontidão, controles de dados de demonstração, recursos de treinamento"
   },
   "precedentsPage": {
-    "metaTitle": "Precedentes | UnionEyes",
+    "metaTitle": "Precedentes",
     "metaDescription": "Pesquisar registros de precedentes, resultados e decisões de referência"
   },
   "targetsPage": {
-    "metaTitle": "Metas | UnionEyes",
+    "metaTitle": "Metas",
     "metaDescription": "Acompanhar metas de desempenho, objetivos respaldados por direitos e progresso"
   },
   "workPage": {
-    "metaTitle": "Trabalho | UnionEyes",
+    "metaTitle": "Trabalho",
     "metaDescription": "Coordenar casos, queixas e trabalho de negociação em uma única plataforma"
   },
   "strikeFundPage": {
-    "metaTitle": "Fundo de Greve | UnionEyes",
+    "metaTitle": "Fundo de Greve",
     "metaDescription": "Reveja solicitações de fundo de greve, saldos e atividades de apoio aos membros"
   },
   "strikeFundDetailPage": {
-    "metaTitle": "Detalhes do Fundo de Greve | UnionEyes",
+    "metaTitle": "Detalhes do Fundo de Greve",
     "metaDescription": "Inspecione o status do fundo de greve, pagamentos e registros de apoio"
   },
   "workbenchPage": {
-    "metaTitle": "Área de Trabalho LRO | UnionEyes",
+    "metaTitle": "Área de Trabalho LRO",
     "metaDescription": "Fila de casos para oficiais de relações trabalhistas sindicais"
   },
   "portalClaimsPage": {
-    "metaTitle": "Redirecionamento do Portal de Reivindicações | UnionEyes",
+    "metaTitle": "Redirecionamento do Portal de Reivindicações",
     "metaDescription": "Redirecionando o tráfego do portal de reivindicações para a experiência de reivindicações do painel"
   },
   "portalNewClaimPage": {
-    "metaTitle": "Redirecionamento de Nova Reivindicação | UnionEyes",
+    "metaTitle": "Redirecionamento de Nova Reivindicação",
     "metaDescription": "Redirecionando a entrada de novas reivindicações para o fluxo de trabalho de reivindicações do painel"
   },
   "portalClaimDetailPage": {
-    "metaTitle": "Redirecionamento de Reivindicações | UnionEyes",
+    "metaTitle": "Redirecionamento de Reivindicações",
     "metaDescription": "Redirecionando solicitações de detalhes de reivindicações para o fluxo de trabalho de reivindicações do painel"
   },
   "portalDocumentsPage": {
-    "metaTitle": "Redirecionamento de Documentos | UnionEyes",
+    "metaTitle": "Redirecionamento de Documentos",
     "metaDescription": "Redirecionando o tráfego de documentos do portal para a experiência de documentos do painel"
   },
   "portalDuesPage": {
-    "metaTitle": "Redirecionamento de Contribuições | UnionEyes",
+    "metaTitle": "Redirecionamento de Contribuições",
     "metaDescription": "Redirecionando o acesso às contribuições para a experiência de contribuições do painel"
   },
   "portalMessagesPage": {
-    "metaTitle": "Redirecionamento de Mensagens | UnionEyes",
+    "metaTitle": "Redirecionamento de Mensagens",
     "metaDescription": "Redirecionando o tráfego de mensagens do portal para a caixa de entrada e superfícies de mensagens do painel"
   },
   "portalNotificationsPage": {
-    "metaTitle": "Redirecionamento de Notificações | UnionEyes",
+    "metaTitle": "Redirecionamento de Notificações",
     "metaDescription": "Redirecionando o tráfego de notificações do portal para a experiência de notificações do painel"
   },
   "portalHomePage": {
-    "metaTitle": "Redirecionamento do Portal | UnionEyes",
+    "metaTitle": "Redirecionamento do Portal",
     "metaDescription": "Redirecionando o tráfego do portal legado para o painel unificado"
   },
   "portalProfilePage": {
-    "metaTitle": "Redirecionamento de Perfil | UnionEyes",
+    "metaTitle": "Redirecionamento de Perfil",
     "metaDescription": "Redirecionando o tráfego de perfil do portal legado para a experiência de perfil do painel"
   },
   "portalSettingsPage": {
-    "metaTitle": "Redirecionamento de Configurações | UnionEyes",
+    "metaTitle": "Redirecionamento de Configurações",
     "metaDescription": "Redirecionando o tráfego de configurações do portal legado para a experiência de configurações do painel"
   },
   "mfaPage": {
@@ -2838,44 +2903,44 @@
     "description": "Controle quais métodos de login estão disponíveis para os membros desta organização, imponha o login único e exija autenticação de dois fatores para funções privilegiadas."
   },
   "adminDuplicatesPage": {
-    "metaTitle": "Revisão de Duplicados | UnionEyes",
+    "metaTitle": "Revisão de Duplicados",
     "metaDescription": "Revise e resolva registros duplicados de membros e entidades"
   },
   "adminGovernancePage": {
-    "metaTitle": "Console de Governança | UnionEyes",
+    "metaTitle": "Console de Governança",
     "metaDescription": "Matérias reservadas, controles sindicais, auditorias e eleições do conselho"
   },
   "loginPage": {
-    "metaTitle": "Login | UnionEyes",
+    "metaTitle": "Login",
     "metaDescription": "Acesse o UnionEyes para gestão de casos, inteligência e serviços aos membros.",
     "appName": "UnionEyes",
     "tagline": "Um Sistema de Decisão para Liderança Sindical",
     "subtitle": "Do início ao resultado - gestão de casos, inteligência e serviços aos membros em um único sistema."
   },
   "signInPage": {
-    "metaTitle": "Entrar | UnionEyes",
+    "metaTitle": "Entrar",
     "metaDescription": "Entre no UnionEyes - a plataforma inteligente de relações trabalhistas para sindicatos, locais e federações.",
     "appName": "UnionEyes",
     "tagline": "Inteligência Trabalhista Simplificada",
     "subtitle": "Rastreamento de queixas, gestão de arbitragens, análises de negociações coletivas e serviços aos membros - desenvolvidos especialmente para sindicatos."
   },
   "signUpPage": {
-    "metaTitle": "Inscrever-se | UnionEyes",
+    "metaTitle": "Inscrever-se",
     "metaDescription": "Crie sua conta UnionEyes para acessar serviços de casos, inteligência e serviços para membros.",
     "appName": "UnionEyes",
     "tagline": "Um Sistema de Decisão para Liderança Sindical",
     "subtitle": "Do início ao resultado - serviços de casos, inteligência e serviços para membros em um único sistema."
   },
   "adminMembersPage": {
-    "metaTitle": "Administrar Membros | UnionEyes",
+    "metaTitle": "Administrar Membros",
     "metaDescription": "Gerencie registros de membros e operações administrativas de membros"
   },
   "adminMigrationsPage": {
-    "metaTitle": "Migrações | UnionEyes",
+    "metaTitle": "Migrações",
     "metaDescription": "Monitore execuções de migração da plataforma e saúde operacional das migrações"
   },
   "adminMigrationDetailPage": {
-    "metaTitle": "Detalhes da Migração | UnionEyes",
+    "metaTitle": "Detalhes da Migração",
     "metaDescription": "Inspecione detalhes do lote de migração e resultados de execução"
   },
   "adminPaymentsPage": {
@@ -3318,52 +3383,52 @@
     }
   },
   "budgetDetailPage": {
-    "metaTitle": "Detalhes do Orçamento | UnionEyes",
+    "metaTitle": "Detalhes do Orçamento",
     "metaDescription": "Revise alocações de orçamento, itens de linha e detalhes financeiros"
   },
   "newVendorPage": {
-    "metaTitle": "Novo Fornecedor | UnionEyes",
+    "metaTitle": "Novo Fornecedor",
     "metaDescription": "Crie um registro de fornecedor para operações financeiras e pagamentos"
   },
   "grievanceDetailPage": {
-    "metaTitle": "Detalhes da Queixa | UnionEyes",
+    "metaTitle": "Detalhes da Queixa",
     "metaDescription": "Revise o status da queixa, evidências, cronogramas e atividades de resolução"
   },
   "organizingCampaignDetailPage": {
-    "metaTitle": "Detalhes da Campanha | UnionEyes",
+    "metaTitle": "Detalhes da Campanha",
     "metaDescription": "Revise o progresso da campanha, o engajamento dos membros e as atividades de organização"
   },
   "committeeDetailPage": {
-    "metaTitle": "Espaço de Trabalho do Comitê | UnionEyes",
+    "metaTitle": "Espaço de Trabalho do Comitê",
     "metaDescription": "Reuniões do comitê, atas, itens de ação e inteligência"
   },
   "employerRemittanceRunsPage": {
-    "metaTitle": "Execuções de Remessa | UnionEyes",
+    "metaTitle": "Execuções de Remessa",
     "metaDescription": "Execuções de pacotes gerados com artefatos selados como evidência.",
     "title": "Execuções de Remessa",
     "subtitle": "Execuções de pacotes gerados com artefatos selados como evidência.",
     "openRun": "Abrir {runCode}"
   },
   "dashboardAnalyticsPage": {
-    "metaTitle": "Análises | UnionEyes",
+    "metaTitle": "Análises",
     "metaDescription": "Análises avançadas e insights para sua organização",
     "loading": "Carregando análises..."
   },
   "employerTimesheetsPage": {
-    "metaTitle": "Ingestão de Folhas de Ponto | UnionEyes",
+    "metaTitle": "Ingestão de Folhas de Ponto",
     "metaDescription": "Carregar CSV, normalizar e revisar resultados de validação.",
     "title": "Ingestão de Folhas de Ponto",
     "subtitle": "Carregar CSV, normalizar e revisar resultados de validação."
   },
   "signUpCatchAllPage": {
-    "metaTitle": "Inscreva-se | UnionEyes",
+    "metaTitle": "Inscreva-se",
     "metaDescription": "Crie sua conta UnionEyes - junte-se à plataforma inteligente de relações trabalhistas.",
     "appName": "UnionEyes",
     "tagline": "Inteligência Trabalhista Simplificada",
     "subtitle": "Rastreamento de queixas, gestão de arbitragem, análises de negociação coletiva e serviços aos membros - desenvolvidos especialmente para sindicatos."
   },
   "employerRemittanceRunDetailPage": {
-    "metaTitle": "Detalhes da Execução de Remessa | UnionEyes",
+    "metaTitle": "Detalhes da Execução de Remessa",
     "metaDescription": "Revise o status da execução de remessa, eventos de conformidade e artefatos de evidência.",
     "notFound": "Execução de remessa não encontrada.",
     "title": "Execução de Remessa {runCode}",
@@ -3394,7 +3459,7 @@
     }
   },
   "dashboardSettingsPage": {
-    "metaTitle": "Configurações | UnionEyes",
+    "metaTitle": "Configurações",
     "metaDescription": "Gerenciar configurações da plataforma e da organização"
   },
   "dataSharingPage": {
@@ -3531,21 +3596,6 @@
     "statusColumn": "Status",
     "referenceColumn": "Referência",
     "dateColumn": "Data",
-    "invoiceStatus": {
-      "paid": "Pago",
-      "overdue": "Vencido",
-      "partially_paid": "Parcialmente Pago",
-      "void": "Anulado",
-      "written_off": "Baixado",
-      "draft": "Rascunho",
-      "sent": "Enviado"
-    },
-    "paymentStatus": {
-      "completed": "Concluído",
-      "failed": "Falhou",
-      "pending": "Pendente",
-      "processing": "Processando"
-    },
     "paymentMethod": {
       "eft": "EFT",
       "wire": "Transferência Bancária",
@@ -3850,7 +3900,7 @@
   },
   "memberTimelinePage": {
     "metadata": {
-      "title": "Linha do Tempo do Caso | UnionEyes",
+      "title": "Linha do Tempo do Caso",
       "description": "Acompanhe o progresso do seu caso com explicações claras e centradas no ser humano."
     },
     "header": {
@@ -4080,8 +4130,10 @@
       "bulk": "Operações em Massa"
     },
     "repository": {
+      "contextChanged": "A organização mudou. Recarregue antes de continuar este envio.",
       "privacyNotice": "O rótulo de privacidade é obrigatório para cada upload. A visibilidade é aplicada por acesso ao caso, função e concessões explícitas.",
       "searchPlaceholder": "Pesquisar por título, nome do arquivo, tipo",
+      "privacyLabelFilter": "Etiqueta de privacidade",
       "allLabels": "Todos os rótulos",
       "searching": "Pesquisando...",
       "search": "Pesquisar",
@@ -4096,13 +4148,34 @@
         "mimeType": "Tipo MIME",
         "documentType": "Tipo de documento",
         "contentHash": "Hash de conteúdo",
-        "linkedEntityId": "ID de queixa/caso vinculado (opcional)"
+        "linkedEntityId": "ID de queixa/caso vinculado (opcional)",
+        "linkedEntityType": "Modelo do caso vinculado"
       },
       "defaults": {
         "documentType": "documento",
         "privacyLabel": "confidencial_da_equipa",
         "unlinked": "não vinculado"
-      }
+      },
+      "fileNote": "Escolha um arquivo de até 50 MB (10 MB quando vinculado a um caso) e a classificação de privacidade. O servidor verifica conteúdo e autorização antes de salvar. Um salvamento incerto usa o mesmo recibo na nova tentativa.",
+      "uploadFile": "Arquivo do novo documento",
+      "privacyLabel": "Classificação de privacidade",
+      "retryCreate": "Tentar novamente com o recibo guardado",
+      "createPending": "Um recibo está guardado. Verifique ou tente novamente sem enviar outra cópia.",
+      "createReadbackFailed": "O recibo foi aceito, mas o documento e a versão não foram verificados na visualização atual. Guarde o recibo e tente novamente; não envie outra cópia.",
+      "linkKinds": {
+        "case": "Caso inicial",
+        "grievance": "Reclamação formal"
+      },
+      "privacyLabels": {
+        "public_internal": "Público interno",
+        "team_confidential": "Confidencial à equipe",
+        "lro_confidential": "Confidencial ao representante",
+        "privileged": "Privilegiado",
+        "case_restricted": "Restrito ao caso",
+        "highly_sensitive": "Altamente sensível"
+      },
+      "createUnconfirmed": "Não foi possível confirmar o salvamento. O arquivo pode já estar salvo; tente novamente apenas com o recibo guardado.",
+      "listRefreshFailed": "Documento e versão verificados, mas a lista não foi atualizada. Recarregue antes de continuar."
     },
     "approvals": {
       "documentName": "Fluxo de Trabalho de Aprovação"
@@ -4193,7 +4266,7 @@
     }
   },
   "educationDashboardPage": {
-    "metaTitle": "Educação e Treinamento | UnionEyes",
+    "metaTitle": "Educação e Treinamento",
     "metaDescription": "Acesse cursos, acompanhe o progresso e gerencie certificações.",
     "title": "Educação e Treinamento",
     "subtitle": "Acesse cursos, acompanhe seu progresso de aprendizagem e obtenha certificações",
@@ -4246,7 +4319,7 @@
     }
   },
   "auditsPage": {
-    "metaTitle": "Auditorias & Conformidade | UnionEyes",
+    "metaTitle": "Auditorias & Conformidade",
     "metaDescription": "Auditorias financeiras e acompanhamento de conformidade",
     "title": "Auditorias & Conformidade",
     "subtitle": "Auditorias financeiras, revisões de conformidade e supervisão organizacional",
@@ -6776,7 +6849,14 @@
     "harassmentSexual": "Assédio — Sexual",
     "contractDispute": "Disputa de Contrato",
     "retaliation": "Retaliação",
-    "other": "Outro"
+    "other": "Outro",
+    "wageDispute": "Salário e horário",
+    "safety": "Segurança",
+    "discipline": "Disciplina",
+    "discrimination": "Discriminação",
+    "harassment": "Assédio",
+    "benefitsDenial": "Benefícios",
+    "contracting": "Condições de trabalho"
   },
   "grievance": {
     "title": "Reclamações",
@@ -7290,31 +7370,31 @@
     },
     "solutions": {
       "index": {
-        "metaTitle": "Solucoes | UnionEyes",
+        "metaTitle": "Solucoes",
         "metaDescription": "Suporte pratico de continuidade e governanca para liderancas sindicais, governanca, operacoes, tecnologia, trabalho e compras."
       },
       "executive": {
-        "metaTitle": "Lideranca executiva sindical | Solucoes | UnionEyes",
+        "metaTitle": "Lideranca executiva sindical | Solucoes",
         "metaDescription": "Preserve a continuidade estrategica, lidere transicoes de lideranca e mantenha a coerencia organizacional com UnionEyes."
       },
       "governance": {
-        "metaTitle": "Lideranca de governanca | Solucoes | UnionEyes",
+        "metaTitle": "Lideranca de governanca | Solucoes",
         "metaDescription": "Modernize a governanca com inteligencia explicavel, salvaguardas de continuidade e contexto de decisao pronto para auditoria."
       },
       "labour": {
-        "metaTitle": "Lideranca de trabalho e politica | Solucoes | UnionEyes",
+        "metaTitle": "Lideranca de trabalho e politica | Solucoes",
         "metaDescription": "Apoie a lideranca sindical com coordenacao orientada a continuidade, orientacao explicavel e fluxos de governanca transparentes."
       },
       "operations": {
-        "metaTitle": "Lideranca de operacoes | Solucoes | UnionEyes",
+        "metaTitle": "Lideranca de operacoes | Solucoes",
         "metaDescription": "Fortaleca a continuidade operacional com fluxos praticos, inteligencia revisavel por humanos e execucao alinhada a governanca."
       },
       "procurement": {
-        "metaTitle": "Partes interessadas em compras | Solucoes | UnionEyes",
+        "metaTitle": "Partes interessadas em compras | Solucoes",
         "metaDescription": "Dê às equipes de compras escopo claro, confianca em rollout faseado e evidencias de governanca prontas para revisao."
       },
       "technology": {
-        "metaTitle": "Lideranca tecnologica | Solucoes | UnionEyes",
+        "metaTitle": "Lideranca tecnologica | Solucoes",
         "metaDescription": "Equipe liderancas de tecnologia com clareza de integracao, governanca de IA delimitada e trilhas de implementacao auditaveis."
       }
     },
@@ -7336,7 +7416,7 @@
       "problemDescription": "Reclamações rastreadas em cadernos. Finanças reconciliadas em planilhas. Registros de membros espalhados por drives. Empregadores têm sistemas de RH milionários — sindicatos têm processos manuais que perdem casos, atrasam relatórios e corroem a confiança.",
       "solutionBadge": "A Solução",
       "solutionHeading": "Governança organizacional construída para como os sindicatos realmente operam",
-      "solutionDescription": "UnionEyes é um sistema operacional governado — não mais uma ferramenta SaaS. Cada implantação é delimitada por contrato, cada módulo é ativado por direito, e cada ação é registrada para auditoria. A cobrança flui da organização matriz para baixo. Os dados permanecem na jurisdição canadense.",
+      "solutionDescription": "UnionEyes é um sistema operacional governado — não mais uma ferramenta SaaS. Cada implantação é delimitada por contrato, cada módulo é ativado por direito, e cada ação é registrada para auditoria. A cobrança flui da organização matriz para baixo. Os dados são armazenados no Canadá. Os recursos opcionais de IA podem processar dados nos Estados Unidos.",
       "pillar1": "Implantação Governada por Contrato",
       "pillar2": "Responsabilidade Financeira",
       "pillar3": "Transparência Operacional",
@@ -7361,7 +7441,7 @@
       "gov2Title": "Acesso Baseado em Funções",
       "gov2Desc": "Mais de 35 funções específicas para sindicatos com permissões granulares. Membros veem o que devem. Oficiais veem o que precisam.",
       "gov3Title": "Residência de Dados Canadense",
-      "gov3Desc": "Todos os dados armazenados em centros de dados Azure no Canadá. Compatível com PIPEDA. Sem transferências transfronteiriças.",
+      "gov3Desc": "Todos os dados armazenados em centros de dados Azure no Canadá. Projetado com base na PIPEDA. Os recursos opcionais de IA podem processar dados nos Estados Unidos.",
       "gov4Title": "Reconciliação Financeira",
       "gov4Desc": "Contribuições, per capita, fundo de greve — consolidados entre locais com supervisão em nível de matriz e relatórios prontos para exportação.",
       "modulesBadge": "Módulos organizacionais",
@@ -7371,8 +7451,8 @@
       "module1Desc": "Trilhas de auditoria, aplicação de funções, controles de direitos e painéis de conformidade.",
       "module2": "Gestão de Casos & Reclamações",
       "module2Desc": "Ciclo de vida da entrada à arbitragem com pacotes de evidências, pesquisa de precedentes e triagem.",
-      "module3": "Alocação Financeira & Faturamento",
-      "module3Desc": "Faturamento em nível de matriz, alocação local, rastreamento de contribuições e reconciliação do tesouro.",
+      "module3": "Contribuições e finanças ficam nos seus sistemas",
+      "module3Desc": "A UnionEyes não cobra, calcula, reconcilia nem repassa contribuições, e não administra pagamentos de benefícios ou aposentadoria. O seu sistema financeiro atual continua sendo a referência.",
       "module4": "Portal do Membro & Engajamento",
       "module4Desc": "Reivindicações de autoatendimento, visibilidade de contribuições, gestão de documentos e comunicações.",
       "module5": "Inteligência & Insights",
@@ -7393,7 +7473,7 @@
       "value4": "Soberania dos Dados dos Trabalhadores",
       "unionRoles": "Funções Sindicais",
       "languages": "Idiomas",
-      "certLabel": "Conformidade com PIPEDA"
+      "certLabel": "Projetado com base na PIPEDA"
     },
     "story": {
       "badge": "Nossa História",
@@ -7401,7 +7481,7 @@
       "heroDescription": "Um Oficial de Relações Trabalhistas que virou advogado e um tecnólogo experiente — juntos estão construindo o sistema operacional que os sindicatos nunca tiveram.",
       "readMore": "Leia mais",
       "backToHome": "Voltar para casa",
-      "pageTitle": "Nossa História | UnionEyes",
+      "pageTitle": "Nossa História",
       "pageDescription": "UnionEyes foi fundada por dois irmãos que viveram as lacunas na infraestrutura sindical — e decidiram fechá-las.",
       "originHeading": "Onde tudo começou",
       "originParagraph1": "Michel passou anos por dentro — primeiro como Oficial de Relações Trabalhistas para um sindicato nacional, depois como advogado conduzindo investigações e avaliações no local de trabalho. Passar de trabalhar em um sindicato para trabalhar com sindicatos deu a ele uma visão sem filtros de onde vivia o atrito: os fluxos de trabalho, as lacunas, os momentos em que a informação certa simplesmente não estava nas mãos certas.",
@@ -7437,7 +7517,7 @@
       "heroHeading": "Implantação Baseada em Contrato",
       "heroDescription": "UnionEyes é implantado através de contratos governados — não assinaturas de autoatendimento. O preço é dimensionado para sua organização, seus módulos e seu plano de implementação.",
       "getStarted": "Iniciar um Piloto",
-      "pageTitle": "Preços e Implantação | UnionEyes",
+      "pageTitle": "Preços e Implantação",
       "pageDescription": "Preços de implantação baseados em contrato para sindicatos canadenses. Faturamento em nível de matriz com alocação local."
     },
     "contact": {
@@ -7449,7 +7529,7 @@
       "phoneLabel": "Telefone",
       "officeLabel": "Escritório",
       "hoursLabel": "Horário de Funcionamento",
-      "pageTitle": "Contate-Nos | UnionEyes",
+      "pageTitle": "Contate-Nos",
       "pageDescription": "Entre em contato com a equipe UnionEyes sobre implantação e governança."
     },
     "caseStudies": {
@@ -7457,13 +7537,13 @@
       "heroDescription": "Como os sindicatos canadenses implantam o UnionEyes através de contratos governados, implementações em fases e pilotos estruturados.",
       "viewAll": "Ver todos",
       "readMore": "Ler estudo de caso",
-      "pageTitle": "Estudos de Caso | UnionEyes",
+      "pageTitle": "Estudos de Caso",
       "pageDescription": "Como os sindicatos canadenses implementam o UnionEyes através de contratos governados e pilotos controlados."
     },
     "pilotRequest": {
       "heroHeading": "Iniciar um Piloto Controlado",
       "heroDescription": "Cada implementação do UnionEyes começa com um piloto delimitado — estruturado em torno da governança, módulos e prontidão da sua organização.",
-      "pageTitle": "Implantação de Piloto Controlado | UnionEyes",
+      "pageTitle": "Implantação de Piloto Controlado",
       "pageDescription": "Inicie uma implantação piloto governada do UnionEyes adaptada à sua organização.",
       "trustCallout": "Cada implantação piloto é delimitada por contrato, controlada por módulo e sujeita aos requisitos de governança da sua organização.",
       "stepLabels": {
@@ -7534,7 +7614,7 @@
       },
       "step6": {
         "heading": "Pedido de piloto recebido!",
-        "body": "Obrigado pelo seu interesse na UnionEyes. Nossa equipe de implantação revisará seu pedido e entrará em contato dentro de 2–3 dias úteis para discutir o escopo."
+        "body": "Obrigado pelo seu interesse na UnionEyes. Nossa equipe de implantação analisará seu pedido e entrará em contato para discutir o escopo."
       },
       "phase6": {
         "leadershipTitle": "Cenarios de continuidade em transicoes de lideranca",
@@ -7588,7 +7668,7 @@
     "status": {
       "heroHeading": "Status do Sistema",
       "heroDescription": "Status operacional em tempo real dos serviços da plataforma UnionEyes",
-      "pageTitle": "Status do Sistema | UnionEyes",
+      "pageTitle": "Status do Sistema",
       "pageDescription": "Status em tempo real dos serviços da plataforma UnionEyes."
     },
     "footer": {
@@ -7643,7 +7723,7 @@
     },
     "features": {
       "grievanceTracking": {
-        "pageTitle": "Gestão de Casos & Queixas | UnionEyes",
+        "pageTitle": "Gestão de Casos & Queixas",
         "pageDescription": "Ciclo de vida completo da queixa — desde a recepção até a arbitragem. Pacotes de evidências, pesquisa de precedentes e triagem assistida por IA com trilhas de auditoria completas.",
         "badge": "Módulo da Plataforma",
         "heroHeading": "Gestão de queixas com uma cadeia de evidências defensável",
@@ -7677,7 +7757,7 @@
         "ctaSecondary": "Leia Nossa História"
       },
       "memberPortal": {
-        "pageTitle": "Portal do Membro & Engajamento | UnionEyes",
+        "pageTitle": "Portal do Membro & Engajamento",
         "pageDescription": "Autoatendimento para membros com acompanhamento de reivindicações, visibilidade de contribuições, gestão de documentos e comunicações — regido por acesso baseado em funções e direitos organizacionais.",
         "badge": "Módulo da Plataforma",
         "heroHeading": "Transparência para membros sem comprometer a governança",
@@ -7712,7 +7792,7 @@
         "ctaSecondary": "Veja Gestão de Casos"
       },
       "aiWorkbench": {
-        "pageTitle": "Inteligência & Insights | UnionEyes",
+        "pageTitle": "Inteligência & Insights",
         "pageDescription": "Triagem assistida por IA, pesquisa de precedentes, extração de CBA, relatórios personalizados e painéis executivos — sempre governados, sempre opcionais, sempre auditados.",
         "badge": "Módulo da Plataforma",
         "heroHeading": "Ferramentas de inteligência que os representantes controlam — não o contrário",
@@ -7742,7 +7822,7 @@
         "ctaSecondary": "Ver Gestão de Casos"
       },
       "analytics": {
-        "pageTitle": "Alocação Financeira & Faturamento | UnionEyes",
+        "pageTitle": "Alocação Financeira & Faturamento",
         "pageDescription": "Faturamento em nível de matriz, alocação local, rastreamento de contribuições e per capita, reconciliação de tesouraria e conformidade fiscal — tudo sob um único quadro financeiro governado.",
         "badge": "Módulo da Plataforma",
         "heroHeading": "Controle financeiro da matriz até cada local",
@@ -7777,7 +7857,7 @@
     "legal": {
       "lastUpdated": "Última atualização: 1 de março de 2026",
       "security": {
-        "pageTitle": "Segurança | UnionEyes",
+        "pageTitle": "Segurança",
         "pageDescription": "Como o UnionEyes protege seus dados com criptografia, controles de acesso e monitoramento contínuo de segurança.",
         "heading": "Segurança",
         "intro": "Os dados sindicais são sensíveis. Tratamos a segurança como um requisito fundamental, não como uma reflexão tardia. Esta página descreve como o UnionEyes protege as informações da sua organização.",
@@ -7786,12 +7866,14 @@
         "accessControlTitle": "Controle de Acesso",
         "accessControlDesc": "O UnionEyes usa controle de acesso baseado em função (RBAC) para garantir que os membros vejam apenas o que estão autorizados a ver. A autenticação é gerenciada pelo provedor de identidade configurado, com autenticação multifator quando habilitada. As consultas de banco de dados são delimitadas por organização para impor isolamento estrito de dados entre sindicatos.",
         "infrastructureTitle": "Infraestrutura",
-        "infrastructureDesc": "O UnionEyes é hospedado no Microsoft Azure em centros de dados canadenses, garantindo que seus dados permaneçam sob jurisdição canadense. Usamos isolamento de contêiner, varredura automatizada de segurança de dependências e imagens Docker, e aplicamos cabeçalhos de Política de Segurança de Conteúdo estritos em todas as aplicações.",
+        "infrastructureDesc": "O UnionEyes é hospedado no Microsoft Azure em centros de dados canadenses, onde seus dados são armazenados. Os recursos opcionais de IA podem processar dados nos Estados Unidos. Usamos isolamento de contêiner, varredura automatizada de segurança de dependências e imagens Docker, e aplicamos cabeçalhos de Política de Segurança de Conteúdo estritos em todas as aplicações.",
         "monitoringTitle": "Monitoramento & Auditoria",
-        "monitoringDesc": "Todo acesso a dados sensíveis é registrado com um trilho de auditoria completo. Executamos varredura automatizada de vulnerabilidades em cada alteração de código, incluindo análise estática (CodeQL), auditorias de dependências, varredura de segredos e varredura de imagens de contêiner (Trivy). A limitação de taxa protege os endpoints da API contra abusos.",
+        "monitoringDesc": "Todo acesso a dados sensíveis é registrado com um trilho de auditoria completo. Cada alteração proposta à nossa ramificação principal de código passa por análise estática (CodeQL), varredura de segredos e varredura de componentes de terceiros em busca de vulnerabilidades conhecidas. A imagem de contêiner do Union Eyes é verificada quanto a vulnerabilidades conhecidas críticas antes da publicação. A limitação de taxa protege os endpoints da API contra abusos.",
         "vulnTitle": "Relatório de Vulnerabilidades",
         "vulnDesc": "Se você descobrir uma vulnerabilidade de segurança, por favor, reporte-a de forma responsável enviando um e-mail para",
-        "vulnAck": ". Reconhecemos os relatórios dentro de 24 horas e fornecemos um cronograma de correção dentro de 72 horas. Por favor, não registre problemas públicos para questões de segurança.",
+        "vulnAck": ". Por favor, não registre problemas públicos para questões de segurança.",
+        "limitsTitle": "O que ainda não fizemos",
+        "limitsDesc": "Nenhuma empresa independente testou ainda a segurança do UnionEyes, e não temos nenhuma certificação de segurança. As verificações descritas nesta página são nossas. Informaremos aqui quando isso mudar.",
         "complianceTitle": "Conformidade",
         "complianceDesc": "O UnionEyes é projetado para estar em conformidade com a PIPEDA (Lei de Proteção de Informações Pessoais e Documentos Eletrônicos) e a legislação de privacidade provincial canadense aplicável. Para mais detalhes, veja nossa",
         "privacyPolicyLink": "Política de Privacidade",
@@ -7800,7 +7882,7 @@
         "contactPageLink": "página de contato"
       },
       "privacy": {
-        "pageTitle": "Política de Privacidade | UnionEyes",
+        "pageTitle": "Política de Privacidade",
         "pageDescription": "Como a UnionEyes coleta, usa e protege suas informações pessoais sob a PIPEDA e a lei de privacidade canadense.",
         "heading": "Política de Privacidade",
         "collectTitle": "Informações que Coletamos",
@@ -7808,16 +7890,16 @@
         "useTitle": "Como Usamos Suas Informações",
         "useDesc": "Usamos suas informações para fornecer e melhorar nossos serviços, comunicar com você sobre sua conta, processar queixas e votações, e cumprir obrigações legais. Não vendemos suas informações pessoais a terceiros.",
         "storageTitle": "Armazenamento e Segurança de Dados",
-        "storageDesc": "Todos os dados são armazenados em centros de dados canadenses em conformidade com a PIPEDA (Lei de Proteção de Informações Pessoais e Documentos Eletrônicos). Usamos criptografia padrão da indústria para dados em trânsito e em repouso, e implementamos controles de acesso rigorosos.",
+        "storageDesc": "Todos os dados são armazenados em centros de dados canadenses. Nossas práticas são projetadas com base na PIPEDA (Lei de Proteção de Informações Pessoais e Documentos Eletrônicos). Os recursos opcionais de IA podem processar dados nos Estados Unidos. Usamos criptografia padrão da indústria para dados em trânsito e em repouso, e implementamos controles de acesso rigorosos.",
         "rightsTitle": "Seus Direitos",
         "rightsDesc": "Sob a lei de privacidade canadense, você tem o direito de acessar, corrigir e excluir suas informações pessoais. Você pode exercer esses direitos através das configurações da sua conta ou entrando em contato conosco em",
         "retentionTitle": "Retenção de Dados",
-        "retentionDesc": "Mantemos suas informações pessoais apenas pelo tempo necessário para fornecer nossos serviços e cumprir obrigações legais. Quando você exclui sua conta, seus dados são removidos permanentemente dentro de 30 dias.",
+        "retentionDesc": "Mantemos suas informações pessoais apenas pelo tempo necessário para fornecer nossos serviços e cumprir obrigações legais. O encerramento de uma conta não exclui, por si só, os dados dela. Você ou sua organização podem pedir a exclusão; um registro protegido por uma regra de retenção ou por uma retenção legal é mantido até o fim dessa regra ou retenção.",
         "contactTitle": "Contate-Nos",
         "contactDesc": "Se você tiver perguntas sobre esta política de privacidade, entre em contato com nosso Oficial de Privacidade em"
       },
       "terms": {
-        "pageTitle": "Termos de Serviço | UnionEyes",
+        "pageTitle": "Termos de Serviço",
         "pageDescription": "Termos e condições que regem o uso da plataforma de gestão sindical UnionEyes.",
         "heading": "Termos de Serviço",
         "acceptanceTitle": "Aceitação dos Termos",
@@ -7829,27 +7911,27 @@
         "liabilityTitle": "Limitação de Responsabilidade",
         "liabilityDesc": "O UnionEyes é fornecido \"como está\" sem garantias de qualquer tipo. Não somos responsáveis por quaisquer danos indiretos, incidentais ou consequenciais decorrentes do uso da plataforma. Nossa responsabilidade total não excederá as taxas pagas por você nos doze meses anteriores à reclamação.",
         "terminationTitle": "Rescisão",
-        "terminationDesc": "Podemos suspender ou encerrar sua conta se você violar estes termos. Após a rescisão, seus dados serão retidos por 30 dias para permitir a exportação, após o que serão permanentemente excluídos.",
+        "terminationDesc": "Podemos suspender ou encerrar sua conta se você violar estes termos. Sua organização pode pedir uma exportação dos dados dela. Os dados não são excluídos automaticamente quando uma conta termina: a exclusão é um pedido separado, sujeito às regras de retenção e às retenções legais.",
         "contactTitle": "Contato",
         "contactDesc": "Dúvidas sobre estes termos? Entre em contato conosco em"
       },
       "accessibility": {
-        "pageTitle": "Acessibilidade | UnionEyes",
-        "pageDescription": "Nosso compromisso em tornar o UnionEyes acessível a todos os usuários, incluindo aqueles com deficiências.",
+        "pageTitle": "Acessibilidade",
+        "pageDescription": "A abordagem do UnionEyes à acessibilidade e o que foi e não foi verificado.",
         "heading": "Declaração de Acessibilidade",
-        "intro": "O UnionEyes está comprometido em garantir a acessibilidade digital para pessoas de todas as habilidades. Estamos continuamente melhorando a experiência do usuário para todos e aplicando os padrões de acessibilidade relevantes.",
-        "standardsTitle": "Conformidade com Padrões",
-        "standardsDesc": "Nosso objetivo é estar em conformidade com as Diretrizes de Acessibilidade para Conteúdo da Web (WCAG) 2.1 Nível AA e cumprir com a Lei de Acessibilidade do Canadá (ACA). Nossa plataforma é regularmente auditada para conformidade com a acessibilidade.",
-        "featuresTitle": "Recursos de Acessibilidade",
-        "feature1": "Suporte completo à navegação por teclado",
-        "feature2": "Compatibilidade com leitores de tela (NVDA, JAWS, VoiceOver)",
-        "feature3": "Modo de alto contraste e esquemas de cores personalizáveis",
-        "feature4": "Texto redimensionável sem perda de funcionalidade",
-        "feature5": "Texto alternativo para todas as imagens significativas",
-        "feature6": "Marcos ARIA e estrutura HTML semântica",
-        "feature7": "Suporte bilíngue (Inglês e Francês)",
+        "intro": "O UnionEyes pretende ser utilizável por pessoas de todas as capacidades. Esta declaração apresenta o nosso objetivo e o que foi e ainda não foi verificado.",
+        "standardsTitle": "Normas e estado da avaliação",
+        "standardsDesc": "Utilizamos as Diretrizes de Acessibilidade para Conteúdo da Web (WCAG) 2.1 Nível AA como meta de design e de testes. O UnionEyes não foi avaliado de forma independente quanto à acessibilidade. Não declaramos conformidade com as WCAG nem cumprimento da Lei de Acessibilidade do Canadá.",
+        "featuresTitle": "O que foi verificado até agora",
+        "feature1": "Verificações automáticas de acessibilidade (axe-core) estão sendo adicionadas aos nossos testes de navegador para um conjunto limitado de jornadas principais. Não cobrem todas as telas.",
+        "feature2": "A navegação por teclado e a visibilidade do foco são testadas apenas nessas jornadas. As outras telas não foram verificadas para uso por teclado.",
+        "feature3": "A estrutura das páginas (marcos, títulos e rótulos de formulário) é verificada por testes automáticos nas mesmas jornadas.",
+        "feature4": "Não foram realizados testes com leitores de tela específicos (como NVDA, JAWS ou VoiceOver).",
+        "feature5": "O contraste de cores é verificado pelos testes automáticos nas jornadas cobertas; as outras telas não foram verificadas.",
+        "feature6": "O redimensionamento de texto e a exibição em alto contraste não foram testados formalmente.",
+        "feature7": "A interface está disponível em inglês e francês.",
         "limitationsTitle": "Limitações Conhecidas",
-        "limitationsDesc": "Embora busquemos a acessibilidade total, alguns componentes de terceiros podem ter limitações. Estamos trabalhando ativamente com nossos fornecedores para melhorar essas áreas.",
+        "limitationsDesc": "As limitações conhecidas ainda não foram totalmente catalogadas, e algumas telas e componentes de terceiros não foram testados. Se encontrar uma barreira, informe-nos para que possamos registrá-la e trabalhar nela.",
         "feedbackTitle": "Feedback",
         "feedbackDesc": "Agradecemos seu feedback sobre a acessibilidade do UnionEyes. Por favor, entre em contato conosco em"
       }
@@ -7873,23 +7955,22 @@
         "governanceOversight": "Governança e Supervisão"
       },
       "includedHeading": "Incluído em Todo Contrato",
-      "included1": "Manuseio de dados em conformidade com PIPEDA",
+      "included1": "Manuseio de dados projetado com base na PIPEDA",
       "included2": "Interface bilíngue (EN/FR)",
       "included3": "Infraestrutura hospedada no Canadá (Azure)",
       "included4": "Controle de acesso baseado em funções (RBAC)",
       "included5": "Trilha de auditoria completa em todas as operações",
       "included6": "Suporte dedicado para integração e migração",
       "included7": "Exportações e relatórios agendados",
-      "included8": "Garantia de tempo de atividade respaldada por SLA",
       "ctaHeading": "Pronto para definir uma implantação?",
       "ctaDescription": "Cada engajamento começa com um piloto controlado. Trabalhamos com sua equipe para definir o escopo, selecionar módulos e validar a plataforma contra seus fluxos de trabalho reais.",
       "ctaPrimary": "Iniciar um Piloto Controlado",
       "ctaSecondary": "Ver Visão Geral da Plataforma",
-      "trustLine1": "Todos os contratos incluem manuseio de dados em conformidade com PIPEDA e suporte bilíngue (EN/FR).",
+      "trustLine1": "Todos os contratos incluem manuseio de dados projetado com base na PIPEDA e suporte bilíngue (EN/FR).",
       "trustLine2": "Sem preços por assento. Sem sistemas de crédito. Um contrato, uma fatura, total transparência."
     },
     "trust": {
-      "pageTitle": "Confiança e Conformidade | UnionEyes",
+      "pageTitle": "Confiança e Conformidade",
       "badge": "Governança",
       "heroHeading": "Construído para as organizações que menos podem se dar ao luxo de errar",
       "heroDescription": "O UnionEyes é projetado para responsabilidade financeira, transparência operacional e governança de dados defensável. Cada recurso, cada módulo, cada trilha de auditoria existe porque os sindicatos exigiram.",
@@ -7898,9 +7979,9 @@
       "rbacTitle": "Controle de Acesso Baseado em Funções",
       "rbacDesc": "Membros, delegados, oficiais, tesoureiros e administradores veem exatamente o que precisam. O acesso é delimitado por organização, função e direito — nunca por suposição.",
       "dataTitle": "Soberania de Dados Canadense",
-      "dataDesc": "Todos os dados são armazenados em centros de dados Azure no Canadá. Sem transferências transfronteiriças. Total conformidade com a PIPEDA e a legislação provincial de privacidade aplicável.",
-      "reconTitle": "Reconciliação Financeira",
-      "reconDesc": "A cobrança da plataforma é reconciliada com seus livros internos. A alocação é transparente. Cada dólar é contabilizado desde a fatura principal até o centro de custo local.",
+      "dataDesc": "Todos os dados são armazenados em centros de dados Azure no Canadá. Os recursos opcionais de IA podem processar dados nos Estados Unidos. Projetado com base na PIPEDA e na legislação provincial de privacidade aplicável.",
+      "reconTitle": "Contribuições e finanças ficam nos seus sistemas",
+      "reconDesc": "A UnionEyes não cobra, calcula, reconcilia nem repassa contribuições, e não administra pagamentos de benefícios ou aposentadoria. O seu sistema financeiro atual continua sendo a referência.",
       "entitlementTitle": "Controle de Recursos Baseado em Direitos",
       "entitlementDesc": "Módulos e capacidades são ativados através do contrato de implantação. Nada é ativado por padrão. Os administradores da organização controlam o que está disponível e para quem.",
       "defensibilityTitle": "Defensável por Design",
@@ -7947,7 +8028,7 @@
       "ctaPilot": "Solicitar um programa piloto",
       "ctaContact": "Fale conosco",
       "representatives": {
-        "pageTitle": "Para Representantes & Delegados | UnionEyes",
+        "pageTitle": "Para Representantes & Delegados",
         "pageDescription": "UnionEyes oferece aos representantes sindicais e delegados orientação na triagem, pesquisa de precedentes e acompanhamento de prazos — para que você passe menos tempo com administração e mais tempo representando os membros.",
         "badge": "Para Representantes e Delegados",
         "headlineLine1": "Pare de correr atrás de papel.",
@@ -7974,7 +8055,7 @@
         "ctaSubtitle": "Veja como UnionEyes ajuda os representantes a passar da triagem ao resultado com confiança."
       },
       "leadership": {
-        "pageTitle": "Para Presidentes e Conselhos Executivos | UnionEyes",
+        "pageTitle": "Para Presidentes e Conselhos Executivos",
         "pageDescription": "UnionEyes oferece à liderança visibilidade ao vivo sobre o trabalho de casos, prioridades e resultados — para que você possa alocar recursos, identificar tendências e relatar aos seus membros com confiança.",
         "badge": "Para Presidentes e Conselhos Executivos",
         "headlineLine1": "Lidere com clareza.",
@@ -8001,7 +8082,7 @@
         "ctaSubtitle": "Veja como o UnionEyes oferece à liderança a visibilidade de que precisam."
       },
       "federations": {
-        "pageTitle": "Para Federações e Sindicatos Nacionais | UnionEyes",
+        "pageTitle": "Para Federações e Sindicatos Nacionais",
         "pageDescription": "O UnionEyes oferece às federações e sindicatos nacionais visibilidade cruzada sobre o trabalho de casos, recursos e resultados — para que você possa coordenar efetivamente e apoiar os locais que mais precisam.",
         "badge": "Para Federações e Sindicatos Nacionais",
         "headlineLine1": "Veja em todos os locais.",
@@ -8028,7 +8109,7 @@
         "ctaSubtitle": "Veja como o UnionEyes oferece aos líderes nacionais a visibilidade de que precisam."
       },
       "clc": {
-        "pageTitle": "Para CLC & Conselhos de Trabalho | UnionEyes",
+        "pageTitle": "Para CLC & Conselhos de Trabalho",
         "pageDescription": "O UnionEyes oferece ao Congresso Canadense do Trabalho e aos conselhos de trabalho visibilidade em todo o movimento — tendências agregadas de casos, coordenação de campanhas e relatórios de impacto.",
         "badge": "Para CLC & Conselhos de Trabalho",
         "headlineLine1": "Coordene o movimento.",
@@ -8055,7 +8136,7 @@
         "ctaSubtitle": "Veja como o UnionEyes fornece ao movimento os dados necessários para impulsionar mudanças."
       },
       "members": {
-        "pageTitle": "Para Membros do Sindicato | UnionEyes",
+        "pageTitle": "Para Membros do Sindicato",
         "pageDescription": "O UnionEyes oferece aos membros do sindicato visibilidade direta em seus casos, compartilhamento seguro de documentos e comunicação clara com seu representante.",
         "badge": "Para Membros do Sindicato",
         "headlineLine1": "Seu caso. Seu status.",
@@ -8550,7 +8631,7 @@
     "shareHolder": "Acionista",
     "reservedMatters": "Assuntos Reservados",
     "auditTrail": "Trilha de Auditoria",
-    "eventsLogged": "Eventos Registrados (30 dias)",
+    "eventsLogged": "Eventos de auditoria visíveis para si (30 dias)",
     "retentionPolicy": "Política de Retenção",
     "auditLogDescription": "Todas as ações do sistema são registradas de forma imutável. Os registros de auditoria não podem ser modificados ou excluídos, apenas arquivados após o período de retenção.",
     "technicalImplementation": "Implementação Técnica",
@@ -9004,8 +9085,7 @@
     },
     "exploreManage": "Explorar & Gerenciar",
     "links": {
-      "votingDescription": "Veja cédulas ativas, resultados passados e seu histórico de votação.",
-      "financialDescription": "Relatórios financeiros, orçamentos e acompanhamento de despesas."
+      "votingDescription": "Veja cédulas ativas, resultados passados e seu histórico de votação."
     }
   },
   "qcBilingualBanner": {
@@ -9175,7 +9255,7 @@
   },
   "supportPage": {
     "title": "Operações de Suporte",
-    "subtitle": "Tickets de help desk, pipeline de queixas e satisfação do cliente",
+    "subtitle": "Tickets de help desk e satisfação do cliente",
     "tabOverview": "Visão Geral",
     "tabTickets": "Tickets",
     "tabGrievances": "Queixas",
@@ -9312,7 +9392,7 @@
     "statusNegotiating": "Negociando",
     "statusExpired": "Expirado",
     "customerHealthScoresTitle": "Pontuações de Saúde do Cliente",
-    "customerHealthScoresDescription": "Pontuação composta com base nos sinais registrados: status da organização, membros ativos, NPS, filiação ao CLC e reclamações abertas",
+    "customerHealthScoresDescription": "Pontuação composta com base nos sinais que a plataforma registra: status da organização, NPS e filiação ao CLC",
     "tableOrganization": "Organização",
     "tableType": "Tipo",
     "tableHealth": "Saúde",
@@ -9339,7 +9419,8 @@
     "npsSurveyResponsesDescription": "Feedback individual dos membros da organização",
     "npsPromoter": "Promotor",
     "npsPassive": "Passivo",
-    "npsDetractor": "Detrator"
+    "npsDetractor": "Detrator",
+    "activeOrganizationsLabel": "{count} ativas"
   },
   "adminDuesPage": {
     "title": "Administração de Contribuições",
@@ -9638,6 +9719,7 @@
       "escalated": "Escalonado"
     },
     "timeframe": {
+      "label": "Período",
       "weekly": "Semanal",
       "monthly": "Mensal",
       "quarterly": "Trimestral"
@@ -9966,664 +10048,667 @@
     }
   },
   "vendorList": {
-      "title": "Fornecedores",
-      "description": "Gerenciar diretório de fornecedores",
-      "addVendor": "Adicionar Fornecedor",
-      "searchFilter": "Buscar e Filtrar",
-      "searchPlaceholder": "Buscar fornecedores...",
+    "title": "Fornecedores",
+    "description": "Gerenciar diretório de fornecedores",
+    "addVendor": "Adicionar Fornecedor",
+    "searchFilter": "Buscar e Filtrar",
+    "searchPlaceholder": "Buscar fornecedores...",
+    "allStatuses": "Todos os Status",
+    "statuses": {
+      "active": "Ativo",
+      "inactive": "Inativo",
+      "suspended": "Suspenso",
+      "archived": "Arquivado"
+    },
+    "search": "Buscar",
+    "directoryTitle": "Diretório de Fornecedores",
+    "found": "{count} fornecedor encontrado",
+    "foundPlural": "{count} fornecedores encontrados",
+    "loading": "Carregando fornecedores...",
+    "empty": "Nenhum fornecedor encontrado",
+    "loadError": "Falha ao carregar fornecedores",
+    "errorTitle": "Erro",
+    "table": {
+      "vendorNumber": "Fornecedor #",
+      "name": "Nome",
+      "type": "Tipo",
+      "contact": "Contato",
+      "paymentTerms": "Condições de Pagamento",
+      "ytdSpending": "Gastos YTD",
+      "balance": "Saldo",
+      "status": "Status",
+      "actions": "Ações"
+    }
+  },
+  "expenseApproval": {
+    "title": "Fila de Aprovação de Despesas",
+    "description": "Revisar e aprovar solicitações de despesas pendentes",
+    "pendingTitle": "Aprovações Pendentes",
+    "pending": "{count} despesa aguardando sua aprovação",
+    "pendingPlural": "{count} despesas aguardando sua aprovação",
+    "loading": "Carregando...",
+    "empty": "Nenhuma aprovação pendente",
+    "loadError": "Falha ao carregar despesas pendentes",
+    "actionFailed": "Falha ao {action} despesa",
+    "successTitle": "Sucesso",
+    "approvedSuccess": "Despesa aprovada com sucesso",
+    "rejectedSuccess": "Despesa rejeitada com sucesso",
+    "errorTitle": "Erro",
+    "table": {
+      "requestNumber": "Solicitação #",
+      "date": "Data",
+      "vendor": "Fornecedor",
+      "description": "Descrição",
+      "category": "Categoria",
+      "amount": "Valor",
+      "status": "Status",
+      "actions": "Ações"
+    },
+    "actions": {
+      "review": "Revisar",
+      "approve": "Aprovar",
+      "reject": "Rejeitar"
+    },
+    "dialog": {
+      "approveTitle": "Aprovar Solicitação de Despesa",
+      "rejectTitle": "Rejeitar Solicitação de Despesa",
+      "requestPrefix": "Solicitação #{number}",
+      "amount": "Valor",
+      "date": "Data",
+      "description": "Descrição",
+      "comments": "Comentários",
+      "commentsRequired": "Comentários *",
+      "rejectPlaceholder": "Por favor, explique por que isso está sendo rejeitado...",
+      "approvePlaceholder": "Comentários de aprovação opcionais...",
+      "cancel": "Cancelar",
+      "confirmApprove": "Aprovar Despesa",
+      "confirmReject": "Rejeitar Despesa"
+    }
+  },
+  "freshnessDashboard": {
+    "statuses": {
+      "fresh": "Fresco",
+      "aging": "Envelhecendo",
+      "stale": "Obsoleto",
+      "expired": "Expirado",
+      "unknown": "Desconhecido"
+    },
+    "neverChecked": "Nunca verificado",
+    "today": "Hoje",
+    "dayAgo": "1 dia atrás",
+    "daysAgo": "{count} dias atrás",
+    "never": "Nunca",
+    "distribution": "Distribuição",
+    "noData": "Nenhum dado disponível",
+    "sourceFreshness": "Frescura da Fonte",
+    "sourceDescription": "Horários da última verificação e obsolescência do documento por fonte",
+    "loading": "Carregando dados de frescura...",
+    "loadError": "Falha ao carregar frescura",
+    "noSources": "Nenhuma fonte ativa",
+    "table": {
+      "source": "Fonte",
+      "freshness": "Frescura",
+      "lastSuccess": "Último Sucesso",
+      "documents": "Documentos",
+      "staleDocs": "Docs Obsoletos"
+    }
+  },
+  "bargainingTeam": {
+    "title": "Equipe de Negociação",
+    "description": "Membros do comitê participando das negociações",
+    "chiefNegotiator": "Negociador Chefe",
+    "committeeMembers": "Membros do Comitê ({count})",
+    "noMembers": "Nenhum membro da equipe atribuído",
+    "addMembersHint": "Adicione membros ao seu comitê de negociação",
+    "roles": {
+      "chief_negotiator": "Negociador Chefe",
+      "committee_member": "Membro do Comitê",
+      "researcher": "Pesquisador",
+      "note_taker": "Tomador de Notas",
+      "subject_expert": "Especialista no Assunto",
+      "observer": "Observador",
+      "legal_counsel": "Consultor Jurídico",
+      "financial_advisor": "Consultor Financeiro"
+    }
+  },
+  "negotiationTimeline": {
+    "title": "Cronograma de Negociação",
+    "description": "Visão cronológica de todas as atividades de negociação",
+    "empty": "Ainda não há eventos no cronograma",
+    "emptyHint": "Os eventos aparecerão à medida que as sessões e propostas forem adicionadas",
+    "sessionTitle": "Sessão {number}: {title}",
+    "proposalTitle": "Proposta: {title}",
+    "agreementTitle": "Acordo Provisório: {title}",
+    "proposalDescription": "{type} - {status}",
+    "agreementCategory": "Categoria: {category}",
+    "types": {
+      "session": "sessão",
+      "proposal": "proposta",
+      "agreement": "acordo",
+      "milestone": "marco"
+    }
+  },
+  "grievanceQueue": {
+    "columns": {
+      "caseNumber": "Caso #",
+      "grievance": "Queixa",
+      "status": "Status",
+      "priority": "Prioridade",
+      "employer": "Empregador",
+      "steward": "Representante",
+      "deadline": "Prazo",
+      "updated": "Atualizado"
+    },
+    "unassigned": "Não atribuído",
+    "daysOverdue": "{days}d em atraso",
+    "daysLeft": "{days}d restantes",
+    "actions": {
+      "viewDetails": "Ver detalhes",
+      "assignSteward": "Atribuir representante",
+      "contactEmployer": "Contatar empregador",
+      "escalate": "Escalar",
+      "sendArbitration": "Enviar para arbitragem",
+      "resolve": "Resolver / Fechar"
+    },
+    "empty": "Nenhuma queixa corresponde aos seus filtros.",
+    "searchPlaceholder": "Pesquisar queixas…"
+  },
+  "campaignDashboard": {
+    "title": "Campanhas de Organização",
+    "description": "Gerencie campanhas de organização sindical e de certificação",
+    "newCampaign": "Nova Campanha",
+    "stats": {
+      "totalCampaigns": "Total de Campanhas",
+      "activeCampaigns": "Campanhas Ativas",
+      "totalContacts": "Total de Contatos",
+      "cardsSigned": "Cartões Assinados",
+      "avgProgress": "Progresso Médio",
+      "upcomingElections": "Próximas Eleições"
+    },
+    "filters": {
+      "searchPlaceholder": "Pesquisar campanhas, empregadores, códigos...",
+      "statusPlaceholder": "Status",
+      "priorityPlaceholder": "Prioridade",
       "allStatuses": "Todos os Status",
-      "statuses": {
-        "active": "Ativo",
-        "inactive": "Inativo",
-        "suspended": "Suspenso",
-        "archived": "Arquivado"
+      "allPriorities": "Todas as Prioridades",
+      "export": "Exportar"
+    },
+    "statuses": {
+      "planning": "Planejamento",
+      "active": "Ativa",
+      "card_signing": "Assinatura de Cartões",
+      "filing_pending": "Arquivo Pendente",
+      "election_scheduled": "Eleição Agendada",
+      "won": "Ganhou",
+      "lost": "Perdeu",
+      "withdrawn": "Retirada"
+    },
+    "priorities": {
+      "low": "Baixa",
+      "medium": "Média",
+      "high": "Alta",
+      "critical": "Crítica"
+    },
+    "viewDetails": "Ver Detalhes",
+    "card": {
+      "cardSigningProgress": "Progresso da Assinatura de Cartões",
+      "progressOf": "{signed} / {target} ({percent}%)",
+      "unitSize": "Tamanho da Unidade",
+      "contacts": "Contatos",
+      "committed": "Comprometido",
+      "leadOrganizer": "Organizador Principal",
+      "cardDeadline": "Prazo do Cartão",
+      "electionScheduled": "Eleição Agendada"
+    },
+    "empty": {
+      "title": "Nenhuma campanha encontrada",
+      "description": "Tente ajustar seus filtros ou crie uma nova campanha",
+      "createCampaign": "Criar Campanha"
+    }
+  },
+  "grievanceWorkspaceTabs": {
+    "ariaLabel": "Espaço de trabalho de queixas",
+    "tabs": {
+      "overview": "Visão geral",
+      "timeline": "Linha do tempo",
+      "documents": "Documentos",
+      "clauses": "Cláusulas",
+      "employer": "Empregador",
+      "ai": "Assistência de IA",
+      "audit": "Auditoria / Histórico"
+    }
+  },
+  "relatedDocuments": {
+    "title": "Documentos Relacionados",
+    "suggestions": "{count} sugestões autorizadas",
+    "loading": "Carregando documentos relacionados…",
+    "empty": "Nenhum documento relacionado encontrado.",
+    "emptyHint": "Carregue ou vincule documentos para melhorar as sugestões.",
+    "documentDefault": "documento",
+    "finalScore": "Pontuação final {score}",
+    "view": "Visualizar",
+    "openRepository": "Abrir no repositório",
+    "linkToCase": "Vincular ao caso",
+    "updated": "Atualizado {date}",
+    "notAvailable": "n/d"
+  },
+  "sessionNotes": {
+    "title": "Notas da Sessão",
+    "description": "Notas detalhadas das sessões de negociação",
+    "addNote": "Adicionar Nota",
+    "loading": "Carregando notas...",
+    "empty": "Ainda não há notas da sessão",
+    "emptyHint": "Adicione notas das sessões de negociação para acompanhar as discussões",
+    "loadFailed": "Não foi possível carregar as notas da sessão.",
+    "noAgreement": "Esta negociação não tem um acordo associado, por isso não há notas da sessão para mostrar.",
+    "showing": "A mostrar as {shown} notas mais recentes de {total}",
+    "attendees": "{count} participantes",
+    "view": "Visualizar",
+    "sessionTypes": {
+      "negotiation": "Negociação",
+      "ratification": "Ratificação",
+      "strategy": "Estratégia",
+      "grievance_meeting": "Reunião de Queixa"
+    }
+  },
+  "proposalComparison": {
+    "title": "Comparação de Propostas",
+    "description": "Compare as demandas sindicais com as ofertas da administração",
+    "allCategories": "Todas as Categorias",
+    "uncategorized": "Sem Categoria",
+    "unionDemands": "Demandas Sindicais ({count})",
+    "managementOffers": "Ofertas da Administração ({count})",
+    "noUnionDemands": "Sem demandas sindicais",
+    "noManagementOffers": "Sem ofertas da administração",
+    "summary": "Resumo da Comparação",
+    "totalUnionDemands": "Total de Demandas Sindicais",
+    "totalManagementOffers": "Total de Ofertas da Administração",
+    "acceptedProposals": "Propostas Aceitas",
+    "underReview": "Em Revisão"
+  },
+  "grievanceIntakeStepper": {
+    "ariaLabel": "Progresso da entrada de queixas",
+    "stepLabel": "Etapa {n}: {title}",
+    "completedSuffix": " (concluído)",
+    "optional": "Opcional",
+    "stepOf": "Etapa {current} de {total}"
+  },
+  "caseIntelligence": {
+    "title": "Inteligência de Casos",
+    "description": "Relevância governada, casos semelhantes, precedentes e contexto gráfico",
+    "filterByReason": "Filtrar por motivo",
+    "privacyLabelFilter": "Etiqueta de privacidade",
+    "allPrivacyLabels": "Todas as etiquetas de privacidade",
+    "humanReviewNotice": "Apenas apoio à interpretação da continuidade. Use este contexto para a continuidade do acompanhamento e a legibilidade da governação e submeta as decisões finais a revisão humana.",
+    "loadFailed": "Não foi possível carregar o contexto do caso, pelo que as listas abaixo não estão disponíveis. Isso não significa que não exista material relacionado."
+  },
+  "clcRemittance": {
+    "totalDue": "Total Devido",
+    "affiliates": "{count} afiliados",
+    "totalCollected": "Total Coletado",
+    "collectionRate": "{rate}% taxa de coleta",
+    "outstanding": "Pendente",
+    "outstandingDetail": "{partial} parcial, {overdue} atrasado",
+    "complianceRate": "Taxa de Conformidade",
+    "fullyPaid": "{percent}% totalmente pago",
+    "tableTitle": "Remessas de Afiliados - {period}",
+    "tableDescription": "Rastreamento de remessas per capita para todos os afiliados",
+    "columns": {
+      "affiliate": "Afiliado",
+      "province": "Província",
+      "members": "Membros",
+      "rate": "Taxa",
+      "due": "Devido",
+      "paid": "Pago",
+      "status": "Status",
+      "dueDate": "Data de Vencimento"
+    },
+    "status": {
+      "paid": "Pago",
+      "partial": "Parcial",
+      "overdue": "Atrasado",
+      "pending": "Pendente"
+    }
+  },
+  "nextActions": {
+    "title": "Próximas Ações Recomendadas",
+    "actions": {
+      "assign_steward": {
+        "label": "Atribuir Representante",
+        "description": "Atribuir um representante para representar o reclamante."
       },
-      "search": "Buscar",
-      "directoryTitle": "Diretório de Fornecedores",
-      "found": "{count} fornecedor encontrado",
-      "foundPlural": "{count} fornecedores encontrados",
-      "loading": "Carregando fornecedores...",
-      "empty": "Nenhum fornecedor encontrado",
-      "loadError": "Falha ao carregar fornecedores",
-      "errorTitle": "Erro",
-      "table": {
-        "vendorNumber": "Fornecedor #",
-        "name": "Nome",
-        "type": "Tipo",
-        "contact": "Contato",
-        "paymentTerms": "Condições de Pagamento",
-        "ytdSpending": "Gastos YTD",
-        "balance": "Saldo",
-        "status": "Status",
-        "actions": "Ações"
+      "contact_employer": {
+        "label": "Contatar Empregador",
+        "description": "Enviar notificação formal ou solicitar uma resposta do empregador."
+      },
+      "request_docs": {
+        "label": "Solicitar Documentação",
+        "description": "Pedir ao reclamante ou empregador documentos adicionais de suporte."
+      },
+      "follow_up": {
+        "label": "Acompanhamento (Atrasado)",
+        "description": "Envie um acompanhamento — o prazo de resposta foi ultrapassado."
+      },
+      "escalate": {
+        "label": "Escalar para o Próximo Passo",
+        "description": "Mova esta queixa para o próximo passo no processo."
+      },
+      "arbitration": {
+        "label": "Enviar para Arbitragem",
+        "description": "Encaminhe este caso para arbitragem."
+      },
+      "add_note": {
+        "label": "Adicionar Nota",
+        "description": "Documente uma observação ou nota interna sobre este caso."
+      },
+      "resolve": {
+        "label": "Resolver / Fechar Caso",
+        "description": "Marque esta queixa como resolvida e feche-a."
       }
+    }
+  },
+  "clcSync": {
+    "totalAffiliates": "Total de Afiliados",
+    "activeConnections": "Conexões de sincronização ativas",
+    "successful": "Bem-sucedido",
+    "successRate": "{rate}% de taxa de sucesso",
+    "inProgress": "Em Progresso",
+    "currentlySyncing": "Sincronizando atualmente",
+    "failed": "Falhou",
+    "requiresAttention": "Requer atenção",
+    "tableTitle": "Status de Sincronização de Afiliados",
+    "tableDescription": "Status de sincronização em tempo real para todos os afiliados do CLC",
+    "lastSync": "Última sincronização: {date}",
+    "nextSync": "Próxima sincronização: {date}",
+    "recordsProcessed": "Registros processados: {count}",
+    "errors": "Erros:",
+    "syncTypes": {
+      "full": "Completa",
+      "membership": "Associação",
+      "financial": "Financeira",
+      "grievances": "Reclamações"
     },
-    "expenseApproval": {
-      "title": "Fila de Aprovação de Despesas",
-      "description": "Revisar e aprovar solicitações de despesas pendentes",
-      "pendingTitle": "Aprovações Pendentes",
-      "pending": "{count} despesa aguardando sua aprovação",
-      "pendingPlural": "{count} despesas aguardando sua aprovação",
-      "loading": "Carregando...",
-      "empty": "Nenhuma aprovação pendente",
-      "loadError": "Falha ao carregar despesas pendentes",
-      "actionFailed": "Falha ao {action} despesa",
-      "successTitle": "Sucesso",
-      "approvedSuccess": "Despesa aprovada com sucesso",
-      "rejectedSuccess": "Despesa rejeitada com sucesso",
-      "errorTitle": "Erro",
-      "table": {
-        "requestNumber": "Solicitação #",
-        "date": "Data",
-        "vendor": "Fornecedor",
-        "description": "Descrição",
-        "category": "Categoria",
-        "amount": "Valor",
-        "status": "Status",
-        "actions": "Ações"
-      },
-      "actions": {
-        "review": "Revisar",
-        "approve": "Aprovar",
-        "reject": "Rejeitar"
-      },
-      "dialog": {
-        "approveTitle": "Aprovar Solicitação de Despesa",
-        "rejectTitle": "Rejeitar Solicitação de Despesa",
-        "requestPrefix": "Solicitação #{number}",
-        "amount": "Valor",
-        "date": "Data",
-        "description": "Descrição",
-        "comments": "Comentários",
-        "commentsRequired": "Comentários *",
-        "rejectPlaceholder": "Por favor, explique por que isso está sendo rejeitado...",
-        "approvePlaceholder": "Comentários de aprovação opcionais...",
-        "cancel": "Cancelar",
-        "confirmApprove": "Aprovar Despesa",
-        "confirmReject": "Rejeitar Despesa"
-      }
-    },
-    "freshnessDashboard": {
-      "statuses": {
-        "fresh": "Fresco",
-        "aging": "Envelhecendo",
-        "stale": "Obsoleto",
-        "expired": "Expirado",
-        "unknown": "Desconhecido"
-      },
-      "neverChecked": "Nunca verificado",
-      "today": "Hoje",
-      "dayAgo": "1 dia atrás",
-      "daysAgo": "{count} dias atrás",
-      "never": "Nunca",
-      "distribution": "Distribuição",
-      "noData": "Nenhum dado disponível",
-      "sourceFreshness": "Frescura da Fonte",
-      "sourceDescription": "Horários da última verificação e obsolescência do documento por fonte",
-      "loading": "Carregando dados de frescura...",
-      "loadError": "Falha ao carregar frescura",
-      "noSources": "Nenhuma fonte ativa",
-      "table": {
-        "source": "Fonte",
-        "freshness": "Frescura",
-        "lastSuccess": "Último Sucesso",
-        "documents": "Documentos",
-        "staleDocs": "Docs Obsoletos"
-      }
-    },
-    "bargainingTeam": {
-      "title": "Equipe de Negociação",
-      "description": "Membros do comitê participando das negociações",
-      "chiefNegotiator": "Negociador Chefe",
-      "committeeMembers": "Membros do Comitê ({count})",
-      "noMembers": "Nenhum membro da equipe atribuído",
-      "addMembersHint": "Adicione membros ao seu comitê de negociação",
-      "roles": {
-        "chief_negotiator": "Negociador Chefe",
-        "committee_member": "Membro do Comitê",
-        "researcher": "Pesquisador",
-        "note_taker": "Tomador de Notas",
-        "subject_expert": "Especialista no Assunto",
-        "observer": "Observador",
-        "legal_counsel": "Consultor Jurídico",
-        "financial_advisor": "Consultor Financeiro"
-      }
-    },
-    "negotiationTimeline": {
-      "title": "Cronograma de Negociação",
-      "description": "Visão cronológica de todas as atividades de negociação",
-      "empty": "Ainda não há eventos no cronograma",
-      "emptyHint": "Os eventos aparecerão à medida que as sessões e propostas forem adicionadas",
-      "sessionTitle": "Sessão {number}: {title}",
-      "proposalTitle": "Proposta: {title}",
-      "agreementTitle": "Acordo Provisório: {title}",
-      "proposalDescription": "{type} - {status}",
-      "agreementCategory": "Categoria: {category}",
-      "types": {
-        "session": "sessão",
-        "proposal": "proposta",
-        "agreement": "acordo",
-        "milestone": "marco"
-      }
-    },
-    "grievanceQueue": {
-      "columns": {
-        "caseNumber": "Caso #",
-        "grievance": "Queixa",
-        "status": "Status",
-        "priority": "Prioridade",
-        "employer": "Empregador",
-        "steward": "Representante",
-        "deadline": "Prazo",
-        "updated": "Atualizado"
-      },
-      "unassigned": "Não atribuído",
-      "daysOverdue": "{days}d em atraso",
-      "daysLeft": "{days}d restantes",
-      "actions": {
-        "viewDetails": "Ver detalhes",
-        "assignSteward": "Atribuir representante",
-        "contactEmployer": "Contatar empregador",
-        "escalate": "Escalar",
-        "sendArbitration": "Enviar para arbitragem",
-        "resolve": "Resolver / Fechar"
-      },
-      "empty": "Nenhuma queixa corresponde aos seus filtros.",
-      "searchPlaceholder": "Pesquisar queixas…"
-    },
-    "campaignDashboard": {
-      "title": "Campanhas de Organização",
-      "description": "Gerencie campanhas de organização sindical e de certificação",
-      "newCampaign": "Nova Campanha",
-      "stats": {
-        "totalCampaigns": "Total de Campanhas",
-        "activeCampaigns": "Campanhas Ativas",
-        "totalContacts": "Total de Contatos",
-        "cardsSigned": "Cartões Assinados",
-        "avgProgress": "Progresso Médio",
-        "upcomingElections": "Próximas Eleições"
-      },
-      "filters": {
-        "searchPlaceholder": "Pesquisar campanhas, empregadores, códigos...",
-        "statusPlaceholder": "Status",
-        "priorityPlaceholder": "Prioridade",
-        "allStatuses": "Todos os Status",
-        "allPriorities": "Todas as Prioridades",
-        "export": "Exportar"
-      },
-      "statuses": {
-        "planning": "Planejamento",
-        "active": "Ativa",
-        "card_signing": "Assinatura de Cartões",
-        "filing_pending": "Arquivo Pendente",
-        "election_scheduled": "Eleição Agendada",
-        "won": "Ganhou",
-        "lost": "Perdeu",
-        "withdrawn": "Retirada"
-      },
-      "priorities": {
-        "low": "Baixa",
-        "medium": "Média",
-        "high": "Alta",
-        "critical": "Crítica"
-      },
-      "viewDetails": "Ver Detalhes",
-      "card": {
-        "cardSigningProgress": "Progresso da Assinatura de Cartões",
-        "progressOf": "{signed} / {target} ({percent}%)",
-        "unitSize": "Tamanho da Unidade",
-        "contacts": "Contatos",
-        "committed": "Comprometido",
-        "leadOrganizer": "Organizador Principal",
-        "cardDeadline": "Prazo do Cartão",
-        "electionScheduled": "Eleição Agendada"
-      },
-      "empty": {
-        "title": "Nenhuma campanha encontrada",
-        "description": "Tente ajustar seus filtros ou crie uma nova campanha",
-        "createCampaign": "Criar Campanha"
-      }
-    },
-    "grievanceWorkspaceTabs": {
-      "ariaLabel": "Espaço de trabalho de queixas",
-      "tabs": {
-        "overview": "Visão geral",
-        "timeline": "Linha do tempo",
-        "documents": "Documentos",
-        "clauses": "Cláusulas",
-        "employer": "Empregador",
-        "ai": "Assistência de IA",
-        "audit": "Auditoria / Histórico"
-      }
-    },
-    "relatedDocuments": {
-      "title": "Documentos Relacionados",
-      "suggestions": "{count} sugestões autorizadas",
-      "loading": "Carregando documentos relacionados…",
-      "empty": "Nenhum documento relacionado encontrado.",
-      "emptyHint": "Carregue ou vincule documentos para melhorar as sugestões.",
-      "documentDefault": "documento",
-      "finalScore": "Pontuação final {score}",
-      "view": "Visualizar",
-      "openRepository": "Abrir no repositório",
-      "linkToCase": "Vincular ao caso",
-      "updated": "Atualizado {date}",
-      "notAvailable": "n/d"
-    },
-    "sessionNotes": {
-      "title": "Notas da Sessão",
-      "description": "Notas detalhadas das sessões de negociação",
-      "addNote": "Adicionar Nota",
-      "loading": "Carregando notas...",
-      "empty": "Ainda não há notas da sessão",
-      "emptyHint": "Adicione notas das sessões de negociação para acompanhar as discussões",
-      "loadFailed": "Não foi possível carregar as notas da sessão.",
-      "noAgreement": "Esta negociação não tem um acordo associado, por isso não há notas da sessão para mostrar.",
-      "showing": "A mostrar as {shown} notas mais recentes de {total}",
-      "attendees": "{count} participantes",
-      "view": "Visualizar",
-      "sessionTypes": {
-        "negotiation": "Negociação",
-        "ratification": "Ratificação",
-        "strategy": "Estratégia",
-        "grievance_meeting": "Reunião de Queixa"
-      }
-    },
-    "proposalComparison": {
-      "title": "Comparação de Propostas",
-      "description": "Compare as demandas sindicais com as ofertas da administração",
-      "allCategories": "Todas as Categorias",
-      "uncategorized": "Sem Categoria",
-      "unionDemands": "Demandas Sindicais ({count})",
-      "managementOffers": "Ofertas da Administração ({count})",
-      "noUnionDemands": "Sem demandas sindicais",
-      "noManagementOffers": "Sem ofertas da administração",
-      "summary": "Resumo da Comparação",
-      "totalUnionDemands": "Total de Demandas Sindicais",
-      "totalManagementOffers": "Total de Ofertas da Administração",
-      "acceptedProposals": "Propostas Aceitas",
-      "underReview": "Em Revisão"
-    },
-    "grievanceIntakeStepper": {
-      "ariaLabel": "Progresso da entrada de queixas",
-      "stepLabel": "Etapa {n}: {title}",
-      "completedSuffix": " (concluído)",
-      "optional": "Opcional",
-      "stepOf": "Etapa {current} de {total}"
-    },
-    "caseIntelligence": {
-      "title": "Inteligência de Casos",
-      "description": "Relevância governada, casos semelhantes, precedentes e contexto gráfico",
-      "filterByReason": "Filtrar por motivo",
-      "allPrivacyLabels": "Todas as etiquetas de privacidade"
-    },
-    "clcRemittance": {
-      "totalDue": "Total Devido",
-      "affiliates": "{count} afiliados",
-      "totalCollected": "Total Coletado",
-      "collectionRate": "{rate}% taxa de coleta",
-      "outstanding": "Pendente",
-      "outstandingDetail": "{partial} parcial, {overdue} atrasado",
-      "complianceRate": "Taxa de Conformidade",
-      "fullyPaid": "{percent}% totalmente pago",
-      "tableTitle": "Remessas de Afiliados - {period}",
-      "tableDescription": "Rastreamento de remessas per capita para todos os afiliados",
-      "columns": {
-        "affiliate": "Afiliado",
-        "province": "Província",
-        "members": "Membros",
-        "rate": "Taxa",
-        "due": "Devido",
-        "paid": "Pago",
-        "status": "Status",
-        "dueDate": "Data de Vencimento"
-      },
-      "status": {
-        "paid": "Pago",
-        "partial": "Parcial",
-        "overdue": "Atrasado",
-        "pending": "Pendente"
-      }
-    },
-    "nextActions": {
-      "title": "Próximas Ações Recomendadas",
-      "actions": {
-        "assign_steward": {
-          "label": "Atribuir Representante",
-          "description": "Atribuir um representante para representar o reclamante."
-        },
-        "contact_employer": {
-          "label": "Contatar Empregador",
-          "description": "Enviar notificação formal ou solicitar uma resposta do empregador."
-        },
-        "request_docs": {
-          "label": "Solicitar Documentação",
-          "description": "Pedir ao reclamante ou empregador documentos adicionais de suporte."
-        },
-        "follow_up": {
-          "label": "Acompanhamento (Atrasado)",
-          "description": "Envie um acompanhamento — o prazo de resposta foi ultrapassado."
-        },
-        "escalate": {
-          "label": "Escalar para o Próximo Passo",
-          "description": "Mova esta queixa para o próximo passo no processo."
-        },
-        "arbitration": {
-          "label": "Enviar para Arbitragem",
-          "description": "Encaminhe este caso para arbitragem."
-        },
-        "add_note": {
-          "label": "Adicionar Nota",
-          "description": "Documente uma observação ou nota interna sobre este caso."
-        },
-        "resolve": {
-          "label": "Resolver / Fechar Caso",
-          "description": "Marque esta queixa como resolvida e feche-a."
-        }
-      }
-    },
-    "clcSync": {
-      "totalAffiliates": "Total de Afiliados",
-      "activeConnections": "Conexões de sincronização ativas",
-      "successful": "Bem-sucedido",
-      "successRate": "{rate}% de taxa de sucesso",
-      "inProgress": "Em Progresso",
-      "currentlySyncing": "Sincronizando atualmente",
+    "status": {
+      "success": "Sucesso",
       "failed": "Falhou",
-      "requiresAttention": "Requer atenção",
-      "tableTitle": "Status de Sincronização de Afiliados",
-      "tableDescription": "Status de sincronização em tempo real para todos os afiliados do CLC",
-      "lastSync": "Última sincronização: {date}",
-      "nextSync": "Próxima sincronização: {date}",
-      "recordsProcessed": "Registros processados: {count}",
-      "errors": "Erros:",
-      "syncTypes": {
-        "full": "Completa",
-        "membership": "Associação",
-        "financial": "Financeira",
-        "grievances": "Reclamações"
+      "in-progress": "Em Progresso",
+      "pending": "Pendente"
+    }
+  },
+  "stewardLoad": {
+    "workloadSuffix": "Carga de Trabalho",
+    "loadLevels": {
+      "light": "Leve",
+      "moderate": "Moderada",
+      "heavy": "Pesada"
+    },
+    "metrics": {
+      "activeCases": "Casos Ativos",
+      "overdue": "Atrasado",
+      "avgDays": "Média de Dias no Estado",
+      "assignedThisWeek": "Atribuído Esta Semana"
+    },
+    "active": "{count} ativo",
+    "overdueBadge": "{count} atrasado",
+    "noAssignments": "Nenhuma atribuição ativa de {role}.",
+    "activeCaseCount": "{count} caso ativo",
+    "activeCaseCountPlural": "{count} casos ativos"
+  },
+  "leadershipExport": {
+    "export": "Exportar",
+    "pdfSummary": "Resumo do Conselho em PDF",
+    "csvDetail": "Exportação Detalhada em CSV"
+  },
+  "caseSignals": {
+    "ariaLabel": "Sinais de ML",
+    "title": "Sinais de ML",
+    "unavailable": "Sinais de ML temporariamente indisponíveis.",
+    "predictedPriority": "Prioridade prevista",
+    "slaRisk": "Risco de violação do SLA",
+    "noInferenceYet": "Nenhuma inferência executada ainda.",
+    "runLabel": "Executar:",
+    "lastUpdated": "Última atualização: {date}",
+    "footerNote": "Os sinais são previsões de ML e não substituem o julgamento da equipe."
+  },
+  "clcDashboard": {
+    "greetings": {
+      "morning": "Bom dia",
+      "afternoon": "Boa tarde",
+      "evening": "Boa noite"
+    },
+    "fallbackName": "Equipe",
+    "defaultOrgName": "Congresso Canadense do Trabalho",
+    "loadFailed": "Não foi possível carregar as organizações afiliadas.",
+    "subtitle": "Operações Nacionais",
+    "kpis": {
+      "affiliates": {
+        "title": "Organizações Afiliadas",
+        "change": "em todo o Canadá"
       },
-      "status": {
-        "success": "Sucesso",
-        "failed": "Falhou",
-        "in-progress": "Em Progresso",
-        "pending": "Pendente"
+      "members": {
+        "title": "Total de Membros",
+        "change": "membros afiliados"
+      },
+      "perCapita": {
+        "title": "Coleta Per Capita",
+        "change": "período atual"
+      },
+      "outstanding": {
+        "title": "Remessas Pendentes",
+        "change": "pendente"
+      },
+      "campaigns": {
+        "title": "Campanhas Ativas",
+        "change": "campanhas nacionais"
+      },
+      "compliance": {
+        "title": "Taxa de Conformidade",
+        "change": "afiliados relatando"
       }
     },
-    "stewardLoad": {
-      "workloadSuffix": "Carga de Trabalho",
-      "loadLevels": {
-        "light": "Leve",
-        "moderate": "Moderada",
-        "heavy": "Pesada"
-      },
-      "metrics": {
-        "activeCases": "Casos Ativos",
-        "overdue": "Atrasado",
-        "avgDays": "Média de Dias no Estado",
-        "assignedThisWeek": "Atribuído Esta Semana"
-      },
-      "active": "{count} ativo",
-      "overdueBadge": "{count} atrasado",
-      "noAssignments": "Nenhuma atribuição ativa de {role}.",
-      "activeCaseCount": "{count} caso ativo",
-      "activeCaseCountPlural": "{count} casos ativos"
-    },
-    "leadershipExport": {
-      "export": "Exportar",
-      "pdfSummary": "Resumo do Conselho em PDF",
-      "csvDetail": "Exportação Detalhada em CSV"
-    },
-    "caseSignals": {
-      "ariaLabel": "Sinais de ML",
-      "title": "Sinais de ML",
-      "unavailable": "Sinais de ML temporariamente indisponíveis.",
-      "predictedPriority": "Prioridade prevista",
-      "slaRisk": "Risco de violação do SLA",
-      "noInferenceYet": "Nenhuma inferência executada ainda.",
-      "runLabel": "Executar:",
-      "lastUpdated": "Última atualização: {date}",
-      "footerNote": "Os sinais são previsões de ML e não substituem o julgamento da equipe."
-    },
-    "clcDashboard": {
-      "greetings": {
-        "morning": "Bom dia",
-        "afternoon": "Boa tarde",
-        "evening": "Boa noite"
-      },
-      "fallbackName": "Equipe",
-      "defaultOrgName": "Congresso Canadense do Trabalho",
-      "loadFailed": "Não foi possível carregar as organizações afiliadas.",
-      "subtitle": "Operações Nacionais",
-      "kpis": {
-        "affiliates": {
-          "title": "Organizações Afiliadas",
-          "change": "em todo o Canadá"
-        },
-        "members": {
-          "title": "Total de Membros",
-          "change": "membros afiliados"
-        },
-        "perCapita": {
-          "title": "Coleta Per Capita",
-          "change": "período atual"
-        },
-        "outstanding": {
-          "title": "Remessas Pendentes",
-          "change": "pendente"
-        },
-        "campaigns": {
-          "title": "Campanhas Ativas",
-          "change": "campanhas nacionais"
-        },
-        "compliance": {
-          "title": "Taxa de Conformidade",
-          "change": "afiliados relatando"
-        }
-      },
-      "sectionTitle": "Operações Nacionais",
-      "open": "Abrir",
-      "movementHealth": {
-        "title": "Saúde do Movimento",
-        "description": "Tendências agregadas entre afiliados",
-        "rows": {
-          "membershipGrowth": "Crescimento de Membros",
-          "grievanceSuccess": "Taxa de Sucesso de Queixas",
-          "cbaRenewalQueue": "Fila de Renovação de CBA",
-          "avgResolutionTime": "Tempo Médio de Resolução"
-        }
-      },
-      "alerts": {
-        "title": "Alertas Nacionais",
-        "description": "Questões que requerem atenção",
-        "noUrgent": "Sem itens urgentes",
-        "willAppear": "Alertas nacionais aparecerão aqui"
-      },
-      "actions": {
-        "clcDashboard": {
-          "title": "Painel CLC",
-          "description": "Visão geral nacional"
-        },
-        "affiliates": {
-          "title": "Gestão de Afiliados",
-          "description": "Visualizar e gerenciar afiliados"
-        },
-        "crossUnion": {
-          "title": "Análise Inter-Sindical",
-          "description": "Tendências de todo o movimento"
-        },
-        "precedents": {
-          "title": "Banco de Dados de Precedentes",
-          "description": "Biblioteca nacional de precedentes"
-        },
-        "clauseLibrary": {
-          "title": "Biblioteca de Cláusulas Compartilhadas",
-          "description": "Linguagem e cláusulas modelo"
-        },
-        "sectorAnalytics": {
-          "title": "Análise Setorial",
-          "description": "Desempenho a nível setorial"
-        },
-        "compliance": {
-          "title": "Relatórios de Conformidade",
-          "description": "Status de conformidade dos afiliados"
-        },
-        "staffOps": {
-          "title": "Operações de Pessoal CLC",
-          "description": "Ferramentas e fluxos de trabalho para pessoal"
-        }
+    "sectionTitle": "Operações Nacionais",
+    "open": "Abrir",
+    "movementHealth": {
+      "title": "Saúde do Movimento",
+      "description": "Tendências agregadas entre afiliados",
+      "rows": {
+        "membershipGrowth": "Crescimento de Membros",
+        "grievanceSuccess": "Taxa de Sucesso de Queixas",
+        "cbaRenewalQueue": "Fila de Renovação de CBA",
+        "avgResolutionTime": "Tempo Médio de Resolução"
       }
     },
-    "federationDashboard": {
-      "greetings": {
-        "morning": "Bom dia",
-        "afternoon": "Boa tarde",
-        "evening": "Boa noite"
+    "alerts": {
+      "title": "Alertas Nacionais",
+      "description": "Questões que requerem atenção",
+      "noUrgent": "Sem itens urgentes",
+      "willAppear": "Alertas nacionais aparecerão aqui"
+    },
+    "actions": {
+      "clcDashboard": {
+        "title": "Painel CLC",
+        "description": "Visão geral nacional"
       },
-      "fallbackName": "Equipe",
-      "defaultProvince": "Federação Provincial",
-      "loadFailed": "Não foi possível carregar os locais afiliados.",
-      "subtitle": "Operações da Federação",
-      "kpis": {
-        "locals": {
-          "title": "Locais Afiliados",
-          "change": "na província"
-        },
-        "members": {
-          "title": "Total de Membros",
-          "change": "membros provinciais"
-        },
-        "collected": {
-          "title": "Remessas Coletadas",
-          "change": "período atual"
-        },
-        "outstanding": {
-          "title": "Pendente",
-          "change": "pendente"
-        },
-        "cbas": {
-          "title": "CBAs Ativos",
-          "change": "acordos ativos"
-        },
-        "compliance": {
-          "title": "Taxa de Conformidade",
-          "change": "locais reportando"
-        }
+      "affiliates": {
+        "title": "Gestão de Afiliados",
+        "description": "Visualizar e gerenciar afiliados"
       },
-      "sectionTitle": "Operações da Federação",
-      "open": "Abrir",
-      "actions": {
-        "dashboard": {
-          "title": "Painel da Federação",
-          "description": "Visão geral regional"
-        },
-        "unions": {
-          "title": "Sindicatos Afiliados",
-          "description": "Gerenciar afiliados locais"
-        },
-        "remittances": {
-          "title": "Rastreamento de Remessas",
-          "description": "Rastreamento de per capita e contribuições"
-        },
-        "analytics": {
-          "title": "Análises Provinciais",
-          "description": "Tendências e métricas regionais"
-        },
-        "precedents": {
-          "title": "Banco de Dados de Precedentes",
-          "description": "Precedentes provinciais"
-        },
-        "clauses": {
-          "title": "Biblioteca de Cláusulas Compartilhadas",
-          "description": "Modelo de linguagem contratual"
-        },
-        "calendar": {
-          "title": "Calendário CBA",
-          "description": "Datas de renovação e expiração"
-        },
-        "reports": {
-          "title": "Relatórios Provinciais",
-          "description": "Relatórios de conformidade e arquivamento"
-        }
+      "crossUnion": {
+        "title": "Análise Inter-Sindical",
+        "description": "Tendências de todo o movimento"
       },
-      "overview": {
-        "title": "Visão Geral Regional",
-        "description": "Tendências agregadas provinciais",
-        "rows": {
-          "membershipGrowth": "Crescimento de Membros",
-          "avgResolution": "Resolução Média de Queixas",
-          "cbaRenewals": "Próximas Renovações de CBA",
-          "compliance": "Conformidade Provincial"
-        }
+      "precedents": {
+        "title": "Banco de Dados de Precedentes",
+        "description": "Biblioteca nacional de precedentes"
       },
-      "alerts": {
-        "title": "Alertas Provinciais",
-        "description": "Itens que requerem atenção",
-        "noUrgent": "Nenhum item urgente",
-        "willAppear": "Alertas provinciais aparecerão aqui"
+      "clauseLibrary": {
+        "title": "Biblioteca de Cláusulas Compartilhadas",
+        "description": "Linguagem e cláusulas modelo"
+      },
+      "sectorAnalytics": {
+        "title": "Análise Setorial",
+        "description": "Desempenho a nível setorial"
+      },
+      "compliance": {
+        "title": "Relatórios de Conformidade",
+        "description": "Status de conformidade dos afiliados"
+      },
+      "staffOps": {
+        "title": "Operações de Pessoal CLC",
+        "description": "Ferramentas e fluxos de trabalho para pessoal"
+      }
+    }
+  },
+  "federationDashboard": {
+    "greetings": {
+      "morning": "Bom dia",
+      "afternoon": "Boa tarde",
+      "evening": "Boa noite"
+    },
+    "fallbackName": "Equipe",
+    "defaultProvince": "Federação Provincial",
+    "loadFailed": "Não foi possível carregar os locais afiliados.",
+    "subtitle": "Operações da Federação",
+    "kpis": {
+      "locals": {
+        "title": "Locais Afiliados",
+        "change": "na província"
+      },
+      "members": {
+        "title": "Total de Membros",
+        "change": "membros provinciais"
+      },
+      "collected": {
+        "title": "Remessas Coletadas",
+        "change": "período atual"
+      },
+      "outstanding": {
+        "title": "Pendente",
+        "change": "pendente"
+      },
+      "cbas": {
+        "title": "CBAs Ativos",
+        "change": "acordos ativos"
+      },
+      "compliance": {
+        "title": "Taxa de Conformidade",
+        "change": "locais reportando"
       }
     },
-    "cbaExpiryTracker": {
-      "title": "Rastreador de Expiração de CBA",
-      "loadingDescription": "Carregando dados de expiração...",
-      "description": "Monitore as próximas expirações de acordos e planeje negociações",
-      "error": "Erro: {error}",
-      "timeframes": {
-        "30d": "30 Dias",
-        "60d": "60 Dias",
-        "90d": "90 Dias",
-        "180d": "6 Meses",
-        "365d": "1 Ano"
+    "sectionTitle": "Operações da Federação",
+    "open": "Abrir",
+    "actions": {
+      "dashboard": {
+        "title": "Painel da Federação",
+        "description": "Visão geral regional"
       },
-      "alertTitle": "Ação Necessária",
-      "alertMessage": "{count} acordo{plural} expirando em 30 dias afetando {members} membros",
-      "summary": {
-        "expiring": "Expirando",
-        "expiringIn": "nos próximos {timeframe}",
-        "members": "Membros",
-        "totalAffected": "total afetado",
-        "critical": "Crítico",
-        "urgentActions": "ações urgentes"
+      "unions": {
+        "title": "Sindicatos Afiliados",
+        "description": "Gerenciar afiliados locais"
       },
-      "cbaCard": {
-        "expiryDate": "Data de Expiração",
-        "daysUntilExpiry": "Dias Até a Expiração",
-        "members": "Membros",
-        "status": "Status",
-        "bargainingStarted": "Negociação iniciada: {date}"
+      "remittances": {
+        "title": "Rastreamento de Remessas",
+        "description": "Rastreamento de per capita e contribuições"
       },
-      "badges": {
-        "urgent": "Urgente",
-        "soon": "Em breve",
-        "upcoming": "Próximo",
-        "negotiating": "Negociando"
+      "analytics": {
+        "title": "Análises Provinciais",
+        "description": "Tendências e métricas regionais"
       },
-      "empty": "Nenhum CBA expirando no período selecionado"
-    },
-    "cbaClauseAnalytics": {
-      "title": "Análise de Inteligência de CBA",
-      "description": "Extração de cláusulas assistida por IA e correspondência de precedentes — todos os resultados são consultivos e sujeitos a revisão",
-      "refresh": "Atualizar",
-      "export": "Exportar",
-      "totalClausesExtracted": "Total de Cláusulas Extraídas",
-      "acrossTypes": "Em {count} tipos de cláusulas",
-      "aiAccuracy": "Precisão da Extração por IA",
-      "last30Days": "Média dos últimos 30 dias",
-      "precedentMatches": "Correspondências de Precedentes",
-      "avgConfidence": "Confiança média: {percent}%",
-      "clauseDistribution": {
-        "title": "Distribuição por Tipo de Cláusula",
-        "description": "Divisão das cláusulas extraídas por categoria"
+      "precedents": {
+        "title": "Banco de Dados de Precedentes",
+        "description": "Precedentes provinciais"
       },
-      "aiPerformance": {
-        "title": "Métricas de Desempenho de IA",
-        "description": "Tendências de precisão de extração e classificação"
+      "clauses": {
+        "title": "Biblioteca de Cláusulas Compartilhadas",
+        "description": "Modelo de linguagem contratual"
       },
-      "precedentJurisdiction": {
-        "title": "Correspondências de Precedentes por Jurisdição",
-        "description": "Distribuição de correspondências de precedentes entre jurisdições trabalhistas"
+      "calendar": {
+        "title": "Calendário CBA",
+        "description": "Datas de renovação e expiração"
+      },
+      "reports": {
+        "title": "Relatórios Provinciais",
+        "description": "Relatórios de conformidade e arquivamento"
       }
     },
+    "overview": {
+      "title": "Visão Geral Regional",
+      "description": "Tendências agregadas provinciais",
+      "rows": {
+        "membershipGrowth": "Crescimento de Membros",
+        "avgResolution": "Resolução Média de Queixas",
+        "cbaRenewals": "Próximas Renovações de CBA",
+        "compliance": "Conformidade Provincial"
+      }
+    },
+    "alerts": {
+      "title": "Alertas Provinciais",
+      "description": "Itens que requerem atenção",
+      "noUrgent": "Nenhum item urgente",
+      "willAppear": "Alertas provinciais aparecerão aqui"
+    }
+  },
+  "cbaExpiryTracker": {
+    "title": "Rastreador de Expiração de CBA",
+    "loadingDescription": "Carregando dados de expiração...",
+    "description": "Monitore as próximas expirações de acordos e planeje negociações",
+    "error": "Erro: {error}",
+    "timeframes": {
+      "30d": "30 Dias",
+      "60d": "60 Dias",
+      "90d": "90 Dias",
+      "180d": "6 Meses",
+      "365d": "1 Ano"
+    },
+    "alertTitle": "Ação Necessária",
+    "alertMessage": "{count} acordo{plural} expirando em 30 dias afetando {members} membros",
+    "summary": {
+      "expiring": "Expirando",
+      "expiringIn": "nos próximos {timeframe}",
+      "members": "Membros",
+      "totalAffected": "total afetado",
+      "critical": "Crítico",
+      "urgentActions": "ações urgentes"
+    },
+    "cbaCard": {
+      "expiryDate": "Data de Expiração",
+      "daysUntilExpiry": "Dias Até a Expiração",
+      "members": "Membros",
+      "status": "Status",
+      "bargainingStarted": "Negociação iniciada: {date}"
+    },
+    "badges": {
+      "urgent": "Urgente",
+      "soon": "Em breve",
+      "upcoming": "Próximo",
+      "negotiating": "Negociando"
+    },
+    "empty": "Nenhum CBA expirando no período selecionado"
+  },
+  "cbaClauseAnalytics": {
+    "title": "Análise de Inteligência de CBA",
+    "description": "Extração de cláusulas assistida por IA e correspondência de precedentes — todos os resultados são consultivos e sujeitos a revisão",
+    "refresh": "Atualizar",
+    "export": "Exportar",
+    "totalClausesExtracted": "Total de Cláusulas Extraídas",
+    "acrossTypes": "Em {count} tipos de cláusulas",
+    "aiAccuracy": "Precisão da Extração por IA",
+    "last30Days": "Média dos últimos 30 dias",
+    "precedentMatches": "Correspondências de Precedentes",
+    "avgConfidence": "Confiança média: {percent}%",
+    "clauseDistribution": {
+      "title": "Distribuição por Tipo de Cláusula",
+      "description": "Divisão das cláusulas extraídas por categoria"
+    },
+    "aiPerformance": {
+      "title": "Métricas de Desempenho de IA",
+      "description": "Tendências de precisão de extração e classificação"
+    },
+    "precedentJurisdiction": {
+      "title": "Correspondências de Precedentes por Jurisdição",
+      "description": "Distribuição de correspondências de precedentes entre jurisdições trabalhistas"
+    }
+  },
   "analyticsDashboard": {
     "title": "Painel de Análise",
     "subtitle": "Monitore métricas e insights chave para sua organização",
@@ -11198,7 +11283,7 @@
         {
           "metric": "Canadian-hosted",
           "label": "Sovereignty-conscious residency",
-          "sub": "Bilingual-first, no cross-border egress"
+          "sub": "Bilingual-first, hosted and stored in Canada"
         },
         {
           "metric": "Non-disruptive",
@@ -11282,7 +11367,7 @@
       "pillars": [
         {
           "title": "Canadian-hosted infrastructure",
-          "desc": "Sovereignty-conscious residency with no cross-border data egress."
+          "desc": "Data is hosted and stored in Canada. Optional AI features may process data in the United States."
         },
         {
           "title": "Bilingual-first by design",
@@ -11335,11 +11420,11 @@
     }
   },
   "grievancesPage": {
-    "metaTitle": "Queixas | UnionEyes",
+    "metaTitle": "Queixas",
     "metaDescription": "Rastrear, investigar e resolver queixas dos membros"
   },
   "casesPage": {
-    "metaTitle": "Casos | UnionEyes",
+    "metaTitle": "Casos",
     "metaDescription": "Gerir casos de representação e arbitragem"
   },
   "experienceNavigation": {
@@ -11715,5 +11800,20 @@
     "requestsBody": "Pode pedir ao seu sindicato uma cópia da sua informação, pedir uma correção ou retirar um consentimento. O pedido é tratado pelo seu sindicato.",
     "selfServiceUnavailable": "O autosserviço online para estes pedidos ainda não está disponível. Uma mensagem segura é o meio suportado para fazer um.",
     "sendRequest": "Enviar um pedido de privacidade"
+  },
+  "grievanceDetailConsole": {
+    "uploadNote": "Selecione um arquivo. O conteúdo e a sua autorização no caso são verificados antes de salvar. Se a confirmação for interrompida, tente novamente com o mesmo recibo.",
+    "uploadFile": "Arquivo de prova (máximo de 10 MB)",
+    "uploadNeedsFile": "Escolha um arquivo antes de adicionar o documento.",
+    "uploadInvalidFile": "Escolha um arquivo compatível, não vazio, de até 10 MB.",
+    "uploadInvalidMetadata": "Verifique o título, o tipo e a classificação de privacidade.",
+    "uploadStagingFailed": "O envio não foi confirmado. Nenhuma aceitação do documento foi submetida.",
+    "uploadConfirmationFailed": "A aceitação não foi confirmada. Guarde o recibo e tente novamente.",
+    "uploadUnknown": "A resposta ao salvamento foi interrompida. Tente novamente com o mesmo recibo.",
+    "uploadReadbackFailed": "O recibo foi aceito, mas o documento não foi verificado na visualização atual. Guarde o recibo e tente novamente; não envie outra cópia.",
+    "uploadReceiptPending": "Um recibo está guardado. A nova tentativa usa o mesmo arquivo e os mesmos metadados.",
+    "retryUpload": "Tentar novamente com o recibo guardado",
+    "downloadDocument": "Baixar {name}",
+    "documentDownloadFailed": "Não foi emitido um link de download autorizado. Nenhum arquivo foi aberto."
   }
 }

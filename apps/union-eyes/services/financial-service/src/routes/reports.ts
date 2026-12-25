@@ -8,6 +8,9 @@ import {
   getFinancialDashboard,
 } from '../services/financial-reports';
 import { logger } from '@/lib/logger';
+import { preferredLocale } from '@/lib/locales';
+import { exportLocale } from '@/lib/export-locale';
+import { financialReportCSV } from '../services/report-export-locale';
 
 const router = Router();
 
@@ -266,10 +269,16 @@ router.get(
   '/export',
   authorize(['admin', 'financial_admin']),
   async (req, res) => {
+    const requestedLocale = req.query.locale;
+    const locale = exportLocale(typeof requestedLocale === 'string' ? requestedLocale : preferredLocale(req.headers.cookie, req.headers['accept-language']));
+    const fr = locale === 'fr-CA';
     try {
       const organizationId = getOrganizationId(req);
       if (!organizationId) {
         return res.status(401).json({ success: false, error: 'Missing organization context' });
+      }
+      if (requestedLocale !== undefined && requestedLocale !== 'en-CA' && requestedLocale !== 'fr-CA') {
+        return res.status(400).json({ success: false, error: 'Unsupported report language' });
       }
       const format = (req.query.format as string) || 'json';
       const reportType = req.query.type as string;
@@ -277,7 +286,7 @@ router.get(
       if (!reportType) {
         return res.status(400).json({
           success: false,
-          error: 'Report type is required',
+          error: fr ? 'Le type de rapport est requis' : 'Report type is required',
         });
       }
 
@@ -285,7 +294,7 @@ router.get(
       if (!validation.success) {
         return res.status(400).json({
           success: false,
-          error: 'Invalid date range',
+          error: fr ? 'Plage de dates invalide' : 'Invalid date range',
           details: validation.error.issues,
         });
       }
@@ -314,14 +323,15 @@ router.get(
         default:
           return res.status(400).json({
             success: false,
-            error: 'Invalid report type',
+            error: fr ? 'Type de rapport invalide' : 'Invalid report type',
           });
       }
 
       if (format === 'csv') {
         // Convert to CSV (simplified)
-        const csv = convertToCSV(data);
-        res.setHeader('Content-Type', 'text/csv');
+        const csv = financialReportCSV(data, locale);
+        res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+        res.setHeader('Content-Language', locale);
         res.setHeader(
           'Content-Disposition',
           `attachment; filename="${reportType}-report-${Date.now()}.csv"`
@@ -346,36 +356,10 @@ router.get(
       logger.error('Export error', { error });
       res.status(500).json({
         success: false,
-        error: 'Failed to export report',
+        error: fr ? 'Échec de l’exportation du rapport' : 'Failed to export report',
       });
     }
   }
 );
-
-/**
- * Simple CSV converter for export
- */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function convertToCSV(data: any): string {
-  if (Array.isArray(data)) {
-    if (data.length === 0) return '';
-    
-    const headers = Object.keys(data[0]).join(',');
-    const rows = data.map(item => 
-      Object.values(item).map(val => 
-        typeof val === 'string' ? `"${val}"` : val
-      ).join(',')
-    );
-    
-    return [headers, ...rows].join('\n');
-  } else {
-    // For single objects, convert to key-value pairs
-    const obj = (data && typeof data === 'object') ? (data as Record<string, unknown>) : {};
-    const rows = Object.entries(obj).map(([key, value]) => 
-      `"${key}","${value}"`
-    );
-    return ['Field,Value', ...rows].join('\n');
-  }
-}
 
 export default router;

@@ -570,11 +570,12 @@ async function importClaims(
         const priority = String(record.priority ?? 'medium')
         if (!CLAIM_PRIORITIES.has(priority)) throw new MemberBoundaryError('Forbidden')
         const member = await tx
-          .select({ id: organizationMembers.id })
+          .select({ userId: organizationMembers.userId })
           .from(organizationMembers)
           .where(and(
             eq(organizationMembers.id, record.memberId),
             eq(organizationMembers.organizationId, grant.organizationId),
+            eq(organizationMembers.status, 'active'),
             sql`${organizationMembers.deletedAt} IS NULL`,
           ))
           .limit(1)
@@ -583,7 +584,8 @@ async function importClaims(
           hash: claimImportHash(grant.organizationId, record.memberId, identity),
           values: {
             organizationId: grant.organizationId,
-            memberId: record.memberId,
+            // The member's account, which is what makes the case their own; the directory record only identifies them.
+            memberId: member[0].userId,
             claimType: identity.caseType as typeof claims.$inferInsert.claimType,
             status: 'submitted',
             priority: priority as typeof claims.$inferInsert.priority,

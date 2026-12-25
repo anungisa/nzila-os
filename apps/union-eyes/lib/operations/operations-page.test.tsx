@@ -22,10 +22,10 @@ const h = vi.hoisted(() => ({
 
 vi.mock('@/lib/api-auth-guard', () => ({ requireUser: h.requireUser, hasMinRole: h.hasMinRole }));
 vi.mock('next/navigation', () => ({ redirect: h.redirect }));
-vi.mock('next-intl/server', () => ({
-  getLocale: async () => 'en-CA',
-  getTranslations: async () => (key: string) => key,
-}));
+vi.mock('next-intl/server', async () => {
+  const translations = (await import('@/tests/support/catalog-next-intl')).withCodeLabels(() => (key: string) => key);
+  return { getLocale: async () => 'en-CA', getTranslations: async (namespace?: string) => translations(namespace) };
+});
 vi.mock('@/lib/logger', () => ({ logger: { error: h.loggerError, warn: vi.fn(), info: vi.fn() } }));
 vi.mock('@/lib/db/with-rls-context', () => ({ withSystemContext: h.withSystemContext }));
 vi.mock('@/db/db', () => ({ db: { execute: h.execute, transaction: h.transaction } }));

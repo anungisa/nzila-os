@@ -10,6 +10,7 @@
  * names and refuses when the organization holds any row it does not (lib/pilot/fixture-plan.ts). A dry run executes the same code as the
  * real run inside a savepoint that is rolled back, so what it reports is what the run would do.
  */
+import { refuseWhileHeld } from '@/lib/retention/legal-holds'
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
@@ -338,6 +339,10 @@ async function mutate(tx: RLSTx, args: FixtureApplyArgs, plan: FixtureResetPlan)
   if (!fixtureMarker) throw new Error('The fixture organization marker is missing')
 
   if (args.reset) {
+    await refuseWhileHeld(tx, organizationId, [
+      ...plan.remove.grievances.map((id) => ({ dataClass: 'case_file', resourceId: id })),
+      ...plan.remove.members.map((id) => ({ dataClass: 'member_record', resourceId: id })),
+    ])
     if (plan.remove.grievances.length) {
       const gone = await tx
         .delete(grievances)

@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { useTranslations } from "next-intl";
+import { exportLocale } from "@/lib/export-locale";
+import { useLocale, useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
 import type { CbaIntelAgreement, CbaIntelClause, CbaIntelWageAdjustment } from "@/lib/services/cba-intelligence/extraction-service";
-import { ApiShapeError, apiErrorMessage, envelopeData, failureText } from "@/lib/client/api-envelope";
+import { ApiShapeError, envelopeData, apiFailureFrom, failureLanguage, userFailureText } from "@/lib/client/api-envelope";
 import { formatDay } from "@/lib/client/day";
 import {
   Card,
@@ -40,6 +41,7 @@ import {
   Users,
   Download,
 } from "lucide-react";
+import { codeWords, useCodeLabel } from '@/lib/client/code-labels';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -123,13 +125,15 @@ function AgreementDetailPanel({
   onClose: () => void;
 }) {
   const t = useTranslations("agreementExplorer");
+  const code = useCodeLabel();
+  const locale = useLocale();
   const { data, isLoading, error } = useQuery<AgreementDetail>({
     queryKey: ["cba-intel-agreement", agreementId],
     retry: false,
     queryFn: async () => {
       const response = await fetch(`/api/cba-intelligence/agreements/${agreementId}`);
       const body: unknown = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(apiErrorMessage(body, t("errorLoad")));
+      if (!response.ok) throw apiFailureFrom(response.status, body, t("errorLoad"));
       const detail: AgreementDetail = envelopeData(body) as unknown as AgreementDetail;
       if (!detail.agreement) throw new ApiShapeError("no agreement");
       return detail;
@@ -150,7 +154,7 @@ function AgreementDetailPanel({
     return (
       <Card>
         <CardContent className="space-y-4 py-8 text-center">
-          <div role="alert" className="text-red-500">{failureText(error, t("errorLoad"))}</div>
+          <div role="alert" className="text-red-700">{userFailureText(error, t("errorLoad"), failureLanguage(locale))}</div>
           <Button variant="outline" size="sm" onClick={onClose}>
             {t("detail.back")}
           </Button>
@@ -168,7 +172,7 @@ function AgreementDetailPanel({
           <div>
             <CardTitle className="text-lg">{agreement.title}</CardTitle>
             <CardDescription>
-              {agreement.jurisdiction} · {agreement.sector}
+              {code('jurisdiction', agreement.jurisdiction)} · {agreement.sector}
             </CardDescription>
           </div>
           <Button variant="outline" size="sm" onClick={onClose}>
@@ -227,7 +231,7 @@ function AgreementDetailPanel({
                     <TableRow key={w.id}>
                       <TableCell>{w.year ?? formatDate(w.effectiveDate)}</TableCell>
                       <TableCell>
-                        <Badge variant="outline">{w.adjustmentType}</Badge>
+                        <Badge variant="outline">{codeWords(w.adjustmentType)}</Badge>
                       </TableCell>
                       <TableCell className="font-medium">
                         {w.adjustmentPercent
@@ -266,7 +270,7 @@ function AgreementDetailPanel({
                     <TableRow key={c.id}>
                       <TableCell>
                         <Badge variant="outline" className="text-xs">
-                          {c.clauseFamily.replace(/_/g, " ")}
+                          {code('clauseFamily', c.clauseFamily)}
                         </Badge>
                       </TableCell>
                       <TableCell className="font-medium">
@@ -298,7 +302,9 @@ function AgreementDetailPanel({
 // ---------------------------------------------------------------------------
 
 export function AgreementExplorer({ canCurate = false }: { canCurate?: boolean }) {
+  const locale = useLocale();
   const t = useTranslations("agreementExplorer");
+  const code = useCodeLabel();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [jurisdiction, setJurisdiction] = useState("all");
@@ -315,7 +321,7 @@ export function AgreementExplorer({ canCurate = false }: { canCurate?: boolean }
   if (sector) queryParams.set("sector", sector);
   if (status) queryParams.set("reviewStatus", status);
 
-  const exportQueryParams = new URLSearchParams();
+  const exportQueryParams = new URLSearchParams({ locale: exportLocale(locale) });
   if (search) exportQueryParams.set("search", search);
   if (jurisdiction !== "all") exportQueryParams.set("jurisdiction", jurisdiction);
   if (sector) exportQueryParams.set("sector", sector);
@@ -328,7 +334,7 @@ export function AgreementExplorer({ canCurate = false }: { canCurate?: boolean }
     queryFn: async () => {
       const response = await fetch(`/api/cba-intelligence/agreements?${queryParams}`);
       const body: unknown = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(apiErrorMessage(body, t("errorLoad")));
+      if (!response.ok) throw apiFailureFrom(response.status, body, t("errorLoad"));
       const agreements: AgreementPage = envelopeData(body) as unknown as AgreementPage;
       if (!Array.isArray(agreements.items)) throw new ApiShapeError("no agreements");
       return agreements;
@@ -359,7 +365,7 @@ export function AgreementExplorer({ canCurate = false }: { canCurate?: boolean }
         <div className="mb-4 flex flex-wrap gap-3">
           <div className="relative flex-1 max-w-sm">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
+            <Input aria-label={t("searchPlaceholder")}
               placeholder={t("searchPlaceholder")}
               className="pl-8"
               value={search}
@@ -370,17 +376,17 @@ export function AgreementExplorer({ canCurate = false }: { canCurate?: boolean }
             />
           </div>
           <Select value={jurisdiction} onValueChange={(v) => { setJurisdiction(v); setPage(1); }}>
-            <SelectTrigger className="w-40">
+            <SelectTrigger aria-label={t("filters.jurisdictionPlaceholder")} className="w-40">
               <SelectValue placeholder={t("filters.jurisdictionPlaceholder")} />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">{t("filters.allJurisdictions")}</SelectItem>
               {JURISDICTIONS.map((j) => (
-                <SelectItem key={j} value={j}>{j}</SelectItem>
+                <SelectItem key={j} value={j}>{code('jurisdiction', j)}</SelectItem>
               ))}
             </SelectContent>
           </Select>
-          <Input
+          <Input aria-label={t("filters.sectorPlaceholder")}
             placeholder={t("filters.sectorPlaceholder")}
             className="w-45"
             value={sector}
@@ -391,7 +397,7 @@ export function AgreementExplorer({ canCurate = false }: { canCurate?: boolean }
           />
           {canCurate && (
             <Select value={reviewStatus} onValueChange={(v) => { setReviewStatus(v); setPage(1); }}>
-              <SelectTrigger className="w-40">
+              <SelectTrigger aria-label={t("filters.reviewPlaceholder")} className="w-40">
                 <SelectValue placeholder={t("filters.reviewPlaceholder")} />
               </SelectTrigger>
               <SelectContent>
@@ -433,8 +439,8 @@ export function AgreementExplorer({ canCurate = false }: { canCurate?: boolean }
                 </TableRow>
               ) : error ? (
                 <TableRow>
-                  <TableCell colSpan={7} role="alert" className="text-center py-8 text-red-500">
-                    {failureText(error, t("errorLoad"))}
+                  <TableCell colSpan={7} role="alert" className="text-center py-8 text-red-700">
+                    {userFailureText(error, t("errorLoad"), failureLanguage(locale))}
                   </TableCell>
                 </TableRow>
               ) : items.length === 0 ? (
@@ -451,7 +457,7 @@ export function AgreementExplorer({ canCurate = false }: { canCurate?: boolean }
                     onClick={() => setSelectedId(a.id)}
                   >
                     <TableCell>
-                      <div className="font-medium">{a.title}</div>
+                      <button type="button" className="text-left font-medium hover:underline" onClick={(event) => { event.stopPropagation(); setSelectedId(a.id); }}>{a.title}</button>
                     </TableCell>
                     <TableCell>
                       <div className="text-sm">
@@ -468,7 +474,7 @@ export function AgreementExplorer({ canCurate = false }: { canCurate?: boolean }
                     <TableCell>
                       <div className="flex items-center gap-1">
                         <MapPin className="h-3 w-3 text-muted-foreground" />
-                        <span className="text-sm">{a.jurisdiction}</span>
+                        <span className="text-sm">{code('jurisdiction', a.jurisdiction)}</span>
                       </div>
                     </TableCell>
                     <TableCell className="text-sm">

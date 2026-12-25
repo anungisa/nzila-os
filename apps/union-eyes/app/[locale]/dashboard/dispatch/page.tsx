@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ApiShapeError, envelopeData, isRecord, readApiError } from "@/lib/client/api-envelope";
 import { fetchAllRows } from "@/lib/client/crud-lists";
@@ -60,6 +60,7 @@ const STATUS_COLORS: Record<string, string> = {
 
 export default function DispatchPage() {
   const t = useTranslations('dispatchPage');
+  const uiLocale = useLocale();
   const [requests, setRequests] = useState<DispatchRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -287,8 +288,8 @@ export default function DispatchPage() {
                 </select>
               </div>
               <div>
-                <label className="mb-1 block text-sm font-medium">{t('jobTitleLabel')}</label>
-                <input
+                <label htmlFor="dispatch-form-jobtitle" className="mb-1 block text-sm font-medium">{t('jobTitleLabel')}</label>
+                <input id="dispatch-form-jobtitle"
                   type="text"
                   value={form.jobTitle}
                   onChange={(e) => setForm({ ...form, jobTitle: e.target.value })}
@@ -297,10 +298,10 @@ export default function DispatchPage() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-sm font-medium">
+                <label htmlFor="dispatch-form-requiredskills" className="mb-1 block text-sm font-medium">
                   {t('requiredSkillsLabel')}
                 </label>
-                <input
+                <input id="dispatch-form-requiredskills"
                   type="text"
                   value={form.requiredSkills}
                   onChange={(e) => setForm({ ...form, requiredSkills: e.target.value })}
@@ -308,8 +309,8 @@ export default function DispatchPage() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-sm font-medium">{t('workersNeededLabel')}</label>
-                <input
+                <label htmlFor="dispatch-form-requestedworkers" className="mb-1 block text-sm font-medium">{t('workersNeededLabel')}</label>
+                <input id="dispatch-form-requestedworkers"
                   type="number"
                   min={1}
                   value={form.requestedWorkers}
@@ -373,7 +374,7 @@ export default function DispatchPage() {
                     <p className="text-sm text-gray-500">
                       {employerName(req.employerId)} · {t('workersPrefix')}: {req.requestedWorkers} · {t('skillsPrefix')}:{" "}
                       {req.requiredSkills?.join(", ") || t('notApplicable')} · {t('datePrefix')}:{" "}
-                      {new Date(req.requestedDate).toLocaleDateString()}
+                      {new Date(req.requestedDate).toLocaleDateString(uiLocale)}
                     </p>
                   </div>
                   <div className="flex gap-2">
@@ -451,7 +452,7 @@ export default function DispatchPage() {
             <button
               onClick={() => handleAssign(selectedRequest, chosen)}
               disabled={chosen.length === 0 || saving}
-              className="rounded bg-green-600 px-3 py-2 text-sm text-white hover:bg-green-700 disabled:opacity-50"
+              className="rounded bg-green-700 px-3 py-2 text-sm text-white hover:bg-green-800 disabled:opacity-50"
             >
               {t('offerSelectedButton', { count: chosen.length })}
             </button>

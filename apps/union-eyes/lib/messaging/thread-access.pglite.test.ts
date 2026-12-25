@@ -9,8 +9,9 @@ import type { RLSTx } from '@/lib/db/with-rls-context'
 import {
   createMemberThread,
   findReadableThread,
-  listThreadMessages,
-  listThreads,
+  MESSAGE_PAGE,
+  messagePage,
+  threadPage,
   postThreadMessage,
 } from './thread-access'
 
@@ -88,7 +89,7 @@ beforeAll(async () => {
   for (const [name, orgId, memberId, staffId, status] of rows) {
     await pg.query(`INSERT INTO message_threads(id,subject,member_id,staff_id,organization_id,status) VALUES($1,$2,$3,$4,$5,$6)`, [ids[name], `subject ${name}`, memberId, staffId, orgId, status])
     await pg.query(
-      `INSERT INTO messages(thread_id,sender_id,sender_role,content) VALUES($1,$2,'member',$3),($1,'staff-9','staff',$4)`,
+      `INSERT INTO messages(thread_id,sender_id,sender_role,content,created_at) VALUES($1,$2,'member',$3,now() - interval '1 minute'),($1,'staff-9','staff',$4,now())`,
       [ids[name], memberId, name === 'other' ? SECRET : `hello ${name}`, name === 'other' ? SECRET : `reply ${name}`],
     )
   }
@@ -96,6 +97,9 @@ beforeAll(async () => {
 afterAll(async () => { await pg?.close() })
 
 beforeAll(async () => { await pg.exec('SET ROLE rt') })
+
+const listThreads = async (...args: Parameters<typeof threadPage>) => (await threadPage(...args)).threads
+const listThreadMessages = async (...args: Parameters<typeof messagePage>) => (await messagePage(...args))?.messages ?? null
 
 describe('conversation participation against PostgreSQL', () => {
   it('runs under the restricted runtime role, which cannot update or lock thread rows', async () => {
@@ -121,6 +125,36 @@ describe('conversation participation against PostgreSQL', () => {
   it('denies cross-organization threads even for the same user id', async () => {
     expect(await findReadableThread(tx, member1, ids.foreign)).toBeNull()
     expect(await findReadableThread(tx, actor('member-1', 'member', foreignOrg), ids.own)).toBeNull()
+  })
+
+  it('reads a conversation of any length: the latest messages first, then every earlier one, each exactly once', async () => {
+    const thread = await createMemberThread(tx, member1, { subject: 'A long one', body: 'number 0' })
+    // Pairs share one instant, so the page boundary falls between messages that only their identifiers tell apart.
+    await pg.query(
+      `INSERT INTO messages(thread_id, sender_id, sender_role, content, created_at)
+       SELECT $1, 'member-1', 'member', 'number ' || n, now() + (n / 2) * interval '1 millisecond' + interval '1 second' FROM generate_series(1, 650) n`, [thread.id])
+    const first = (await messagePage(tx, member1, thread.id))!
+    expect([first.messages.length, first.earlier]).toEqual([MESSAGE_PAGE, true])
+    expect(first.messages.at(-1)!.content).toBe('number 650')
+    const seen = [...first.messages]
+    for (let page = first; page.earlier; ) {
+      page = (await messagePage(tx, member1, thread.id, seen[0].id))!
+      seen.unshift(...page.messages)
+    }
+    expect(seen).toHaveLength(651)
+    expect(new Set(seen.map((m) => m.content)).size).toBe(651)
+    expect(seen[0].content).toBe('number 0')
+    // A cursor from another conversation, or from another member's, opens nothing.
+    const foreign = (await pg.query(`SELECT id FROM messages WHERE thread_id = $1 LIMIT 1`, [ids.other])).rows[0] as { id: string }
+    expect(await messagePage(tx, member1, thread.id, foreign.id)).toEqual({ messages: [], earlier: false })
+    expect(await messagePage(tx, member1, ids.other, foreign.id)).toBeNull()
+    await pg.exec('RESET ROLE'); await pg.query(`DELETE FROM message_threads WHERE id = $1`, [thread.id]); await pg.exec('SET ROLE rt')
+  })
+
+  it('says when conversations did not fit in the list, and reads them when more are asked for', async () => {
+    expect(await threadPage(tx, member1, 1)).toMatchObject({ threads: [{}], more: true })
+    const all = await threadPage(tx, member1, 2)
+    expect([all.threads.map((t) => t.id).sort(), all.more]).toEqual([[ids.own, ids.closed].sort(), false])
   })
 
   it('never exposes sender identifiers, metadata or other members\' content', async () => {

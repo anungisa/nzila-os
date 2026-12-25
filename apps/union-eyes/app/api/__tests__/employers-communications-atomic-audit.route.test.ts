@@ -5,6 +5,7 @@ const m = vi.hoisted(() => ({
   hasMinRole: vi.fn(),
   withRLSContext: vi.fn(),
   persistAtomicAudit: vi.fn(),
+  kernelCaseAccess: vi.fn(),
   emitCapeAuditEvent: vi.fn(),
   tx: { insert: vi.fn() },
   db: { select: vi.fn() },
@@ -19,6 +20,7 @@ vi.mock('@/lib/audit/cape-audit-events', () => ({
   CAPE_AUDIT_EVENTS: { EMPLOYER_COMMUNICATION_SENT: 'sent', EMPLOYER_COMMUNICATION_LOGGED: 'logged', EMPLOYER_CONTACT_ADDED: 'added' },
 }));
 vi.mock('@/db/db', () => ({ db: m.db }));
+vi.mock('@/lib/services/case-access-service', () => ({ kernelCaseAccess: m.kernelCaseAccess }));
 
 const EMPLOYER = '11111111-1111-4111-8111-111111111111';
 const ctx = { organizationId: 'org_1', userId: 'u1' };
@@ -81,6 +83,17 @@ describe('employer communications and contacts audit atomically', () => {
     }));
     expect(response.status).toBe(404);
     expect(m.withRLSContext).not.toHaveBeenCalled();
+    expect(m.persistAtomicAudit).not.toHaveBeenCalled();
+  });
+
+  it('answers a grievance the sender may not read as one that does not exist, and writes nothing', async () => {
+    m.kernelCaseAccess.mockResolvedValue({ canViewCase: false });
+    const { POST } = await import('../employers/communications/route');
+    const response = await POST(post('http://localhost/api/employers/communications', {
+      employerId: EMPLOYER, grievanceId: '22222222-2222-4222-8222-222222222222', type: 'email', status: 'draft', subject: 'Notice', body: 'Hello',
+    }));
+    expect(response.status).toBe(404);
+    expect(m.tx.insert).not.toHaveBeenCalled();
     expect(m.persistAtomicAudit).not.toHaveBeenCalled();
   });
 

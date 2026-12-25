@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocale, useTranslations } from "next-intl";
-import { apiErrorMessage, envelopeData, failureText } from "@/lib/client/api-envelope";
+import { envelopeData, apiFailureFrom, failureLanguage, userFailureText } from "@/lib/client/api-envelope";
 import { useOperationalHealth } from "./use-operational-health";
 import {
   Card,
@@ -54,10 +54,10 @@ const STATUS_CONFIG: Record<
     variant: "default" | "secondary" | "destructive" | "outline";
   }
 > = {
-  fresh: { labelKey: "fresh", color: "text-green-600", chartColor: "#22c55e", icon: CheckCircle2, variant: "default" },
-  aging: { labelKey: "aging", color: "text-yellow-600", chartColor: "#eab308", icon: Clock, variant: "secondary" },
-  stale: { labelKey: "stale", color: "text-orange-600", chartColor: "#f97316", icon: AlertTriangle, variant: "secondary" },
-  expired: { labelKey: "expired", color: "text-red-600", chartColor: "#ef4444", icon: XCircle, variant: "destructive" },
+  fresh: { labelKey: "fresh", color: "text-green-700", chartColor: "#22c55e", icon: CheckCircle2, variant: "default" },
+  aging: { labelKey: "aging", color: "text-yellow-700", chartColor: "#eab308", icon: Clock, variant: "secondary" },
+  stale: { labelKey: "stale", color: "text-orange-700", chartColor: "#f97316", icon: AlertTriangle, variant: "secondary" },
+  expired: { labelKey: "expired", color: "text-red-700", chartColor: "#ef4444", icon: XCircle, variant: "destructive" },
   unknown: { labelKey: "unknown", color: "text-gray-500", chartColor: "#6b7280", icon: HelpCircle, variant: "outline" },
 };
 
@@ -91,6 +91,7 @@ function parseDays(value: string, fallback: number): number {
 }
 
 export function FreshnessDashboard() {
+  const tx = useTranslations('screens.freshnessDashboard');
   const t = useTranslations("freshnessDashboard");
   const locale = useLocale();
   const [draftAgingDays, setDraftAgingDays] = useState("14");
@@ -112,7 +113,7 @@ export function FreshnessDashboard() {
     queryFn: async () => {
       const response = await fetch(`/api/cba-intelligence/freshness?${freshnessQuery}`);
       const body: unknown = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(apiErrorMessage(body, t("loadError")));
+      if (!response.ok) throw apiFailureFrom(response.status, body, t("loadError"));
       const freshness: FreshnessOverview = envelopeData(body) as unknown as FreshnessOverview;
       return freshness;
     },
@@ -168,8 +169,7 @@ export function FreshnessDashboard() {
           variant={sourceFreshnessHealth.level === "critical" ? "destructive" : "default"}
         >
           <AlertDescription>
-            {sourceFreshnessHealth.detail}. Trigger focused refreshes for stale and expired sources before benchmark comparisons.
-          </AlertDescription>
+            {tx('detailTriggerFocusedRefreshesForStale', { detail: sourceFreshnessHealth.detail })}</AlertDescription>
         </Alert>
       )}
 
@@ -263,7 +263,7 @@ export function FreshnessDashboard() {
             {isLoading ? (
               <div className="text-center py-8 text-muted-foreground">{t("loading")}</div>
             ) : error ? (
-              <div role="alert" className="text-center py-8 text-red-500">{failureText(error, t("loadError"))}</div>
+              <div role="alert" className="text-center py-8 text-red-700">{userFailureText(error, t("loadError"), failureLanguage(locale))}</div>
             ) : sources.length === 0 ? (
               <div className="text-center py-8 text-muted-foreground">{t("noSources")}</div>
             ) : (

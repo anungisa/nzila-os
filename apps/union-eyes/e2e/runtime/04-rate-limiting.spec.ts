@@ -1,4 +1,4 @@
-import { runtimeRequestAs } from '../helpers/runtime-auth'
+import { unpacedRuntimeRequestAs } from '../helpers/runtime-auth'
 /**
  * Runtime acceptance 04: rate limiting contract, against the real application and (when started with --redis) a real Redis.
  *
@@ -28,7 +28,7 @@ const as = (
   userId: string,
   orgId: string,
   headers: Record<string, string> = {},
-): Promise<APIRequestContext> => runtimeRequestAs(userId, orgId, headers)
+): Promise<APIRequestContext> => unpacedRuntimeRequestAs(userId, orgId, headers)
 
 /** Cheap authenticated mutation the handler refuses (400): it creates nothing but still counts against the bucket. */
 const mutate = (ctx: APIRequestContext) => ctx.post('/api/cases/intake', { data: {} })
@@ -49,8 +49,11 @@ async function burst(ctx: APIRequestContext, n: number) {
   }
 }
 const docker = (...args: string[]) => execFileSync('docker', args, { stdio: 'pipe' }).toString()
+// The server closes an idle kept-alive connection after 5 s, and stopping or starting the container blocks this process
+// past that. One retry covers a read sent down such a connection; a server that keeps resetting still fails.
+const probe = { maxRetries: 1 }
 const health = async () =>
-  (await (await pwRequest.newContext({ baseURL: BASE })).get('/api/health')).json() as Promise<{
+  (await (await pwRequest.newContext({ baseURL: BASE })).get('/api/health', probe)).json() as Promise<{
     checks: { redis: { status: string; note?: string } }
   }>
 
@@ -144,7 +147,7 @@ test.describe('rate limiting contract', () => {
       .toBe('ok')
     // The limiter's circuit breaker holds the shared store out for its cool-down (30 s) before probing it again: recovery is bounded.
     const modeOf = async () =>
-      (await (await pwRequest.newContext({ baseURL: BASE })).get('/api/cases')).headers()[
+      (await (await pwRequest.newContext({ baseURL: BASE })).get('/api/cases', probe)).headers()[
         'x-ratelimit-mode'
       ]
     await expect.poll(modeOf, { timeout: 90_000, intervals: [2_000] }).toBe('shared')

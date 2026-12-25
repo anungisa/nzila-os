@@ -123,7 +123,7 @@ export default function LocaleSiteNavigation() {
         scrolled ? 'bg-white/90 backdrop-blur-xl shadow-sm' : 'bg-navy/80 backdrop-blur-md'
       }`}
       role="navigation"
-      aria-label="Main navigation"
+      aria-label={t('mainNavigation')}
     >
       <div className="max-w-360 mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between h-16 md:h-20">
@@ -149,9 +149,7 @@ export default function LocaleSiteNavigation() {
                 className={`ml-2 text-base md:text-lg font-bold leading-none transition-colors ${
                   scrolled ? 'text-navy' : 'text-white'
                 }`}
-              >
-                UnionEyes
-              </span>
+              >UnionEyes</span>
             </Link>
           </div>
 
@@ -218,7 +216,7 @@ export default function LocaleSiteNavigation() {
                         className="block px-4 py-3 rounded-lg text-sm transition-colors text-gray-700 hover:bg-gray-50 hover:text-navy"
                       >
                         <span className="block font-medium leading-tight break-words">{link.name}</span>
-                        <span className="block text-xs text-gray-400 mt-0.5 leading-tight break-words">{link.desc}</span>
+                        <span className="block text-xs text-gray-500 mt-0.5 leading-tight break-words">{link.desc}</span>
                       </Link>
                     ))}
                   </motion.div>
@@ -250,7 +248,7 @@ export default function LocaleSiteNavigation() {
                       className="block px-4 py-3 rounded-lg text-sm transition-colors text-gray-700 hover:bg-gray-50 hover:text-navy border-b border-gray-100 mb-1"
                     >
                       <span className="block font-medium leading-tight">{whitepaperLibraryLabel}</span>
-                      <span className="block text-[11px] text-gray-400 mt-0.5">{whitepaperLibraryDesc}</span>
+                      <span className="block text-[11px] text-gray-500 mt-0.5">{whitepaperLibraryDesc}</span>
                     </Link>
                     {whitepaperLinks.map((link) => (
                       <Link key={link.href} href={link.href}
@@ -310,7 +308,7 @@ export default function LocaleSiteNavigation() {
             <button
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               className={`p-2 rounded-lg transition-colors ${scrolled ? 'text-gray-700' : 'text-white'}`}
-              aria-label="Toggle menu"
+              aria-label={t('toggleMenu')}
             >
               {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
             </button>
@@ -344,7 +342,7 @@ export default function LocaleSiteNavigation() {
                   {solutionsLinks.map((link) => (
                     <Link key={link.href} href={link.href} className="block px-4 py-2.5 rounded-lg text-sm text-gray-700 hover:bg-gray-50">
                       <span className="block font-medium leading-tight break-words">{link.name}</span>
-                      <span className="block text-xs text-gray-400 mt-0.5 leading-tight break-words">{link.desc}</span>
+                      <span className="block text-xs text-gray-500 mt-0.5 leading-tight break-words">{link.desc}</span>
                     </Link>
                   ))}
                 </div>
@@ -365,7 +363,7 @@ export default function LocaleSiteNavigation() {
                   {pillarLinks.map((link) => (
                     <Link key={link.href} href={link.href} className="block px-4 py-2.5 rounded-lg text-sm text-gray-700 hover:bg-gray-50">
                       <span className="block font-medium leading-tight break-words">{link.name}</span>
-                      <span className="block text-xs text-gray-400 mt-0.5 leading-tight break-words">{link.desc}</span>
+                      <span className="block text-xs text-gray-500 mt-0.5 leading-tight break-words">{link.desc}</span>
                     </Link>
                   ))}
                 </div>
@@ -385,12 +383,12 @@ export default function LocaleSiteNavigation() {
                 <div className="pl-4 space-y-1">
                   <Link href={whitepapersHubHref} className="block px-4 py-2.5 rounded-lg text-sm text-gray-700 hover:bg-gray-50">
                     <span className="block font-medium leading-tight">{whitepaperLibraryLabel}</span>
-                    <span className="block text-[11px] text-gray-400 mt-0.5">{whitepaperLibraryDesc}</span>
+                    <span className="block text-[11px] text-gray-500 mt-0.5">{whitepaperLibraryDesc}</span>
                   </Link>
                   {whitepaperLinks.map((link) => (
                     <Link key={link.href} href={link.href} className="block px-4 py-2.5 rounded-lg text-sm text-gray-700 hover:bg-gray-50">
                       <span className="block font-medium leading-tight break-words">{link.name}</span>
-                      <span className="block text-xs text-gray-400 mt-0.5 leading-tight">{link.desc}</span>
+                      <span className="block text-xs text-gray-500 mt-0.5 leading-tight">{link.desc}</span>
                     </Link>
                   ))}
                 </div>

@@ -1,3 +1,10 @@
+import { branchReportingSnapshotEntry } from './branch-reporting-snapshots'
+import { ssoSessionAuthorizationEntry } from './sso-session-authorizations'
+import { documentCopyCustodyEntries } from './document-copy-custody'
+import { retentionPrimaryDispositionEntries } from './retention-primary-disposition'
+import { institutionExitLifecycleEntries } from './institution-exit-lifecycle'
+import { privacyNoticeDeliveryEntries } from './privacy-notice-delivery'
+import {externalPacketDeclarationEntries} from './external-packet'
 /**
  * db/rls-storage-authority/index.ts
  *
@@ -21,6 +28,9 @@ import { baseline0108Entries } from './baseline-0108'
 import { claimsContinuityEntries } from './claims-continuity'
 import { caseScopeEntries } from './case-scope'
 import { communicationsNotificationsEntries } from './communications-notifications'
+import { decisionProofObligationEntry } from './decision-proof-obligations'
+import { historicalProofCensusEntries } from './historical-proof-census'
+import { decisionProofRecoveryEntries } from './decision-proof-recovery'
 import { documentsEvidenceEntries } from './documents-evidence'
 import { financeEntries } from './finance'
 import { financialServiceLatentEntries } from './financial-service-latent'
@@ -28,9 +38,13 @@ import { frameworkDedicatedEntries } from './framework-dedicated'
 import { gate0ResidualEntries } from './gate0-residual'
 import { governanceEntries } from './governance'
 import { healthSafetyEntries } from './health-safety'
+import { healthSafetyWorkflowEntries } from './health-safety-workflows'
+import { institutionExitEntries } from './institution-exit'
 import { integrationsWorkersEntries } from './integrations-workers'
+import { operationalControlsEntries } from './operational-controls'
 import { organizationsMembershipEntries } from './organizations-membership'
 import { referenceLatentEntries } from './reference-latent'
+import { tenantExitEntries } from './tenant-exit'
 
 export * from './types'
 
@@ -38,17 +52,31 @@ export const storageAuthorityManifest: StorageAuthorityEntry[] = [
   ...analyticsAiEntries,
   ...authorityKernelEntries,
   ...baseline0108Entries,
+  branchReportingSnapshotEntry,
   ...caseScopeEntries,
   ...claimsContinuityEntries,
   ...communicationsNotificationsEntries,
+  decisionProofObligationEntry,
+  ...decisionProofRecoveryEntries,
   ...documentsEvidenceEntries,
+  ...documentCopyCustodyEntries,
   ...financeEntries,
   ...financialServiceLatentEntries,
   ...frameworkDedicatedEntries,
   ...gate0ResidualEntries,
   ...governanceEntries,
   ...healthSafetyEntries,
+  ...healthSafetyWorkflowEntries,
+  ...historicalProofCensusEntries,
+  ...externalPacketDeclarationEntries,
+  ...institutionExitEntries,
+  ...institutionExitLifecycleEntries,
   ...integrationsWorkersEntries,
+  ...operationalControlsEntries,
+  ...privacyNoticeDeliveryEntries,
+  ...retentionPrimaryDispositionEntries,
   ...organizationsMembershipEntries,
   ...referenceLatentEntries,
+  ssoSessionAuthorizationEntry,
+  ...tenantExitEntries,
 ]

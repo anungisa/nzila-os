@@ -175,7 +175,7 @@ export function OrganizingConsole() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">Estimated Workers</p>
-                <p className="text-2xl font-bold">{stats.totalWorkers.toLocaleString()}</p>
+                <p className="text-2xl font-bold">{stats.totalWorkers.toLocaleString(locale)}</p>
               </div>
               <Users className="w-10 h-10 text-orange-600" />
             </div>
@@ -299,12 +299,12 @@ export function OrganizingConsole() {
                     </div>
                   </div>
 
-                  <Link href={`${localePrefix}/dashboard/organizing/${campaign.id}`}>
-                    <Button variant="default" className="w-full" size="sm">
+                  <Button variant="default" className="w-full" size="sm" asChild>
+                    <Link href={`${localePrefix}/dashboard/organizing/${campaign.id}`}>
                       <Eye className="w-4 h-4 mr-2" />
                       View Campaign
-                    </Button>
-                  </Link>
+                    </Link>
+                  </Button>
                 </CardContent>
               </Card>
             );

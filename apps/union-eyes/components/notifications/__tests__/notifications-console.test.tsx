@@ -297,7 +297,7 @@ describe('notifications console: mark as read, mark all read and delete (jsdom, 
 
   it.each([
     [404, { code: 'NOT_FOUND', message: 'Notification not found' }, 'Notification not found'],
-    [500, {}, 'notifications.markReadFailed'],
+    [500, {}, 'The service is temporarily unavailable. Try again shortly.'],
   ])('shows why a notification could not be marked read (%s), changes nothing and does not read the inbox again', async (status, answer, shown) => {
     const requests = mockServer({
       [LIST]: () => ({ body: inboxBody([notif({ id: A, title: 'Case updated' })]) }),
@@ -399,7 +399,7 @@ describe('notifications console: mark as read, mark all read and delete (jsdom, 
     await screen.findByText('Case updated');
     fireEvent.click(screen.getByText('Case updated'));
 
-    expect(await screen.findByText('Failed to fetch')).toBeInTheDocument();
+    expect(await screen.findByText('notifications.markReadFailed')).toBeInTheDocument();
     expect(figure('notifications.unread').getByText('1')).toBeInTheDocument();
   });
 });
@@ -410,7 +410,8 @@ describe('notifications console: an inbox that could not be read (jsdom, mocked 
     const requests = mockServer({ [LIST]: () => answers.shift() ?? { status: 500, body: {} } });
     render(<NotificationsConsole />);
 
-    expect(await screen.findByText('Database unavailable')).toBeInTheDocument();
+    expect(await screen.findByText('The service is temporarily unavailable. Try again shortly.')).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent('Database unavailable');
     expect(screen.queryByText('0')).not.toBeInTheDocument();
     expect(screen.queryByText('common.total')).not.toBeInTheDocument();
     expect(screen.queryByText('notifications.noNotifications')).not.toBeInTheDocument();
@@ -426,7 +427,7 @@ describe('notifications console: an inbox that could not be read (jsdom, mocked 
     mockServer({ [LIST]: () => ({ status: 500, body: {} }) });
     render(<NotificationsConsole />);
 
-    expect(await screen.findByText('notifications.loadFailed')).toBeInTheDocument();
+    expect(await screen.findByText('The service is temporarily unavailable. Try again shortly.')).toBeInTheDocument();
     expect(screen.queryByText('notifications.noNotifications')).not.toBeInTheDocument();
   });
 
@@ -451,7 +452,7 @@ describe('notifications console: an inbox that could not be read (jsdom, mocked 
     vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
     render(<NotificationsConsole />);
 
-    expect(await screen.findByText('Failed to fetch')).toBeInTheDocument();
+    expect(await screen.findByText('notifications.loadFailed')).toBeInTheDocument();
     expect(screen.queryByText('notifications.noNotifications')).not.toBeInTheDocument();
   });
 });
@@ -511,7 +512,7 @@ describe('notifications console: the header bell is told when the inbox changed 
     fireEvent.click(screen.getByText('Case updated'));
     await screen.findByText('Notification not found');
     fireEvent.click(within(card('Case updated')).getByRole('button', { name: 'notifications.deleteNotification' }));
-    await screen.findByText('notifications.deleteFailed');
+    await screen.findByText('The service is temporarily unavailable. Try again shortly.');
     fireEvent.click(screen.getByRole('button', { name: /notifications\.markAllRead/ }));
     await screen.findByText('Organization context required');
 

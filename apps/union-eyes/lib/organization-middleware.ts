@@ -16,7 +16,9 @@ import { requireUser, requireUserForOrganization } from '@/lib/api-auth-guard'
 import { cookies } from 'next/headers'
 import { createLogger } from '@nzila/os-core'
 import { currentStateContextEnabled } from '@/lib/auth/canonical-bootstrap'
-import { getCanonicalOrganizationContext } from '@/lib/auth/canonical-context'
+import { withActorResolution } from '@nzila/platform-auth/actor-resolution'
+import { getCanonicalOrganizationContext, withCanonicalApiContext } from '@/lib/auth/canonical-context'
+import { AuthOrgBindingError } from '@nzila/platform-auth/org-binding'
 
 const logger = createLogger('organization-middleware')
 
@@ -46,31 +48,39 @@ export function withOrganizationAuth<T = any>(
     context: OrganizationContext,
     params?: T,
   ) => Promise<NextResponse> | NextResponse,
+  /** Short reads only: keep one live organization binding for the whole request instead of one per lookup. */
+  options: { canonicalRequestScope?: boolean } = {},
 ) {
-  return async (
+  const handleRequest = async (
     request: NextRequest,
     routeContext?: { params: Promise<T> | T },
   ): Promise<NextResponse> => {
     try {
-      const baseUser = await requireUser()
-
       if (currentStateContextEnabled()) {
-        const canonical = await getCanonicalOrganizationContext({
-          expectedActorUserId: baseUser.userId,
-        })
-        const context: OrganizationContext = {
-          organizationId: canonical.organizationId,
-          userId: canonical.userId,
-          memberId: `auth-org:${canonical.organizationId}`,
+        const run = async (): Promise<NextResponse> => {
+          const baseUser = await requireUser()
+          const canonical = await getCanonicalOrganizationContext({
+            expectedActorUserId: baseUser.userId,
+          })
+          const context: OrganizationContext = {
+            organizationId: canonical.organizationId,
+            userId: canonical.userId,
+            memberId: `auth-org:${canonical.organizationId}`,
+          }
+          const params = routeContext?.params ? await Promise.resolve(routeContext.params) : undefined
+          const { withRLSContext: withCanonicalRLSContext } =
+            await import('@/lib/db/with-rls-context')
+          // Plain `db` calls in the handler must run on the canonical actor/org transaction.
+          return await withCanonicalRLSContext({ organizationId: canonical.organizationId }, () =>
+            Promise.resolve(handler(request, context, params)),
+          )
         }
-        const params = routeContext?.params ? await Promise.resolve(routeContext.params) : undefined
-        const { withRLSContext: withCanonicalRLSContext } =
-          await import('@/lib/db/with-rls-context')
-        // Plain `db` calls in the handler must run on the canonical actor/org transaction.
-        return await withCanonicalRLSContext({ organizationId: canonical.organizationId }, () =>
-          Promise.resolve(handler(request, context, params)),
-        )
+        return options.canonicalRequestScope
+          ? await withCanonicalApiContext(run)
+          : await run()
       }
+
+      const baseUser = await requireUser()
 
       const { withRLSContext } = await import('@/lib/db/with-rls-context')
 
@@ -100,10 +110,29 @@ export function withOrganizationAuth<T = any>(
       })
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Internal server error'
+      // Driver messages and stacks can contain SQL parameters and private case narratives.
+      const cause = error instanceof Error ? error.cause : undefined
+      const sqlstate = cause && typeof cause === 'object' ? Reflect.get(cause, 'code') : undefined
       logger.error('withOrganizationAuth failed', {
-        error: message,
-        stack: error instanceof Error ? error.stack : undefined,
+        error: error instanceof Error && /^[A-Za-z][A-Za-z0-9]{0,63}$/.test(error.name)
+          ? error.name : 'UnknownError',
+        cause: cause instanceof Error && /^[A-Za-z][A-Za-z0-9]{0,63}$/.test(cause.name)
+          ? cause.name : undefined,
+        sqlstate: typeof sqlstate === 'string' && /^[0-9A-Z]{5}$/.test(sqlstate)
+          ? sqlstate : undefined,
       })
+      if (currentStateContextEnabled() && error instanceof AuthOrgBindingError) {
+        if (['UNAUTHENTICATED', 'ACTOR_MISMATCH', 'SESSION_AUTHORITY_REQUIRED'].includes(error.code)) {
+          return NextResponse.json(
+            { error: 'Unauthorized - Authentication required' },
+            { status: 401 },
+          )
+        }
+        return NextResponse.json(
+          { error: 'Forbidden - User is not a member of this organization' },
+          { status: 403 },
+        )
+      }
       if (message === 'Unauthorized') {
         return NextResponse.json(
           { error: 'Unauthorized - Authentication required' },
@@ -128,6 +157,8 @@ export function withOrganizationAuth<T = any>(
       return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
     }
   }
+  return (request: NextRequest, routeContext?: { params: Promise<T> | T }): Promise<NextResponse> =>
+    withActorResolution(() => handleRequest(request, routeContext))
 }
 
 /**

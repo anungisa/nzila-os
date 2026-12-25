@@ -3,7 +3,7 @@ export const dynamic = 'force-dynamic';
 import { Metadata } from 'next';
 import { requireUser } from '@/lib/api-auth-guard';
 import { redirect } from 'next/navigation';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -21,7 +21,7 @@ import { listAffiliates } from '@/lib/organizations/affiliates';
 import { loadRemittanceMetrics } from '@/lib/organizations/per-capita-standing';
 
 export const metadata: Metadata = {
-  title: 'Federation Dashboard | UnionEyes',
+  title: 'Federation Dashboard',
   description: 'Provincial federation executive dashboard and analytics',
 };
 
@@ -56,6 +56,7 @@ export default async function FederationDashboardPage({
   if (!orgId || !(await hasFederationAccess(userId, orgId))) redirect(`/${locale}/dashboard`);
 
   const t = await getTranslations('federation');
+  const uiLocale = await getLocale();
   const metrics = await getFederationMetrics(userId, orgId);
 
   return (
@@ -113,7 +114,7 @@ export default async function FederationDashboardPage({
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold">
-              {metrics.totalMembers.toLocaleString()}
+              {metrics.totalMembers.toLocaleString(uiLocale)}
             </div>
             <p className="text-xs text-muted-foreground">
               {t('metrics.memberSubtext', { defaultValue: 'Across all affiliates' })}

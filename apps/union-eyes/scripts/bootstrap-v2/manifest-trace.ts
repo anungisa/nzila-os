@@ -68,6 +68,9 @@ export async function inspectNativeAddresses(client: pg.Client): Promise<NativeA
       UNION ALL SELECT 'relation:'||n.nspname||'.'||c.relname,'pg_class'::regclass,c.oid,0
         FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
         WHERE n.nspname IN ('public','user_management') AND c.relkind IN ('r','p','v','m','S')
+      UNION ALL SELECT 'view:'||n.nspname||'.'||c.relname,'pg_class'::regclass,c.oid,0
+        FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+        WHERE n.nspname IN ('public','user_management') AND c.relkind IN ('v','m')
       UNION ALL SELECT 'sequence:'||n.nspname||'.'||c.relname,'pg_class'::regclass,c.oid,0
         FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
         WHERE n.nspname IN ('public','user_management') AND c.relkind='S'

@@ -12,6 +12,8 @@
 
 'use client';
 
+import { exportEnum } from '@/lib/export-locale';
+
 export const dynamic = 'force-dynamic';
 
 import { useState, useEffect, useCallback } from 'react';
@@ -45,7 +47,7 @@ import {
   ExportableMetrics,
 } from '@/components/leadership/leadership-export';
 import { logger } from '@/lib/logger';
-import { ApiShapeError, envelopeData, isRecord, readApiError } from '@/lib/client/api-envelope';
+import { ApiShapeError, envelopeData, failureLanguage, isRecord, readUserFailure } from '@/lib/client/api-envelope';
 import { isLeadershipEmployerTrend } from '@/lib/leadership/dashboard-contract';
 
 // ─── Types ────────────────────────────────────────────────────
@@ -101,7 +103,7 @@ export default function LeadershipPage() {
         setData(toDashboardData(await response.json()));
       } else {
         logger.warn('Leadership dashboard fetch failed', { status: response.status });
-        setError(await readApiError(response, t('errors.dataUnavailable')));
+        setError(await readUserFailure(response, t('errors.dataUnavailable'), failureLanguage(locale)));
       }
     } catch (err) {
       logger.error('Failed to load leadership dashboard', err);
@@ -113,7 +115,7 @@ export default function LeadershipPage() {
     } finally {
       setLoading(false);
     }
-  }, [timeframe, t]);
+  }, [timeframe, t, locale]);
 
   useEffect(() => {
     fetchDashboard();
@@ -141,7 +143,7 @@ export default function LeadershipPage() {
         [t('export.employerRows.resolvedQuarter')]: e.resolvedThisQuarter,
         [t('export.employerRows.topCategory')]: e.topCategory,
         [t('export.employerRows.avgDays')]: e.avgResolutionDays,
-        [t('export.employerRows.trend')]: e.trend,
+        [t('export.employerRows.trend')]: exportEnum(e.trend, locale),
       })),
       stewardRows: data.stewards.map((s) => ({
         [t('export.stewardRows.steward')]: s.stewardName,

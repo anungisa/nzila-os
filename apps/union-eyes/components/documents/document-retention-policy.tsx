@@ -14,6 +14,8 @@
 
 "use client";
 
+import { useLocale, useTranslations } from 'next-intl';
+import { useDocumentTagWords } from '@/components/documents/privacy-label-words';
 import * as React from "react";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -53,28 +55,26 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Textarea } from "@/components/ui/textarea";
  
-import { format } from "date-fns";
 
-const retentionRuleSchema = z.object({
+const retentionRuleSchemaWith = (message: { nameRequired: string; categoryRequired: string; periodRequired: string }) => z.object({
   id: z.string().optional(),
-  name: z.string().min(1, "Rule name is required"),
-  category: z.string().min(1, "Category is required"),
-  retentionPeriod: z.number().min(1, "Retention period is required"),
+  name: z.string().min(1, message.nameRequired),
+  category: z.string().min(1, message.categoryRequired),
+  retentionPeriod: z.number().min(1, message.periodRequired),
   retentionUnit: z.enum(["days", "months", "years"]),
   action: z.enum(["archive", "delete", "review"]),
   enabled: z.boolean(),
   description: z.string().optional(),
 });
 
-const policySchema = z.object({
-  rules: z.array(retentionRuleSchema).min(1, "At least one rule is required"),
+const policySchemaWith = (message: Parameters<typeof retentionRuleSchemaWith>[0] & { ruleRequired: string }) => z.object({
+  rules: z.array(retentionRuleSchemaWith(message)).min(1, message.ruleRequired),
   autoEnforce: z.boolean(),
   notifyBeforeAction: z.boolean(),
   notificationDays: z.number().min(1),
 });
 
-type _RetentionRule = z.infer<typeof retentionRuleSchema>;
-type PolicyConfig = z.infer<typeof policySchema>;
+type PolicyConfig = z.infer<ReturnType<typeof policySchemaWith>>;
 
 export interface LegalHold {
   id: string;
@@ -124,20 +124,28 @@ export function DocumentRetentionPolicy({
   onReleaseHold,
   onExecuteRetention,
 }: DocumentRetentionPolicyProps) {
+  const tx = useTranslations('screens.documentRetentionPolicy');
+  const tagWords = useDocumentTagWords();
+  const uiLocale = useLocale();
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
   const form = useForm<PolicyConfig>({
-    resolver: zodResolver(policySchema),
+    resolver: zodResolver(policySchemaWith({
+      nameRequired: tx('ruleNameIsRequired'),
+      categoryRequired: tx('categoryIsRequired'),
+      periodRequired: tx('retentionPeriodIsRequired'),
+      ruleRequired: tx('atLeastOneRuleIs'),
+    })),
     defaultValues: existingPolicy || {
       rules: [
         {
-          name: "General Documents",
+          name: tx('defaultRuleName'),
           category: "general",
           retentionPeriod: 7,
           retentionUnit: "years",
           action: "archive",
           enabled: true,
-          description: "Standard retention for general documents",
+          description: tx('defaultRuleDescription'),
         },
       ],
       autoEnforce: true,
@@ -161,16 +169,14 @@ export function DocumentRetentionPolicy({
   };
 
   const activeHolds = (legalHolds ?? []).filter((h) => h.status === "active");
-  const figure = (value: number | null) => (value === null ? "Unavailable" : value);
+  const figure = (value: number | null) => (value === null ? tx('unavailable') : value);
 
   return (
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h2 className="text-2xl font-bold">Document Retention Policy</h2>
-        <p className="text-gray-600 mt-1">
-          Manage document lifecycle and compliance requirements
-        </p>
+        <h2 className="text-2xl font-bold">{tx('documentRetentionPolicy')}</h2>
+        <p className="text-gray-600 mt-1">{tx('manageDocumentLifecycleAndComplianceRequirements')}</p>
       </div>
 
       {/* Stats */}
@@ -178,7 +184,7 @@ export function DocumentRetentionPolicy({
         <Card>
           <CardContent className="p-6">
             <div className="text-2xl font-bold">{figure(stats.totalDocuments)}</div>
-            <div className="text-sm text-gray-600">Total Documents</div>
+            <div className="text-sm text-gray-600">{tx('totalDocuments')}</div>
           </CardContent>
         </Card>
         <Card>
@@ -186,7 +192,7 @@ export function DocumentRetentionPolicy({
             <div className="text-2xl font-bold text-blue-600">
               {figure(stats.documentsUnderRetention)}
             </div>
-            <div className="text-sm text-gray-600">Under Retention</div>
+            <div className="text-sm text-gray-600">{tx('underRetention')}</div>
           </CardContent>
         </Card>
         <Card>
@@ -194,7 +200,7 @@ export function DocumentRetentionPolicy({
             <div className="text-2xl font-bold text-orange-600">
               {figure(stats.documentsOnHold)}
             </div>
-            <div className="text-sm text-gray-600">Legal Holds</div>
+            <div className="text-sm text-gray-600">{tx('legalHolds')}</div>
           </CardContent>
         </Card>
         <Card>
@@ -202,7 +208,7 @@ export function DocumentRetentionPolicy({
             <div className="text-2xl font-bold text-purple-600">
               {figure(stats.scheduledForArchival)}
             </div>
-            <div className="text-sm text-gray-600">To Archive</div>
+            <div className="text-sm text-gray-600">{tx('toArchive')}</div>
           </CardContent>
         </Card>
         <Card>
@@ -210,21 +216,21 @@ export function DocumentRetentionPolicy({
             <div className="text-2xl font-bold text-red-600">
               {figure(stats.scheduledForDeletion)}
             </div>
-            <div className="text-sm text-gray-600">To Delete</div>
+            <div className="text-sm text-gray-600">{tx('toDelete')}</div>
           </CardContent>
         </Card>
       </div>
 
       {legalHolds === null ? (
         <div role="status" data-testid="retention-unavailable" className="rounded-lg border px-4 py-3 text-sm text-gray-700">
-          {unavailableNotice ?? "Retention rules and legal holds are not available."}
+          {unavailableNotice ?? tx('retentionRulesAndLegalHoldsAre')}
         </div>
       ) : (
       <Tabs defaultValue="rules" className="w-full">
         <TabsList>
-          <TabsTrigger value="rules">Retention Rules</TabsTrigger>
-          <TabsTrigger value="holds">Legal Holds ({activeHolds.length})</TabsTrigger>
-          <TabsTrigger value="settings">Settings</TabsTrigger>
+          <TabsTrigger value="rules">{tx('retentionRules')}</TabsTrigger>
+          <TabsTrigger value="holds">{tx('legalHoldsCount', { count: activeHolds.length })}</TabsTrigger>
+          <TabsTrigger value="settings">{tx('settings')}</TabsTrigger>
         </TabsList>
 
         {/* Retention Rules */}
@@ -233,13 +239,9 @@ export function DocumentRetentionPolicy({
             <CardHeader>
               <div className="flex items-center justify-between">
                 <CardTitle className="flex items-center gap-2">
-                  <Clock className="h-5 w-5" />
-                  Retention Rules
-                </CardTitle>
+                  <Clock className="h-5 w-5" />{tx('retentionRules')}</CardTitle>
                 {onExecuteRetention && (
-                  <Button onClick={onExecuteRetention} variant="outline">
-                    Execute Retention
-                  </Button>
+                  <Button onClick={onExecuteRetention} variant="outline">{tx('executeRetention')}</Button>
                 )}
               </div>
             </CardHeader>
@@ -251,13 +253,13 @@ export function DocumentRetentionPolicy({
                       <div key={field.id} className="border rounded-lg p-4 space-y-4">
                         <div className="flex items-start justify-between">
                           <div className="flex items-center gap-2">
-                            <h4 className="font-medium">Rule {index + 1}</h4>
+                            <h4 className="font-medium">{tx('ruleIndex', { index: index + 1 })}</h4>
                             <FormField
                               control={form.control}
                               name={`rules.${index}.enabled`}
                               render={({ field }) => (
                                 <Badge variant={field.value ? "default" : "secondary"}>
-                                  {field.value ? "Enabled" : "Disabled"}
+                                  {field.value ? tx('enabled') : tx('disabled')}
                                 </Badge>
                               )}
                             />
@@ -266,7 +268,8 @@ export function DocumentRetentionPolicy({
                             type="button"
                             variant="ghost"
                             size="sm"
-                            onClick={() => remove(index)}
+                            aria-label={tx('removeRule', { number: index + 1 })}
+                          onClick={() => remove(index)}
                             disabled={fields.length === 1}
                           >
                             <Trash2 className="h-4 w-4" />
@@ -279,9 +282,9 @@ export function DocumentRetentionPolicy({
                             name={`rules.${index}.name`}
                             render={({ field }) => (
                               <FormItem>
-                                <FormLabel>Rule Name</FormLabel>
+                                <FormLabel>{tx('ruleName')}</FormLabel>
                                 <FormControl>
-                                  <Input {...field} placeholder="e.g., Legal Documents" />
+                                  <Input {...field} placeholder={tx('eGLegalDocuments')} />
                                 </FormControl>
                                 <FormMessage />
                               </FormItem>
@@ -293,7 +296,7 @@ export function DocumentRetentionPolicy({
                             name={`rules.${index}.category`}
                             render={({ field }) => (
                               <FormItem>
-                                <FormLabel>Category</FormLabel>
+                                <FormLabel>{tx('category')}</FormLabel>
                                 <Select onValueChange={field.onChange} defaultValue={field.value}>
                                   <FormControl>
                                     <SelectTrigger>
@@ -303,7 +306,7 @@ export function DocumentRetentionPolicy({
                                   <SelectContent>
                                     {categories.map((category) => (
                                       <SelectItem key={category} value={category}>
-                                        {category}
+                                        {tagWords(category)}
                                       </SelectItem>
                                     ))}
                                   </SelectContent>
@@ -320,7 +323,7 @@ export function DocumentRetentionPolicy({
                             name={`rules.${index}.retentionPeriod`}
                             render={({ field }) => (
                               <FormItem>
-                                <FormLabel>Retention Period</FormLabel>
+                                <FormLabel>{tx('retentionPeriod')}</FormLabel>
                                 <FormControl>
                                   <Input
                                     type="number"
@@ -338,7 +341,7 @@ export function DocumentRetentionPolicy({
                             name={`rules.${index}.retentionUnit`}
                             render={({ field }) => (
                               <FormItem>
-                                <FormLabel>Unit</FormLabel>
+                                <FormLabel>{tx('unit')}</FormLabel>
                                 <Select onValueChange={field.onChange} defaultValue={field.value}>
                                   <FormControl>
                                     <SelectTrigger>
@@ -346,9 +349,9 @@ export function DocumentRetentionPolicy({
                                     </SelectTrigger>
                                   </FormControl>
                                   <SelectContent>
-                                    <SelectItem value="days">Days</SelectItem>
-                                    <SelectItem value="months">Months</SelectItem>
-                                    <SelectItem value="years">Years</SelectItem>
+                                    <SelectItem value="days">{tx('days')}</SelectItem>
+                                    <SelectItem value="months">{tx('months')}</SelectItem>
+                                    <SelectItem value="years">{tx('years')}</SelectItem>
                                   </SelectContent>
                                 </Select>
                                 <FormMessage />
@@ -361,7 +364,7 @@ export function DocumentRetentionPolicy({
                             name={`rules.${index}.action`}
                             render={({ field }) => (
                               <FormItem>
-                                <FormLabel>Action</FormLabel>
+                                <FormLabel>{tx('action')}</FormLabel>
                                 <Select onValueChange={field.onChange} defaultValue={field.value}>
                                   <FormControl>
                                     <SelectTrigger>
@@ -369,9 +372,9 @@ export function DocumentRetentionPolicy({
                                     </SelectTrigger>
                                   </FormControl>
                                   <SelectContent>
-                                    <SelectItem value="archive">Archive</SelectItem>
-                                    <SelectItem value="delete">Delete</SelectItem>
-                                    <SelectItem value="review">Review</SelectItem>
+                                    <SelectItem value="archive">{tx('archive')}</SelectItem>
+                                    <SelectItem value="delete">{tx('delete')}</SelectItem>
+                                    <SelectItem value="review">{tx('review')}</SelectItem>
                                   </SelectContent>
                                 </Select>
                                 <FormMessage />
@@ -385,7 +388,7 @@ export function DocumentRetentionPolicy({
                           name={`rules.${index}.description`}
                           render={({ field }) => (
                             <FormItem>
-                              <FormLabel>Description (Optional)</FormLabel>
+                              <FormLabel>{tx('descriptionOptional')}</FormLabel>
                               <FormControl>
                                 <Textarea {...field} rows={2} />
                               </FormControl>
@@ -402,7 +405,7 @@ export function DocumentRetentionPolicy({
                               <FormControl>
                                 <Checkbox checked={field.value} onCheckedChange={field.onChange} />
                               </FormControl>
-                              <FormLabel className="!mt-0">Enable this rule</FormLabel>
+                              <FormLabel className="!mt-0">{tx('enableThisRule')}</FormLabel>
                             </FormItem>
                           )}
                         />
@@ -425,12 +428,10 @@ export function DocumentRetentionPolicy({
                       })
                     }
                   >
-                    <Plus className="h-4 w-4 mr-2" />
-                    Add Rule
-                  </Button>
+                    <Plus className="h-4 w-4 mr-2" />{tx('addRule')}</Button>
 
                   <Button type="submit" disabled={isSubmitting}>
-                    {isSubmitting ? "Saving..." : "Save Policy"}
+                    {isSubmitting ? tx('saving') : tx('savePolicy')}
                   </Button>
                 </form>
               </Form>
@@ -443,15 +444,11 @@ export function DocumentRetentionPolicy({
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <Lock className="h5 w-5" />
-                Legal Holds
-              </CardTitle>
+                <Lock className="h5 w-5" />{tx('legalHolds')}</CardTitle>
             </CardHeader>
             <CardContent>
               {activeHolds.length === 0 ? (
-                <div className="text-center py-8 text-gray-600">
-                  No active legal holds
-                </div>
+                <div className="text-center py-8 text-gray-600">{tx('noActiveLegalHolds')}</div>
               ) : (
                 <div className="space-y-4">
                   {activeHolds.map((hold) => (
@@ -461,14 +458,12 @@ export function DocumentRetentionPolicy({
                           <div className="flex items-center gap-2 mb-2">
                             <FileText className="h-4 w-4 text-gray-400" />
                             <h4 className="font-medium">{hold.documentName}</h4>
-                            <Badge variant="destructive">On Hold</Badge>
+                            <Badge variant="destructive">{tx('onHold')}</Badge>
                           </div>
                           <p className="text-sm text-gray-600 mb-2">{hold.reason}</p>
-                          <div className="text-xs text-gray-500">
-                            Created by {hold.createdBy.name} on{" "}
-                            {format(hold.createdAt, "MMM d, yyyy")}
+                          <div className="text-xs text-gray-500">{tx('createdByNameOnValue', { name: hold.createdBy.name, value: new Date(hold.createdAt).toLocaleDateString(uiLocale, { dateStyle: 'medium' }) })}
                             {hold.expiresAt && (
-                              <span> • Expires {format(hold.expiresAt, "MMM d, yyyy")}</span>
+                              <span>{' '}{tx('expiresValue', { value: new Date(hold.expiresAt).toLocaleDateString(uiLocale, { dateStyle: 'medium' }) })}</span>
                             )}
                           </div>
                         </div>
@@ -477,9 +472,7 @@ export function DocumentRetentionPolicy({
                             variant="outline"
                             size="sm"
                             onClick={() => onReleaseHold(hold.id)}
-                          >
-                            Release Hold
-                          </Button>
+                          >{tx('releaseHold')}</Button>
                         )}
                       </div>
                     </div>
@@ -494,7 +487,7 @@ export function DocumentRetentionPolicy({
         <TabsContent value="settings">
           <Card>
             <CardHeader>
-              <CardTitle>Policy Settings</CardTitle>
+              <CardTitle>{tx('policySettings')}</CardTitle>
             </CardHeader>
             <CardContent>
               <Form {...form}>
@@ -505,10 +498,8 @@ export function DocumentRetentionPolicy({
                     render={({ field }) => (
                       <FormItem className="flex items-center justify-between rounded-lg border p-4">
                         <div className="space-y-0.5">
-                          <FormLabel>Automatic Enforcement</FormLabel>
-                          <FormDescription>
-                            Automatically execute retention actions when rules trigger
-                          </FormDescription>
+                          <FormLabel>{tx('automaticEnforcement')}</FormLabel>
+                          <FormDescription>{tx('automaticallyExecuteRetentionActionsWhenRules')}</FormDescription>
                         </div>
                         <FormControl>
                           <Checkbox checked={field.value} onCheckedChange={field.onChange} />
@@ -523,10 +514,8 @@ export function DocumentRetentionPolicy({
                     render={({ field }) => (
                       <FormItem className="flex items-center justify-between rounded-lg border p-4">
                         <div className="space-y-0.5">
-                          <FormLabel>Notify Before Action</FormLabel>
-                          <FormDescription>
-                            Send notifications before archiving or deleting documents
-                          </FormDescription>
+                          <FormLabel>{tx('notifyBeforeAction')}</FormLabel>
+                          <FormDescription>{tx('sendNotificationsBeforeArchivingOrDeleting')}</FormDescription>
                         </div>
                         <FormControl>
                           <Checkbox checked={field.value} onCheckedChange={field.onChange} />
@@ -541,7 +530,7 @@ export function DocumentRetentionPolicy({
                       name="notificationDays"
                       render={({ field }) => (
                         <FormItem>
-                          <FormLabel>Notification Days Before Action</FormLabel>
+                          <FormLabel>{tx('notificationDaysBeforeAction')}</FormLabel>
                           <FormControl>
                             <Input
                               type="number"
@@ -549,9 +538,7 @@ export function DocumentRetentionPolicy({
                               onChange={(e) => field.onChange(parseInt(e.target.value))}
                             />
                           </FormControl>
-                          <FormDescription>
-                            How many days before the action to send notifications
-                          </FormDescription>
+                          <FormDescription>{tx('howManyDaysBeforeTheAction')}</FormDescription>
                           <FormMessage />
                         </FormItem>
                       )}
@@ -561,13 +548,11 @@ export function DocumentRetentionPolicy({
                   <Alert>
                     <AlertTriangle className="h-4 w-4" />
                     <AlertDescription>
-                      <strong>Important:</strong> Documents under legal hold will not be affected
-                      by retention policies until the hold is released.
-                    </AlertDescription>
+                      <strong>{tx('important')}</strong>{' '}{tx('documentsUnderLegalHoldWillNot')}</AlertDescription>
                   </Alert>
 
                   <Button type="submit" disabled={isSubmitting}>
-                    {isSubmitting ? "Saving..." : "Save Settings"}
+                    {isSubmitting ? tx('saving') : tx('saveSettings')}
                   </Button>
                 </form>
               </Form>

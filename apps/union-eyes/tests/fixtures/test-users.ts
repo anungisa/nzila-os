@@ -1,13 +1,55 @@
 import { UE_TEST_ORGS } from './test-orgs'
+import { TITLE_ONLY_TEST_USERS } from './title-only-users'
 
 export const UE_TEST_USER_PASSWORD = 'NzilaQa!2026'
 
 export const UE_TEST_USERS = {
+  ...TITLE_ONLY_TEST_USERS,
   memberPrimary: {
     userId: 'ue-qa-member-primary',
     email: 'ue.qa.member.primary@nzila.test',
     firstName: 'QA',
     lastName: 'MemberPrimary',
+    orgId: UE_TEST_ORGS.primary.id,
+    role: 'member',
+    status: 'active',
+  },
+  // One fresh member per frozen Demo01 locale/viewport cell. The owned initial
+  // fixture supplies ordinary membership and private MFA only; no case, grant or
+  // institutional office is assigned. Each served cell proves its actual empty
+  // starting state before filing through the production intake journey.
+  frozenDemo01EnDesktop: {
+    userId: 'ue-qa-frozen01-en-desktop',
+    email: 'ue.qa.frozen01.en.desktop@nzila.test',
+    firstName: 'SyntheticQA',
+    lastName: 'Frozen01EnDesktop',
+    orgId: UE_TEST_ORGS.primary.id,
+    role: 'member',
+    status: 'active',
+  },
+  frozenDemo01EnMobile: {
+    userId: 'ue-qa-frozen01-en-mobile',
+    email: 'ue.qa.frozen01.en.mobile@nzila.test',
+    firstName: 'SyntheticQA',
+    lastName: 'Frozen01EnMobile',
+    orgId: UE_TEST_ORGS.primary.id,
+    role: 'member',
+    status: 'active',
+  },
+  frozenDemo01FrDesktop: {
+    userId: 'ue-qa-frozen01-fr-desktop',
+    email: 'ue.qa.frozen01.fr.desktop@nzila.test',
+    firstName: 'SyntheticQA',
+    lastName: 'Frozen01FrDesktop',
+    orgId: UE_TEST_ORGS.primary.id,
+    role: 'member',
+    status: 'active',
+  },
+  frozenDemo01FrMobile: {
+    userId: 'ue-qa-frozen01-fr-mobile',
+    email: 'ue.qa.frozen01.fr.mobile@nzila.test',
+    firstName: 'SyntheticQA',
+    lastName: 'Frozen01FrMobile',
     orgId: UE_TEST_ORGS.primary.id,
     role: 'member',
     status: 'active',
@@ -19,6 +61,83 @@ export const UE_TEST_USERS = {
     lastName: 'StewardPrimary',
     orgId: UE_TEST_ORGS.primary.id,
     role: 'steward',
+    status: 'active',
+  },
+  // The matching-profile table uses a UUID principal. This ordinary synthetic
+  // steward has no case grant until the served Demo02 independently assigns it.
+  groupDemoSteward: {
+    userId: 'b66e99d1-8e91-472e-8df2-d1d3c978f206',
+    email: 'ue.qa.group.demo.steward@nzila.test',
+    firstName: 'SyntheticQA',
+    lastName: 'GroupDemoSteward',
+    orgId: UE_TEST_ORGS.primary.id,
+    role: 'steward',
+    status: 'active',
+  },
+  procedureIssuer: {
+    userId: 'ue-qa-procedure-issuer', email: 'ue.qa.procedure.issuer@nzila.test',
+    firstName: 'SyntheticQA', lastName: 'ProcedureIssuer',
+    orgId: UE_TEST_ORGS.proceduralRefusal.id, role: 'president', status: 'active',
+  },
+  procedureAdopter: {
+    userId: 'ue-qa-procedure-adopter', email: 'ue.qa.procedure.adopter@nzila.test',
+    firstName: 'SyntheticQA', lastName: 'ProcedureAdopter',
+    orgId: UE_TEST_ORGS.proceduralRefusal.id, role: 'admin', status: 'active',
+  },
+  procedureHandler: {
+    userId: 'ue-qa-procedure-handler', email: 'ue.qa.procedure.handler@nzila.test',
+    firstName: 'SyntheticQA', lastName: 'ProcedureHandler',
+    orgId: UE_TEST_ORGS.proceduralRefusal.id, role: 'officer', status: 'active',
+  },
+  procedureApproverOne: {
+    userId: 'ue-qa-procedure-approver-one', email: 'ue.qa.procedure.approver.one@nzila.test',
+    firstName: 'SyntheticQA', lastName: 'ProcedureApproverOne',
+    orgId: UE_TEST_ORGS.proceduralRefusal.id, role: 'vice_president', status: 'active',
+  },
+  procedureApproverTwo: {
+    userId: 'ue-qa-procedure-approver-two', email: 'ue.qa.procedure.approver.two@nzila.test',
+    firstName: 'SyntheticQA', lastName: 'ProcedureApproverTwo',
+    orgId: UE_TEST_ORGS.proceduralRefusal.id, role: 'vice_president', status: 'active',
+  },
+  procedureMember: {
+    userId: 'ue-qa-procedure-member', email: 'ue.qa.procedure.member@nzila.test',
+    firstName: 'SyntheticQA', lastName: 'ProcedureMember',
+    orgId: UE_TEST_ORGS.proceduralRefusal.id, role: 'member', status: 'active',
+  },
+  officerPrimary: {
+    userId: 'ue-qa-officer-primary',
+    email: 'ue.qa.officer.primary@nzila.test',
+    firstName: 'QA',
+    lastName: 'OfficerPrimary',
+    orgId: UE_TEST_ORGS.primary.id,
+    role: 'officer',
+    status: 'active',
+  },
+  clerkPrimary: {
+    userId: 'ue-qa-clerk-primary',
+    email: 'ue.qa.clerk.primary@nzila.test',
+    firstName: 'QA',
+    lastName: 'ClerkPrimary',
+    orgId: UE_TEST_ORGS.primary.id,
+    role: 'clerk',
+    status: 'active',
+  },
+  bargainingPrimary: {
+    userId: 'ue-qa-bargaining-primary',
+    email: 'ue.qa.bargaining.primary@nzila.test',
+    firstName: 'QA',
+    lastName: 'BargainingPrimary',
+    orgId: UE_TEST_ORGS.primary.id,
+    role: 'bargaining_committee',
+    status: 'active',
+  },
+  healthSafetyPrimary: {
+    userId: 'ue-qa-health-safety-primary',
+    email: 'ue.qa.health.safety.primary@nzila.test',
+    firstName: 'QA',
+    lastName: 'HealthSafetyPrimary',
+    orgId: UE_TEST_ORGS.primary.id,
+    role: 'health_safety_rep',
     status: 'active',
   },
   // Second steward in the primary organization: the target of a reassignment, so the first steward's revocation can be proven.
@@ -61,6 +180,15 @@ export const UE_TEST_USERS = {
     orgId: UE_TEST_ORGS.primary.id,
     role: 'vice_president',
     status: 'active',
+  },
+  // A labour-relations professional with supported steward capacity.
+  // The owned served journey must issue an exact case grant before any read;
+  // this fixture's name/profession confers no office or cross-branch authority.
+  labourRelationsPrimary: {
+    userId: 'ue-qa-labour-relations-primary',
+    email: 'ue.qa.labour.relations.primary@nzila.test',
+    firstName: 'SyntheticQA', lastName: 'LabourRelationsPrimary',
+    orgId: UE_TEST_ORGS.primary.id, role: 'steward', status: 'active',
   },
   // Senior representative / supervisor: oversees cases under a read-and-monitor mandate that carries no routing power.
   supervisorPrimary: {
@@ -106,6 +234,16 @@ export const UE_TEST_USERS = {
     email: 'ue.qa.admin.primary@nzila.test',
     firstName: 'QA',
     lastName: 'AdminPrimary',
+    orgId: UE_TEST_ORGS.primary.id,
+    role: 'admin',
+    status: 'active',
+  },
+  // What one administrator imports, another decides on: the product refuses the same person.
+  adminReviewer: {
+    userId: 'ue-qa-admin-reviewer',
+    email: 'ue.qa.admin.reviewer@nzila.test',
+    firstName: 'QA',
+    lastName: 'AdminReviewer',
     orgId: UE_TEST_ORGS.primary.id,
     role: 'admin',
     status: 'active',

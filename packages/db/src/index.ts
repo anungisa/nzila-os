@@ -1,4 +1,4 @@
-export { db, type Database } from './client'
+export { db, withDisposableDatabase, type Database } from './client'
 export { rawDb } from './raw'
 export {
   createScopedDb,

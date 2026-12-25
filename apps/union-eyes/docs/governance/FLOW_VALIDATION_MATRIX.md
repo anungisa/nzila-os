@@ -1,5 +1,12 @@
 # UnionEyes — Flow Validation Matrix
 
+> **Status note (2026-12-24).** This page is a dated record. Its verdicts are not the current position of Union Eyes. The gate
+> `UE_SAAS_OPERATIONAL_READINESS` reads `NO_GO`: see [the programme page](../../../../docs/union-eyes/README.md). Do not quote a GO, READY or production
+> verdict from this page as current.
+> The rows marked "VALIDATED" on `pilot-journey.spec.ts (mocked)` rest on a test that ran against mocked answers. That test is retired
+> (`apps/union-eyes/e2e/retired-specs.json`), so those rows are not evidence that the routes work.
+
+
 *Last updated: 2026-05-17 | Pass: User-Facing Product Validation*
 *Method: Code analysis, API inspection, and FSM state tracing*
 *Analyst: GitHub Copilot CLI*

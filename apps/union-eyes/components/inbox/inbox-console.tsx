@@ -27,8 +27,10 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import type { Signal, SignalType, SignalUrgency } from "@/lib/types/signal";
 import { ActionHint } from "@/components/onboarding/action-hint";
-import { ApiShapeError, envelopeData, envelopeRows, isRecord, readApiError } from "@/lib/client/api-envelope";
+import { ReportIncidentLink } from "@/components/health-safety/report-incident-link";
+import { ApiShapeError, envelopeData, envelopeRows, isRecord, failureLanguage, readApiFailure, userFailureText } from "@/lib/client/api-envelope";
 import { asRecord, optionalString, requiredString } from "@/lib/client/row-fields";
+import { useClaimLabels } from '@/components/claims/claim-labels';
 
 // ── Type → icon mapping ─────────────────────────────────────────────────────
 const TYPE_ICONS: Record<SignalType, React.ReactNode> = {
@@ -54,28 +56,25 @@ const TYPE_LABEL_KEYS: Record<SignalType, string> = {
 
 // ── Transform API data into Signal format ────────────────────────────────────
 /** A failure the server explained: its words are shown as they came. */
-class ServerMessage extends Error {}
 
-const humanize = (code: string) => code.replace(/_/g, " ");
-
-// A row of GET /api/claims (the crud factory's list): claimId, claimType, description, priority, status, createdAt.
-function claimToSignal(value: unknown, defaults: { newSubmission: string; defaultType: string }): Signal | null {
+// Canonical /api/cases rows are either authorized case reads or the fixed metadata-only triage projection.
+function claimToSignal(value: unknown, defaults: { newSubmission: string; defaultType: string; typeLabel: (code: string) => string }): Signal | null {
   const c = asRecord(value, "claim");
   // The route does not filter by status; a claim that is not a new submission is not an intake signal.
   if (c.status !== "submitted") return null;
   const claimId = requiredString(c, "claimId");
   const claimType = optionalString(c, "claimType");
-  const description = optionalString(c, "description");
+  const triageOnly = c.triageOnly === true;
+  const description = triageOnly ? null : optionalString(c, "description");
   return {
     id: `intake-${claimId}`,
     type: "intake",
-    title: `${claimType ? humanize(claimType) : defaults.defaultType}: ${description?.slice(0, 60) ?? defaults.newSubmission}`,
+    title: `${claimType ? defaults.typeLabel(claimType) : defaults.defaultType}: ${description?.slice(0, 60) ?? defaults.newSubmission}`,
     preview: description?.slice(0, 120) ?? "",
     status: "unread",
     urgency: c.priority === "critical" ? "critical" : c.priority === "high" ? "high" : "normal",
     createdAt: requiredString(c, "createdAt"),
-    relatedEntityId: claimId,
-    relatedEntityType: "case",
+    ...(triageOnly ? {} : {relatedEntityId:claimId,relatedEntityType:"case" as const}),
   };
 }
 
@@ -99,7 +98,7 @@ function notificationToSignal(value: unknown, defaults: { defaultNotification: s
 
 async function readSource<T>(response: PromiseSettledResult<Response>, rowsOf: (body: unknown) => unknown[], map: (row: unknown) => T | null): Promise<T[]> {
   if (response.status === "rejected") throw response.reason;
-  if (!response.value.ok) throw new ServerMessage(await readApiError(response.value, ""));
+  if (!response.value.ok) throw await readApiFailure(response.value);
   return rowsOf(await response.value.json()).flatMap((row) => {
     const item = map(row);
     return item === null ? [] : [item];
@@ -117,6 +116,7 @@ function notificationRows(body: unknown): unknown[] {
 export function InboxConsole() {
   const t = useTranslations();
   const tInbox = useTranslations("inboxConsole");
+  const { typeLabel } = useClaimLabels();
   const locale = useLocale();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -139,17 +139,18 @@ export function InboxConsole() {
     setError(null);
     // Fetch from multiple sources in parallel
     const [claimsRes, notifRes] = await Promise.allSettled([
-      fetch("/api/claims?status=submitted&limit=100"),
+      fetch("/api/cases?status=submitted"),
       fetch("/api/notifications?limit=30"),
     ]);
 
     const claimDefaults = {
       newSubmission: tInbox("signalTitleNew"),
       defaultType: tInbox("signalDefaultType"),
+      typeLabel,
     };
     const notificationDefaults = { defaultNotification: tInbox("signalNotificationDefault") };
     const results = await Promise.allSettled([
-      readSource(claimsRes, envelopeRows, (row) => claimToSignal(row, claimDefaults)),
+      readSource(claimsRes, body=>envelopeRows(body).slice(0,100), (row) => claimToSignal(row, claimDefaults)),
       readSource(notifRes, notificationRows, (row) => notificationToSignal(row, notificationDefaults)),
     ]);
 
@@ -157,7 +158,7 @@ export function InboxConsole() {
     const failures: string[] = [];
     for (const result of results) {
       if (result.status === "fulfilled") items.push(...result.value);
-      else failures.push(result.reason instanceof ServerMessage && result.reason.message !== "" ? result.reason.message : t("errors.loadingError"));
+      else failures.push(userFailureText(result.reason, t("errors.loadingError"), failureLanguage(locale)));
     }
 
     // Sort by createdAt desc
@@ -166,7 +167,7 @@ export function InboxConsole() {
     // A source that could not be read is said so: what is listed is not the whole inbox, and an empty list is not "no signals".
     setError(failures.length > 0 ? [...new Set(failures)].join(" ") : null);
     setLoading(false);
-  }, [t, tInbox]);
+  }, [t, tInbox, locale, typeLabel]);
 
   useEffect(() => { fetchSignals(); }, [fetchSignals]);
 
@@ -202,6 +203,7 @@ export function InboxConsole() {
           {tInbox("subtitle")}
         </p>
         <ActionHint hintKey="inbox-first" text={tInbox("actionHint")} />
+        <ReportIncidentLink />
       </div>
 
       {/* Filter chips */}
@@ -259,14 +261,14 @@ export function InboxConsole() {
             {signals.length === 0 ? (
               <>
                 <p className="text-gray-500 font-medium">{tInbox("empty.noSignalsTitle")}</p>
-                <p className="text-gray-400 text-sm mt-1">
+                <p className="text-gray-500 text-sm mt-1">
                   {tInbox("empty.noSignalsBody")}
                 </p>
               </>
             ) : (
               <>
                 <p className="text-gray-500 font-medium">{tInbox("empty.noMatchesTitle")}</p>
-                <p className="text-gray-400 text-sm mt-1">
+                <p className="text-gray-500 text-sm mt-1">
                   {tInbox("empty.noMatchesBody")}
                 </p>
               </>
@@ -296,10 +298,10 @@ export function InboxConsole() {
                     </Badge>
                   </div>
                   <p className="text-xs text-gray-500 truncate">{signal.preview}</p>
-                  <div className="flex items-center gap-3 mt-1.5 text-[11px] text-gray-400">
+                  <div className="flex items-center gap-3 mt-1.5 text-[11px] text-gray-500">
                     <span className="flex items-center gap-1">
                       <Clock size={10} />
-                      {new Date(signal.createdAt).toLocaleDateString()}
+                      {new Date(signal.createdAt).toLocaleDateString(locale)}
                     </span>
                     {signal.actor && <span>{tInbox("from", { actor: signal.actor })}</span>}
                   </div>

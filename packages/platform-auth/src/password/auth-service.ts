@@ -34,6 +34,7 @@ import { issueMfaChallenge } from '../mfa/service'
 import { assessRisk } from '../risk/assess'
 import { isLocalQaRuntime } from '../runtime-identity'
 import { authDb, withAuthContext, withAuthSavepoint, checkAuthRequestRateLimit, insertAuthRow } from '../auth-db'
+import { resolveActorOnce } from '../actor-resolution'
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -90,6 +91,8 @@ export interface AuthUser {
   firstName: string | null
   lastName: string | null
   organizationId: string | null
+  /** Role held in `organizationId`, when the reader resolved it; identity context, never an authorization decision. */
+  organizationRole?: string | null
   sessionId: string
 }
 
@@ -703,7 +706,7 @@ export async function getAuthUser(): Promise<AuthUser | null> {
   const session = await getSessionFromCookie()
   if (!session) return null
 
-  return withAuthContext({ phase: 'identity', userId: session.userId }, async () => {
+  const read = () => withAuthContext({ phase: 'identity', userId: session.userId }, async () => {
   const [user] = await authDb
     .select({
       id: authUsers.userId,
@@ -719,10 +722,21 @@ export async function getAuthUser(): Promise<AuthUser | null> {
 
   if (!user) return null
 
+  // Read beside the user it belongs to: a second guarded transaction for this one column cost every request.
+  const [membership] = session.organizationId
+    ? await authDb
+      .select({ role: authOrganizationUsers.role })
+      .from(authOrganizationUsers)
+      .where(and(eq(authOrganizationUsers.userId, session.userId), eq(authOrganizationUsers.organizationId, session.organizationId)))
+      .limit(1)
+    : []
+
   return {
     ...user,
     organizationId: session.organizationId,
+    organizationRole: membership?.role ?? null,
     sessionId: session.sessionId,
   }
   })
+  return resolveActorOnce(`user:${session.sessionId}`, read)
 }

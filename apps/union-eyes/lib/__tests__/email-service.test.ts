@@ -82,6 +82,13 @@ describe('email-service', () => {
     expect(result.messageId).toBe('msg-1');
   });
 
+  it.each([null, {}, { id: '' }, { id: '   ' }])('keeps provider acceptance uncertain without a usable returned message identity: %j', async data => {
+    mocks.mockSend.mockResolvedValue({ data, error: null });
+    const { sendEmail } = await import('../email-service');
+    expect(await sendEmail({to:[{email:'synthetic@example.invalid',name:'Synthetic'}],subject:'Synthetic',html:'<p>Synthetic</p>'})).toMatchObject({success:false,code:'OUTCOME_UNKNOWN'});
+    expect(mocks.mockSend).toHaveBeenCalledTimes(1);
+  });
+
   it('passes a stable outbox key to Resend and refuses a replay after its absolute window',async()=>{
     mocks.mockSend.mockResolvedValue({data:{id:'stable-provider-message'},error:null});
     const {sendResendEmail}=await import('../email-service');
@@ -134,6 +141,17 @@ describe('email-service', () => {
     expect(result.error).toBe('Network error');
   });
 
+  it('keeps sensitive invitation payloads out of thrown provider errors and logs', async () => {
+    const marker = 'synthetic-private-invite-token-and-recipient';
+    mocks.mockSend.mockRejectedValue(new Error(marker));
+    const { sendEmail } = await import('../email-service');
+    const result = await sendEmail({to:[{email:'synthetic@example.invalid',name:'Synthetic'}],subject:'Synthetic',html:'<p>Synthetic</p>'},
+      {feature:'organization-invitation',sensitiveContent:true,disableRetry:true});
+    expect(result).toEqual({success:false,error:'Provider submission outcome is unconfirmed',code:'OUTCOME_UNKNOWN'});
+    expect(mocks.mockSend).toHaveBeenCalledTimes(1);
+    for (const call of mocks.mockError.mock.calls) for (const value of call) expect(String(value)).not.toContain(marker);
+  });
+
   it('isValidEmail validates correct emails', async () => {
     const { isValidEmail } = await import('../email-service');
     expect(isValidEmail('test@example.com')).toBe(true);
@@ -167,9 +185,8 @@ describe('email-service', () => {
       text: 'Plain text body',
     });
 
-    expect(mocks.mockSend).toHaveBeenCalledWith(
-      expect.objectContaining({ text: 'Plain text body' }),
-    );
+    expect(mocks.mockSend).toHaveBeenCalledOnce();
+    expect(mocks.mockSend.mock.calls[0][0]).toMatchObject({ text: 'Plain text body' });
   });
 
   it('sendEmail handles error object without message', async () => {

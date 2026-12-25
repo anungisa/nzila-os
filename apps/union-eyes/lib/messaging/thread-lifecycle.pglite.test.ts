@@ -7,7 +7,7 @@ import { drizzle } from 'drizzle-orm/pglite'
 import type { CaseActor } from '@/lib/cases/case-authorization'
 import type { RLSTx } from '@/lib/db/with-rls-context'
 import { assignThread, listTriageQueue } from './thread-assignment'
-import { createMemberThread, findReadableThread, listThreadMessages, listThreads, postThreadMessage } from './thread-access'
+import { createMemberThread, findReadableThread, messagePage, threadPage, postThreadMessage } from './thread-access'
 import {
   adoptRetentionPolicy,
   changeThreadLifecycle,
@@ -149,6 +149,9 @@ beforeEach(async () => {
 })
 
 const deps = { assigneeEligible: async () => true }
+
+const listThreads = async (...args: Parameters<typeof threadPage>) => (await threadPage(...args)).threads
+const listThreadMessages = async (...args: Parameters<typeof messagePage>) => (await messagePage(...args))?.messages ?? null
 
 describe('revocation: staff lose the conversation the moment their authority ends', () => {
   it.each([

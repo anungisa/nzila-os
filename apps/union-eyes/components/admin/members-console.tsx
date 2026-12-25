@@ -5,6 +5,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { Users, Download, Search, Filter } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -12,7 +14,9 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/use-toast";
 import JobClassificationManagement from "@/components/admin/JobClassificationManagement";
 import { generateCSV, type CSVColumn } from "@/lib/csv-export";
+import { localizedExportColumns } from "@/lib/export-locale";
 import { useMembersConsoleData } from "@/lib/hooks/use-members-console-data";
+import { ApiShapeError, isRecord, readApiFailure, failureLanguage, userFailureText } from "@/lib/client/api-envelope";
 import {
   Select,
   SelectContent,
@@ -69,7 +73,7 @@ export function filterMembers(
 }
 
 /** Builds a CSV string for the given members list (header row + one row per member). Uses the repo's canonical CSV escaping/formula-injection guard (lib/csv-export.ts) — never hand-rolled string joining. */
-export function buildMembersExportCsv(members: Member[]): string {
+export function buildMembersExportCsv(members: Member[], locale = "en-CA"): string {
   const columns: CSVColumn<Member>[] = [
     { header: "Name", accessor: (m) => m.name },
     { header: "Email", accessor: (m) => m.email },
@@ -78,10 +82,14 @@ export function buildMembersExportCsv(members: Member[]): string {
     { header: "Department", accessor: (m) => m.department },
     { header: "Membership Number", accessor: (m) => m.membership_number },
   ];
-  return generateCSV(members, columns);
+  return generateCSV(members, localizedExportColumns(columns, locale));
 }
 
 export default function MembersConsole() {
+  const tx = useTranslations('screens.membersConsole');
+  const code = useCodeLabel();
+  const locale = useLocale();
+  const french = locale.toLowerCase().startsWith("fr");
   const { toast } = useToast();
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState<string>("all");
@@ -97,20 +105,20 @@ export default function MembersConsole() {
         setIsLoadingOrgs(true);
         setOrgsError(null);
         const response = await fetch('/api/organizations');
-        if (!response.ok) {
-          throw new Error(`Failed to load organizations (${response.status})`);
-        }
-        const data = await response.json();
-        setOrganizations(data.data || data.organizations || []);
+        if (!response.ok) throw await readApiFailure(response);
+        const data: unknown = await response.json().catch(() => null);
+        const list = isRecord(data) && Array.isArray(data.data) ? data.data : null;
+        if (!list) throw new ApiShapeError('no organization list');
+        setOrganizations(list);
       } catch (error) {
-        setOrgsError(error instanceof Error ? error.message : 'Failed to load organizations');
+        setOrgsError(userFailureText(error, tx('organizationsCouldNotBeLoaded'), failureLanguage(locale)));
       } finally {
         setIsLoadingOrgs(false);
       }
     };
 
     fetchOrganizations();
-  }, []);
+  }, [locale, tx]);
 
   const { stats, isLoadingStats, statsError, members, isLoadingMembers, membersError } =
     useMembersConsoleData(selectedOrg, organizations, isLoadingOrgs);
@@ -129,8 +137,8 @@ export default function MembersConsole() {
     // error banner above already explains which scope is unavailable.
     if (membersError) {
       toast({
-        title: "Export unavailable",
-        description: "Member data failed to load for one or more organizations. Export is blocked until the complete dataset loads successfully.",
+        title: french ? "Exportation indisponible" : "Export unavailable",
+        description: french ? "Les données des membres n’ont pas pu être chargées pour au moins une organisation. L’exportation est bloquée jusqu’au chargement de toutes les données." : "Member data failed to load for one or more organizations. Export is blocked until the complete dataset loads successfully.",
         variant: "destructive",
       });
       return;
@@ -138,14 +146,14 @@ export default function MembersConsole() {
 
     if (filteredMembers.length === 0) {
       toast({
-        title: "Nothing to export",
-        description: "No members match the current filters.",
+        title: french ? "Aucune donnée à exporter" : "Nothing to export",
+        description: french ? "Aucun membre ne correspond aux filtres actuels." : "No members match the current filters.",
         variant: "destructive",
       });
       return;
     }
 
-    const csv = buildMembersExportCsv(filteredMembers);
+    const csv = buildMembersExportCsv(filteredMembers, locale);
     const blob = new Blob([csv], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -161,21 +169,19 @@ export default function MembersConsole() {
       <div className="space-y-2">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">Member Management</h1>
-            <p className="text-muted-foreground mt-1">
-              Import and manage union members across all organizations
-            </p>
+            <h1 className="text-3xl font-bold tracking-tight">{tx('memberManagement')}</h1>
+            <p className="text-muted-foreground mt-1">{tx('importAndManageUnionMembersAcross')}</p>
           </div>
           <div className="flex gap-2">
             <Button
               variant="outline"
               onClick={handleExportMembers}
               disabled={!!membersError || isLoadingMembers}
-              title={membersError ? "Export unavailable — member data failed to load for one or more organizations." : undefined}
+              title={membersError ? (french ? "Exportation indisponible — les données des membres n’ont pas pu être chargées pour au moins une organisation." : "Export unavailable — member data failed to load for one or more organizations.") : undefined}
               className="gap-2"
             >
               <Download className="w-4 h-4" />
-              Export Members
+              {french ? "Exporter les membres" : "Export Members"}
             </Button>
           </div>
         </div>
@@ -194,7 +200,7 @@ export default function MembersConsole() {
           <CardContent className="pt-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Total Members</p>
+                <p className="text-sm text-muted-foreground">{tx('totalMembers')}</p>
                 <p className="text-2xl font-bold">{isLoadingStats || stats === null ? '…' : stats.total}</p>
               </div>
               <Users className="w-8 h-8 text-muted-foreground" />
@@ -206,7 +212,7 @@ export default function MembersConsole() {
           <CardContent className="pt-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Active Members</p>
+                <p className="text-sm text-muted-foreground">{tx('activeMembers')}</p>
                 <p className="text-2xl font-bold text-green-600">{isLoadingStats || stats === null ? '…' : stats.active}</p>
               </div>
               <Users className="w-8 h-8 text-green-600" />
@@ -218,7 +224,7 @@ export default function MembersConsole() {
           <CardContent className="pt-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Stewards</p>
+                <p className="text-sm text-muted-foreground">{tx('stewards')}</p>
                 <p className="text-2xl font-bold text-purple-600">{isLoadingStats || stats === null ? '…' : stats.stewards}</p>
               </div>
               <Users className="w-8 h-8 text-purple-600" />
@@ -230,7 +236,7 @@ export default function MembersConsole() {
           <CardContent className="pt-6">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-muted-foreground">Officers</p>
+                <p className="text-sm text-muted-foreground">{tx('officers')}</p>
                 <p className="text-2xl font-bold text-orange-600">{isLoadingStats || stats === null ? '…' : stats.officers}</p>
               </div>
               <Users className="w-8 h-8 text-orange-600" />
@@ -243,18 +249,16 @@ export default function MembersConsole() {
       <Card>
         <CardHeader>
           <CardTitle>
-            <Filter className="w-5 h-5" />
-            Filters
-          </CardTitle>
+            <Filter className="w-5 h-5" />{tx('filters')}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="space-y-2">
-              <label className="text-sm font-medium">Search</label>
+              <label htmlFor="members-console-search" className="text-sm font-medium">{tx('search')}</label>
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <Input
-                  placeholder="Search members..."
+                <Input id="members-console-search"
+                  placeholder={tx('searchMembers')}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   className="pl-9"
@@ -263,15 +267,15 @@ export default function MembersConsole() {
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium">Organization</label>
+              <label htmlFor="members-console-selectedorg" className="text-sm font-medium">{tx('organization')}</label>
               <Select value={selectedOrg} onValueChange={setSelectedOrg}>
-                <SelectTrigger>
+                <SelectTrigger id="members-console-selectedorg">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Organizations</SelectItem>
+                  <SelectItem value="all">{tx('allOrganizations')}</SelectItem>
                   {isLoadingOrgs ? (
-                    <SelectItem value="loading" disabled>Loading...</SelectItem>
+                    <SelectItem value="loading" disabled>{tx('loading')}</SelectItem>
                   ) : (
                     organizations.map((org) => (
                       <SelectItem key={org.id} value={org.id}>
@@ -284,17 +288,17 @@ export default function MembersConsole() {
             </div>
 
             <div className="space-y-2">
-              <label className="text-sm font-medium">Role</label>
+              <label htmlFor="members-console-rolefilter" className="text-sm font-medium">{tx('role')}</label>
               <Select value={roleFilter} onValueChange={setRoleFilter}>
-                <SelectTrigger>
+                <SelectTrigger id="members-console-rolefilter">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="all">All Roles</SelectItem>
-                  <SelectItem value="member">Member</SelectItem>
-                  <SelectItem value="steward">Steward</SelectItem>
-                  <SelectItem value="officer">Officer</SelectItem>
-                  <SelectItem value="admin">Admin</SelectItem>
+                  <SelectItem value="all">{tx('allRoles')}</SelectItem>
+                  <SelectItem value="member">{tx('member')}</SelectItem>
+                  <SelectItem value="steward">{tx('steward')}</SelectItem>
+                  <SelectItem value="officer">{tx('officer')}</SelectItem>
+                  <SelectItem value="admin">{tx('admin')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -305,28 +309,28 @@ export default function MembersConsole() {
       {/* Member List */}
       <Card>
         <CardHeader>
-          <CardTitle>All Members</CardTitle>
+          <CardTitle>{tx('allMembers')}</CardTitle>
         </CardHeader>
         <CardContent>
           {membersError && (
             <p className="text-sm text-destructive mb-4" role="alert">{membersError}</p>
           )}
           {isLoadingMembers ? (
-            <p className="text-sm text-muted-foreground">Loading members…</p>
+            <p className="text-sm text-muted-foreground">{tx('loadingMembers')}</p>
           ) : filteredMembers.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              {membersError ? 'Unable to display members due to the error above.' : 'No members found.'}
+              {membersError ? tx('unableToDisplayMembersDueTo') : tx('noMembersFound')}
             </p>
           ) : (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Role</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Department</TableHead>
-                  <TableHead>Member #</TableHead>
+                  <TableHead>{tx('name')}</TableHead>
+                  <TableHead>{tx('email')}</TableHead>
+                  <TableHead>{tx('role')}</TableHead>
+                  <TableHead>{tx('status')}</TableHead>
+                  <TableHead>{tx('department')}</TableHead>
+                  <TableHead>{tx('member2')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -335,11 +339,11 @@ export default function MembersConsole() {
                     <TableCell className="font-medium">{member.name ?? '—'}</TableCell>
                     <TableCell>{member.email ?? '—'}</TableCell>
                     <TableCell>
-                      <Badge variant="outline">{member.role}</Badge>
+                      <Badge variant="outline">{code('role', member.role)}</Badge>
                     </TableCell>
                     <TableCell>
                       <Badge variant={member.status === 'active' ? 'default' : 'secondary'}>
-                        {member.status}
+                        {code('memberStatus', member.status)}
                       </Badge>
                     </TableCell>
                     <TableCell>{member.department ?? '—'}</TableCell>
@@ -354,13 +358,11 @@ export default function MembersConsole() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Vocabulary and Taxonomy</CardTitle>
+          <CardTitle>{tx('vocabularyAndTaxonomy')}</CardTitle>
         </CardHeader>
         <CardContent>
           {selectedOrg === "all" ? (
-            <p className="text-sm text-muted-foreground">
-              Select a specific organization to manage job classifications and employment taxonomy.
-            </p>
+            <p className="text-sm text-muted-foreground">{tx('selectASpecificOrganizationToManage')}</p>
           ) : (
             <JobClassificationManagement organizationId={selectedOrg} />
           )}

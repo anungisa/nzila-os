@@ -28,6 +28,15 @@ describe('canonical directory setup',()=>{
     expect(await screen.findByText('Dashboard content')).toBeInTheDocument()
     expect(fetch).toHaveBeenCalledTimes(2)
   })
+  it('states why the profile cannot be finished, in the language of the page',async()=>{
+    const refuse=()=>new Response(JSON.stringify({error:'Your member profile requires administrator review.'}),{status:409})
+    vi.stubGlobal('fetch',vi.fn(async()=>refuse()))
+    const {unmount}=render(view())
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your member profile requires administrator review.')
+    unmount()
+    render(<NextIntlClientProvider locale="fr-CA" messages={messages}><MemberDirectoryBootstrap enabled scopeKey="org:user"><p>Contenu</p></MemberDirectoryBootstrap></NextIntlClientProvider>)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Votre profil de membre doit être examiné par l’administration.')
+  })
   it('does not reuse a prior organization result or create platform operators as union members',async()=>{
     const fetch=vi.fn().mockResolvedValueOnce(new Response(success)).mockResolvedValueOnce(new Response('{}',{status:403}))
     vi.stubGlobal('fetch',fetch);const {rerender}=render(view())

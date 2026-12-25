@@ -5,6 +5,10 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { RETENTION_PRIMARY_EXECUTOR } from '../../db/auth/retention-primary-roles'
+import { EXIT_CATALOGUE_READER, EXIT_CLOSURE_EXECUTOR } from '../../db/auth/institution-exit-roles'
+import { DOCUMENT_COPY_CUSTODIAN } from '../../db/auth/document-copy-roles'
+import { BRANCH_REPORTING_CUSTODIAN } from '../../db/auth/branch-reporting-roles'
 import { compileSyntheticAuthFixtureSql } from './auth-fixture'
 import { compileAuthBootstrapSql } from './auth-sql'
 import {
@@ -182,6 +186,9 @@ native('local current Django framework role and RLS boundary', () => {
     await owner.query(
       'ALTER TABLE public.audit_logs ADD CONSTRAINT ue_framework_audit_organization_fk FOREIGN KEY (organization_id) REFERENCES public.organizations(id) DEFERRABLE INITIALLY DEFERRED;',
     )
+    // The full installer creates these fixed grant recipients before the auth bootstrap grants to them; none can log in.
+    for (const role of [RETENTION_PRIMARY_EXECUTOR, EXIT_CLOSURE_EXECUTOR, EXIT_CATALOGUE_READER, DOCUMENT_COPY_CUSTODIAN, BRANCH_REPORTING_CUSTODIAN])
+      await owner.query(`CREATE ROLE ${role} NOLOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS`)
     await owner.query(compileAuthBootstrapSql())
     await owner.query(compileFrameworkSql(plan))
     const security = compileSecurity({

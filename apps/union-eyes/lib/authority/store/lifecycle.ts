@@ -7,6 +7,7 @@
  * transaction) and let the database re-check structure. Issuing authority is
  * never the issued authority, and with no active rule nothing is issued.
  */
+import { approvalIdOfTerms, mandateApprovalTerms } from './approval-terms'
 import { randomUUID } from 'node:crypto'
 import { hasPrimaryCaseHandlerOnlyPower } from '../common'
 import { decideIssuance, DEFAULT_ISSUANCE_TEMPLATES, issuanceDomainApplies, PLACEHOLDER_INSTRUMENT, type IssuanceDecision, type IssuanceDomain, type IssuanceOperation, type IssuanceRule, type IssuanceRuleTemplate, type IssuanceRequest } from '../issuance'
@@ -14,6 +15,8 @@ import type { Capacity, Mandate, MandateKind, MandateScope, Membership, Resource
 import { auditAuthorityMutation } from './audit'
 import { enforceAuthority, type EnforcementDeps } from './enforce'
 import { AuthorityStoreError, bindSessionActor, type SqlExecutor } from './executor'
+import { declaredVacancyRefusal, officeWasVacated } from '@/lib/governed-matters/linked-records'
+import { refusalWords } from '@/lib/governed-matters/refusal-words'
 import { loadActiveIssuanceRule, loadAuthorityFacts, loadHolderMandates, loadIssuanceApproval, mapMandate, mapRecusal } from './facts'
 import {
   changeMandateState,
@@ -29,6 +32,7 @@ import {
   revokeDelegation as revokeDelegationRow,
   revokeRelationship,
 } from './mutations'
+import {lockCaseAssignmentReadSet} from './read-lock'
 import { loadCase } from './resources'
 
 type Row = Record<string, unknown>
@@ -327,7 +331,20 @@ function mandateRequest(i: IssueMandateInput): Partial<IssuanceRequest> {
   }
 }
 
-/** Opens the independent approval an issuance rule requires, bound to the exact instrument id that will be issued. */
+/**
+ * The database keeps one live mandate per person, kind and instrument text. Said before an approval is asked for, not after it was given. The issuer sees the mandates
+ * they may see; the database still decides.
+ */
+async function requireFreeInstrument(exec: SqlExecutor, i: IssueMandateInput, sourceInstrument: string): Promise<void> {
+  const { rows } = await exec.query<Row>(
+    `SELECT id FROM public.ue_authority_mandates
+      WHERE organization_id = $1 AND principal_user_id = $2 AND kind = $3 AND source_instrument = $4 AND status = 'active' AND id IS DISTINCT FROM $5::uuid`,
+    [i.organizationId, i.holderUserId, i.kind, sourceInstrument, i.supersedesId ?? null],
+  )
+  if (rows.length) throw new AuthorityStoreError('PRECONDITION', 'INSTRUMENT_ALREADY_HELD: this person already holds a live mandate of this kind under the same instrument')
+}
+
+/** Opens the independent approval an issuance rule requires, bound to the exact mandate that will be issued: its id and every one of its terms (approval-terms.ts). */
 export async function requestIssuanceApproval(
   exec: SqlExecutor,
   deps: EnforcementDeps,
@@ -340,7 +357,11 @@ export async function requestIssuanceApproval(
   })
   if (decision.effect !== 'allow' || !rule) return refuse(decision)
   if (rule.requiredIndependentApprovals < 1) throw new AuthorityStoreError('PRECONDITION', 'this issuance does not require an approval')
+  await requireFreeInstrument(exec, i, i.sourceInstrument ?? rule.sourceInstrument)
+  const terms = mandateApprovalTerms({ ...i, mandateId: i.instrumentId, sourceInstrument: i.sourceInstrument ?? rule.sourceInstrument })
   return openApprovalRequest(exec, {
+    id: approvalIdOfTerms(terms),
+    terms,
     organizationId: i.organizationId,
     subjectType: `issuance:${i.kind}`,
     subjectId: i.instrumentId,
@@ -352,7 +373,7 @@ export async function requestIssuanceApproval(
   })
 }
 
-export async function issueMandate(exec: SqlExecutor, deps: EnforcementDeps, i: IssueMandateInput): Promise<{ mandateId: string; decision: IssuanceDecision }> {
+export async function issueMandate(exec: SqlExecutor, deps: EnforcementDeps, i: IssueMandateInput, through: 'issuance' | 'succession' = 'issuance'): Promise<{ mandateId: string; decision: IssuanceDecision }> {
   requireUuids(i.organizationId, i.id, i.approvalRequestId, i.supersedesId)
   requirePrincipals(i.issuerUserId, i.holderUserId)
   const id = i.id ?? randomUUID()
@@ -361,6 +382,12 @@ export async function issueMandate(exec: SqlExecutor, deps: EnforcementDeps, i: 
     domain: i.kind, operation: 'issue', request: mandateRequest(i), approvalRequestId: i.approvalRequestId, instrumentId: id,
   })
   if (decision.effect !== 'allow' || !rule) return refuse(decision)
+  await requireFreeInstrument(exec, i, i.sourceInstrument ?? rule.sourceInstrument)
+  if (i.kind === 'executive_office' && through !== 'succession' && !i.supersedesId && !i.scope?.resourceIds?.length && await officeWasVacated(exec, i.organizationId, i.holderUserId, i.sourceInstrument ?? rule.sourceInstrument))
+    throw new AuthorityStoreError('PRECONDITION', `OFFICE_NEEDS_SUCCESSION: ${refusalWords('OFFICE_NEEDS_SUCCESSION').message}`)
+  // The approval was given for the exact terms its id stands for: another power, scope, amount, date or instrument is another mandate.
+  if (i.approvalRequestId && approvalIdOfTerms(mandateApprovalTerms({ ...i, mandateId: id, sourceInstrument: i.sourceInstrument ?? rule.sourceInstrument })) !== i.approvalRequestId.toLowerCase())
+    throw new AuthorityStoreError('PRECONDITION', 'APPROVAL_TERMS_DIFFER: the approval was given for other terms than these')
   let approvedBy: string | null = null
   if (i.kind === 'emergency_access' && i.approvalRequestId) {
     const a = await loadIssuanceApproval(exec, i.organizationId, i.approvalRequestId)
@@ -514,6 +541,44 @@ export async function liftRecusal(
   await liftRecusalRow(exec, i.organizationId, i.recusalId, i.issuerUserId)
 }
 
+/** Whether the active recusal/lift rule would let `issuerUserId` lift this recusal now (advisory; liftRecusal decides again). */
+export async function canLiftRecusal(
+  exec: SqlExecutor,
+  deps: EnforcementDeps,
+  i: { organizationId: string; issuerUserId: string; principalUserId: string; resourceType: ResourceType; resourceId: string },
+): Promise<boolean> {
+  if (i.issuerUserId === i.principalUserId) return false
+  const { decision } = await evaluateIssuance(exec, deps, {
+    organizationId: i.organizationId, issuerUserId: i.issuerUserId, holderUserId: i.principalUserId,
+    domain: 'recusal', operation: 'lift',
+    request: { resource: { type: i.resourceType, id: i.resourceId, organizationId: i.organizationId } },
+  })
+  return decision.effect === 'allow'
+}
+
+/**
+ * Whether the active revoke rule would let `issuerUserId` end this instrument now (advisory; the revoking route decides
+ * again). A case assignment additionally needs the issuer's own `case:assign` authority on that case.
+ */
+export async function canRevokeInstrument(
+  exec: SqlExecutor,
+  deps: EnforcementDeps,
+  i: { organizationId: string; issuerUserId: string; holderUserId: string; domain: IssuanceDomain; caseId?: string },
+): Promise<boolean> {
+  let request: Partial<IssuanceRequest> = {}
+  if (i.domain === 'case_assignment') {
+    if (!i.caseId) return false
+    const resource = { type: 'case' as const, id: i.caseId, organizationId: i.organizationId }
+    const kernel = await enforceAuthority(exec, deps, { principalUserId: i.issuerUserId, organizationId: i.organizationId, action: 'case:assign', resource }, { authenticated: true })
+    request = { resource, caseAssignAllowed: kernel.effect === 'allow' }
+  }
+  const { decision } = await evaluateIssuance(exec, deps, {
+    organizationId: i.organizationId, issuerUserId: i.issuerUserId, holderUserId: i.holderUserId,
+    domain: i.domain, operation: 'revoke', request,
+  })
+  return decision.effect === 'allow'
+}
+
 // ── Case assignment ──────────────────────────────────────────────────────────
 
 export async function assignCase(
@@ -532,6 +597,7 @@ export async function assignCase(
   },
 ): Promise<string> {
   requireUuids(i.organizationId, i.caseId)
+  await lockCaseAssignmentReadSet(exec,{principalUserId:i.issuerUserId,organizationId:i.organizationId,caseId:i.caseId,relatedPrincipalIds:[i.assigneeUserId]})
   requirePrincipals(i.issuerUserId, i.assigneeUserId)
   const resource = { type: 'case' as const, id: i.caseId, organizationId: i.organizationId }
   const kernel = await enforceAuthority(exec, deps, { principalUserId: i.issuerUserId, organizationId: i.organizationId, action: 'case:assign', resource }, { authenticated: true })
@@ -571,6 +637,7 @@ export async function revokeCaseAssignment(
   i: { organizationId: string; issuerUserId: string; caseId: string; relationshipId: string },
 ): Promise<void> {
   requireUuids(i.organizationId, i.caseId, i.relationshipId)
+  await lockCaseAssignmentReadSet(exec,{principalUserId:i.issuerUserId,organizationId:i.organizationId,caseId:i.caseId,relatedPrincipalIds:[]})
   await bindSessionActor(exec, i.issuerUserId, 'issuer')
   const resource = { type: 'case' as const, id: i.caseId, organizationId: i.organizationId }
   const row = (
@@ -610,6 +677,7 @@ export async function reassignCase(
   },
 ): Promise<{ revoked: string[]; relationshipId: string }> {
   requireUuids(i.organizationId, i.caseId)
+  await lockCaseAssignmentReadSet(exec,{principalUserId:i.issuerUserId,organizationId:i.organizationId,caseId:i.caseId,relatedPrincipalIds:[i.outgoingUserId,i.incomingUserId]})
   requirePrincipals(i.issuerUserId, i.outgoingUserId, i.incomingUserId)
   if (i.outgoingUserId === i.incomingUserId) throw new AuthorityStoreError('PRECONDITION', 'the incoming assignee is the outgoing assignee')
   const live = (
@@ -640,6 +708,9 @@ export async function reassignCase(
  * the outgoing holder's office mandates and every delegation they issued are
  * revoked, and the incoming mandate is issued under the normal rule (including any
  * independent approval, bound to the new mandate id).
+ *
+ * When the outgoing holder no longer holds an office, the office is VACANT, and a vacancy is filled only under its recorded
+ * declaration: the caller names the declared vacancy matter, whose nominee is the successor.
  */
 export async function succeedOffice(
   exec: SqlExecutor,
@@ -648,21 +719,32 @@ export async function succeedOffice(
     organizationId: string
     issuerUserId: string
     outgoingUserId: string
+    vacancyMatterId?: string
     incoming: Omit<IssueMandateInput, 'organizationId' | 'issuerUserId' | 'kind'> & { holderUserId: string }
   },
 ): Promise<{ revokedMandates: string[]; revokedDelegations: string[]; mandateId: string }> {
   requireUuids(i.organizationId)
   requirePrincipals(i.issuerUserId, i.outgoingUserId)
-  const offices = (await exec.query<Row>(
-    `SELECT id::text AS id FROM public.ue_authority_mandates WHERE organization_id = $1 AND principal_user_id = $2 AND kind = 'executive_office' AND revoked_at IS NULL`,
+  // Before anything is read: a caller who is not the issuer they name is not told whether the office is vacant either.
+  await bindSessionActor(exec, i.issuerUserId, 'issuer')
+  const held = (await exec.query<Row>(
+    `SELECT id::text AS id, (status = 'active' AND (expires_at IS NULL OR expires_at > now())) AS current
+       FROM public.ue_authority_mandates WHERE organization_id = $1 AND principal_user_id = $2 AND kind = 'executive_office' AND revoked_at IS NULL`,
     [i.organizationId, i.outgoingUserId],
-  )).rows.map((r) => String(r.id))
+  )).rows
+  const offices = held.map((r) => String(r.id))
+  if (i.vacancyMatterId) {
+    requireUuids(i.vacancyMatterId)
+    const refusal = await declaredVacancyRefusal(exec, i.organizationId, i.vacancyMatterId, i.incoming.holderUserId)
+    if (refusal) throw new AuthorityStoreError('PRECONDITION', `${refusal}: ${refusalWords(refusal).message}`)
+  } else if (!held.some((r) => r.current === true))
+    throw new AuthorityStoreError('PRECONDITION', `VACANCY_NOT_DECLARED: ${refusalWords('VACANCY_NOT_DECLARED').message}`)
   const delegations = (await exec.query<Row>(
     `SELECT id::text AS id FROM public.ue_authority_delegations WHERE organization_id = $1 AND delegator_user_id = $2 AND revoked_at IS NULL`,
     [i.organizationId, i.outgoingUserId],
   )).rows.map((r) => String(r.id))
   for (const d of delegations) await revokeDelegationGoverned(exec, deps, { organizationId: i.organizationId, issuerUserId: i.issuerUserId, delegationId: d })
   for (const m of offices) await changeMandate(exec, deps, { organizationId: i.organizationId, issuerUserId: i.issuerUserId, mandateId: m, change: 'revoke' })
-  const issued = await issueMandate(exec, deps, { ...i.incoming, organizationId: i.organizationId, issuerUserId: i.issuerUserId, kind: 'executive_office' })
+  const issued = await issueMandate(exec, deps, { ...i.incoming, organizationId: i.organizationId, issuerUserId: i.issuerUserId, kind: 'executive_office' }, 'succession')
   return { revokedMandates: offices, revokedDelegations: delegations, mandateId: issued.mandateId }
 }

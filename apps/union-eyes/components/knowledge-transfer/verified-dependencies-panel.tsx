@@ -204,6 +204,7 @@ export function VerifiedDependenciesPanel() {
             onChange={(e) => setSubmission((prev) => ({ ...prev, evidenceReference: e.target.value }))}
           />
           <select
+            aria-label="Evidence type"
             className="text-xs border border-slate-300 rounded px-2 py-1.5"
             value={submission.evidenceReferenceType}
             onChange={(e) => setSubmission((prev) => ({ ...prev, evidenceReferenceType: e.target.value as 'document' | 'external_citation' }))}
@@ -282,7 +283,7 @@ export function VerifiedDependenciesPanel() {
                         <button
                           onClick={() => act(record, 'verify')}
                           disabled={actioningId === record.id}
-                          className="text-[11px] px-2 py-1 rounded bg-emerald-600 text-white disabled:opacity-40"
+                          className="text-[11px] px-2 py-1 rounded bg-emerald-700 text-white disabled:opacity-40"
                         >
                           Verify
                         </button>
@@ -299,7 +300,7 @@ export function VerifiedDependenciesPanel() {
                       <button
                         onClick={() => act(record, 'reverify')}
                         disabled={actioningId === record.id}
-                        className="text-[11px] px-2 py-1 rounded bg-amber-600 text-white disabled:opacity-40"
+                        className="text-[11px] px-2 py-1 rounded bg-amber-700 text-white disabled:opacity-40"
                       >
                         Re-verify
                       </button>

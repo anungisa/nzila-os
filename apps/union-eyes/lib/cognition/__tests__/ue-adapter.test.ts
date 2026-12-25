@@ -6,7 +6,6 @@ const h = vi.hoisted(() => ({
   /** The where condition of every select, in order, with the context it ran in (null: outside any). */
   statements: [] as Array<{ where: unknown; context: string | null }>,
   activeContext: { current: null as string | null },
-  recordMemoryEvent: vi.fn(),
   computeCaseRisk: vi.fn(() => ({ risk: 'high' })),
   computeStewardWorkload: vi.fn(() => ({ load: 0.5 })),
 }));
@@ -48,6 +47,8 @@ vi.mock('@/lib/db/with-rls-context', () => ({
 
 vi.mock('drizzle-orm', () => ({
   and: vi.fn((...conditions: unknown[]) => ({ and: conditions })),
+  asc: vi.fn(() => 'asc'),
+  inArray: vi.fn((column: unknown, values: unknown) => ({ inArray: [column, values] })),
   desc: vi.fn(() => 'desc'),
   eq: vi.fn((column: unknown, value: unknown) => ({ eq: [column, value] })),
   gte: vi.fn(() => 'gte'),
@@ -56,9 +57,10 @@ vi.mock('drizzle-orm', () => ({
   relations: vi.fn(() => ({})),
 }));
 
-vi.mock('@nzila/platform-cognition-core', () => ({
-  memory: { recordMemoryEvent: h.recordMemoryEvent },
-}));
+// The adapter uses the core package for its types only. Its event memory is a file store, so loading it here is an error.
+vi.mock('@nzila/platform-cognition-core', () => {
+  throw new Error('the cognition adapter must not load the event memory');
+});
 
 vi.mock('@nzila/ue-cognition', () => ({
   computeCaseRisk: h.computeCaseRisk,
@@ -95,7 +97,6 @@ beforeEach(() => {
   h.contexts.length = 0;
   h.statements.length = 0;
   h.activeContext.current = null;
-  h.recordMemoryEvent.mockReset();
   h.computeCaseRisk.mockReset().mockReturnValue({ risk: 'high' });
   h.computeStewardWorkload.mockReset().mockReturnValue({ load: 0.5 });
 });
@@ -125,20 +126,19 @@ describe('scoreGrievanceRisk', () => {
     ]);
   });
 
-  it('scores risk, records memory events and resolves workload', async () => {
+  it('scores risk from the case events and the workload of its steward, and keeps neither', async () => {
     h.queue = [
       [{ id: 'g1', unionRepId: 'rep1', status: 'open', step: 2, filedDate: new Date(), responseDeadline: new Date() }],
       [
-        { id: 'e1', eventType: 'sla_missed', createdAt: new Date() },
-        { id: 'e2', eventType: 'settled', createdAt: new Date() },
-        { id: 'e3', eventType: 'escalated', createdAt: new Date() },
-        { id: 'e4', eventType: null, createdAt: null },
+        { id: 'e1', grievanceId: 'g1', eventType: 'sla_missed', createdAt: new Date() },
+        { id: 'e2', grievanceId: 'g1', eventType: 'settled', createdAt: new Date() },
+        { id: 'e3', grievanceId: 'g1', eventType: 'escalated', createdAt: new Date() },
+        { id: 'e4', grievanceId: 'g1', eventType: null, createdAt: null },
       ],
-      [{ current: 3, max: 6 }], // steward workload
+      [{ userId: 'rep1', current: 3, max: 6 }], // steward workload
     ];
     const result = await scoreGrievanceRisk('o', 'g1');
     expect(result).toEqual({ risk: 'high' });
-    expect(h.recordMemoryEvent).toHaveBeenCalledTimes(4);
     const input = h.computeCaseRisk.mock.calls[0][0];
     expect(input.assignedStewardWorkloadRatio).toBeCloseTo(0.5);
     expect(input.events.length).toBe(4);
@@ -151,19 +151,18 @@ describe('scoreGrievanceRisk', () => {
     h.queue = [
       [{ id: 'g1', unionRepId: 'rep1', filedDate: new Date() }],
       [],
-      [{ current: 1, max: 4 }],
+      [{ userId: 'rep1', current: 1, max: 4 }],
     ];
 
     await scoreGrievanceRisk('org-1', 'g1');
 
-    expect(h.statements[2].where).toEqual({ and: [{ eq: ['userId', 'rep1'] }, { eq: ['orgId', 'org-1'] }] });
+    expect(h.statements[2].where).toEqual({ and: [{ inArray: ['userId', ['rep1']] }, { eq: ['orgId', 'org-1'] }] });
   });
 
-  it('tolerates memory record failures and missing steward', async () => {
-    h.recordMemoryEvent.mockImplementation(() => { throw new Error('dup'); });
+  it('scores a case that has no steward', async () => {
     h.queue = [
       [{ id: 'g2', unionRepId: null, incidentDate: new Date() }],
-      [{ id: 'e1', eventType: 'rejected', createdAt: new Date() }],
+      [{ id: 'e1', grievanceId: 'g2', eventType: 'rejected', createdAt: new Date() }],
     ];
     const result = await scoreGrievanceRisk('o', 'g2');
     expect(result).toEqual({ risk: 'high' });
@@ -207,32 +206,45 @@ describe('scoreStewardWorkloads', () => {
 });
 
 describe('scoreOrgRecentCases', () => {
-  it('scores each recent grievance, skipping nulls', async () => {
+  const recent = [
+    { id: 'g1', unionRepId: 'rep1', filedDate: new Date() },
+    { id: 'g2', unionRepId: null, filedDate: new Date() },
+    { id: 'g3', unionRepId: 'rep1', filedDate: new Date() },
+  ];
+
+  it('gives each case its own events and its own steward', async () => {
     h.queue = [
-      [{ id: 'g1' }, { id: 'g2' }], // recent grievances
-      // g1 -> scoreGrievanceRisk: found + events + no rep
-      [{ id: 'g1', unionRepId: null, filedDate: new Date() }],
-      [],
-      // g2 -> not found (null)
-      [],
+      recent,
+      [
+        { id: 'e1', grievanceId: 'g1', eventType: 'escalated', createdAt: new Date() },
+        { id: 'e2', grievanceId: 'g3', eventType: 'settled', createdAt: new Date() },
+        { id: 'e3', grievanceId: 'g3', eventType: 'filed', createdAt: new Date() },
+      ],
+      [{ userId: 'rep1', current: 4, max: 8 }],
     ];
-    const out = await scoreOrgRecentCases('o', 30);
-    expect(out.length).toBe(1);
+
+    const out = await scoreOrgRecentCases('org-1', 30);
+
+    expect(out).toHaveLength(3);
+    const inputs = h.computeCaseRisk.mock.calls.map(([input]: any[]) => [input.caseId, input.events.map((e: { id: string }) => e.id), input.assignedStewardWorkloadRatio]);
+    expect(inputs).toEqual([['g1', ['e1'], 0.5], ['g2', [], null], ['g3', ['e2', 'e3'], 0.5]]);
   });
 
-  it('scores every recent case in one transaction of the organization', async () => {
-    h.queue = [
-      [{ id: 'g1' }, { id: 'g2' }],
-      [{ id: 'g1', unionRepId: null, filedDate: new Date() }],
-      [],
-      [{ id: 'g2', unionRepId: null, filedDate: new Date() }],
-      [],
-    ];
+  it('reads the cases, their events and their stewards once each, in one transaction of the organization', async () => {
+    h.queue = [recent, [], []];
 
-    const out = await scoreOrgRecentCases('org-1', 7);
+    await scoreOrgRecentCases('org-1', 7);
 
-    expect(out).toHaveLength(2);
     expect(h.contexts).toEqual([{ organizationId: 'org-1' }]);
+    expect(h.statements).toHaveLength(3);
     expect(h.statements.every((statement) => statement.context === 'org-1')).toBe(true);
+    expect(h.statements[1].where).toEqual({ inArray: ['grievanceId', ['g1', 'g2', 'g3']] });
+  });
+
+  it('reads nothing more when no case changed in the window', async () => {
+    h.queue = [[]];
+
+    expect(await scoreOrgRecentCases('org-1', 7)).toEqual([]);
+    expect(h.statements).toHaveLength(1);
   });
 });

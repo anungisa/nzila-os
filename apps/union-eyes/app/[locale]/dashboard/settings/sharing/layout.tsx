@@ -1,6 +1,9 @@
 import { redirect } from 'next/navigation';
 import { requireUser, getUserRole } from '@/lib/api-auth-guard';
 import { canManageOrganizationSettings } from '@/lib/auth/org-settings-access';
+import { titled } from '@/lib/page-title';
+
+export const generateMetadata = titled('sharing');
 
 type SharingLayoutProps = {
   children: React.ReactNode;

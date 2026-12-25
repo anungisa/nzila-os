@@ -10,6 +10,7 @@
  * Shows organizational process degradation — not individual impact.
  */
 
+import { useTranslations } from 'next-intl';
 import { useState, useCallback, useEffect, useRef } from 'react';
 
 export interface DegradationTimelineStep {
@@ -52,6 +53,7 @@ interface Props {
 }
 
 export function PropagationPlayback({ playback }: Props) {
+  const tx = useTranslations('screens.propagationPlayback');
   const [currentWeek, setCurrentWeek] = useState(0);
   const [isPlaying, setIsPlaying] = useState(false);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -91,7 +93,7 @@ export function PropagationPlayback({ playback }: Props) {
     };
   }, [isPlaying, maxWeek]);
 
-  if (!step) return <div className="text-slate-500 text-sm">No timeline data</div>;
+  if (!step) return <div className="text-slate-500 text-sm">{tx('noTimelineData')}</div>;
 
   const capacityColor = step.operationalCapacity >= 80 ? '#10b981' : step.operationalCapacity >= 60 ? '#f59e0b' : step.operationalCapacity >= 40 ? '#f97316' : '#ef4444';
   const mitigationAtWeek = playback.mitigationReplays.filter((m) => m.week === currentWeek);
@@ -111,16 +113,13 @@ export function PropagationPlayback({ playback }: Props) {
       {/* Header */}
       <div>
         <h3 className="text-sm font-semibold text-slate-800">{playback.scenarioName}</h3>
-        <p className="text-xs text-slate-500">Disruption type: {playback.disruptionType} — {maxWeek}-week simulation</p>
-        <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1 mt-2">
-          Scenario model, not a confirmed impact: {playback.verifiedDependencyContext.verifiedImpacts.length} downstream impact(s) from the{' '}
-          {playback.verifiedDependencyContext.totalAffectedNodes} affected node(s) are reached through a chain of currently-verified dependencies; the rest of the spread is inferred.
-        </p>
+        <p className="text-xs text-slate-500">{tx('disruptionTypeDisruptiontypeMaxweekWeekSimulation', { disruptionType: playback.disruptionType, maxWeek })}</p>
+        <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1 mt-2">{tx('scenarioModelNotAConfirmedImpact', { count: playback.verifiedDependencyContext.verifiedImpacts.length, totalAffectedNodes: playback.verifiedDependencyContext.totalAffectedNodes })}</p>
       </div>
 
       {/* Sparkline timeline */}
       <div className="bg-slate-50 rounded-lg p-4">
-        <div className="text-xs text-slate-500 mb-2">Operational capacity over time</div>
+        <div className="text-xs text-slate-500 mb-2">{tx('operationalCapacityOverTime')}</div>
         <svg width={sparkW} height={sparkH + 10} className="w-full" viewBox={`0 0 ${sparkW} ${sparkH + 10}`}>
           <polyline points={points} fill="none" stroke="#cbd5e1" strokeWidth={2} />
           {/* Current week cursor */}
@@ -133,8 +132,8 @@ export function PropagationPlayback({ playback }: Props) {
           })}
         </svg>
         <div className="flex justify-between text-xs text-slate-400 mt-1">
-          <span>Week 0</span>
-          <span>Week {maxWeek}</span>
+          <span>{tx('week0')}</span>
+          <span>{tx('weekMaxweek', { maxWeek })}</span>
         </div>
       </div>
 
@@ -143,17 +142,16 @@ export function PropagationPlayback({ playback }: Props) {
         <button
           onClick={reset}
           className="text-xs px-3 py-1.5 rounded border border-slate-200 text-slate-600 hover:bg-slate-50"
-        >
-          Reset
-        </button>
+        >{tx('reset')}</button>
         <button
           onClick={isPlaying ? pause : play}
           className="text-xs px-4 py-1.5 rounded bg-indigo-600 text-white hover:bg-indigo-700"
         >
-          {isPlaying ? 'Pause' : 'Play'}
+          {isPlaying ? tx('pause') : tx('play')}
         </button>
         <input
           type="range"
+          aria-label={tx('week')}
           min={0}
           max={maxWeek - 1}
           value={currentWeek}
@@ -163,13 +161,13 @@ export function PropagationPlayback({ playback }: Props) {
           }}
           className="flex-1"
         />
-        <span className="text-xs text-slate-500 w-16">Week {currentWeek}</span>
+        <span className="text-xs text-slate-500 w-16">{tx('weekCurrentweek', { currentWeek })}</span>
       </div>
 
       {/* Current state */}
       <div className="grid grid-cols-2 gap-4">
         <div className="bg-white border border-slate-200 rounded-lg p-3 space-y-1">
-          <div className="text-xs text-slate-500">Operational capacity</div>
+          <div className="text-xs text-slate-500">{tx('operationalCapacity')}</div>
           <div className="text-2xl font-semibold" style={{ color: capacityColor }}>
             {step.operationalCapacity}%
           </div>
@@ -182,18 +180,15 @@ export function PropagationPlayback({ playback }: Props) {
         </div>
 
         <div className="bg-white border border-slate-200 rounded-lg p-3 space-y-1">
-          <div className="text-xs text-slate-500">Recovery without outside help</div>
+          <div className="text-xs text-slate-500">{tx('recoveryWithoutOutsideHelp')}</div>
           <div className="text-2xl font-semibold text-indigo-600">
             {playback.autonomousRecoveryProbability != null ? `${playback.autonomousRecoveryProbability}%` : '—'}
           </div>
           {playback.twelveWeekProjection != null && (
-            <div className="text-xs text-slate-400">
-              Projected continuity after 12 weeks: {playback.twelveWeekProjection}%
-            </div>
+            <div className="text-xs text-slate-400">{tx('projectedContinuityAfter12WeeksTwelveweekprojection', { twelveWeekProjection: playback.twelveWeekProjection })}</div>
           )}
           {playback.recoveryWeek !== null && (
-            <div className="text-xs text-slate-400">
-              Full recovery: week {playback.recoveryWeek}
+            <div className="text-xs text-slate-400">{tx('fullRecoveryWeekRecoveryweek', { recoveryWeek: playback.recoveryWeek })}
             </div>
           )}
         </div>
@@ -202,7 +197,7 @@ export function PropagationPlayback({ playback }: Props) {
       {/* Affected domains */}
       {step.affectedDomains.length > 0 && (
         <div>
-          <div className="text-xs font-medium text-slate-700 mb-1">Affected domains this week</div>
+          <div className="text-xs font-medium text-slate-700 mb-1">{tx('affectedDomainsThisWeek')}</div>
           <div className="flex flex-wrap gap-1.5">
             {step.affectedDomains.map((d) => (
               <span key={d} className="text-xs bg-amber-50 text-amber-700 border border-amber-200 rounded px-2 py-0.5">{d}</span>
@@ -214,7 +209,7 @@ export function PropagationPlayback({ playback }: Props) {
       {/* Critical failures */}
       {step.criticalFailures.length > 0 && (
         <div>
-          <div className="text-xs font-medium text-red-700 mb-1">Critical failures at week {currentWeek}</div>
+          <div className="text-xs font-medium text-red-700 mb-1">{tx('criticalFailuresAtWeekCurrentweek', { currentWeek })}</div>
           <div className="flex flex-wrap gap-1.5">
             {step.criticalFailures.map((f) => (
               <span key={f} className="text-xs bg-red-50 text-red-700 border border-red-200 rounded px-2 py-0.5">{f}</span>
@@ -226,11 +221,10 @@ export function PropagationPlayback({ playback }: Props) {
       {/* Mitigation events at this week */}
       {mitigationAtWeek.length > 0 && (
         <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3">
-          <div className="text-xs font-semibold text-emerald-700 mb-1">Mitigation activated this week</div>
+          <div className="text-xs font-semibold text-emerald-700 mb-1">{tx('mitigationActivatedThisWeek')}</div>
           {mitigationAtWeek.map((m) => (
             <div key={m.intervention} className="text-xs text-emerald-700">
-              {m.intervention} — +{m.capacityBoost}% capacity recovery
-            </div>
+              {tx('interventionCapacityboostCapacityRecovery', { intervention: m.intervention, capacityBoost: m.capacityBoost })}</div>
           ))}
         </div>
       )}
@@ -238,7 +232,7 @@ export function PropagationPlayback({ playback }: Props) {
       {/* Bottlenecks exposed */}
       {playback.bottlenecksExposed.length > 0 && (
         <div className="text-xs text-slate-500">
-          <span className="font-medium">Bottlenecks exposed: </span>
+          <span className="font-medium">{tx('bottlenecksExposed')}{' '}</span>
           {playback.bottlenecksExposed.join(', ')}
         </div>
       )}

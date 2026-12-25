@@ -18,6 +18,8 @@ import {
   caseAuthorizationResponse,
 } from '@/lib/cases/case-authorization';
 import { assignSchema } from './schemas';
+import {prelockProductAssignmentIn} from '@/lib/cases/assignment-capacity';
+import { RepresentativeUnavailableError } from '@/lib/cases/assignment-errors';
 import { assignPrimaryRepresentative } from '@/lib/services/case-access-service';
 import { AuthorityStoreError } from '@/lib/authority/store/executor';
 
@@ -47,13 +49,14 @@ export const POST = withApi(
       const assigneeId = assignTo ?? actor.userId;
 
       const result = await withRLSContext(async (tx) => {
+        await prelockProductAssignmentIn(tx,{organizationId:actor.organizationId,userId:actor.userId,caseId:claimId,assigneeId});
         // The kernel decides the caller may assign this case; it then records the governed assignment itself.
         const claim = await findReadableCase(tx, actor, claimId, true, 'case:assign');
         if (!claim) return null;
         if (!(await caseAssigneeEligible(tx, actor, assigneeId))) {
           return { denied: true as const, claimId: claim.claimId };
         }
-        const kernel = await assignPrimaryRepresentative(tx, { organizationId: actor.organizationId, grievanceId: claim.claimId, issuerUserId: actor.userId, assigneeUserId: assigneeId });
+        const kernel = await assignPrimaryRepresentative(tx, { organizationId: actor.organizationId, grievanceId: claim.claimId, issuerUserId: actor.userId, assigneeUserId: assigneeId,caseKind:'claim' });
 
         await tx
           .update(claims)
@@ -88,6 +91,7 @@ export const POST = withApi(
 
       return { claim: { claimId: result.claimId, assignedTo: assigneeId } };
     } catch (error) {
+      if (error instanceof RepresentativeUnavailableError) return NextResponse.json({ success: false, error: error.message }, { status: 409 });
       if (error instanceof AuthorityStoreError && (error.code === 'DENIED' || error.code === 'PRECONDITION' || error.code === 'NOT_FOUND')) {
         return NextResponse.json({ success: false, error: 'The authority kernel did not authorize this assignment.' }, { status: 403 });
       }

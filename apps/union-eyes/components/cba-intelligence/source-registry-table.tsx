@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
-import { ApiShapeError, apiErrorMessage, envelopeData, failureText } from "@/lib/client/api-envelope";
+import { ApiShapeError, envelopeData, apiFailureFrom, failureLanguage, userFailureText } from "@/lib/client/api-envelope";
 import {
   Card,
   CardContent,
@@ -38,6 +38,7 @@ import {
   HelpCircle,
   ExternalLink,
 } from "lucide-react";
+import { useCodeLabel } from '@/lib/client/code-labels';
 
 // ---------------------------------------------------------------------------
 // Types (matching API response shape)
@@ -72,22 +73,8 @@ interface SourcePage {
 // Helpers
 // ---------------------------------------------------------------------------
 
-const HEALTH_CONFIG: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline"; icon: typeof CheckCircle2 }> = {
-  healthy: { label: "Healthy", variant: "default", icon: CheckCircle2 },
-  degraded: { label: "Degraded", variant: "secondary", icon: AlertTriangle },
-  unreachable: { label: "Unreachable", variant: "destructive", icon: XCircle },
-  unknown: { label: "Unknown", variant: "outline", icon: HelpCircle },
-};
-
-const TRUST_LABELS: Record<string, string> = {
-  official: "Official",
-  authoritative: "Authoritative",
-  curated: "Curated",
-  unverified: "Unverified",
-};
-
-function formatDate(dateStr: string | null, locale: string): string {
-  if (!dateStr) return "Never";
+function formatDate(dateStr: string | null, locale: string): string | null {
+  if (!dateStr) return null;
   return new Date(dateStr).toLocaleDateString(locale, {
     year: "numeric",
     month: "short",
@@ -102,7 +89,22 @@ function formatDate(dateStr: string | null, locale: string): string {
 // ---------------------------------------------------------------------------
 
 export function SourceRegistryTable() {
+  const tx = useTranslations('screens.sourceRegistryTable');
+  const code = useCodeLabel();
+  const healthConfig: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline"; icon: typeof CheckCircle2 }> = {
+    healthy: { label: tx('healthy'), variant: "default", icon: CheckCircle2 },
+    degraded: { label: tx('degraded'), variant: "secondary", icon: AlertTriangle },
+    unreachable: { label: tx('unreachable'), variant: "destructive", icon: XCircle },
+    unknown: { label: tx('unknown'), variant: "outline", icon: HelpCircle },
+  };
+  const trustLabels: Record<string, string> = {
+    official: tx('official'),
+    authoritative: tx('authoritative'),
+    curated: tx('curated'),
+    unverified: tx('unverified'),
+  };
   const locale = useLocale();
+  const sourceName = (source: { nameEn: string; nameFr?: string | null }) => (locale.startsWith('fr') && source.nameFr) || source.nameEn;
   const [page, setPage] = useState(1);
   const [sourceTypeFilter, setSourceTypeFilter] = useState<string>("all");
   const [healthFilter, setHealthFilter] = useState<string>("all");
@@ -118,7 +120,7 @@ export function SourceRegistryTable() {
     queryFn: async () => {
       const response = await fetch(`/api/cba-intelligence/sources?${queryParams}`);
       const body: unknown = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(apiErrorMessage(body, "Failed to load sources"));
+      if (!response.ok) throw apiFailureFrom(response.status, body, tx('failedToLoadSources'));
       const sources: SourcePage = envelopeData(body) as unknown as SourcePage;
       if (!Array.isArray(sources.items)) throw new ApiShapeError("no sources");
       return sources;
@@ -144,12 +146,8 @@ export function SourceRegistryTable() {
         <div className="flex items-center justify-between">
           <div>
             <CardTitle className="flex items-center gap-2">
-              <Database className="h-5 w-5" />
-              Source Registry
-            </CardTitle>
-            <CardDescription>
-              Registered CBA data sources with health tracking and provenance metadata
-            </CardDescription>
+              <Database className="h-5 w-5" />{tx('sourceRegistry')}</CardTitle>
+            <CardDescription>{tx('registeredCbaDataSourcesWithHealth')}</CardDescription>
           </div>
         </div>
       </CardHeader>
@@ -158,37 +156,37 @@ export function SourceRegistryTable() {
         <div className="flex gap-3 mb-4">
           <div className="relative flex-1 max-w-sm">
             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search sources..."
+            <Input aria-label={tx('searchSources')}
+              placeholder={tx('searchSources')}
               className="pl-8"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
             />
           </div>
           <Select value={sourceTypeFilter} onValueChange={setSourceTypeFilter}>
-            <SelectTrigger className="w-[180px]">
-              <SelectValue placeholder="Source type" />
+            <SelectTrigger aria-label={tx('sourceType')} className="w-[180px]">
+              <SelectValue placeholder={tx('sourceType')} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All types</SelectItem>
-              <SelectItem value="federal_labour">Federal Labour</SelectItem>
-              <SelectItem value="provincial_labour_board">Provincial LRB</SelectItem>
-              <SelectItem value="provincial_ministry">Provincial Ministry</SelectItem>
-              <SelectItem value="quebec_labour">Québec Labour</SelectItem>
-              <SelectItem value="legal_arbitration">Legal/Arbitration</SelectItem>
-              <SelectItem value="stats_benchmark">Stats/Benchmark</SelectItem>
+              <SelectItem value="all">{tx('allTypes')}</SelectItem>
+              <SelectItem value="federal_labour">{tx('federalLabour')}</SelectItem>
+              <SelectItem value="provincial_labour_board">{tx('provincialLrb')}</SelectItem>
+              <SelectItem value="provincial_ministry">{tx('provincialMinistry')}</SelectItem>
+              <SelectItem value="quebec_labour">{tx('queBecLabour')}</SelectItem>
+              <SelectItem value="legal_arbitration">{tx('legalArbitration')}</SelectItem>
+              <SelectItem value="stats_benchmark">{tx('statsBenchmark')}</SelectItem>
             </SelectContent>
           </Select>
           <Select value={healthFilter} onValueChange={setHealthFilter}>
-            <SelectTrigger className="w-[160px]">
-              <SelectValue placeholder="Health" />
+            <SelectTrigger aria-label={tx('health')} className="w-[160px]">
+              <SelectValue placeholder={tx('health')} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All health</SelectItem>
-              <SelectItem value="healthy">Healthy</SelectItem>
-              <SelectItem value="degraded">Degraded</SelectItem>
-              <SelectItem value="unreachable">Unreachable</SelectItem>
-              <SelectItem value="unknown">Unknown</SelectItem>
+              <SelectItem value="all">{tx('allHealth')}</SelectItem>
+              <SelectItem value="healthy">{tx('healthy')}</SelectItem>
+              <SelectItem value="degraded">{tx('degraded')}</SelectItem>
+              <SelectItem value="unreachable">{tx('unreachable')}</SelectItem>
+              <SelectItem value="unknown">{tx('unknown')}</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -198,44 +196,40 @@ export function SourceRegistryTable() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Source</TableHead>
-                <TableHead>Type</TableHead>
-                <TableHead>Trust</TableHead>
-                <TableHead>Health</TableHead>
-                <TableHead>Last Success</TableHead>
-                <TableHead>Failures</TableHead>
-                <TableHead>Status</TableHead>
+                <TableHead>{tx('source')}</TableHead>
+                <TableHead>{tx('type')}</TableHead>
+                <TableHead>{tx('trust')}</TableHead>
+                <TableHead>{tx('health')}</TableHead>
+                <TableHead>{tx('lastSuccess')}</TableHead>
+                <TableHead>{tx('failures')}</TableHead>
+                <TableHead>{tx('status')}</TableHead>
                 <TableHead />
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
-                    Loading sources...
-                  </TableCell>
+                  <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">{tx('loadingSources')}</TableCell>
                 </TableRow>
               ) : error ? (
                 <TableRow>
-                  <TableCell colSpan={8} role="alert" className="text-center py-8 text-red-500">
-                    {failureText(error, "Failed to load sources")}
+                  <TableCell colSpan={8} role="alert" className="text-center py-8 text-red-700">
+                    {userFailureText(error, tx('failedToLoadSources'), failureLanguage(locale))}
                   </TableCell>
                 </TableRow>
               ) : filtered.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
-                    No sources found
-                  </TableCell>
+                  <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">{tx('noSourcesFound')}</TableCell>
                 </TableRow>
               ) : (
                 filtered.map((source) => {
-                  const health = HEALTH_CONFIG[source.healthStatus] ?? HEALTH_CONFIG.unknown;
+                  const health = healthConfig[source.healthStatus] ?? healthConfig.unknown;
                   const HealthIcon = health.icon;
                   return (
                     <TableRow key={source.id}>
                       <TableCell>
                         <div>
-                          <div className="font-medium">{source.nameEn}</div>
+                          <div className="font-medium">{sourceName(source)}</div>
                           <div className="text-sm text-muted-foreground">
                             {source.jurisdictions?.join(", ") || "—"}
                           </div>
@@ -243,12 +237,12 @@ export function SourceRegistryTable() {
                       </TableCell>
                       <TableCell>
                         <Badge variant="outline" className="text-xs">
-                          {source.sourceType.replace(/_/g, " ")}
+                          {code('sourceType', source.sourceType)}
                         </Badge>
                       </TableCell>
                       <TableCell>
                         <span className="text-sm">
-                          {TRUST_LABELS[source.trustTier] ?? source.trustTier}
+                          {trustLabels[source.trustTier] ?? source.trustTier}
                         </span>
                       </TableCell>
                       <TableCell>
@@ -258,7 +252,7 @@ export function SourceRegistryTable() {
                         </Badge>
                       </TableCell>
                       <TableCell className="text-sm">
-                        {formatDate(source.lastSuccessAt, locale)}
+                        {formatDate(source.lastSuccessAt, locale) ?? tx('never')}
                       </TableCell>
                       <TableCell>
                         {source.consecutiveFailures > 0 ? (
@@ -269,7 +263,7 @@ export function SourceRegistryTable() {
                       </TableCell>
                       <TableCell>
                         <Badge variant={source.isActive ? "default" : "secondary"}>
-                          {source.isActive ? "Active" : "Inactive"}
+                          {source.isActive ? tx('active') : tx('inactive')}
                         </Badge>
                       </TableCell>
                       <TableCell>
@@ -278,6 +272,7 @@ export function SourceRegistryTable() {
                             href={source.baseUrl}
                             target="_blank"
                             rel="noopener noreferrer"
+                            aria-label={tx('openSource', { name: sourceName(source) })}
                             className="text-muted-foreground hover:text-foreground"
                           >
                             <ExternalLink className="h-4 w-4" />
@@ -296,28 +291,22 @@ export function SourceRegistryTable() {
         {totalPages > 1 && (
           <div className="flex items-center justify-between mt-4">
             <span className="text-sm text-muted-foreground">
-              {total} source{total !== 1 ? "s" : ""} total
-            </span>
+              {tx('totalSourceTotalTotal', { total })}</span>
             <div className="flex gap-2">
               <Button
                 variant="outline"
                 size="sm"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => p - 1)}
-              >
-                Previous
-              </Button>
-              <span className="text-sm py-1.5">
-                Page {page} of {totalPages}
+              >{tx('previous')}</Button>
+              <span className="text-sm py-1.5">{tx('pagePageOfTotalpages', { page, totalPages })}
               </span>
               <Button
                 variant="outline"
                 size="sm"
                 disabled={page >= totalPages}
                 onClick={() => setPage((p) => p + 1)}
-              >
-                Next
-              </Button>
+              >{tx('next')}</Button>
             </div>
           </div>
         )}

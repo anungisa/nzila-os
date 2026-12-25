@@ -1,10 +1,15 @@
 # UnionEyes Platform — CAPE Pilot Readiness Audit Report
 
+> **Status note (2026-12-24).** This page is a dated record. Its verdicts are not the current position of Union Eyes. The gate
+> `UE_SAAS_OPERATIONAL_READINESS` reads `NO_GO`: see [the programme page](../../../../docs/union-eyes/README.md). Do not quote a GO, READY or production
+> verdict from this page as current.
+
+
 > Historical CAPE audit snapshot.
 > For current pilot-metrics architecture and runtime validation, refer to:
-> - [apps/union-eyes/docs/PILOT_SCOPE.md](apps/union-eyes/docs/PILOT_SCOPE.md)
-> - [apps/union-eyes/docs/PILOT_VALIDATION.md](apps/union-eyes/docs/PILOT_VALIDATION.md)
-> - [docs/union-eyes/pilot-kpis.md](docs/union-eyes/pilot-kpis.md)
+> - [apps/union-eyes/docs/PILOT_SCOPE.md](./PILOT_SCOPE.md)
+> - [apps/union-eyes/docs/PILOT_VALIDATION.md](./PILOT_VALIDATION.md)
+> - [docs/union-eyes/pilot-kpis.md](../../../../docs/categories/products-and-market/union-eyes/pilot-kpis.md)
 
 **Date:** 2025-07-14
 **Revision:** 2.0 — Full rewrite reflecting current codebase state

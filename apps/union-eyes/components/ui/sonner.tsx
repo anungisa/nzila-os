@@ -12,6 +12,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
     <Sonner
       theme={theme as ToasterProps["theme"]}
       className="toaster group"
+      // The library's own message colours on its tinted grounds read at less than 4.5:1.
+      style={{ "--error-text": "#b30000", "--success-text": "#00631f", "--warning-text": "#8f4a00", "--info-text": "#0759a8" } as React.CSSProperties}
       toastOptions={{
         classNames: {
           toast:

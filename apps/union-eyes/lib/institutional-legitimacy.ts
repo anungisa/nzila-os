@@ -1,5 +1,9 @@
 import type { PilotApplicationInput } from '@/types/marketing';
 
+/** The texts of a table for a page's locale. The tables hold English and French; every other locale is given the English. */
+export function inLocale<T extends { 'en-CA': unknown; 'fr-CA': unknown }>(table: T, locale: string): T['en-CA'] | T['fr-CA'] {
+  return locale.startsWith('fr') ? table['fr-CA'] : table['en-CA'];
+}
 
 export const institutionalRolloutPathway = {
   'en-CA': [
@@ -170,162 +174,325 @@ export const evidenceArchitecture = {
   ],
 } as const;
 
-export const deploymentWalkthrough = [
-  {
-    stage: 'Continuity Assessment',
-    safeguards: 'Review scope, risks, and memory gaps before activation.',
-    continuity: 'Sets the baseline for rollout pacing.',
-    visibility: 'Shows where the organization is most exposed.',
-    stakeholders: 'Executive sponsors, operations leads, and governance owners.',
-    checkpoint: 'Confirm the assessment summary and evidence baseline.',
-  },
-  {
-    stage: 'Governance Mapping',
-    safeguards: 'Map review owners, sign-off paths, and oversight boundaries.',
-    continuity: 'Protects governance continuity during modernization.',
-    visibility: 'Shows who reviews what and when.',
-    stakeholders: 'Governance teams, legal review, and procurement stakeholders.',
-    checkpoint: 'Validate the review path before any pilot work begins.',
-  },
-  {
-    stage: 'Pilot Alignment',
-    safeguards: 'Keep pilot scope tight and define what is out of scope.',
-    continuity: 'Prevents rollout creep from destabilizing the organization.',
-    visibility: 'Creates a bounded operational view for the pilot team.',
-    stakeholders: 'Pilot sponsors, implementation leads, and frontline operators.',
-    checkpoint: 'Approve pilot boundaries and success indicators.',
-  },
-  {
-    stage: 'Controlled Rollout',
-    safeguards: 'Release in phases with review windows and stabilization support.',
-    continuity: 'Reduces transition shock and keeps operations stable.',
-    visibility: 'Tracks adoption through measurable implementation milestones.',
-    stakeholders: 'Change leads, support teams, and governance observers.',
-    checkpoint: 'Review the rollout log and readiness status after each step.',
-  },
-  {
-    stage: 'Operational Stabilization',
-    safeguards: 'Hold steady while teams settle into new routines.',
-    continuity: 'Confirms the new operating pattern is reliable.',
-    visibility: 'Shows support demand and exception handling.',
-    stakeholders: 'Operations, support, and executive oversight.',
-    checkpoint: 'Validate support load, adoption consistency, and issue patterns.',
-  },
-  {
-    stage: 'Organizational Resilience',
-    safeguards: 'Document lessons, transfer ownership, and preserve continuity evidence.',
-    continuity: 'Helps the organization absorb leadership or process changes safely.',
-    visibility: 'Leaves a clear record of what changed and why.',
-    stakeholders: 'Executive sponsors and governance custodians.',
-    checkpoint: 'Approve the resilience summary and archive the proof pack.',
-  },
-] as const;
+export const deploymentWalkthrough = {
+  'en-CA': [
+    {
+      stage: 'Continuity Assessment',
+      safeguards: 'Review scope, risks, and memory gaps before activation.',
+      continuity: 'Sets the baseline for rollout pacing.',
+      visibility: 'Shows where the organization is most exposed.',
+      stakeholders: 'Executive sponsors, operations leads, and governance owners.',
+      checkpoint: 'Confirm the assessment summary and evidence baseline.',
+    },
+    {
+      stage: 'Governance Mapping',
+      safeguards: 'Map review owners, sign-off paths, and oversight boundaries.',
+      continuity: 'Protects governance continuity during modernization.',
+      visibility: 'Shows who reviews what and when.',
+      stakeholders: 'Governance teams, legal review, and procurement stakeholders.',
+      checkpoint: 'Validate the review path before any pilot work begins.',
+    },
+    {
+      stage: 'Pilot Alignment',
+      safeguards: 'Keep pilot scope tight and define what is out of scope.',
+      continuity: 'Prevents rollout creep from destabilizing the organization.',
+      visibility: 'Creates a bounded operational view for the pilot team.',
+      stakeholders: 'Pilot sponsors, implementation leads, and frontline operators.',
+      checkpoint: 'Approve pilot boundaries and success indicators.',
+    },
+    {
+      stage: 'Controlled Rollout',
+      safeguards: 'Release in phases with review windows and stabilization support.',
+      continuity: 'Reduces transition shock and keeps operations stable.',
+      visibility: 'Tracks adoption through measurable implementation milestones.',
+      stakeholders: 'Change leads, support teams, and governance observers.',
+      checkpoint: 'Review the rollout log and readiness status after each step.',
+    },
+    {
+      stage: 'Operational Stabilization',
+      safeguards: 'Hold steady while teams settle into new routines.',
+      continuity: 'Confirms the new operating pattern is reliable.',
+      visibility: 'Shows support demand and exception handling.',
+      stakeholders: 'Operations, support, and executive oversight.',
+      checkpoint: 'Validate support load, adoption consistency, and issue patterns.',
+    },
+    {
+      stage: 'Organizational Resilience',
+      safeguards: 'Document lessons, transfer ownership, and preserve continuity evidence.',
+      continuity: 'Helps the organization absorb leadership or process changes safely.',
+      visibility: 'Leaves a clear record of what changed and why.',
+      stakeholders: 'Executive sponsors and governance custodians.',
+      checkpoint: 'Approve the resilience summary and archive the proof pack.',
+    },
+  ],
+  'fr-CA': [
+    {
+      stage: 'Évaluation de continuité',
+      safeguards: 'Examiner la portée, les risques et les lacunes de mémoire avant l’activation.',
+      continuity: 'Établit le point de départ du rythme de déploiement.',
+      visibility: 'Montre où l’organisation est la plus exposée.',
+      stakeholders: 'Direction qui parraine le projet, responsables des opérations et de la gouvernance.',
+      checkpoint: 'Confirmer le sommaire de l’évaluation et les preuves de départ.',
+    },
+    {
+      stage: 'Cartographie de gouvernance',
+      safeguards: 'Déterminer les responsables de la revue, les parcours d’approbation et les limites de la supervision.',
+      continuity: 'Protège la continuité de la gouvernance pendant la modernisation.',
+      visibility: 'Montre qui examine quoi, et quand.',
+      stakeholders: 'Équipes de gouvernance, services juridiques et responsables des achats.',
+      checkpoint: 'Valider le parcours de revue avant tout travail pilote.',
+    },
+    {
+      stage: 'Alignement du pilote',
+      safeguards: 'Garder une portée étroite et préciser ce qui est exclu du pilote.',
+      continuity: 'Évite qu’un élargissement non prévu déstabilise l’organisation.',
+      visibility: 'Donne à l’équipe pilote une vue opérationnelle délimitée.',
+      stakeholders: 'Direction qui parraine le pilote, responsables de la mise en œuvre et personnel de première ligne.',
+      checkpoint: 'Approuver les limites du pilote et les indicateurs de réussite.',
+    },
+    {
+      stage: 'Déploiement contrôlé',
+      safeguards: 'Déployer par phases, avec des périodes de revue et un soutien à la stabilisation.',
+      continuity: 'Atténue le choc de la transition et garde les opérations stables.',
+      visibility: 'Suit l’adoption au moyen de jalons mesurables.',
+      stakeholders: 'Responsables du changement, équipes de soutien et observateurs de la gouvernance.',
+      checkpoint: 'Examiner le journal de déploiement et l’état de préparation après chaque étape.',
+    },
+    {
+      stage: 'Stabilisation opérationnelle',
+      safeguards: 'Maintenir le cap pendant que les équipes s’habituent aux nouvelles façons de faire.',
+      continuity: 'Confirme que le nouveau mode de fonctionnement est fiable.',
+      visibility: 'Montre les demandes de soutien et le traitement des exceptions.',
+      stakeholders: 'Opérations, soutien et supervision par la direction.',
+      checkpoint: 'Valider la charge de soutien, la constance de l’adoption et les problèmes récurrents.',
+    },
+    {
+      stage: 'Résilience organisationnelle',
+      safeguards: 'Consigner les leçons, transférer les responsabilités et conserver les preuves de continuité.',
+      continuity: 'Aide l’organisation à absorber sans risque un changement de direction ou de processus.',
+      visibility: 'Laisse une trace claire de ce qui a changé et des raisons du changement.',
+      stakeholders: 'Direction qui parraine le projet et gardiens de la gouvernance.',
+      checkpoint: 'Approuver le sommaire de résilience et archiver le dossier de preuves.',
+    },
+  ],
+} as const;
 
-export const pilotSimulationArtifacts = [
-  {
-    title: 'Mid-Sized Labour Organization Pilot',
-    continuityProfile: 'Moderate continuity risk with strong leadership support and focused scope.',
-    fragmentationIndicators: ['Spreadsheet-based case tracking', 'Distributed document storage', 'Manual follow-up across teams'],
-    governanceConcerns: ['No shared review pathway', 'Informal ownership boundaries', 'Slow visibility into exceptions'],
-    rolloutScope: ['Case intake and tracking', 'Governance review logging', 'Continuity summary reporting'],
-    stabilizationOutcomes: ['Cleaner review cadence', 'Less operational duplication', 'More visible transition checkpoints'],
-    organizationalImprovements: ['Better continuity handoff', 'Stronger governance visibility', 'Lower implementation friction'],
-  },
-  {
-    title: 'Multi-Jurisdiction Pilot',
-    continuityProfile: 'Higher coordination complexity requiring phased rollout and stabilization windows.',
-    fragmentationIndicators: ['Different local workflows', 'Inconsistent governance language', 'Multiple approval paths'],
-    governanceConcerns: ['Cross-jurisdiction review alignment', 'Change pacing across teams', 'Consistency of implementation evidence'],
-    rolloutScope: ['Single jurisdiction first', 'Governance mapping', 'Shared evidence and rollout logs'],
-    stabilizationOutcomes: ['Reduced change shock', 'Clearer coordination across jurisdictions', 'Improved operating clarity'],
-    organizationalImprovements: ['More coherent governance review', 'Predictable pilot pacing', 'Improved organizational memory capture'],
-  },
-] as const;
+export const pilotSimulationArtifacts = {
+  'en-CA': [
+    {
+      title: 'Mid-Sized Labour Organization Pilot',
+      continuityProfile: 'Moderate continuity risk with strong leadership support and focused scope.',
+      fragmentationIndicators: ['Spreadsheet-based case tracking', 'Distributed document storage', 'Manual follow-up across teams'],
+      governanceConcerns: ['No shared review pathway', 'Informal ownership boundaries', 'Slow visibility into exceptions'],
+      rolloutScope: ['Case intake and tracking', 'Governance review logging', 'Continuity summary reporting'],
+      stabilizationOutcomes: ['Cleaner review cadence', 'Less operational duplication', 'More visible transition checkpoints'],
+      organizationalImprovements: ['Better continuity handoff', 'Stronger governance visibility', 'Lower implementation friction'],
+    },
+    {
+      title: 'Multi-Jurisdiction Pilot',
+      continuityProfile: 'Higher coordination complexity requiring phased rollout and stabilization windows.',
+      fragmentationIndicators: ['Different local workflows', 'Inconsistent governance language', 'Multiple approval paths'],
+      governanceConcerns: ['Cross-jurisdiction review alignment', 'Change pacing across teams', 'Consistency of implementation evidence'],
+      rolloutScope: ['Single jurisdiction first', 'Governance mapping', 'Shared evidence and rollout logs'],
+      stabilizationOutcomes: ['Reduced change shock', 'Clearer coordination across jurisdictions', 'Improved operating clarity'],
+      organizationalImprovements: ['More coherent governance review', 'Predictable pilot pacing', 'Improved organizational memory capture'],
+    },
+  ],
+  'fr-CA': [
+    {
+      title: 'Pilote dans une organisation syndicale de taille moyenne',
+      continuityProfile: 'Risque de continuité modéré, avec un fort appui de la direction et une portée ciblée.',
+      fragmentationIndicators: ['Suivi des dossiers dans des feuilles de calcul', 'Documents conservés à plusieurs endroits', 'Relances manuelles entre les équipes'],
+      governanceConcerns: ['Aucun parcours de revue commun', 'Limites de responsabilité informelles', 'Exceptions repérées tardivement'],
+      rolloutScope: ['Réception et suivi des dossiers', 'Journal des revues de gouvernance', 'Sommaires de continuité'],
+      stabilizationOutcomes: ['Cadence de revue plus nette', 'Moins de travail en double', 'Points de contrôle de transition plus visibles'],
+      organizationalImprovements: ['Meilleur transfert de la continuité', 'Gouvernance plus visible', 'Mise en œuvre plus fluide'],
+    },
+    {
+      title: 'Pilote dans plusieurs provinces ou territoires',
+      continuityProfile: 'Coordination plus complexe, qui demande un déploiement par phases et des périodes de stabilisation.',
+      fragmentationIndicators: ['Façons de faire différentes selon la section locale', 'Vocabulaire de gouvernance variable', 'Parcours d’approbation multiples'],
+      governanceConcerns: ['Harmonisation de la revue entre les provinces et territoires', 'Rythme du changement entre les équipes', 'Uniformité des preuves de mise en œuvre'],
+      rolloutScope: ['Une seule province ou un seul territoire au départ', 'Cartographie de gouvernance', 'Preuves et journaux de déploiement communs'],
+      stabilizationOutcomes: ['Choc du changement atténué', 'Coordination plus claire entre les provinces et territoires', 'Fonctionnement plus clair'],
+      organizationalImprovements: ['Revue de gouvernance plus cohérente', 'Rythme du pilote prévisible', 'Mémoire organisationnelle mieux consignée'],
+    },
+  ],
+} as const;
 
-export const operationalContinuitySimulationArtifacts = [
-  {
-    title: 'Regional Labour Organization Continuity Review',
-    continuityPosture: 'Continuity depends on a small group of experienced coordinators with limited handoff documentation.',
-    governanceMaturityObservation: 'Governance review is active but uneven across committees.',
-    fragmentationVisibility: 'Intake, review, and follow-up are split across multiple tools.',
-    institutionalMemoryIndicator: 'High reliance on person-to-person handoffs during onboarding.',
-    rolloutGuidance: 'Begin with governance review harmonization and continuity capture checkpoints.',
-    resilienceDirection: 'Stabilize committee review cadence before expanding rollout scope.',
-  },
-  {
-    title: 'Cross-Committee Continuity Stabilization Review',
-    continuityPosture: 'Continuity is improving but remains vulnerable during leadership transitions.',
-    governanceMaturityObservation: 'Approval paths exist but need clearer rationale records.',
-    fragmentationVisibility: 'Coordination gaps appear between policy, operations, and procurement review stages.',
-    institutionalMemoryIndicator: 'Organizational context is only partly captured and archived.',
-    rolloutGuidance: 'Use phased rollout with explicit onboarding and review checkpoints.',
-    resilienceDirection: 'Preserve decision rationale logs to support long-term governance continuity.',
-  },
-] as const;
+export const operationalContinuitySimulationArtifacts = {
+  'en-CA': [
+    {
+      title: 'Regional Labour Organization Continuity Review',
+      continuityPosture: 'Continuity depends on a small group of experienced coordinators with limited handoff documentation.',
+      governanceMaturityObservation: 'Governance review is active but uneven across committees.',
+      fragmentationVisibility: 'Intake, review, and follow-up are split across multiple tools.',
+      institutionalMemoryIndicator: 'High reliance on person-to-person handoffs during onboarding.',
+      rolloutGuidance: 'Begin with governance review harmonization and continuity capture checkpoints.',
+      resilienceDirection: 'Stabilize committee review cadence before expanding rollout scope.',
+    },
+    {
+      title: 'Cross-Committee Continuity Stabilization Review',
+      continuityPosture: 'Continuity is improving but remains vulnerable during leadership transitions.',
+      governanceMaturityObservation: 'Approval paths exist but need clearer rationale records.',
+      fragmentationVisibility: 'Coordination gaps appear between policy, operations, and procurement review stages.',
+      institutionalMemoryIndicator: 'Organizational context is only partly captured and archived.',
+      rolloutGuidance: 'Use phased rollout with explicit onboarding and review checkpoints.',
+      resilienceDirection: 'Preserve decision rationale logs to support long-term governance continuity.',
+    },
+  ],
+  'fr-CA': [
+    {
+      title: 'Revue de continuité d’une organisation syndicale régionale',
+      continuityPosture: 'La continuité repose sur un petit groupe de personnes expérimentées, et les transferts sont peu documentés.',
+      governanceMaturityObservation: 'La revue de gouvernance est active, mais inégale d’un comité à l’autre.',
+      fragmentationVisibility: 'La réception, la revue et le suivi sont répartis entre plusieurs outils.',
+      institutionalMemoryIndicator: 'L’accueil des nouvelles personnes dépend beaucoup des transferts de vive voix.',
+      rolloutGuidance: 'Commencer par harmoniser la revue de gouvernance et prévoir des points de contrôle où consigner la continuité.',
+      resilienceDirection: 'Stabiliser la cadence de revue des comités avant d’élargir le déploiement.',
+    },
+    {
+      title: 'Revue de stabilisation de la continuité entre comités',
+      continuityPosture: 'La continuité s’améliore, mais reste vulnérable pendant les changements de direction.',
+      governanceMaturityObservation: 'Des parcours d’approbation existent, mais les motifs doivent être mieux consignés.',
+      fragmentationVisibility: 'Des lacunes de coordination apparaissent entre la revue des politiques, celle des opérations et celle des achats.',
+      institutionalMemoryIndicator: 'Le contexte organisationnel n’est consigné et archivé qu’en partie.',
+      rolloutGuidance: 'Déployer par phases, avec des points de contrôle explicites pour l’accueil et la revue.',
+      resilienceDirection: 'Conserver les motifs des décisions pour soutenir la continuité de la gouvernance à long terme.',
+    },
+  ],
+} as const;
 
-export const executiveScenarioModels = [
-  {
-    title: 'Leadership Transition',
-    summary: 'Shows how continuity evidence preserves operating knowledge when a senior leader changes roles or retires.',
-  },
-  {
-    title: 'Fragmented Governance Operations',
-    summary: 'Shows how clear review paths and ownership reduce uncertainty across teams.',
-  },
-  {
-    title: 'Onboarding Instability',
-    summary: 'Shows how controlled rollout artifacts keep new teams aligned early in adoption.',
-  },
-  {
-    title: 'Organizational Memory Loss',
-    summary: 'Shows how evidence packs preserve reasoning, precedents, and context that might be lost.',
-  },
-  {
-    title: 'Multi-Committee Coordination',
-    summary: 'Shows how coordinated review checkpoints prevent delayed or duplicated decisions.',
-  },
-  {
-    title: 'Governance Drift',
-    summary: 'Shows how ongoing proof logs keep modernization decisions aligned to the original operating intent.',
-  },
-] as const;
+export const executiveScenarioModels = {
+  'en-CA': [
+    {
+      title: 'Leadership Transition',
+      summary: 'Shows how continuity evidence preserves operating knowledge when a senior leader changes roles or retires.',
+    },
+    {
+      title: 'Fragmented Governance Operations',
+      summary: 'Shows how clear review paths and ownership reduce uncertainty across teams.',
+    },
+    {
+      title: 'Onboarding Instability',
+      summary: 'Shows how controlled rollout artifacts keep new teams aligned early in adoption.',
+    },
+    {
+      title: 'Organizational Memory Loss',
+      summary: 'Shows how evidence packs preserve reasoning, precedents, and context that might be lost.',
+    },
+    {
+      title: 'Multi-Committee Coordination',
+      summary: 'Shows how coordinated review checkpoints prevent delayed or duplicated decisions.',
+    },
+    {
+      title: 'Governance Drift',
+      summary: 'Shows how ongoing proof logs keep modernization decisions aligned to the original operating intent.',
+    },
+  ],
+  'fr-CA': [
+    {
+      title: 'Changement de direction',
+      summary: 'Montre comment les preuves de continuité préservent le savoir opérationnel lorsqu’une personne à la direction change de poste ou prend sa retraite.',
+    },
+    {
+      title: 'Opérations de gouvernance fragmentées',
+      summary: 'Montre comment des parcours de revue et des responsabilités clairs réduisent l’incertitude entre les équipes.',
+    },
+    {
+      title: 'Instabilité de l’intégration',
+      summary: 'Montre comment un déploiement contrôlé et documenté garde les nouvelles équipes alignées dès le début de l’adoption.',
+    },
+    {
+      title: 'Perte de mémoire organisationnelle',
+      summary: 'Montre comment les dossiers de preuves préservent un raisonnement, des précédents et un contexte qui pourraient se perdre.',
+    },
+    {
+      title: 'Coordination entre plusieurs comités',
+      summary: 'Montre comment des points de contrôle coordonnés évitent les décisions retardées ou prises en double.',
+    },
+    {
+      title: 'Dérive de gouvernance',
+      summary: 'Montre comment un journal de preuves tenu à jour garde les décisions de modernisation fidèles à l’intention de départ.',
+    },
+  ],
+} as const;
 
-export const deploymentTimelines = [
-  {
-    title: 'Pilot timeline',
-    purpose: 'Operational readiness',
-    detail: 'Assessment, scoped activation, and stabilization checkpoints for the first deployment window.',
-  },
-  {
-    title: 'Governance rollout',
-    purpose: 'Oversight sequencing',
-    detail: 'Review path activation, ownership mapping, and approval rhythm across governance stakeholders.',
-  },
-  {
-    title: 'Continuity adoption',
-    purpose: 'Organizational stabilization',
-    detail: 'Progressive adoption that protects continuity while teams adjust to new routines.',
-  },
-  {
-    title: 'Organizational alignment',
-    purpose: 'Change pacing',
-    detail: 'The period where leadership, operations, and governance align around the new model.',
-  },
-  {
-    title: 'Maturity progression',
-    purpose: 'Long-term resilience',
-    detail: 'Sustained evidence practices that preserve resilience as the organization changes over time.',
-  },
-] as const;
+export const deploymentTimelines = {
+  'en-CA': [
+    {
+      title: 'Pilot timeline',
+      purpose: 'Operational readiness',
+      detail: 'Assessment, scoped activation, and stabilization checkpoints for the first deployment window.',
+    },
+    {
+      title: 'Governance rollout',
+      purpose: 'Oversight sequencing',
+      detail: 'Review path activation, ownership mapping, and approval rhythm across governance stakeholders.',
+    },
+    {
+      title: 'Continuity adoption',
+      purpose: 'Organizational stabilization',
+      detail: 'Progressive adoption that protects continuity while teams adjust to new routines.',
+    },
+    {
+      title: 'Organizational alignment',
+      purpose: 'Change pacing',
+      detail: 'The period where leadership, operations, and governance align around the new model.',
+    },
+    {
+      title: 'Maturity progression',
+      purpose: 'Long-term resilience',
+      detail: 'Sustained evidence practices that preserve resilience as the organization changes over time.',
+    },
+  ],
+  'fr-CA': [
+    {
+      title: 'Calendrier du pilote',
+      purpose: 'Préparation opérationnelle',
+      detail: 'Évaluation, activation délimitée et points de contrôle de stabilisation pour la première période de déploiement.',
+    },
+    {
+      title: 'Déploiement de la gouvernance',
+      purpose: 'Séquencement de la supervision',
+      detail: 'Mise en place des parcours de revue, répartition des responsabilités et rythme des approbations entre les responsables de la gouvernance.',
+    },
+    {
+      title: 'Adoption de la continuité',
+      purpose: 'Stabilisation organisationnelle',
+      detail: 'Adoption progressive qui protège la continuité pendant que les équipes s’adaptent à de nouvelles façons de faire.',
+    },
+    {
+      title: 'Alignement organisationnel',
+      purpose: 'Rythme du changement',
+      detail: 'Période pendant laquelle la direction, les opérations et la gouvernance s’alignent sur le nouveau modèle.',
+    },
+    {
+      title: 'Progression de la maturité',
+      purpose: 'Résilience à long terme',
+      detail: 'Pratiques de preuve durables qui préservent la résilience à mesure que l’organisation change.',
+    },
+  ],
+} as const;
 
-export const institutionalRolloutSimulationFlow = [
-  'Assessment',
-  'Governance Review',
-  'Pilot Stabilization',
-  'Controlled Rollout',
-  'Organizational Alignment',
-  'Long-Term Continuity',
-] as const;
+export const institutionalRolloutSimulationFlow = {
+  'en-CA': [
+    'Assessment',
+    'Governance Review',
+    'Pilot Stabilization',
+    'Controlled Rollout',
+    'Organizational Alignment',
+    'Long-Term Continuity',
+  ],
+  'fr-CA': [
+    'Évaluation',
+    'Revue de gouvernance',
+    'Stabilisation du pilote',
+    'Déploiement contrôlé',
+    'Alignement organisationnel',
+    'Continuité à long terme',
+  ],
+} as const;
 
 export const governanceOperationalWalkthroughs = {
   'en-CA': [
@@ -337,51 +504,90 @@ export const governanceOperationalWalkthroughs = {
     { type: 'Procurement review', focus: 'Governance trust', narrative: 'Supports due diligence with clear safeguards, boundaries, and evidence.' },
   ],
   'fr-CA': [
-    { type: 'Transition de leadership', focus: 'Preservation de la continuite', narrative: 'Maintient la memoire organisationnelle et la continuite de gouvernance pendant un roulement de direction ou de comite.' },
-    { type: 'Revue de gouvernance', focus: 'Explicabilite', narrative: 'Montre comment les decisions restent tracables avec des points de controle clairs.' },
-    { type: 'Coordination des comites', focus: 'Coherence operationnelle', narrative: 'Aligne les roles et les passations pour garder des decisions coordonnees.' },
-    { type: 'Stabilisation de l integration', focus: 'Memoire organisationnelle', narrative: 'Preserve le contexte de continuite pendant que de nouvelles equipes heritent de responsabilites actives.' },
-    { type: 'Reduction de la fragmentation', focus: 'Alignement', narrative: 'Reduit les operations en silos avec un langage de gouvernance partage et une cadence de revue.' },
-    { type: 'Revue d approvisionnement', focus: 'Confiance de gouvernance', narrative: 'Soutient la diligence raisonnable avec des garde-fous clairs, des limites et des preuves.' },
+    { type: 'Transition de leadership', focus: 'Préservation de la continuité', narrative: 'Maintient la mémoire organisationnelle et la continuité de gouvernance pendant un roulement de direction ou de comité.' },
+    { type: 'Revue de gouvernance', focus: 'Explicabilité', narrative: 'Montre comment les décisions restent traçables avec des points de contrôle clairs.' },
+    { type: 'Coordination des comités', focus: 'Cohérence opérationnelle', narrative: 'Aligne les rôles et les passations pour garder des décisions coordonnées.' },
+    { type: 'Stabilisation de l’intégration', focus: 'Mémoire organisationnelle', narrative: 'Préserve le contexte de continuité pendant que de nouvelles équipes héritent de responsabilités actives.' },
+    { type: 'Réduction de la fragmentation', focus: 'Alignement', narrative: 'Réduit les opérations en silos avec un langage de gouvernance partagé et une cadence de revue.' },
+    { type: 'Revue d’approvisionnement', focus: 'Confiance de gouvernance', narrative: 'Soutient la diligence raisonnable avec des garde-fous clairs, des limites et des preuves.' },
   ],
 } as const;
 
-export const institutionalBeforeAfterMap = [
-  'Fragmented Governance',
-  'Continuity Visibility',
-  'Explainable Coordination',
-  'Operational Alignment',
-  'Organizational Stability',
-  'Organizational Resilience',
-] as const;
+export const institutionalBeforeAfterMap = {
+  'en-CA': [
+    'Fragmented Governance',
+    'Continuity Visibility',
+    'Explainable Coordination',
+    'Operational Alignment',
+    'Organizational Stability',
+    'Organizational Resilience',
+  ],
+  'fr-CA': [
+    'Gouvernance fragmentée',
+    'Visibilité de la continuité',
+    'Coordination explicable',
+    'Alignement opérationnel',
+    'Stabilité organisationnelle',
+    'Résilience organisationnelle',
+  ],
+} as const;
 
-export const organizationalMaturitySnapshots = [
-  {
-    dimension: 'Continuity',
-    focus: 'Stability',
-    snapshot: 'Continuity practices are becoming repeatable across transitions and governance cycles.',
-  },
-  {
-    dimension: 'Governance',
-    focus: 'Explainability',
-    snapshot: 'Governance decisions include visible rationale, ownership, and review checkpoints.',
-  },
-  {
-    dimension: 'Operations',
-    focus: 'Coordination',
-    snapshot: 'Cross-team coordination is more predictable with fewer handoff ambiguities.',
-  },
-  {
-    dimension: 'Organizational Memory',
-    focus: 'Preservation',
-    snapshot: 'Critical organizational context is increasingly captured beyond individual team members.',
-  },
-  {
-    dimension: 'Trust',
-    focus: 'Reviewability',
-    snapshot: 'Evidence and safeguards are reviewable by leadership, governance, and procurement stakeholders.',
-  },
-] as const;
+export const organizationalMaturitySnapshots = {
+  'en-CA': [
+    {
+      dimension: 'Continuity',
+      focus: 'Stability',
+      snapshot: 'Continuity practices are becoming repeatable across transitions and governance cycles.',
+    },
+    {
+      dimension: 'Governance',
+      focus: 'Explainability',
+      snapshot: 'Governance decisions include visible rationale, ownership, and review checkpoints.',
+    },
+    {
+      dimension: 'Operations',
+      focus: 'Coordination',
+      snapshot: 'Cross-team coordination is more predictable with fewer handoff ambiguities.',
+    },
+    {
+      dimension: 'Organizational Memory',
+      focus: 'Preservation',
+      snapshot: 'Critical organizational context is increasingly captured beyond individual team members.',
+    },
+    {
+      dimension: 'Trust',
+      focus: 'Reviewability',
+      snapshot: 'Evidence and safeguards are reviewable by leadership, governance, and procurement stakeholders.',
+    },
+  ],
+  'fr-CA': [
+    {
+      dimension: 'Continuité',
+      focus: 'Stabilité',
+      snapshot: 'Les pratiques de continuité deviennent reproductibles d’une transition et d’un cycle de gouvernance à l’autre.',
+    },
+    {
+      dimension: 'Gouvernance',
+      focus: 'Explicabilité',
+      snapshot: 'Les décisions de gouvernance indiquent leurs motifs, leurs responsables et leurs points de contrôle.',
+    },
+    {
+      dimension: 'Opérations',
+      focus: 'Coordination',
+      snapshot: 'La coordination entre les équipes est plus prévisible, et les transferts sont moins ambigus.',
+    },
+    {
+      dimension: 'Mémoire organisationnelle',
+      focus: 'Préservation',
+      snapshot: 'Le contexte essentiel de l’organisation est de plus en plus consigné, et ne repose plus sur quelques personnes.',
+    },
+    {
+      dimension: 'Confiance',
+      focus: 'Révisabilité',
+      snapshot: 'La direction, la gouvernance et les achats peuvent examiner les preuves et les garde-fous.',
+    },
+  ],
+} as const;
 
 export const procurementEvidenceBinder = {
   'en-CA': [
@@ -423,28 +629,52 @@ export const governanceReviewSimulationLayers = {
   ],
 } as const;
 
-export const executiveDashboardSignals = [
-  {
-    title: 'Continuity visibility',
-    description: 'Shows where continuity context is concentrated and where transfer routines are active.',
-  },
-  {
-    title: 'Governance coherence',
-    description: 'Summarizes review cadence reliability and oversight coverage.',
-  },
-  {
-    title: 'Operational alignment',
-    description: 'Tracks cross-team alignment across deployment and stabilization stages.',
-  },
-  {
-    title: 'Organizational resilience',
-    description: 'Highlights resilience direction during leadership transitions and operating pressure.',
-  },
-  {
-    title: 'Fragmentation awareness',
-    description: 'Shows silos, coordination risk, and onboarding fragility in plain language.',
-  },
-] as const;
+export const executiveDashboardSignals = {
+  'en-CA': [
+    {
+      title: 'Continuity visibility',
+      description: 'Shows where continuity context is concentrated and where transfer routines are active.',
+    },
+    {
+      title: 'Governance coherence',
+      description: 'Summarizes review cadence reliability and oversight coverage.',
+    },
+    {
+      title: 'Operational alignment',
+      description: 'Tracks cross-team alignment across deployment and stabilization stages.',
+    },
+    {
+      title: 'Organizational resilience',
+      description: 'Highlights resilience direction during leadership transitions and operating pressure.',
+    },
+    {
+      title: 'Fragmentation awareness',
+      description: 'Shows silos, coordination risk, and onboarding fragility in plain language.',
+    },
+  ],
+  'fr-CA': [
+    {
+      title: 'Visibilité de la continuité',
+      description: 'Montre où le contexte de continuité est concentré et où des routines de transfert sont actives.',
+    },
+    {
+      title: 'Cohérence de la gouvernance',
+      description: 'Résume la régularité de la cadence de revue et l’étendue de la supervision.',
+    },
+    {
+      title: 'Alignement opérationnel',
+      description: 'Suit l’alignement entre les équipes pendant le déploiement et la stabilisation.',
+    },
+    {
+      title: 'Résilience organisationnelle',
+      description: 'Fait ressortir l’orientation de la résilience pendant les changements de direction et les périodes de pression.',
+    },
+    {
+      title: 'Conscience de la fragmentation',
+      description: 'Montre en langage clair les silos, les risques de coordination et la fragilité de l’intégration.',
+    },
+  ],
+} as const;
 
 export const executiveBriefingFlows = {
   'en-CA': [
@@ -591,39 +821,39 @@ export const institutionalContinuityEventWalkthroughs = {
   'fr-CA': [
     {
       event: 'Changement de leadership',
-      continuityFocus: 'Memoire organisationnelle',
+      continuityFocus: 'Mémoire organisationnelle',
       livedWalkthrough:
-        'Les equipes reouvrent les decisions anterieures pour recuperer le contexte, sauf si les archives de justification sont transmises lors des transitions.',
+        'Les équipes réouvrent les décisions antérieures pour récupérer le contexte, sauf si les archives de justification sont transmises lors des transitions.',
     },
     {
       event: 'Transition multi-conseil',
       continuityFocus: 'Alignement de gouvernance',
       livedWalkthrough:
-        'La pression d alignement augmente quand plusieurs conseils heritent d interpretations partiellement differentes d une meme intention politique.',
+        'La pression d’alignement augmente quand plusieurs conseils héritent d’interprétations partiellement différentes d’une même intention politique.',
     },
     {
       event: 'Rotation du personnel',
-      continuityFocus: 'Stabilisation operationnelle',
+      continuityFocus: 'Stabilisation opérationnelle',
       livedWalkthrough:
-        'La continuite operationnelle s affaiblit quand les passations se font par des canaux informels plutot que par des parcours documentes.',
+        'La continuité opérationnelle s’affaiblit quand les passations se font par des canaux informels plutôt que par des parcours documentés.',
     },
     {
-      event: 'Expansion de comite',
-      continuityFocus: 'Continuite de la coordination',
+      event: 'Expansion de comité',
+      continuityFocus: 'Continuité de la coordination',
       livedWalkthrough:
-        'L expansion accroit la charge de coordination et necessite des points de synchronisation explicites pour rester stable.',
+        'L’expansion accroît la charge de coordination et nécessite des points de synchronisation explicites pour rester stable.',
     },
     {
-      event: 'Croissance federale',
-      continuityFocus: 'Coherence organisationnelle',
+      event: 'Croissance fédérale',
+      continuityFocus: 'Cohérence organisationnelle',
       livedWalkthrough:
-        'La variation regionale peut diluer la coherence si les parcours nationaux et regionaux ne partagent pas un langage de revision commun.',
+        'La variation régionale peut diluer la cohérence si les parcours nationaux et régionaux ne partagent pas un langage de révision commun.',
     },
     {
       event: 'Transition de politique',
-      continuityFocus: 'Continuite de l explicabilite',
+      continuityFocus: 'Continuité de l’explicabilité',
       livedWalkthrough:
-        'Les mises a jour de politique restent fiables quand le raisonnement historique reste visible lors des passations de mise en oeuvre.',
+        'Les mises à jour de politique restent fiables quand le raisonnement historique reste visible lors des passations de mise en œuvre.',
     },
   ],
 } as const;
@@ -685,34 +915,34 @@ export const onboardingContinuityIntelligenceScenarios = {
   ],
   'fr-CA': [
     {
-      scenario: 'Integration d un nouveau dirigeant',
-      focus: 'Memoire organisationnelle',
+      scenario: 'Intégration d’un nouveau dirigeant',
+      focus: 'Mémoire organisationnelle',
       continuityGuide:
-        'Prioriser le contexte des decisions actives, les engagements en cours et la transmission du raisonnement dans les breffages du premier cycle.',
+        'Prioriser le contexte des décisions actives, les engagements en cours et la transmission du raisonnement dans les breffages du premier cycle.',
     },
     {
-      scenario: 'Integration de comite',
-      focus: 'Continuite de la gouvernance',
+      scenario: 'Intégration de comité',
+      focus: 'Continuité de la gouvernance',
       continuityGuide:
-        'Orienter les nouveaux membres du comite vers la cadence de revision actuelle et les dependances de gouvernance non resolues.',
+        'Orienter les nouveaux membres du comité vers la cadence de révision actuelle et les dépendances de gouvernance non résolues.',
     },
     {
-      scenario: 'Integration de leadership regional',
-      focus: 'Alignement federal',
+      scenario: 'Intégration de leadership régional',
+      focus: 'Alignement fédéral',
       continuityGuide:
-        'Traduire les priorites de continuite nationales en points de controle de mise en oeuvre au niveau regional.',
+        'Traduire les priorités de continuité nationales en points de contrôle de mise en œuvre au niveau régional.',
     },
     {
-      scenario: 'Integration de politique',
-      focus: 'Continuite de l explicabilite',
+      scenario: 'Intégration de politique',
+      focus: 'Continuité de l’explicabilité',
       continuityGuide:
-        'Connecter les nouveaux gestionnaires de politique aux archives de raisonnement anterieures et aux contraintes de changement.',
+        'Connecter les nouveaux gestionnaires de politique aux archives de raisonnement antérieures et aux contraintes de changement.',
     },
     {
-      scenario: 'Integration operationnelle',
-      focus: 'Stabilite de la coordination',
+      scenario: 'Intégration opérationnelle',
+      focus: 'Stabilité de la coordination',
       continuityGuide:
-        'Jumeler les nouveaux operateurs avec des cartes de dependances inter-equipes pour la stabilite du premier cycle.',
+        'Jumeler les nouveaux opérateurs avec des cartes de dépendances inter-équipes pour la stabilité du premier cycle.',
     },
   ],
 } as const;
@@ -752,34 +982,34 @@ export const federationScaleContinuityScenarios = {
   ],
   'fr-CA': [
     {
-      area: 'Alignement national et regional',
-      focus: 'Coherence de gouvernance',
+      area: 'Alignement national et régional',
+      focus: 'Cohérence de gouvernance',
       realism:
-        'L alignement necessite de preserver les realites operationnelles locales tout en maintenant des principes de revision partages.',
+        'L’alignement nécessite de préserver les réalités opérationnelles locales tout en maintenant des principes de révision partagés.',
     },
     {
-      area: 'Coordination multi-comites',
-      focus: 'Visibilite operationnelle',
+      area: 'Coordination multi-comités',
+      focus: 'Visibilité opérationnelle',
       realism:
-        'La confiance dans la coordination s ameliore quand les dependances des comites sont visibles avant les fenetres de decision.',
+        'La confiance dans la coordination s’améliore quand les dépendances des comités sont visibles avant les fenêtres de décision.',
     },
     {
-      area: 'Cadres de continuite partages',
-      focus: 'Stabilite organisationnelle',
+      area: 'Cadres de continuité partagés',
+      focus: 'Stabilité organisationnelle',
       realism:
-        'Les cadres reduisent le risque de transition quand ils sont suffisamment pratiques pour etre adoptes localement.',
+        'Les cadres réduisent le risque de transition quand ils sont suffisamment pratiques pour être adoptés localement.',
     },
     {
-      area: 'Gouvernance distribuee',
-      focus: 'Explicabilite',
+      area: 'Gouvernance distribuée',
+      focus: 'Explicabilité',
       realism:
-        'Les structures distribuees restent fiables quand les archives de raisonnement circulent entre les niveaux de gouvernance.',
+        'Les structures distribuées restent fiables quand les archives de raisonnement circulent entre les niveaux de gouvernance.',
     },
     {
       area: 'Croissance organisationnelle',
-      focus: 'Preservation de la continuite',
+      focus: 'Préservation de la continuité',
       realism:
-        'La croissance reste calme quand les etapes d expansion maintiennent les garde-fous de continuite visibles et revisables.',
+        'La croissance reste calme quand les étapes d’expansion maintiennent les garde-fous de continuité visibles et révisables.',
     },
   ],
 } as const;
@@ -837,33 +1067,33 @@ export const institutionalMemoryDisruptionModels = {
   'fr-CA': [
     {
       area: 'Concentration des connaissances',
-      focus: 'Dependance de continuite',
+      focus: 'Dépendance de continuité',
       awareness:
-        'Le risque de continuite augmente quand l historique operationnel critique est detenu par un petit groupe d individus.',
+        'Le risque de continuité augmente quand l’historique opérationnel critique est détenu par un petit groupe d’individus.',
     },
     {
       area: 'Processus informels',
-      focus: 'Perte de visibilite',
+      focus: 'Perte de visibilité',
       awareness:
-        'Les flux de travail informels reduisent l explicabilite lors des transitions de leadership et de comites.',
+        'Les flux de travail informels réduisent l’explicabilité lors des transitions de leadership et de comités.',
     },
     {
       area: 'Lacunes de transition',
-      focus: 'Fragilite operationnelle',
+      focus: 'Fragilité opérationnelle',
       awareness:
-        'Les passations non structurees creent des ecarts de stabilite temporaires dans les operations actives.',
+        'Les passations non structurées créent des écarts de stabilité temporaires dans les opérations actives.',
     },
     {
-      area: 'Perte de memoire de comite',
-      focus: 'Derive de gouvernance',
+      area: 'Perte de mémoire de comité',
+      focus: 'Dérive de gouvernance',
       awareness:
-        'Les comites peuvent deriver des engagements organisationnels passes quand la lignee du raisonnement est mince.',
+        'Les comités peuvent dériver des engagements organisationnels passés quand la lignée du raisonnement est mince.',
     },
     {
-      area: 'Erosion de la continuite historique',
-      focus: 'Instabilite organisationnelle',
+      area: 'Érosion de la continuité historique',
+      focus: 'Instabilité organisationnelle',
       awareness:
-        'La perte du contexte historique affaiblit la confiance dans le sequencement de modernisation au fil du temps.',
+        'La perte du contexte historique affaiblit la confiance dans le séquencement de modernisation au fil du temps.',
     },
   ],
 } as const;
@@ -904,33 +1134,33 @@ export const executiveDecisionPathwaySystems = {
   'fr-CA': [
     {
       decision: 'Adoption du pilote',
-      continuityFocus: 'Securite de gouvernance',
+      continuityFocus: 'Sécurité de gouvernance',
       pathway:
-        'Confirmer les limites de portee, la responsabilite de revision et les engagements de stabilisation avant l activation.',
+        'Confirmer les limites de portée, la responsabilité de révision et les engagements de stabilisation avant l’activation.',
     },
     {
-      decision: 'Rythme de deploiement',
-      continuityFocus: 'Stabilite organisationnelle',
+      decision: 'Rythme de déploiement',
+      continuityFocus: 'Stabilité organisationnelle',
       pathway:
-        'Etendre seulement apres que chaque phase demontre une clarte de continuite et une fiabilite de gouvernance.',
+        'Étendre seulement après que chaque phase démontre une clarté de continuité et une fiabilité de gouvernance.',
     },
     {
       decision: 'Revue de gouvernance',
-      continuityFocus: 'Explicabilite',
+      continuityFocus: 'Explicabilité',
       pathway:
-        'Valider la lignee du raisonnement et la tracabilite de la supervision avant les decisions majeures de mise en oeuvre.',
+        'Valider la lignée du raisonnement et la traçabilité de la supervision avant les décisions majeures de mise en œuvre.',
     },
     {
-      decision: 'Soutien a la transition',
-      continuityFocus: 'Continuite organisationnelle',
+      decision: 'Soutien à la transition',
+      continuityFocus: 'Continuité organisationnelle',
       pathway:
-        'Prioriser les routines de transfert la ou le roulement de leadership croise le travail de modernisation actif.',
+        'Prioriser les routines de transfert là où le roulement de leadership croise le travail de modernisation actif.',
     },
     {
-      decision: 'Alignement des comites',
-      continuityFocus: 'Coherence operationnelle',
+      decision: 'Alignement des comités',
+      continuityFocus: 'Cohérence opérationnelle',
       pathway:
-        'Synchroniser les dependances des comites et le calendrier partage avant les approbations finales.',
+        'Synchroniser les dépendances des comités et le calendrier partagé avant les approbations finales.',
     },
   ],
 } as const;
@@ -955,19 +1185,19 @@ export const multiStakeholderGovernanceNarratives = {
   ],
   'fr-CA': [
     {
-      stakeholders: 'Direction executive, presidents de gouvernance, responsables operationnels',
+      stakeholders: 'Direction exécutive, présidents de gouvernance, responsables opérationnels',
       narrative:
-        'La confiance dans la continuite s ameliore quand strategie, supervision et mise en oeuvre utilisent un recit operationnel explicable commun.',
+        'La confiance dans la continuité s’améliore quand stratégie, supervision et mise en œuvre utilisent un récit opérationnel explicable commun.',
     },
     {
-      stakeholders: 'Examinateurs d approvisionnement, equipes juridiques, observateurs de gouvernance',
+      stakeholders: 'Examinateurs d’approvisionnement, équipes juridiques, observateurs de gouvernance',
       narrative:
-        'La preparation a la revision se renforce quand les garde-fous et le raisonnement sont visibles en contexte operationnel.',
+        'La préparation à la révision se renforce quand les garde-fous et le raisonnement sont visibles en contexte opérationnel.',
     },
     {
-      stakeholders: 'Leaders regionaux, coordinateurs de comites, gestionnaires de transition',
+      stakeholders: 'Leaders régionaux, coordinateurs de comités, gestionnaires de transition',
       narrative:
-        'La modernisation distribuee reste stable quand les realites locales sont integrees dans des cadres de continuite partages.',
+        'La modernisation distribuée reste stable quand les réalités locales sont intégrées dans des cadres de continuité partagés.',
     },
   ],
 } as const;
@@ -997,240 +1227,432 @@ export const longitudinalContinuityEvolutionStories = {
   ],
   'fr-CA': [
     {
-      stage: 'Cycle 1 - Visibilite',
+      stage: 'Cycle 1 - Visibilité',
       storyline:
-        'L organisation identifie les points de concentration et commence la capture de preuves axee sur la continuite.',
+        'L’organisation identifie les points de concentration et commence la capture de preuves axée sur la continuité.',
     },
     {
       stage: 'Cycle 2 - Alignement',
       storyline:
-        'Les parcours de gouvernance et les passations operationnelles sont synchronises avec des points de controle explicables.',
+        'Les parcours de gouvernance et les passations opérationnelles sont synchronisés avec des points de contrôle explicables.',
     },
     {
       stage: 'Cycle 3 - Stabilisation',
       storyline:
-        'Les routines d integration et les garde-fous de transition deviennent repetables sous pression operationnelle normale.',
+        'Les routines d’intégration et les garde-fous de transition deviennent répétables sous pression opérationnelle normale.',
     },
     {
-      stage: 'Cycle 4 - Resilience',
+      stage: 'Cycle 4 - Résilience',
       storyline:
-        'L institution gere les changements de leadership avec confiance dans la continuite et une lignee de raisonnement preservee.',
+        'L’institution gère les changements de leadership avec confiance dans la continuité et une lignée de raisonnement préservée.',
     },
   ],
 } as const;
 
-export const clcBoothNarrativeSystem = [
-  'Organizational Fragmentation',
-  'Hidden Continuity Risk',
-  'Governance Visibility',
-  'Explainable Alignment',
-  'Operational Trust',
-  'Organizational Resilience',
-] as const;
+export const clcBoothNarrativeSystem = {
+  'en-CA': [
+    'Organizational Fragmentation',
+    'Hidden Continuity Risk',
+    'Governance Visibility',
+    'Explainable Alignment',
+    'Operational Trust',
+    'Organizational Resilience',
+  ],
+  'fr-CA': [
+    'Fragmentation organisationnelle',
+    'Risque de continuité caché',
+    'Visibilité de la gouvernance',
+    'Alignement explicable',
+    'Confiance opérationnelle',
+    'Résilience organisationnelle',
+  ],
+} as const;
 
-export const executiveEngagementChoreography = [
-  {
-    stakeholder: 'Executives',
-    emotionalEntry: 'Continuity resilience',
-    openingMove:
-      'Frame the conversation around leadership transition safety and organizational memory continuity.',
-    engagementOutcome: 'Strategic interest in modernization as resilience infrastructure.',
-  },
-  {
-    stakeholder: 'Governance leaders',
-    emotionalEntry: 'Explainability',
-    openingMove:
-      'Lead with reviewability, rationale lineage, and governance-safe modernization checkpoints.',
-    engagementOutcome: 'Confidence that modernization reinforces, not replaces, oversight.',
-  },
-  {
-    stakeholder: 'Operations',
-    emotionalEntry: 'Fragmentation reduction',
-    openingMove:
-      'Show how coordination friction, onboarding inconsistency, and silo drift become visible and manageable.',
-    engagementOutcome: 'Operational curiosity around stabilization and continuity workflows.',
-  },
-  {
-    stakeholder: 'Procurement',
-    emotionalEntry: 'Trust and deployment safety',
-    openingMove:
-      'Use proof surfaces, phased pacing, and governance controls to reduce perceived deployment risk.',
-    engagementOutcome: 'Structured procurement review readiness.',
-  },
-  {
-    stakeholder: 'Policy leaders',
-    emotionalEntry: 'Organizational coherence',
-    openingMove:
-      'Connect policy continuity to explainable implementation pathways across leadership cycles.',
-    engagementOutcome: 'Interest in continuity-aware policy modernization sequencing.',
-  },
-] as const;
+export const executiveEngagementChoreography = {
+  'en-CA': [
+    {
+      stakeholder: 'Executives',
+      emotionalEntry: 'Continuity resilience',
+      openingMove:
+        'Frame the conversation around leadership transition safety and organizational memory continuity.',
+      engagementOutcome: 'Strategic interest in modernization as resilience infrastructure.',
+    },
+    {
+      stakeholder: 'Governance leaders',
+      emotionalEntry: 'Explainability',
+      openingMove:
+        'Lead with reviewability, rationale lineage, and governance-safe modernization checkpoints.',
+      engagementOutcome: 'Confidence that modernization reinforces, not replaces, oversight.',
+    },
+    {
+      stakeholder: 'Operations',
+      emotionalEntry: 'Fragmentation reduction',
+      openingMove:
+        'Show how coordination friction, onboarding inconsistency, and silo drift become visible and manageable.',
+      engagementOutcome: 'Operational curiosity around stabilization and continuity workflows.',
+    },
+    {
+      stakeholder: 'Procurement',
+      emotionalEntry: 'Trust and deployment safety',
+      openingMove:
+        'Use proof surfaces, phased pacing, and governance controls to reduce perceived deployment risk.',
+      engagementOutcome: 'Structured procurement review readiness.',
+    },
+    {
+      stakeholder: 'Policy leaders',
+      emotionalEntry: 'Organizational coherence',
+      openingMove:
+        'Connect policy continuity to explainable implementation pathways across leadership cycles.',
+      engagementOutcome: 'Interest in continuity-aware policy modernization sequencing.',
+    },
+  ],
+  'fr-CA': [
+    {
+      stakeholder: 'Direction',
+      emotionalEntry: 'Résilience de la continuité',
+      openingMove: 'Axer la conversation sur la sécurité des changements de direction et la continuité de la mémoire organisationnelle.',
+      engagementOutcome: 'Intérêt stratégique pour une modernisation vue comme une infrastructure de résilience.',
+    },
+    {
+      stakeholder: 'Responsables de la gouvernance',
+      emotionalEntry: 'Explicabilité',
+      openingMove: 'Commencer par la possibilité de tout examiner, l’origine des motifs et des points de contrôle sûrs pour la gouvernance.',
+      engagementOutcome: 'Confiance dans une modernisation qui renforce la supervision au lieu de la remplacer.',
+    },
+    {
+      stakeholder: 'Opérations',
+      emotionalEntry: 'Réduction de la fragmentation',
+      openingMove: 'Montrer comment les frictions de coordination, l’accueil inégal et les silos deviennent visibles et gérables.',
+      engagementOutcome: 'Curiosité opérationnelle pour la stabilisation et le travail en continuité.',
+    },
+    {
+      stakeholder: 'Achats',
+      emotionalEntry: 'Confiance et sécurité du déploiement',
+      openingMove: 'S’appuyer sur les preuves, le rythme par phases et les contrôles de gouvernance pour réduire le risque perçu du déploiement.',
+      engagementOutcome: 'Préparation à une revue d’achat structurée.',
+    },
+    {
+      stakeholder: 'Responsables des politiques',
+      emotionalEntry: 'Cohérence organisationnelle',
+      openingMove: 'Relier la continuité des politiques à des parcours de mise en œuvre explicables d’une direction à l’autre.',
+      engagementOutcome: 'Intérêt pour une modernisation des politiques qui tient compte de la continuité.',
+    },
+  ],
+} as const;
 
-export const qrJourneyArchitecture = [
-  {
-    journey: 'Executive continuity',
-    destination: '/proof?context=executive',
-    purpose: 'Strategic resilience and transition confidence.',
-  },
-  {
-    journey: 'Governance trust',
-    destination: '/trust?context=governance',
-    purpose: 'Explainability, oversight, and governance reassurance.',
-  },
-  {
-    journey: 'Procurement review',
-    destination: '/proof?context=procurement',
-    purpose: 'Proof-driven deployment safety and review discipline.',
-  },
-  {
-    journey: 'Pilot exploration',
-    destination: '/pilot-request?context=conference',
-    purpose: 'Low-pressure organizational exploration pathway.',
-  },
-  {
-    journey: 'Thought leadership',
-    destination: '/insights?context=conference',
-    purpose: 'Doctrine depth and continuity-first thought leadership.',
-  },
-] as const;
+export const qrJourneyArchitecture = {
+  'en-CA': [
+    {
+      journey: 'Executive continuity',
+      destination: '/proof?context=executive',
+      purpose: 'Strategic resilience and transition confidence.',
+    },
+    {
+      journey: 'Governance trust',
+      destination: '/trust?context=governance',
+      purpose: 'Explainability, oversight, and governance reassurance.',
+    },
+    {
+      journey: 'Procurement review',
+      destination: '/proof?context=procurement',
+      purpose: 'Proof-driven deployment safety and review discipline.',
+    },
+    {
+      journey: 'Pilot exploration',
+      destination: '/pilot-request?context=conference',
+      purpose: 'Low-pressure organizational exploration pathway.',
+    },
+    {
+      journey: 'Thought leadership',
+      destination: '/insights?context=conference',
+      purpose: 'Doctrine depth and continuity-first thought leadership.',
+    },
+  ],
+  'fr-CA': [
+    {
+      journey: 'Continuité pour la direction',
+      destination: '/proof?context=executive',
+      purpose: 'Résilience stratégique et confiance dans les transitions.',
+    },
+    {
+      journey: 'Confiance dans la gouvernance',
+      destination: '/trust?context=governance',
+      purpose: 'Explicabilité, supervision et assurance pour la gouvernance.',
+    },
+    {
+      journey: 'Revue des achats',
+      destination: '/proof?context=procurement',
+      purpose: 'Sécurité du déploiement appuyée par des preuves et rigueur de la revue.',
+    },
+    {
+      journey: 'Exploration d’un pilote',
+      destination: '/pilot-request?context=conference',
+      purpose: 'Parcours d’exploration sans pression pour l’organisation.',
+    },
+    {
+      journey: 'Réflexion et analyses',
+      destination: '/insights?context=conference',
+      purpose: 'Doctrine approfondie et réflexion axée d’abord sur la continuité.',
+    },
+  ],
+} as const;
 
-export const stakeholderTalkTrackSystem = [
-  {
-    stakeholder: 'Executive',
-    focusAreas: [
-      'Leadership continuity',
-      'Organizational resilience',
-      'Organizational memory',
-      'Governance modernization',
-    ],
-  },
-  {
-    stakeholder: 'Governance',
-    focusAreas: [
-      'Explainability',
-      'Oversight',
-      'Accountability',
-      'Modernization safety',
-    ],
-  },
-  {
-    stakeholder: 'Operations',
-    focusAreas: [
-      'Fragmentation reduction',
-      'Onboarding continuity',
-      'Coordination stabilization',
-      'Operational coherence',
-    ],
-  },
-  {
-    stakeholder: 'Procurement',
-    focusAreas: [
-      'Deployment safety',
-      'Governance reviewability',
-      'Implementation realism',
-      'Operational maturity',
-    ],
-  },
-] as const;
+export const stakeholderTalkTrackSystem = {
+  'en-CA': [
+    {
+      stakeholder: 'Executive',
+      focusAreas: [
+        'Leadership continuity',
+        'Organizational resilience',
+        'Organizational memory',
+        'Governance modernization',
+      ],
+    },
+    {
+      stakeholder: 'Governance',
+      focusAreas: [
+        'Explainability',
+        'Oversight',
+        'Accountability',
+        'Modernization safety',
+      ],
+    },
+    {
+      stakeholder: 'Operations',
+      focusAreas: [
+        'Fragmentation reduction',
+        'Onboarding continuity',
+        'Coordination stabilization',
+        'Operational coherence',
+      ],
+    },
+    {
+      stakeholder: 'Procurement',
+      focusAreas: [
+        'Deployment safety',
+        'Governance reviewability',
+        'Implementation realism',
+        'Operational maturity',
+      ],
+    },
+  ],
+  'fr-CA': [
+    {
+      stakeholder: 'Direction',
+      focusAreas: ['Continuité de la direction', 'Résilience organisationnelle', 'Mémoire organisationnelle', 'Modernisation de la gouvernance'],
+    },
+    {
+      stakeholder: 'Gouvernance',
+      focusAreas: ['Explicabilité', 'Supervision', 'Reddition de comptes', 'Sécurité de la modernisation'],
+    },
+    {
+      stakeholder: 'Opérations',
+      focusAreas: ['Réduction de la fragmentation', 'Continuité de l’accueil', 'Stabilisation de la coordination', 'Cohérence opérationnelle'],
+    },
+    {
+      stakeholder: 'Achats',
+      focusAreas: ['Sécurité du déploiement', 'Révisabilité de la gouvernance', 'Réalisme de la mise en œuvre', 'Maturité opérationnelle'],
+    },
+  ],
+} as const;
 
-export const objectionHandlingFramework = [
-  {
-    concern: 'Is this AI surveillance?',
-    handling: 'Labor-safe explainability',
-    response:
-      'UnionEyes does not score or monitor workers. Intelligence remains organizational, explainable, and human-governed.',
-  },
-  {
-    concern: 'Will this replace governance?',
-    handling: 'Governance reinforcement',
-    response:
-      'The system strengthens governance by making rationale, checkpoints, and accountability easier to review.',
-  },
-  {
-    concern: 'How disruptive is deployment?',
-    handling: 'Phased stabilization',
-    response:
-      'Deployment is phased with explicit stabilization windows, bounded scope, and review gates.',
-  },
-  {
-    concern: 'How mature is this?',
-    handling: 'Operational proof systems',
-    response:
-      'Maturity is shown through proof packs, simulations, and review paths.',
-  },
-  {
-    concern: 'How is continuity measured?',
-    handling: 'Directional continuity intelligence',
-    response:
-      'Continuity is measured through resilience, coherence, onboarding stability, and memory transfer signals.',
-  },
-  {
-    concern: 'How does this scale?',
-    handling: 'Federation continuity architecture',
-    response:
-      'Scaling uses shared frameworks, regional alignment, and federation-aware review paths.',
-  },
-] as const;
+export const objectionHandlingFramework = {
+  'en-CA': [
+    {
+      concern: 'Is this AI surveillance?',
+      handling: 'Labor-safe explainability',
+      response:
+        'UnionEyes does not score or monitor workers. Intelligence remains organizational, explainable, and human-governed.',
+    },
+    {
+      concern: 'Will this replace governance?',
+      handling: 'Governance reinforcement',
+      response:
+        'The system strengthens governance by making rationale, checkpoints, and accountability easier to review.',
+    },
+    {
+      concern: 'How disruptive is deployment?',
+      handling: 'Phased stabilization',
+      response:
+        'Deployment is phased with explicit stabilization windows, bounded scope, and review gates.',
+    },
+    {
+      concern: 'How mature is this?',
+      handling: 'Operational proof systems',
+      response:
+        'Maturity is shown through proof packs, simulations, and review paths.',
+    },
+    {
+      concern: 'How is continuity measured?',
+      handling: 'Directional continuity intelligence',
+      response:
+        'Continuity is measured through resilience, coherence, onboarding stability, and memory transfer signals.',
+    },
+    {
+      concern: 'How does this scale?',
+      handling: 'Federation continuity architecture',
+      response:
+        'Scaling uses shared frameworks, regional alignment, and federation-aware review paths.',
+    },
+  ],
+  'fr-CA': [
+    {
+      concern: 'Est-ce de la surveillance par l’IA?',
+      handling: 'Explicabilité respectueuse des travailleuses et travailleurs',
+      response: 'UnionEyes n’évalue ni ne surveille les travailleuses et travailleurs. L’intelligence porte sur l’organisation; elle est explicable et gouvernée par des personnes.',
+    },
+    {
+      concern: 'Est-ce que cela remplace la gouvernance?',
+      handling: 'Renforcement de la gouvernance',
+      response: 'Le système renforce la gouvernance : les motifs, les points de contrôle et les responsabilités sont plus faciles à examiner.',
+    },
+    {
+      concern: 'À quel point le déploiement est-il perturbateur?',
+      handling: 'Stabilisation par phases',
+      response: 'Le déploiement se fait par phases, avec des périodes de stabilisation explicites, une portée délimitée et des étapes de revue.',
+    },
+    {
+      concern: 'Quelle est la maturité du produit?',
+      handling: 'Systèmes de preuve opérationnelle',
+      response: 'La maturité se montre par des dossiers de preuves, des simulations et des parcours de revue.',
+    },
+    {
+      concern: 'Comment la continuité est-elle mesurée?',
+      handling: 'Intelligence de continuité directionnelle',
+      response: 'La continuité se mesure par des signaux de résilience, de cohérence, de stabilité de l’accueil et de transfert de la mémoire.',
+    },
+    {
+      concern: 'Comment cela s’étend-il à une grande organisation?',
+      handling: 'Architecture de continuité pour les fédérations',
+      response: 'L’extension repose sur des cadres communs, un alignement régional et des parcours de revue adaptés aux fédérations.',
+    },
+  ],
+} as const;
 
-export const pilotConversationPathway = [
-  'Continuity Concern',
-  'Governance Conversation',
-  'Operational Realization',
-  'Pilot Curiosity',
-  'Executive Follow-Up',
-  'Structured Exploration',
-] as const;
+export const pilotConversationPathway = {
+  'en-CA': [
+    'Continuity Concern',
+    'Governance Conversation',
+    'Operational Realization',
+    'Pilot Curiosity',
+    'Executive Follow-Up',
+    'Structured Exploration',
+  ],
+  'fr-CA': [
+    'Préoccupation de continuité',
+    'Conversation sur la gouvernance',
+    'Prise de conscience opérationnelle',
+    'Curiosité pour un pilote',
+    'Suivi avec la direction',
+    'Exploration structurée',
+  ],
+} as const;
 
-export const executiveBriefingPacks = [
-  'Continuity modernization overview',
-  'Modernization principles',
-  'Pilot pathway summary',
-  'Operational legitimacy highlights',
-  'Scenario examples',
-  'Deployment philosophy',
-  'Trust-center orientation',
-] as const;
+export const executiveBriefingPacks = {
+  'en-CA': [
+    'Continuity modernization overview',
+    'Modernization principles',
+    'Pilot pathway summary',
+    'Operational legitimacy highlights',
+    'Scenario examples',
+    'Deployment philosophy',
+    'Trust-center orientation',
+  ],
+  'fr-CA': [
+    'Aperçu de la modernisation de la continuité',
+    'Principes de modernisation',
+    'Sommaire du parcours pilote',
+    'Points saillants de la légitimité opérationnelle',
+    'Exemples de scénarios',
+    'Philosophie de déploiement',
+    'Présentation du centre de confiance',
+  ],
+} as const;
 
-export const procurementFollowUpInfrastructure = [
-  'Summary pages',
-  'Deployment reassurance sequences',
-  'Proof follow-ups',
-  'Review paths',
-  'Continuity assessment orientation',
-  'Trust-center progression',
-] as const;
+export const procurementFollowUpInfrastructure = {
+  'en-CA': [
+    'Summary pages',
+    'Deployment reassurance sequences',
+    'Proof follow-ups',
+    'Review paths',
+    'Continuity assessment orientation',
+    'Trust-center progression',
+  ],
+  'fr-CA': [
+    'Pages sommaires',
+    'Séquences d’assurance sur le déploiement',
+    'Suivis des preuves',
+    'Parcours de revue',
+    'Présentation de l’évaluation de continuité',
+    'Progression dans le centre de confiance',
+  ],
+} as const;
 
-export const leadClassificationSystem = [
-  {
-    segment: 'Executive continuity interest',
-    meaning: 'Strategic leadership',
-  },
-  {
-    segment: 'Governance modernization',
-    meaning: 'Oversight interest',
-  },
-  {
-    segment: 'Procurement review',
-    meaning: 'Deployment evaluation',
-  },
-  {
-    segment: 'Pilot exploration',
-    meaning: 'Operational curiosity',
-  },
-  {
-    segment: 'Thought leadership engagement',
-    meaning: 'Long-term nurture',
-  },
-] as const;
+export const leadClassificationSystem = {
+  'en-CA': [
+    {
+      segment: 'Executive continuity interest',
+      meaning: 'Strategic leadership',
+    },
+    {
+      segment: 'Governance modernization',
+      meaning: 'Oversight interest',
+    },
+    {
+      segment: 'Procurement review',
+      meaning: 'Deployment evaluation',
+    },
+    {
+      segment: 'Pilot exploration',
+      meaning: 'Operational curiosity',
+    },
+    {
+      segment: 'Thought leadership engagement',
+      meaning: 'Long-term nurture',
+    },
+  ],
+  'fr-CA': [
+    {
+      segment: 'Intérêt de la direction pour la continuité',
+      meaning: 'Direction stratégique',
+    },
+    {
+      segment: 'Modernisation de la gouvernance',
+      meaning: 'Intérêt pour la supervision',
+    },
+    {
+      segment: 'Revue des achats',
+      meaning: 'Évaluation du déploiement',
+    },
+    {
+      segment: 'Exploration d’un pilote',
+      meaning: 'Curiosité opérationnelle',
+    },
+    {
+      segment: 'Intérêt pour la réflexion et les analyses',
+      meaning: 'Relation à long terme',
+    },
+  ],
+} as const;
 
-export const postConferenceContinuityCampaigns = [
-  'Governance modernization',
-  'Organizational continuity',
-  'Organizational resilience',
-  'Continuity intelligence',
-  'Explainable modernization',
-  'Leadership transition stability',
-] as const;
+export const postConferenceContinuityCampaigns = {
+  'en-CA': [
+    'Governance modernization',
+    'Organizational continuity',
+    'Organizational resilience',
+    'Continuity intelligence',
+    'Explainable modernization',
+    'Leadership transition stability',
+  ],
+  'fr-CA': [
+    'Modernisation de la gouvernance',
+    'Continuité organisationnelle',
+    'Résilience organisationnelle',
+    'Intelligence de continuité',
+    'Modernisation explicable',
+    'Stabilité des changements de direction',
+  ],
+} as const;
 
 export const organizationalTransformationExamples = [
   'Fragmented',
@@ -1263,33 +1685,22 @@ export const pilotFramework = {
   ],
 } as const;
 
-export const governanceMaturityDimensions = [
-  {
-    key: 'continuity',
-    label: 'Continuity',
-    focus: 'Organizational resilience',
-  },
-  {
-    key: 'governance',
-    label: 'Governance',
-    focus: 'Explainability and oversight',
-  },
-  {
-    key: 'operations',
-    label: 'Operations',
-    focus: 'Coordination and coherence',
-  },
-  {
-    key: 'memory',
-    label: 'Organizational Memory',
-    focus: 'Preservation and transfer',
-  },
-  {
-    key: 'trust',
-    label: 'Trust',
-    focus: 'Reviewability and transparency',
-  },
-] as const;
+export const governanceMaturityDimensions = {
+  'en-CA': [
+    { key: 'continuity', label: 'Continuity', focus: 'Organizational resilience' },
+    { key: 'governance', label: 'Governance', focus: 'Explainability and oversight' },
+    { key: 'operations', label: 'Operations', focus: 'Coordination and coherence' },
+    { key: 'memory', label: 'Organizational Memory', focus: 'Preservation and transfer' },
+    { key: 'trust', label: 'Trust', focus: 'Reviewability and transparency' },
+  ],
+  'fr-CA': [
+    { key: 'continuity', label: 'Continuité', focus: 'Résilience organisationnelle' },
+    { key: 'governance', label: 'Gouvernance', focus: 'Explicabilité et surveillance' },
+    { key: 'operations', label: 'Opérations', focus: 'Coordination et cohérence' },
+    { key: 'memory', label: 'Mémoire organisationnelle', focus: 'Préservation et transfert' },
+    { key: 'trust', label: 'Confiance', focus: 'Révisabilité et transparence' },
+  ],
+} as const;
 
 export type ContinuityReadinessDimension = {
   label: string;

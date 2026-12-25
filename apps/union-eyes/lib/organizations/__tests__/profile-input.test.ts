@@ -16,6 +16,13 @@ describe('organizationPatchSchema', () => {
     ).toBe(true)
   })
 
+  it('takes only the two profile settings: rates, credits and provisioning are not an administrator’s to state', () => {
+    expect(organizationPatchSchema.parse({ settings: { sector: ' Education ', jurisdiction: 'ON' } }).settings).toEqual({ sector: 'Education', jurisdiction: 'ON' })
+    for (const key of ['perCapitaRate', 'remittanceDay', 'credits', 'nextCreditRenewal', 'twilioPhoneNumber', 'provisioning', 'featureFlags'])
+      expect(organizationPatchSchema.safeParse({ settings: { sector: 'education', [key]: 1 } }).success, key).toBe(false)
+    expect(organizationPatchSchema.safeParse({ settings: { sector: 'x'.repeat(101) } }).success).toBe(false)
+  })
+
   it('takes a description, trims it, bounds it, and lets it be cleared', () => {
     expect(organizationPatchSchema.parse({ description: '  Public-sector local  ' }).description).toBe('Public-sector local')
     expect(organizationPatchSchema.parse({ description: null }).description).toBeNull()

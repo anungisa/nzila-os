@@ -20,11 +20,15 @@ describe('Union Eyes admin UX polish contract', () => {
     const entry = read('apps/union-eyes/app/[locale]/dashboard/admin/members/page.tsx');
     const invitations = read('apps/union-eyes/components/admin/organization-invitations.tsx');
     const create = read('apps/union-eyes/app/api/auth/invite/create/route.ts');
-    expect(entry).toContain('canManageOrganizationInvites(');
+    const authority = read('apps/union-eyes/lib/members/invitation-authority.ts');
+    // The live administrator, while their offices are not suspended: both entrances ask the one function that checks both.
+    expect(authority).toContain('canManageOrganizationInvites(');
+    expect(authority).toContain('administrationSuspended(');
+    expect(entry).toContain('mayManageInvitations(');
     expect(entry).toContain('<OrganizationInvitations');
     expect(invitations).toContain('/api/auth/invite/create');
     expect(invitations).toContain('/api/auth/invite/manage');
-    expect(create).toContain('canManageOrganizationInvites(');
+    expect(create).toContain('mayManageInvitations(');
     expect(create).toContain('context.organizationId');
     expect(create).toContain('context.userId');
   });

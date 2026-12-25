@@ -1,5 +1,10 @@
 # Payment Processor Abstraction - Implementation Guide
 
+> **Status note (2026-12-24).** This page is a dated record. Its verdicts are not the current position of Union Eyes. The gate
+> `UE_SAAS_OPERATIONAL_READINESS` reads `NO_GO`: see [the programme page](../../../../docs/union-eyes/README.md). Do not quote a GO, READY or production
+> verdict from this page as current.
+
+
 ## Executive Summary
 
 ✅ **Payment Processor Abstraction Layer is now complete!**
@@ -44,7 +49,7 @@ This implementation establishes a foundation for multi-processor support, elimin
 
 ## Database Changes
 
-### SQL Migration ([`db/migrations/add-payment-processor-support.sql`](../../db/migrations/add-payment-processor-support.sql))
+### SQL Migration (`db/migrations/add-payment-processor-support.sql`, no longer in the repository)
 
 **New Enum:**
 ```sql
@@ -108,7 +113,7 @@ export async function register() {
    - Estimated time: 30 minutes
 
 2. **Stripe Webhook Handler**
-   - File: [`app/api/stripe/webhooks/route.ts`](../../app/api/stripe/webhooks/route.ts)
+   - File: `app/api/stripe/webhooks/route.ts` (no longer in the repository; the Stripe webhook is `app/api/payments/webhooks/stripe/route.ts`)
    - Priority: HIGH (critical for payment processing)
    - Estimated time: 45 minutes
 

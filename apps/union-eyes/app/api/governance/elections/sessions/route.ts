@@ -1,3 +1,4 @@
+import { VOTING_MEETING_TYPES, VOTING_SESSION_TYPES, votingSessionTitleSchema } from '@/lib/voting/session-input';
 /**
  * GET POST /api/governance/elections/sessions
  * Voting sessions management — replaces Django proxy.
@@ -8,15 +9,16 @@ import { db } from '@/db/db';
 import { votingSessions } from '@/db/schema';
 import { desc, count, eq } from 'drizzle-orm';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
+import { sessionView } from '@/lib/voting/session-view';
 import { z } from 'zod';
 
 // The organization and the opening status are never caller input: a session is created in the caller's own
 // organization as a draft and moves through the lifecycle (PATCH) under the session-lifecycle rules.
 const createSessionSchema = z.object({
-  title: z.string().min(1).max(500),
+  title: votingSessionTitleSchema,
   description: z.string().max(5000).optional(),
-  type: z.string().min(1).max(50),
-  meetingType: z.string().min(1).max(50),
+  type: z.enum(VOTING_SESSION_TYPES),
+  meetingType: z.enum(VOTING_MEETING_TYPES),
   startTime: z.coerce.date().optional(),
   endTime: z.coerce.date().optional(),
   scheduledEndTime: z.coerce.date().optional(),
@@ -47,12 +49,13 @@ export const GET = withApi(
       db.select().from(votingSessions).where(eq(votingSessions.organizationId, organizationId)).orderBy(desc(votingSessions.createdAt)).limit(limit).offset(offset),
     ]);
 
-    return sessions;
+    return sessions.map(sessionView);
   },
 );
 
 export const POST = withApi(
   {
+    body: createSessionSchema,
     auth: { required: true, minRole: 'admin' },
     entitlement: 'governance_suite',
     openapi: { tags: ['Governance'], summary: 'Create voting session' },
@@ -73,7 +76,7 @@ export const POST = withApi(
         resourceId: session.id,
         details: { type: parsed.type, meetingType: parsed.meetingType },
       });
-      return session;
+      return sessionView(session);
     });
   },
 );

@@ -49,7 +49,7 @@ export async function generateMetadata({params}: {params: Promise<{locale: strin
 // ─────────────────────────────────────────────────────────────────────────────
 const PAGE_COPY = {
   'en-CA': {
-    metadataTitle: 'Platform overview | How UnionEyes works | UnionEyes',
+    metadataTitle: 'Platform overview | How it works',
     metadataDescription:
       'See the parts of UnionEyes and how they work together to support day-to-day union operations.',
     badge: 'Platform overview',
@@ -137,24 +137,24 @@ const PAGE_COPY = {
     ],
   },
   'fr-CA': {
-    metadataTitle: 'Vue de la plateforme | Comment UnionEyes fonctionne | UnionEyes',
+    metadataTitle: 'Vue de la plateforme | Comment elle fonctionne',
     metadataDescription:
-      'Decouvrez les parties de UnionEyes et comment elles travaillent ensemble au quotidien.',
+      'Découvrez les parties de UnionEyes et comment elles travaillent ensemble au quotidien.',
     badge: 'Vue de la plateforme',
-    heading: 'Une seule plateforme pour le travail quotidien de votre equipe.',
+    heading: 'Une seule plateforme pour le travail quotidien de votre équipe.',
     description:
-      'UnionEyes rassemble dossiers, priorites, decisions et traces d audit dans un seul systeme.',
+      'UnionEyes rassemble dossiers, priorités, décisions et traces d’audit dans un seul système.',
     maturityLink: 'Programmes de maturité opérationnelle',
     finalHeading: 'Tout fonctionne mieux ensemble.',
     finalBody:
-      'Commencez avec les surfaces utiles maintenant, puis elargissez selon la croissance de votre equipe.',
+      'Commencez avec les surfaces utiles maintenant, puis élargissez selon la croissance de votre équipe.',
     finalCta: 'Voir les programmes de maturité opérationnelle',
     pillars: [
       {
         id: 'inbox',
         icon: InboxIcon,
         name: 'Boîte de réception',
-        posture: 'Un seul point d entree',
+        posture: 'Un seul point d’entrée',
         body:
           'Les dossiers, messages des membres et alertes arrivent dans une seule file.',
         runtime: 'dashboard/inbox',
@@ -172,9 +172,9 @@ const PAGE_COPY = {
         id: 'priorities',
         icon: Target,
         name: 'Priorités',
-        posture: 'Echeances et prochaines actions',
+        posture: 'Échéances et prochaines actions',
         body:
-          'Voyez ce qui est urgent, ce qui arrive bientot et ce que l equipe doit faire ensuite.',
+          'Voyez ce qui est urgent, ce qui arrive bientôt et ce que l’équipe doit faire ensuite.',
         runtime: 'dashboard/priorities',
       },
       {
@@ -183,7 +183,7 @@ const PAGE_COPY = {
         name: 'Intelligence',
         posture: 'Tendances utiles',
         body:
-          'Transformez les donnees en tendances pour decider plus vite.',
+          'Transformez les données en tendances pour décider plus vite.',
         runtime: 'dashboard/intelligence',
       },
       {
@@ -192,34 +192,34 @@ const PAGE_COPY = {
         name: 'Cognition',
         posture: 'Aide analytiques pour cas complexes',
         body:
-          'Utilisez une aide IA structuree avec controles humains et limites claires.',
+          'Utilisez une aide IA structurée avec contrôles humains et limites claires.',
         runtime: 'dashboard/cognition',
       },
       {
         id: 'governance',
         icon: Scale,
         name: 'Gouvernance',
-        posture: 'Historique des decisions',
+        posture: 'Historique des décisions',
         body:
-          'Conservez motions, votes et decisions dans un seul endroit.',
+          'Conservez motions, votes et décisions dans un seul endroit.',
         runtime: 'dashboard/governance',
       },
       {
         id: 'organizational-memory',
         icon: Library,
         name: 'Mémoire organisationnelle',
-        posture: 'Memoire partagee de l equipe',
+        posture: 'Mémoire partagée de l’équipe',
         body:
-          'Gardez les precedents et decisions cles pour que le savoir reste dans l organisation.',
+          'Gardez les précédents et décisions clés pour que le savoir reste dans l’organisation.',
         runtime: 'dashboard/organizational-memory',
       },
       {
         id: 'trust',
         icon: ShieldCheck,
         name: 'Confiance',
-        posture: 'Audit et responsabilite',
+        posture: 'Audit et responsabilité',
         body:
-          'Suivez l usage IA, les controles et les preuves pour faciliter la supervision.',
+          'Suivez l’usage IA, les contrôles et les preuves pour faciliter la supervision.',
         runtime: 'dashboard/trust',
       },
     ],
@@ -236,7 +236,7 @@ export default async function PlatformOverviewPage({
   const copy = PAGE_COPY[locale as keyof typeof PAGE_COPY] ?? PAGE_COPY['en-CA'];
 
   return (
-    <main className="min-h-screen bg-white">
+    <div className="min-h-screen bg-white">
       <MarketingHeroSection
         badge={<span className="text-xs uppercase tracking-wider text-white/80">{copy.badge}</span>}
         heading={copy.heading}
@@ -269,7 +269,7 @@ export default async function PlatformOverviewPage({
                   </div>
                 </div>
                 <p className="mb-5 text-sm leading-relaxed text-gray-700">{p.body}</p>
-                <div className="flex items-center justify-between border-t border-gray-100 pt-4 text-xs text-gray-400">
+                <div className="flex items-center justify-between border-t border-gray-100 pt-4 text-xs text-gray-500">
                   <code className="rounded bg-gray-50 px-2 py-1 text-gray-600">
                     /{p.runtime}
                   </code>
@@ -302,6 +302,6 @@ export default async function PlatformOverviewPage({
           </Link>
         </div>
       </section>
-    </main>
+    </div>
   );
 }

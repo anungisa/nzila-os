@@ -9,7 +9,7 @@
  * transaction for withSystemContext) and proves that
  *   - each read returns the data of the organization it is asked for and none of another's, and the same statements with no organization set show nothing;
  *   - the system role (what the pages used) is refused those tables, so the pages could never have worked on the real roles;
- *   - the platform data-source overview is a system read over every organization; the manifest declares the system SELECT it needs.
+ *   - the platform data-source overview is a system read of reference data and the sync history; the manifest declares the system SELECT it needs.
  *
  * Skipped unless UE_AUTHORITY_COMBINED_URL points at an ADMIN connection to a disposable, fully bootstrapped database.
  */
@@ -32,6 +32,7 @@ const integrations = URL ? await import('@/lib/dashboard-reads/integrations') : 
 const platformSettings = URL ? await import('@/lib/dashboard-reads/platform-settings') : null
 const dataSource = URL ? await import('@/lib/dashboard-reads/data-source') : null
 const pageReads = URL ? await import('@/lib/rewards/page-reads') : null
+const { withSystemContext } = await import('@/lib/db/with-rls-context')
 const { sql } = await import('drizzle-orm')
 
 describe.skipIf(!URL)('the organization dashboards read on the combined schema, as the real roles', () => {
@@ -95,7 +96,7 @@ describe.skipIf(!URL)('the organization dashboards read on the combined schema, 
     await admin.query(`INSERT INTO integration_webhooks (organization_id, url, events, secret, created_by, description) VALUES ($1, 'https://a.example.test/hook', ARRAY['grievance.created'], 's', 'seed', $2), ($3, 'https://b.example.test/hook', ARRAY['x'], 's', 'seed', $4)`, [ORG_A, `Hook A ${tag}`, ORG_B, `Hook B ${tag}`])
     await admin.query(`INSERT INTO integration_partners (organization_id, name, provider, category) VALUES ($1, $2, 'p', 'hris'), ($3, $4, 'p', 'hris')`, [ORG_A, `Partner A ${tag}`, ORG_B, `Partner B ${tag}`])
     await admin.query(`INSERT INTO integration_configs (organization_id, type, provider, credentials, settings, enabled) VALUES ($1, 'hris', 'workday', '{}'::jsonb, '{"k":"a"}'::jsonb, true), ($2, 'hris', 'adp', '{}'::jsonb, '{"k":"b"}'::jsonb, false)`, [ORG_A, ORG_B])
-    await admin.query(`INSERT INTO platform_services (service_name, status) VALUES ($1, 'healthy'), ($2, 'down') ON CONFLICT (service_name) DO UPDATE SET status = EXCLUDED.status`, [`web-${tag}`, `queue-${tag}`])
+    expect((await admin.query("SELECT to_regclass('public.platform_services') AS relation")).rows[0].relation).toBeNull()
     // The administrator who opens each organization's dashboards: a real canonical member acting through a real session.
     await savepointHarness.declareCaller(U.adminA, ORG_A, 'admin')
     await savepointHarness.declareCaller(user('adminB'), ORG_B, 'admin')
@@ -203,7 +204,8 @@ describe.skipIf(!URL)('the organization dashboards read on the combined schema, 
       // platform_services is CONTAINED_NO_AUTHORITY in the canonical decisions: unavailable (null), never an empty or invented list.
       expect(rows?.services).toBeNull()
       for (const role of [RUNTIME_ROLE, SYSTEM_ROLE]) {
-        expect(await refusedBy(savepointHarness.context(role, null, null, (tx) => tx.execute(sql`SELECT 1 FROM platform_services`)))).toMatch(/permission denied/)
+        await expect(savepointHarness.context(role, null, null, (tx) => tx.execute(sql`SELECT 1 FROM platform_services`)))
+          .rejects.toMatchObject({ cause: { code: '42P01' } })
       }
     })
 
@@ -236,11 +238,10 @@ describe.skipIf(!URL)('the organization dashboards read on the combined schema, 
       expect(columns).toEqual([...SYNC_LOG_OVERVIEW_COLUMNS].sort())
     })
 
-    it('counts the records of every organization as the system role and lists the recent syncs', async () => {
-      const overview = await dataSource!.loadDataSourceOverview()
+    it('counts the reference data as the system role, lists the recent syncs and counts nothing of an organization\'s own', async () => {
+      const overview = await withSystemContext((tx) => dataSource!.loadDataSourceOverview(tx))
 
-      expect(overview.internalCounts.organization_members).toBeGreaterThanOrEqual(4)
-      expect(Object.keys(overview.internalCounts).sort()).toEqual(['claim_deadlines', 'claims', 'organization_members'])
+      expect(Object.keys(overview).sort()).toEqual(['externalCounts', 'syncLogs', 'totalExternalRecords'])
       expect(Object.keys(overview.externalCounts).sort()).toEqual(['contribution_rates', 'cost_of_living_data', 'union_density', 'wage_benchmarks'])
       expect(overview.totalExternalRecords).toBe(Object.values(overview.externalCounts).reduce((sum, count) => sum + count, 0))
       expect(overview.syncLogs.map((entry) => entry.source)).toContain(`src-${tag}`)
@@ -252,7 +253,7 @@ describe.skipIf(!URL)('the organization dashboards read on the combined schema, 
     it('fails, instead of showing zero records and no sync history, when a table cannot be read', async () => {
       await admin.query(`REVOKE SELECT (sync_id) ON external_data_sync_log FROM ${SYSTEM_ROLE}`)
       try {
-        const failure = await refusedBy(dataSource!.loadDataSourceOverview())
+        const failure = await refusedBy(withSystemContext((tx) => dataSource!.loadDataSourceOverview(tx)))
 
         expect(failure).toMatch(/permission denied/)
       } finally {

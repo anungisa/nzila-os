@@ -9,6 +9,7 @@ import {
 } from "@/db/schema";
 import { eq, and, desc, isNull, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import type { RLSTx } from "@/lib/db/with-rls-context";
+import { ApiError } from "@/lib/api/errors";
 import { logger } from "@/lib/logger";
 import { updateReviewQueueDepthMetrics } from "@/lib/observability/metrics";
 
@@ -210,7 +211,7 @@ export async function submitReview(action: ReviewAction, exec: RLSTx = db): Prom
       .limit(1);
 
     if (!existing) {
-      throw new Error(`Target not found: ${action.targetType}/${action.targetId}`);
+      throw ApiError.notFound('Extracted record');
     }
 
     const previousStatus = existing.reviewStatus ?? "pending_review";
@@ -243,7 +244,7 @@ export async function submitReview(action: ReviewAction, exec: RLSTx = db): Prom
       )
       .returning({ id: (table as typeof cbaIntelFindings).id });
     if (!applied) {
-      throw new Error(`Review target changed concurrently: ${action.targetType}/${action.targetId}`);
+      throw ApiError.conflict('Someone else reviewed this record while you were reading it. Reload it before deciding.');
     }
 
     logger.info("Review decision submitted", {

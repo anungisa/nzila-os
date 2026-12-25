@@ -7,6 +7,7 @@
  * - Consistent log levels across all apps
  */
 import { getRequestContext } from './requestContext'
+import { stackWithoutBoundValues, withoutBoundValues, withoutPrivateValues } from './statement-values'
 
 // ── Types ─────────────────────────────────────────────────────────────────
 
@@ -48,14 +49,14 @@ function buildEntry(
 
   if (isError(meta)) {
     errorFields.errorName = meta.name
-    errorFields.errorMessage = meta.message
-    errorFields.errorStack = meta.stack
+    errorFields.errorMessage = withoutBoundValues(meta.message)
+    errorFields.errorStack = stackWithoutBoundValues(meta)
     meta = undefined
   }
 
   return {
     level,
-    message: namespace ? `[${namespace}] ${message}` : message,
+    message: withoutBoundValues(namespace ? `[${namespace}] ${message}` : message),
     timestamp: new Date().toISOString(),
     requestId: ctx?.requestId,
     traceId: ctx?.traceId,
@@ -63,7 +64,7 @@ function buildEntry(
     orgId: ctx?.orgId,
     appName: ctx?.appName,
     ...errorFields,
-    ...(meta ?? {}),
+    ...(withoutPrivateValues(meta ?? {}) as Record<string, unknown>),
   }
 }
 

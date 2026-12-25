@@ -1,0 +1,74 @@
+[
+  {
+    "schema": "user_management",
+    "table": "organization_users",
+    "polname": "ue_exit_closure_auth_deny_allow",
+    "polcmd": "w",
+    "polpermissive": true,
+    "using_expression": "true",
+    "check_expression": "true",
+    "roles": [
+      "nzila_auth_exit_closure_executor"
+    ]
+  },
+  {
+    "schema": "user_management",
+    "table": "user_sessions",
+    "polname": "ue_exit_closure_auth_deny_allow",
+    "polcmd": "w",
+    "polpermissive": true,
+    "using_expression": "true",
+    "check_expression": "true",
+    "roles": [
+      "nzila_auth_exit_closure_executor"
+    ]
+  },
+  {
+    "schema": "user_management",
+    "table": "organization_users",
+    "polname": "ue_exit_closure_auth_deny_boundary",
+    "polcmd": "w",
+    "polpermissive": false,
+    "using_expression": "(((organization_id)::text = NULLIF(current_setting('ue.exit_closure_org'::text, true), ''::text)) AND ((user_id)::text = NULLIF(current_setting('ue.exit_closure_target'::text, true), ''::text)) AND ue_exit_closure_invocation_valid(organization_id, (NULLIF(current_setting('ue.exit_closure_programme'::text, true), ''::text))::uuid, (NULLIF(current_setting('ue.exit_closure_operation'::text, true), ''::text))::uuid, (NULLIF(current_setting('ue.exit_closure_nonce'::text, true), ''::text))::uuid, false))",
+    "check_expression": "(((organization_id)::text = NULLIF(current_setting('ue.exit_closure_org'::text, true), ''::text)) AND ((user_id)::text = NULLIF(current_setting('ue.exit_closure_target'::text, true), ''::text)) AND (is_active IS FALSE))",
+    "roles": [
+      "nzila_auth_exit_closure_executor"
+    ]
+  },
+  {
+    "schema": "user_management",
+    "table": "user_sessions",
+    "polname": "ue_exit_closure_auth_deny_boundary",
+    "polcmd": "w",
+    "polpermissive": false,
+    "using_expression": "(((organization_id)::text = NULLIF(current_setting('ue.exit_closure_org'::text, true), ''::text)) AND ((user_id)::text = NULLIF(current_setting('ue.exit_closure_target'::text, true), ''::text)) AND ue_exit_closure_invocation_valid(organization_id, (NULLIF(current_setting('ue.exit_closure_programme'::text, true), ''::text))::uuid, (NULLIF(current_setting('ue.exit_closure_operation'::text, true), ''::text))::uuid, (NULLIF(current_setting('ue.exit_closure_nonce'::text, true), ''::text))::uuid, false))",
+    "check_expression": "(((organization_id)::text = NULLIF(current_setting('ue.exit_closure_org'::text, true), ''::text)) AND ((user_id)::text = NULLIF(current_setting('ue.exit_closure_target'::text, true), ''::text)) AND (is_active IS FALSE))",
+    "roles": [
+      "nzila_auth_exit_closure_executor"
+    ]
+  },
+  {
+    "schema": "user_management",
+    "table": "organization_users",
+    "polname": "ue_exit_closure_auth_memberships",
+    "polcmd": "r",
+    "polpermissive": true,
+    "using_expression": "((organization_id)::text = NULLIF(current_setting('ue.exit_closure_org'::text, true), ''::text))",
+    "check_expression": null,
+    "roles": [
+      "nzila_auth_exit_closure_executor"
+    ]
+  },
+  {
+    "schema": "user_management",
+    "table": "user_sessions",
+    "polname": "ue_exit_closure_auth_sessions",
+    "polcmd": "r",
+    "polpermissive": true,
+    "using_expression": "((organization_id)::text = NULLIF(current_setting('ue.exit_closure_org'::text, true), ''::text))",
+    "check_expression": null,
+    "roles": [
+      "nzila_auth_exit_closure_executor"
+    ]
+  }
+]

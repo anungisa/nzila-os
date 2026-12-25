@@ -1,6 +1,6 @@
 import { getRoleLevel, UserRole } from '../auth/roles';
 import { isCorrespondenceStaffRole } from '../correspondence/roles';
-import { isCaseHandlerRole } from '../cases/case-role-access';
+import { isCaseHandlerRole, caseSurfaceForRoles } from '../cases/case-role-access';
 import {
   EXECUTIVE_ALLOWED_PREFIXES,
   EXECUTIVE_HOME_HREF,
@@ -189,20 +189,18 @@ export function getNavigationForExperience(experience: DashboardExperience): Nav
   }
 
   if (experience === 'governance') {
+    // The orientation hub shows this role no figures and the intelligence reports answer it with a not-available notice, so neither is offered.
     return [
-      { label: 'Workspace', href: '/dashboard/workspace', icon: 'dashboard', group: 'Workspace' },
       { label: 'Governance Continuity Overview', href: '/dashboard/governance', group: 'Governance Continuity' },
       { label: 'Governance Trust & Explainability', href: '/dashboard/trust', group: 'Governance Continuity' },
       { label: 'Governance Continuity Review', href: '/dashboard/governance/reviews', group: 'Governance Continuity' },
       { label: 'OCRA Continuity Signals', href: '/dashboard/continuity-intelligence', group: 'OCRA' },
-      { label: 'Institutional Intelligence Reports', href: '/dashboard/intelligence', group: 'Operations' },
       { label: 'Governance Audit & Evidence', href: '/dashboard/audits', group: 'Governance Continuity' },
       { label: 'Profile & Settings', href: '/dashboard/settings', group: 'Settings' },
     ];
   }
 
   return [
-    { label: 'Workspace', href: '/dashboard/workspace', icon: 'dashboard' },
     { label: 'Organization', href: '/dashboard/admin/organizations' },
     { label: 'Users & Roles', href: '/dashboard/admin/members' },
     { label: 'Pilot Configuration', href: '/dashboard/admin/onboarding' },
@@ -297,23 +295,64 @@ const PILOT_EXCLUDED_PREFIXES = [
   '/dashboard/admin/ai-usage',
 ] as const;
 
+const VOTING_ADMINISTRATION = '/dashboard/voting/administration';
+const EQUITY_MONITORING = '/dashboard/privacy/equity/monitoring';
+/** Officer pages that sit beside a page every account has: any experience may reach them, from officer up. */
+const OFFICER_PAGES: ReadonlySet<string> = new Set([VOTING_ADMINISTRATION, EQUITY_MONITORING]);
+
+const OWN_RECORD_PATHS: ReadonlySet<string> = new Set([
+  '/dashboard/notifications',
+  '/dashboard/matters',
+  '/dashboard/voting',
+  '/dashboard/privacy/equity',
+  '/dashboard/settings/representation',
+]);
+
 export function getAllowedPrefixesByExperience(): Record<DashboardExperience, string[]> {
   return ALLOWED_PREFIXES_BY_EXPERIENCE;
 }
 
 export function canAccessDashboardPath(pathname: string, experience: DashboardExperience, isPilotMode: boolean, role?: string | null): boolean {
+  // The selected local role determines collection/intake eligibility, while
+  // the APIs decide each record. Workspace seniority must neither remove an
+  // own-member journey nor admit arbitrary case management subroutes.
+  // `/dashboard/cases` is the former address of the list and only forwards to it.
+  if (role != null && ['/dashboard/claims', '/dashboard/cases', '/dashboard/claims/new', '/dashboard/claims/workaid'].includes(pathname)) {
+    return caseSurfaceForRoles([role]) !== null;
+  }
   // A navigation experience cannot remove a locally authorized letter route or
   // lend it to a platform title. Match the page and API's explicit role policy.
   if (role != null && (pathname === '/dashboard/correspondence' || pathname.startsWith('/dashboard/correspondence/'))) {
     return isCorrespondenceStaffRole(role.toLowerCase());
   }
+  // Incident intake accepts any current organization member; the API decides
+  // typed case binding and report access. This exact form grants no list or
+  // clinical record access and must survive every navigation experience.
+  if (pathname === '/dashboard/health-safety/incidents/new') return true;
+  // Incidents linked to a case: offered to people who handle cases. The database lists and opens only those whose case the reader handles now.
+  if (role != null && isCaseHandlerRole(role.toLowerCase()) && /^\/dashboard\/health-safety\/incidents(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})?$/i.test(pathname)) return true;
   // Every authenticated account can request its own information. The request
   // APIs enforce subject ownership and explicit conversation assignment.
   if (pathname === '/dashboard/privacy') return true;
+  // Pages about the person themself: their own notices, their own governed matters, their own ballots, and the recipient code and packets addressed to them.
+  // Each API returns only what the caller is a party to, a voter in or a recipient of; no collection of other people's records is admitted.
+  if (OWN_RECORD_PATHS.has(pathname)) return true;
+  // Service controls belong to the live administrator or president of the organization; the page asks the same question of the database.
+  if (pathname === '/dashboard/operations/controls' && (role?.toLowerCase() === UserRole.ADMIN || role?.toLowerCase() === UserRole.PRESIDENT)) return true;
+  // Preparing a vote conducted outside the system and recording its certified result is officer work, and so is reading equity totals under a grant.
+  if (OFFICER_PAGES.has(pathname) && role != null && canonicalPageGuardRoleLevel(role.toLowerCase()) >= getRoleLevel(UserRole.OFFICER)) return true;
+  // Adopting or retiring a procedural rule set needs the administrator, and this page is where the reviewed rule sets are.
+  if (pathname === '/dashboard/bargaining' && role?.toLowerCase() === UserRole.ADMIN) return true;
+  // The administrator keeps the employers, worksites, units and committees that voter lists and case intake name.
+  if (pathname === '/dashboard/structure' && role?.toLowerCase() === UserRole.ADMIN) return true;
   // A link to one matter is presented to any authenticated experience. Its API
   // decides actual case standing and returns only the caller's bounded view.
-  // This does not admit the grievance collection, creation or management routes.
-  if (/^\/dashboard\/grievances\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(pathname)) return true;
+  // This does not admit either collection, creation or management subroutes.
+  if (/^\/dashboard\/(?:claims|grievances)\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(pathname)) return true;
+  // Only the local administrator manages lifecycle facts and transfers, on the member
+  // record. The directory and one exact record stay reachable; creation routes do not,
+  // and the pages and APIs still decide each read and change.
+  if (role?.toLowerCase() === UserRole.ADMIN && /^\/dashboard\/members(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})?$/i.test(pathname)) return true;
   // Representation links staff to the existing caller-scoped grievance list.
   // This exact collection path admits no creation or management subroutes.
   if (pathname === '/dashboard/grievances' && experience === 'staff') return true;
@@ -355,16 +394,25 @@ const PLATFORM_NAVIGATION_ROLES: Record<string, readonly string[]> = {
 export const DESTINATION_MIN_ROLE: Readonly<Record<string, UserRole>> = {
   '/dashboard/admin/members': UserRole.ADMIN,
   '/dashboard/workbench': UserRole.STEWARD,
+  '/dashboard/workbench/workaid': UserRole.STEWARD,
   '/dashboard/members': UserRole.STEWARD,
   // The clause library page redirects below steward; do not advertise it to those roles.
   '/dashboard/clause-library': UserRole.STEWARD,
   '/dashboard/audits': UserRole.ADMIN,
+  [VOTING_ADMINISTRATION]: UserRole.OFFICER,
+  [EQUITY_MONITORING]: UserRole.OFFICER,
 };
 
 /** Canonical V2 numeric page guards normalize the unlisted Clerk role to Member.
  * Explicit correspondence roles use their own policy; this grants no authority. */
 export function canonicalPageGuardRoleLevel(role: string): number {
   return getRoleLevel((role === UserRole.CLERK ? UserRole.MEMBER : role) as UserRole);
+}
+
+/** Whether the page's own guard, as the tables here state it, admits the role. The policy that admits the path is canAccessDashboardPath. */
+export function meetsPageGuard(pathname: string, role: string): boolean {
+  const platformRoles = PLATFORM_NAVIGATION_ROLES[pathname];
+  return (!platformRoles || platformRoles.includes(role)) && meetsDestinationRole(pathname, role, getDashboardExperience(role));
 }
 
 function meetsDestinationRole(pathname: string, role: string, experience: DashboardExperience): boolean {
@@ -392,7 +440,13 @@ export function getVisibleNavigationForExperience(
   userRole?: string,
 ): NavigationItem[] {
   const role = userRole ?? ({ member: 'member', staff: 'steward', executive: 'president', governance: 'officer', admin: 'admin' } as const)[experience];
-  return getNavigationForExperience(experience).filter((item) => {
+  const navigation = getNavigationForExperience(experience);
+  // Clerk and local administrators retain their operational workspace while
+  // discovering their own member cases. This adds no staff case authority.
+  if (experience !== 'member' && caseSurfaceForRoles([role]) === 'member') {
+    navigation.splice(1, 0, { label: 'My Representation', href: '/dashboard/claims' });
+  }
+  return navigation.filter((item) => {
     const pathname = item.href.split('?')[0];
     const platformRoles = PLATFORM_NAVIGATION_ROLES[pathname];
     if (platformRoles && !platformRoles.includes(role)) return false;

@@ -50,10 +50,17 @@ describe('Gate 0: stored organization security settings must not masquerade as e
     expect(screen).toContain('Préférences enregistrées, non appliquées');
     expect(screen).toContain('role="status"');
     // A save is a success only when the route says it updated; any other answer is an error the person sees, with their edits kept.
-    expect(screen).toContain('if (!res.ok) throw new Error(await readApiError(res,');
-    expect(screen).toContain('if (data === null || data.updated !== true) {');
-    expect(screen).toContain('setSaveError(failure instanceof Error && failure.message');
+    const write = screen.slice(screen.search(/method: ["']PUT["']/));
+    const refused = write.indexOf('if (!res.ok) throw await readApiFailure(res');
+    const unconfirmed = write.indexOf('if (data === null || data.updated !== true) {');
+    const kept = write.indexOf('setHasChanges(false)');
+    const caught = write.indexOf('} catch (failure) {');
+    const shown = write.indexOf("setSaveError(userFailureText(failure, tx('theSettingsWereNotSaved'), failureLanguage(locale)))");
+    expect([refused, unconfirmed, kept, caught, shown].every((at) => at >= 0), JSON.stringify({ refused, unconfirmed, kept, caught, shown })).toBe(true);
+    expect(write.slice(unconfirmed, kept)).toMatch(/throw apiFailureFrom\(res\.status, data/);
+    // The edits stop being unsaved only after both refusals have been ruled out, and the failure path never marks them saved.
+    expect([refused, unconfirmed, kept, caught, shown]).toEqual([refused, unconfirmed, kept, caught, shown].toSorted((a, b) => a - b));
+    expect(write.slice(caught, write.indexOf('finally', caught))).not.toContain('setHasChanges');
     expect(screen).toContain('Settings were not saved. Your changes are preserved');
-    expect(screen).toContain('setHasChanges(false)');
   });
 });

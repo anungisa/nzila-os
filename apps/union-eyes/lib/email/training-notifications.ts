@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { withSystemContext } from '@/lib/db/with-rls-context';
 import { claimEducationReminder, releaseEducationReminder, type EducationReminderIdentity } from '@/lib/education/reminder-delivery';
 import { getFromEmail, sendResendEmail } from '@/lib/email-service';
+import { bilingualLine } from '@/lib/services/bilingual-notification';
 import RegistrationConfirmationEmail from "@/emails/training/registration-confirmation";
 import SessionReminderEmail from "@/emails/training/session-reminder";
 import CompletionCertificateEmail from "@/emails/training/completion-certificate";
@@ -11,6 +12,9 @@ import ProgramMilestoneEmail from "@/emails/training/program-milestone";
 const fromEmail = getFromEmail();
 const unionName = process.env.NEXT_PUBLIC_UNION_NAME || "Union";
 const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+
+const dashboardUrl = `${baseUrl}/en-CA/dashboard/education`;
+const frenchDashboardUrl = `${baseUrl}/fr-CA/dashboard/education`;
 
 interface SendEmailResult {
   success: boolean;
@@ -79,7 +83,7 @@ export async function sendRegistrationConfirmation({
         instructorName,
         location,
         totalHours,
-        dashboardUrl: `${baseUrl}/education`,
+        dashboardUrl,
         unionName,
       }),
       'training_registration_confirmation',
@@ -121,12 +125,12 @@ export async function sendSessionReminder({
   specialInstructions?: string;
 }): Promise<SendEmailResult> {
   try {
-    const reminderType =
-      daysUntilSession === 1 ? "Tomorrow" : `${daysUntilSession} Days`;
+    const english = daysUntilSession === 1 ? "Training Session Tomorrow" : `Training Session in ${daysUntilSession} Days`;
+    const french = daysUntilSession === 1 ? "formation demain" : `formation dans ${daysUntilSession} jours`;
 
     return await sendTrainingEmail(
       toEmail,
-      `Reminder: Training Session in ${reminderType} - ${courseName}`,
+      bilingualLine(`Reminder: ${english}`, `Rappel : ${french}`) + ` - ${courseName}`,
       SessionReminderEmail({
         memberName,
         courseName,
@@ -138,7 +142,8 @@ export async function sendSessionReminder({
         sessionDuration,
         materialsNeeded,
         specialInstructions,
-        dashboardUrl: `${baseUrl}/education`,
+        dashboardUrl,
+        frenchDashboardUrl,
         unionName,
       }),
       'training_session_reminder',
@@ -195,7 +200,7 @@ export async function sendCompletionCertificate({
         certificateUrl,
         continuingEducationHours,
         clcApproved,
-        dashboardUrl: `${baseUrl}/education`,
+        dashboardUrl,
         unionName,
       }),
       'training_completion_certificate',
@@ -237,7 +242,7 @@ export async function sendCertificationExpiryWarning({
 
     return await sendTrainingEmail(
       toEmail,
-      `${urgencyLevel}: Certification Expires in ${daysUntilExpiry} Days - ${certificationName}`,
+      bilingualLine(`${urgencyLevel}: Certification Expires in ${daysUntilExpiry} Days`, `Certification expirant dans ${daysUntilExpiry} jours`) + ` - ${certificationName}`,
       CertificationExpiryWarningEmail({
         memberName,
         certificationName,
@@ -247,7 +252,8 @@ export async function sendCertificationExpiryWarning({
         continuingEducationHours,
         renewalRequirements,
         renewalCourseUrl,
-        dashboardUrl: `${baseUrl}/education`,
+        dashboardUrl,
+        frenchDashboardUrl,
         unionName,
       }),
       'training_certification_expiry_warning',
@@ -313,7 +319,7 @@ export async function sendProgramMilestone({
         mentorName,
         achievementDate,
         nextMilestone,
-        dashboardUrl: `${baseUrl}/education`,
+        dashboardUrl,
         unionName,
       }),
       'training_program_milestone',

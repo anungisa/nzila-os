@@ -6,6 +6,7 @@ import { withRLSContext } from '@/lib/db/with-rls-context';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
 import { complianceAlerts, employerReports, employers, grievances, statutoryRuleVersions } from '@/db/schema';
 import { productionGrievanceCondition } from '@/lib/pilot/demo-provenance';
+import { mayReadCaseIn } from '@/lib/cognition/case-visibility';
 
 export const dynamic = 'force-dynamic';
 const EVALUATOR_VERSION = 'employer-grievance-compliance-v1';
@@ -28,6 +29,8 @@ export const POST = withApi(
   async ({ organizationId, userId, body }) => {
     if (!organizationId || !userId) throw ApiError.forbidden('Organization context required');
     return withRLSContext({ organizationId }, async (tx) => {
+      // A role opens the evaluator, not the grievance: one this person may not read is not found.
+      if (!(await mayReadCaseIn(tx, organizationId, userId, body.sourceEventId))) throw ApiError.notFound('Employer grievance event');
       const [event] = await tx
         .select({
           id: grievances.id,

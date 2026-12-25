@@ -5,6 +5,9 @@ import { AUTH_EXECUTION_ROLES, authContextSettings, type AuthExecutionContext } 
 import { authUsers } from '@nzila/db/schema'
 import { eq, getTableColumns, sql } from 'drizzle-orm'
 import type { PgTable } from 'drizzle-orm/pg-core'
+import { forgetActorResolutions, withoutActorResolution } from './actor-resolution'
+
+export { registerExternalProviderSessionAuthority, type ExternalProviderSessionReadback } from './external-session-authority'
 
 /**
  * Internal auth-bootstrap executor.
@@ -19,10 +22,16 @@ import type { PgTable } from 'drizzle-orm/pg-core'
  */
 const execution = new AsyncLocalStorage<{ executor: Database; context: AuthExecutionContext }>()
 
-export function withAuthContext<T>(context: AuthExecutionContext, callback: () => Promise<T>): Promise<T> {
+export async function withAuthContext<T>(context: AuthExecutionContext, callback: () => Promise<T>): Promise<T> {
   if (execution.getStore())
     throw new Error('Nested auth principal scopes are forbidden; resolve credential before promotion')
-  return executeAuthContext(context, executor => execution.run({ executor, context }, callback))
+  try {
+    return await executeAuthContext(context, executor =>
+      execution.run({ executor, context }, () => withoutActorResolution(callback)))
+  } finally {
+    // Every phase except the two that read a principal can change sessions, credentials or authority.
+    if (context.phase !== 'lookup' && context.phase !== 'identity') forgetActorResolutions()
+  }
 }
 
 export function hasAuthContext(): boolean {
@@ -31,6 +40,41 @@ export function hasAuthContext(): boolean {
 
 export function getAuthContext(): AuthExecutionContext | undefined {
   return execution.getStore()?.context
+}
+
+/**
+ * A provider may promote only its exact, freshly resolved principal on this
+ * connection. Reuse the already admitted identity role, never a system grant.
+ * The lifecycle fence precedes the live read and lasts through COMMIT.
+ */
+export async function withProviderIdentityAuthContext<T>(
+  expected: { userId: string; bindingId: string; verifiedAt: string },
+  callback: () => Promise<T>,
+): Promise<T> {
+  const scope = execution.getStore()
+  if (scope?.context.phase !== 'provider') throw new Error('Provider auth context required for identity promotion')
+  const [isolation] = await scope.executor.execute(sql`SELECT current_setting('transaction_isolation') AS isolation`)
+  if (isolation?.isolation !== 'read committed') throw new Error('Provider identity promotion requires READ COMMITTED')
+  await lockInviterAuthority(authDb, expected.userId)
+  const [row] = await authDb.execute(sql`SELECT user_management.auth_provider_binding() AS binding`)
+  const binding = row?.binding as { id?: string; platformUserId?: string; verifiedAt?: string } | null
+  if (binding?.id !== expected.bindingId || binding.platformUserId !== expected.userId ||
+      !binding.verifiedAt || binding.verifiedAt !== expected.verifiedAt)
+    throw new Error('Verified platform identity binding changed during sign-in')
+  const [principal] = await authDb.select({ active: authUsers.isActive, lifecycle: authUsers.lifecycleState })
+    .from(authUsers).where(eq(authUsers.userId, expected.userId)).limit(1)
+  if (!principal?.active || principal.lifecycle !== 'active') throw new Error('User account is not active')
+  const identity: AuthExecutionContext = { phase: 'identity', userId: expected.userId }
+  await scope.executor.execute(sql.raw(`SET LOCAL ROLE "${AUTH_EXECUTION_ROLES.identity}"`))
+  for (const [key, value] of Object.entries(authContextSettings(identity)))
+    await scope.executor.execute(sql`SELECT set_config(${key}, ${value}, true)`)
+  const result = await execution.run({ executor: scope.executor, context: identity }, callback)
+  // Successful callbacks may be followed by provider work on this same scope.
+  // Failed callbacks escape to the enclosing transaction's rollback.
+  await scope.executor.execute(sql.raw(`SET LOCAL ROLE "${AUTH_EXECUTION_ROLES.provider}"`))
+  for (const [key, value] of Object.entries(authContextSettings(scope.context)))
+    await scope.executor.execute(sql`SELECT set_config(${key}, ${value}, true)`)
+  return result
 }
 
 /** Route-established contexts are checked, never replaced by request user IDs. */
@@ -42,7 +86,8 @@ export async function withAuthenticatedAuthContext<T>(userId: string, callback: 
     return callback()
   }
   const { auth } = await import('./entra/server')
-  const actor = await auth()
+  // PostgreSQL does not re-read the session for this transaction, so the credential is resolved live here.
+  const actor = await withoutActorResolution(auth)
   if (!actor.userId || actor.userId !== userId) throw new Error('Authenticated auth identity required')
   return withAuthContext({ phase: 'identity', userId }, callback)
 }
@@ -55,7 +100,8 @@ export async function withTenantAuthContext<T>(
     return callback()
   if (current) throw new Error('Tenant auth context mismatch')
   const { auth } = await import('./entra/server')
-  const actor = await auth()
+  // PostgreSQL does not re-read the session for this transaction, so the credential is resolved live here.
+  const actor = await withoutActorResolution(auth)
   if (!actor.userId || actor.userId !== userId) throw new Error('Authenticated tenant actor required')
   // Share the lifecycle/revocation lock BEFORE reading live authority. Identity
   // already has self-only user SELECT; tenant-admin deliberately has no user
@@ -113,6 +159,8 @@ export const authDb = new Proxy({} as Database, {
 /**
  * Drizzle's regular INSERT includes DEFAULT for every schema column, requiring
  * INSERT authority on all of them. Keep operation-specific column grants real.
+ * RETURNING * also demands SELECT on every column, including columns this role
+ * must not read. Return the written columns and the primary key only.
  */
 export async function insertAuthRow<T extends PgTable>(
   table: T, values: Partial<T['$inferInsert']>,
@@ -122,8 +170,18 @@ export async function insertAuthRow<T extends PgTable>(
   for (const [key] of entries) if (!columns[key]) throw new Error(`Unknown auth insert column ${key}`)
   const names = entries.map(([key]) => sql.identifier(columns[key]!.name))
   const parameters = entries.map(([key, value]) => sql`${value === null ? null : columns[key]!.mapToDriverValue(value)}`)
+  const inserted = entries.map(([key]) => columns[key]!)
+  const returning = [
+    ...inserted,
+    ...Object.values(columns).filter((column) => column.primary && !inserted.some((item) => item.name === column.name)),
+  ]
+  if (returning.length === 0) throw new Error('Auth insert needs a column to return')
   const rows = await authDb.execute(sql`INSERT INTO ${table} (${sql.join(names, sql`,`)})
-    VALUES (${sql.join(parameters, sql`,`)}) RETURNING *`)
-  return rows.map(row => Object.fromEntries(Object.entries(columns).map(([key, column]) =>
-    [key, row[column.name] === null ? null : column.mapFromDriverValue(row[column.name])])) as T['$inferSelect'])
+    VALUES (${sql.join(parameters, sql`,`)}) RETURNING ${sql.join(returning.map((column) => sql.identifier(column.name)), sql`, `)}`)
+  const returned = new Set(returning.map((column) => column.name))
+  return rows.map(row => Object.fromEntries(Object.entries(columns).flatMap(([key, column]) => {
+    if (!returned.has(column.name)) return []
+    const value = row[column.name]
+    return [[key, value === null || value === undefined ? null : column.mapFromDriverValue(value)]]
+  })) as T['$inferSelect'])
 }

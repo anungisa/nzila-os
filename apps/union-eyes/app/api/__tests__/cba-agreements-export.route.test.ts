@@ -17,9 +17,9 @@ const row = (n: number) => ({
 });
 const page = (from: number, count: number) => Array.from({ length: count }, (_, i) => row(from + i));
 
-async function run() {
+async function run(locale?: string) {
   const { GET } = await import('../cba-intelligence/agreements/export/route');
-  return (GET as never as (ctx: unknown) => Promise<Response>)({ query: {} });
+  return (GET as never as (ctx: unknown) => Promise<Response>)({ query: locale ? { locale } : {} });
 }
 
 describe('cba-intelligence/agreements/export', () => {
@@ -33,6 +33,26 @@ describe('cba-intelligence/agreements/export', () => {
     expect(csv.split('\n')).toHaveLength(231);
     expect(csv).toContain('a229');
     expect(m.listAgreements).toHaveBeenCalledTimes(3);
+  });
+
+  it('renders French CSV headers and review status with locale response metadata and spreadsheet safety', async () => {
+    m.listAgreements.mockResolvedValue({ items: [{ ...row(1), title: '=Formule', reviewStatus: 'approved', termMonths: 24 }], total: 1 });
+    const response = await run('fr-CA');
+    expect(response.headers.get('content-language')).toBe('fr-CA');
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    const csv = await response.text();
+    expect(csv.split('\n')[0]).toContain('Identifiant,Titre,Employeur normalisé,Syndicat normalisé');
+    expect(csv).toContain("a1,'=Formule,");
+    expect(csv).toContain(',24,,Approuvé,');
+    expect(m.listAgreements.mock.calls[0][0]).not.toHaveProperty('locale');
+    expect(m.listAgreements.mock.calls[0][0].reviewStatus).toBe('approved');
+  });
+
+  it('keeps English legacy field headers by default and localizes the export bound failure', async () => {
+    m.listAgreements.mockResolvedValueOnce({ items: [row(1)], total: 1 });
+    expect((await (await run()).text()).split('\n')[0]).toContain('id,title,employer_normalized');
+    m.listAgreements.mockResolvedValue({ items: [], total: 10001 });
+    await expect(run('fr-CA')).rejects.toMatchObject({ status: 400, message: expect.stringContaining('Précisez les filtres') });
   });
 
   it('refuses a result set over the export bound, reading no further pages', async () => {

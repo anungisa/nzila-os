@@ -94,7 +94,7 @@ describe('case-intelligence case-knowledge-graph-service', () => {
         documentId: 'doc-1',
         title: 'Award memo',
         privacyLabel: 'team_confidential',
-        reasons: ['Same agreement'],
+        reasons: ['same_agreement'],
         finalScore: 88,
         linkedEntities: ['member:member-1', 'employer:employer-1', 'malformed', ':missing-type'],
       },

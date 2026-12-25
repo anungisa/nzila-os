@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   legacyOrganization: vi.fn(),
   legacyRole: vi.fn(),
   requestScope: vi.fn(),
+  suspended: vi.fn(),
 }))
 vi.mock('@/lib/api-auth-guard', async importOriginal => ({
   ...await importOriginal<typeof import('@/lib/api-auth-guard')>(),
@@ -24,6 +25,7 @@ vi.mock('@/lib/organization-utils', () => ({
 }))
 vi.mock('@/lib/auth/rbac-server', () => ({ getUserRole: mocks.legacyRole }))
 vi.mock('@/lib/auth/canonical-context', () => ({ withCanonicalApiContext: mocks.requestScope }))
+vi.mock('@/lib/governed-matters/office-suspension', () => ({ officeSuspendedIn: mocks.suspended }))
 vi.mock('@/lib/rate-limiter', () => ({
   checkRateLimit: async () => ({ allowed: true }),
   createRateLimitHeaders: () => ({}),
@@ -60,8 +62,41 @@ describe('opt-in canonical API authority', () => {
     mocks.legacyRole.mockResolvedValue('app_owner')
     mocks.legacyOrganization.mockResolvedValue('foreign-legacy-organization')
     mocks.requestScope.mockImplementation(async callback => callback())
+    mocks.suspended.mockResolvedValue(false)
   })
   afterEach(() => vi.unstubAllEnvs())
+
+  it('closes a title gate to a member whose offices are suspended, and fails closed when that cannot be read', async () => {
+    mocks.user.mockResolvedValue({ ...user, role: 'steward' })
+    const handler = vi.fn(async () => ({ served: true }))
+    expect((await withApi({ auth: { minRole: 'steward' } }, handler)(request())).status).toBe(200)
+    expect(mocks.suspended).toHaveBeenCalledWith(undefined, user.organizationId, user.id)
+    mocks.suspended.mockResolvedValueOnce(true)
+    const refused = await withApi({ auth: { minRole: 'steward' } }, handler)(request())
+    expect(refused.status).toBe(403)
+    expect((await refused.json()).message).toMatch(/offices are suspended/)
+    mocks.suspended.mockRejectedValueOnce(new Error('unreadable'))
+    expect((await withApi({ auth: { minRole: 'steward' } }, handler)(request())).status).toBe(503)
+    expect(handler).toHaveBeenCalledTimes(1)
+  })
+
+  it('serves a suspended officer a member route as a member, so a handler that compares titles sees no office', async () => {
+    mocks.user.mockResolvedValue({ ...user, role: 'steward' })
+    const seen: unknown[] = []
+    const route = withApi({ auth: { minRole: 'member' } }, async (ctx) => { seen.push(ctx.user?.role); return { served: true } })
+    expect((await route(request())).status).toBe(200)
+    mocks.suspended.mockResolvedValueOnce(true)
+    expect((await route(request())).status).toBe(200)
+    expect(seen).toEqual(['steward', 'member'])
+    mocks.suspended.mockRejectedValueOnce(new Error('unreadable'))
+    expect((await route(request())).status).toBe(503)
+    expect(seen).toHaveLength(2)
+    // A member has no office to ask about.
+    mocks.user.mockResolvedValue({ ...user, role: 'member' })
+    mocks.suspended.mockClear()
+    expect((await route(request())).status).toBe(200)
+    expect(mocks.suspended).not.toHaveBeenCalled()
+  })
 
   it('requires canonical transaction context without relying on the legacy opt-in', async () => {
     const response = await withApi({}, async () => ({ own: true }))(request())
@@ -222,6 +257,16 @@ describe('opt-in canonical API authority', () => {
     const handler = vi.fn()
     mocks.requestScope.mockRejectedValueOnce(new AuthOrgBindingError('SESSION_AUTHORITY_REQUIRED'))
     expect((await withApi({ canonicalRequestScope: true }, handler)(request())).status).toBe(401)
+    expect(handler).not.toHaveBeenCalled()
+    expect(mocks.rls).not.toHaveBeenCalled()
+  })
+
+  it.each(['MEMBERSHIP_REQUIRED', 'ROLE_REQUIRED', 'INVALID_ORGANIZATION'] as const)('refuses, rather than asks for sign-in, when the signed-in person holds no usable organization (%s)', async (code) => {
+    const handler = vi.fn()
+    mocks.requestScope.mockRejectedValueOnce(new AuthOrgBindingError(code))
+    const refused = await withApi({ canonicalRequestScope: true }, handler)(request())
+    expect(refused.status).toBe(403)
+    expect(JSON.stringify(await refused.json())).toContain(code === 'ROLE_REQUIRED' ? 'no role in this organization' : 'Organization context required')
     expect(handler).not.toHaveBeenCalled()
     expect(mocks.rls).not.toHaveBeenCalled()
   })

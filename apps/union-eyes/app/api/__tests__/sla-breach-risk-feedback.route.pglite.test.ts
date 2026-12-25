@@ -15,6 +15,8 @@ vi.mock('@/lib/db/with-rls-context', () => ({
   withRLSContext: async (_ctx: unknown, fn: (tx: unknown) => Promise<unknown>) => fn(state.db),
 }))
 vi.mock('@/lib/audit/atomic-audit', () => ({ persistAtomicAudit: (...a: unknown[]) => audit(...a) }))
+const mayRead = vi.hoisted(() => vi.fn(async () => true))
+vi.mock('@/lib/cognition/case-visibility', () => ({ mayReadCaseIn: mayRead }))
 vi.mock('@/lib/ai/ai-feature-guard', () => ({ guardAiFeature: async () => null }))
 vi.mock('@/lib/services/feature-flags', () => ({ AI_FEATURES: { GRIEVANCE_TRIAGE: 'g' } }))
 vi.mock('@nzila/policies', () => ({ enforceAISafety: () => undefined }))
@@ -43,7 +45,7 @@ const P_B = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1'
 let pg: PGlite
 
 const prediction = (id: string, org: string, value: string, version = 'sla-risk-v1') =>
-  pg.query(`INSERT INTO ml_predictions (id, organization_id, prediction_type, prediction_date, predicted_value, model_version) VALUES ($1::uuid, $2::uuid, 'sla_breach_risk', now(), $3, $4)`, [id, org, value, version])
+  pg.query(`INSERT INTO ml_predictions (id, organization_id, prediction_type, prediction_date, predicted_value, model_version, subject_id) VALUES ($1::uuid, $2::uuid, 'sla_breach_risk', now(), $3, $4, $1::uuid)`, [id, org, value, version])
 const call = async (method: 'POST' | 'GET', ctx: Record<string, unknown>) => {
   const route = await import('../ml/predictions/sla-breach-risk/feedback/route')
   return (route[method] as unknown as (c: unknown) => Promise<unknown>)({ organizationId: ORG_A, userId: 'u1', body: {}, query: {}, ...ctx })
@@ -61,6 +63,7 @@ beforeAll(async () => {
 afterAll(async () => { await pg.close() })
 beforeEach(async () => {
   audit.mockClear()
+  mayRead.mockReset().mockResolvedValue(true)
   await pg.exec('TRUNCATE ml_prediction_feedback, ml_predictions, model_metadata, organizations CASCADE')
   for (const [id, slug] of [[ORG_A, 'a'], [ORG_B, 'b']]) {
     await pg.query(`INSERT INTO organizations (id, name, slug, organization_type, hierarchy_path) VALUES ($1, $2, $2, 'local', ARRAY[]::uuid[])`, [id, slug])
@@ -98,6 +101,14 @@ describe('SLA prediction feedback', () => {
     await call('POST', { body: { predictionId: P1, actualBreach: true } })
     await expect(call('POST', { body: { predictionId: P1, actualBreach: false } })).rejects.toMatchObject({ status: 409 })
     expect((await pg.query(`SELECT count(*)::int AS n FROM ml_prediction_feedback`)).rows[0]).toMatchObject({ n: 1 })
+  })
+
+  it('records no outcome from a steward who may not read the case, and answers as if the prediction did not exist', async () => {
+    mayRead.mockResolvedValue(false)
+    await expect(call('POST', { body: { predictionId: P1, actualBreach: true } })).rejects.toMatchObject({ status: 404 })
+    expect(mayRead).toHaveBeenCalledWith(expect.anything(), ORG_A, 'u1', P1)
+    expect((await pg.query(`SELECT count(*)::int AS n FROM ml_prediction_feedback`)).rows[0]).toMatchObject({ n: 0 })
+    expect(audit).not.toHaveBeenCalled()
   })
 
   it('does not find another organization\'s prediction, an unknown model version or a version the prediction did not record', async () => {

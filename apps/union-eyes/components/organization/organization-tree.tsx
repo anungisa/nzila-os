@@ -9,6 +9,7 @@
  * error with a retry, not an empty tree; a member count the route does not have is a dash, not zero.
  */
 
+import { useLocale, useTranslations } from 'next-intl';
 import React from "react";
 import { useState, useEffect } from "react";
 import { ChevronRight, ChevronDown, Building2, Globe, Users, MapPin, Network, GitBranch, Loader2, AlertCircle, Layers } from "lucide-react";
@@ -17,8 +18,9 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { logger } from "@/lib/logger";
-import { isRecord, readApiError } from "@/lib/client/api-envelope";
-import { ApiShapeError, asRecord, countOrNull, humanize, optionalString, requiredString } from "@/lib/client/row-fields";
+import { isRecord, failureLanguage, readApiFailure, userFailureText } from "@/lib/client/api-envelope";
+import { ApiShapeError, asRecord, countOrNull, optionalString, requiredString } from "@/lib/client/row-fields";
+import { useCodeLabel } from '@/lib/client/code-labels';
 
 interface OrganizationTreeNode {
   id: string;
@@ -38,16 +40,6 @@ interface OrganizationTreeProps {
   showMemberCount?: boolean;
   className?: string;
 }
-
-const typeConfig: Record<string, { label: string; icon: React.ReactElement; color: string }> = {
-  platform: { label: "Platform", icon: <Layers className="w-4 h-4" />, color: "text-rose-600" },
-  congress: { label: "Congress", icon: <Globe className="w-4 h-4" />, color: "text-blue-600" },
-  federation: { label: "Federation", icon: <Network className="w-4 h-4" />, color: "text-purple-600" },
-  union: { label: "Union", icon: <Building2 className="w-4 h-4" />, color: "text-green-600" },
-  local: { label: "Local", icon: <Users className="w-4 h-4" />, color: "text-orange-600" },
-  region: { label: "Region", icon: <MapPin className="w-4 h-4" />, color: "text-teal-600" },
-  district: { label: "District", icon: <GitBranch className="w-4 h-4" />, color: "text-indigo-600" }
-};
 
 const fallbackConfig = { icon: <Building2 className="w-4 h-4" />, color: "text-muted-foreground" };
 
@@ -86,7 +78,7 @@ function buildTree(rows: unknown[]): OrganizationTreeNode[] {
 
 async function loadTree(): Promise<OrganizationTreeNode[]> {
   const response = await fetch("/api/organizations/tree");
-  if (!response.ok) throw new Error(await readApiError(response, `The organization tree could not be loaded (HTTP ${response.status}).`));
+  if (!response.ok) throw await readApiFailure(response);
   const body: unknown = await response.json();
   if (!isRecord(body) || !Array.isArray(body.data)) throw new ApiShapeError("no organizations");
   return buildTree(body.data);
@@ -105,6 +97,8 @@ export function OrganizationTree({
   showMemberCount = true,
   className
 }: OrganizationTreeProps) {
+  const tx = useTranslations('screens.organizationTree2');
+  const locale = useLocale();
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<{ attempt: number; state: TreeState } | null>(null);
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
@@ -120,13 +114,13 @@ export function OrganizationTree({
       },
       (failure: unknown) => {
         logger.error("Failed to load the organization tree", failure);
-        if (!cancelled) setLoaded({ attempt, state: { status: "failed", message: failure instanceof Error ? failure.message : "The organization tree could not be loaded." } });
+        if (!cancelled) setLoaded({ attempt, state: { status: "failed", message: userFailureText(failure, tx('theOrganizationTreeCouldNot'), failureLanguage(locale))} });
       },
     );
     return () => {
       cancelled = true;
     };
-  }, [attempt]);
+  }, [attempt, tx, locale]);
 
   const state: TreeState = loaded !== null && loaded.attempt === attempt ? loaded.state : { status: "loading" };
 
@@ -143,7 +137,7 @@ export function OrganizationTree({
         <CardContent className="flex items-center justify-center py-12">
           <div role="status" className="text-center space-y-2">
             <Loader2 className="w-8 h-8 animate-spin mx-auto text-muted-foreground" />
-            <p className="text-sm text-muted-foreground">Loading organization tree...</p>
+            <p className="text-sm text-muted-foreground">{tx('loadingOrganizationTree')}</p>
           </div>
         </CardContent>
       </Card>
@@ -157,9 +151,7 @@ export function OrganizationTree({
           <div role="alert" className="text-center space-y-2">
             <AlertCircle className="w-8 h-8 mx-auto text-destructive" />
             <p className="text-sm text-destructive">{state.message}</p>
-            <Button variant="outline" size="sm" onClick={() => setAttempt((count) => count + 1)}>
-              Retry
-            </Button>
+            <Button variant="outline" size="sm" onClick={() => setAttempt((count) => count + 1)}>{tx('retry')}</Button>
           </div>
         </CardContent>
       </Card>
@@ -170,13 +162,11 @@ export function OrganizationTree({
     <Card className={className}>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <Network className="w-5 h-5" />
-          Organization Hierarchy
-        </CardTitle>
+          <Network className="w-5 h-5" />{tx('organizationHierarchy')}</CardTitle>
       </CardHeader>
       <CardContent>
         {state.roots.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No organizations are visible to you.</p>
+          <p className="text-sm text-muted-foreground">{tx('noOrganizationsAreVisibleToYou')}</p>
         ) : (
           <div role="tree" className="space-y-1">
             {state.roots.map((root) => (
@@ -211,13 +201,25 @@ interface TreeNodeProps {
 }
 
 function TreeNode({ node, depth, maxDepth, expanded, onToggle, onSelect, selectedId, showMemberCount }: TreeNodeProps) {
+  const tx = useTranslations('screens.organizationTree2');
+  const code = useCodeLabel();
+  const uiLocale = useLocale();
+  const typeConfig: Record<string, { label: string; icon: React.ReactElement; color: string }> = {
+    platform: { label: tx('platform'), icon: <Layers className="w-4 h-4" />, color: "text-rose-700" },
+    congress: { label: tx('congress'), icon: <Globe className="w-4 h-4" />, color: "text-blue-600" },
+    federation: { label: tx('federation'), icon: <Network className="w-4 h-4" />, color: "text-purple-600" },
+    union: { label: tx('union'), icon: <Building2 className="w-4 h-4" />, color: "text-green-700" },
+    local: { label: tx('local'), icon: <Users className="w-4 h-4" />, color: "text-orange-700" },
+    region: { label: tx('region'), icon: <MapPin className="w-4 h-4" />, color: "text-teal-700" },
+    district: { label: tx('district'), icon: <GitBranch className="w-4 h-4" />, color: "text-indigo-600" }
+  };
   const childCount = node.children.length;
   const isExpanded = expanded.has(node.id);
   const isSelected = selectedId === node.id;
   const known = node.type !== null ? typeConfig[node.type] : undefined;
   const icon = known?.icon ?? fallbackConfig.icon;
   const color = known?.color ?? fallbackConfig.color;
-  const typeLabel = node.type === null ? null : known?.label ?? humanize(node.type);
+  const typeLabel = node.type === null ? null : known?.label ?? code('organizationType', node.type);
   const canExpand = childCount > 0 && depth < maxDepth;
 
   const label = (
@@ -251,7 +253,7 @@ function TreeNode({ node, depth, maxDepth, expanded, onToggle, onSelect, selecte
         {canExpand ? (
           <button
             type="button"
-            aria-label={`${isExpanded ? "Collapse" : "Expand"} ${node.name}`}
+            aria-label={isExpanded ? tx('collapseName', { name: node.name }) : tx('expandName', { name: node.name })}
             onClick={() => onToggle(node.id)}
             className="p-0.5 hover:bg-accent-foreground/10 rounded"
           >
@@ -274,15 +276,15 @@ function TreeNode({ node, depth, maxDepth, expanded, onToggle, onSelect, selecte
         )}
 
         {showMemberCount && (
-          <Badge variant="secondary" className="flex items-center gap-1" title={node.memberCount === null ? "The member count has not been computed" : undefined}>
+          <Badge variant="secondary" className="flex items-center gap-1" title={node.memberCount === null ? tx('theMemberCountHasNotBeen') : undefined}>
             <Users className="w-3 h-3" />
-            {node.memberCount === null ? "—" : node.memberCount.toLocaleString()}
+            {node.memberCount === null ? "—" : node.memberCount.toLocaleString(uiLocale)}
           </Badge>
         )}
 
         {childCount > 0 && (
           <Badge variant="outline" className="text-xs">
-            {childCount} {childCount === 1 ? "child" : "children"}
+            {tx('childOrganizations', { count: childCount })}
           </Badge>
         )}
       </div>

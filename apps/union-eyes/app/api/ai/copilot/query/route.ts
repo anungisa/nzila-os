@@ -63,7 +63,7 @@ export const POST = withApi(
         organizationId: organizationId!,
         origin: 'copilot-query',
         model: process.env.AZURE_OPENAI_DEPLOYMENT ?? 'gpt-4',
-        dataClass: 'internal',
+        dataClass: 'grievance_legal',
       });
       return standardSuccessResponse(result, {
         aiGenerated: true,

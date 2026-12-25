@@ -7,6 +7,8 @@ import { AlertCircle, RefreshCw, Home } from 'lucide-react';
 import Link from 'next/link';
 import * as Sentry from '@sentry/nextjs';
 import { useLocale, useTranslations } from 'next-intl';
+import { useDashboardRole } from '@/components/dashboard/dashboard-role';
+import { mayOpenPage } from '@/lib/dashboard/page-directory';
 
 export default function DashboardError({
   error,
@@ -17,6 +19,8 @@ export default function DashboardError({
 }) {
   const locale = useLocale();
   const t = useTranslations('errors.dashboardBoundary');
+  // The help page is a member's; everyone else is sent to the public contact page rather than to a link they are refused.
+  const help = mayOpenPage(useDashboardRole(), '/dashboard/help', false) ? '/dashboard/help' : '/contact';
   const localReference = useId();
   const diagnosticReference = browserErrorReference(error.digest, localReference);
   useEffect(() => {
@@ -87,7 +91,7 @@ export default function DashboardError({
 
         <p className="mt-6 text-center text-sm text-gray-600">
           {t('supportLead')}{' '}
-          <Link href={`/${locale}/dashboard/help`}
+          <Link href={`/${locale}${help}`}
             className="font-medium text-blue-600 hover:text-blue-700 underline"
           >
             {t('supportLink')}

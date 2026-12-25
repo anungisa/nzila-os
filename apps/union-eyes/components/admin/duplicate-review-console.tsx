@@ -1,5 +1,7 @@
 "use client";
 
+import { useLocale, useTranslations } from 'next-intl';
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { useState, useEffect, useCallback } from "react";
 import {
   Copy,
@@ -12,7 +14,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { envelopeData, readApiError } from "@/lib/client/api-envelope";
+import { envelopeData, failureLanguage, readApiFailure, readUserFailure, userFailureText } from "@/lib/client/api-envelope";
 import {
   Table,
   TableBody,
@@ -51,16 +53,17 @@ interface DuplicatesResponse {
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
-function statusBadge(status: string) {
+function StatusBadge({ status }: { status: string }) {
+  const t = useTranslations('screens.recordStatus');
   switch (status) {
     case "pending":
-      return <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100"><AlertTriangle className="mr-1 h-3 w-3" />Pending</Badge>;
+      return <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100"><AlertTriangle className="mr-1 h-3 w-3" />{t('pending')}</Badge>;
     case "confirmed":
-      return <Badge className="bg-red-100 text-red-800 hover:bg-red-100"><CheckCircle2 className="mr-1 h-3 w-3" />Confirmed</Badge>;
+      return <Badge className="bg-red-100 text-red-800 hover:bg-red-100"><CheckCircle2 className="mr-1 h-3 w-3" />{t('confirmed')}</Badge>;
     case "dismissed":
-      return <Badge className="bg-gray-100 text-gray-800 hover:bg-gray-100"><XCircle className="mr-1 h-3 w-3" />Dismissed</Badge>;
+      return <Badge className="bg-gray-100 text-gray-800 hover:bg-gray-100"><XCircle className="mr-1 h-3 w-3" />{t('dismissed')}</Badge>;
     case "merged":
-      return <Badge className="bg-green-100 text-green-800 hover:bg-green-100"><Merge className="mr-1 h-3 w-3" />Merged</Badge>;
+      return <Badge className="bg-green-100 text-green-800 hover:bg-green-100"><Merge className="mr-1 h-3 w-3" />{t('merged')}</Badge>;
     default:
       return <Badge variant="outline">{status}</Badge>;
   }
@@ -68,14 +71,17 @@ function statusBadge(status: string) {
 
 function scoreColor(score: number | null): string {
   if (score === null) return "text-muted-foreground";
-  if (score >= 0.9) return "text-red-600 font-bold";
-  if (score >= 0.8) return "text-amber-600 font-semibold";
-  return "text-yellow-600";
+  if (score >= 0.9) return "text-red-700 font-bold";
+  if (score >= 0.8) return "text-amber-700 font-semibold";
+  return "text-yellow-700";
 }
 
 // ─── Component ──────────────────────────────────────────────────────────────
 
 export default function DuplicateReviewConsole() {
+  const tx = useTranslations('screens.duplicateReviewConsole');
+  const code = useCodeLabel();
+  const uiLocale = useLocale();
   const [data, setData] = useState<DuplicatesResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [problem, setProblem] = useState<string | null>(null);
@@ -89,16 +95,16 @@ export default function DuplicateReviewConsole() {
       const params = new URLSearchParams();
       if (statusFilter) params.set("status", statusFilter);
       const res = await fetch(`/api/admin/duplicates?${params.toString()}`);
-      if (!res.ok) throw new Error(await readApiError(res, "The duplicate groups could not be loaded."));
+      if (!res.ok) throw await readApiFailure(res, tx('theDuplicateGroupsCouldNot'));
       // The route's own { groups, total } is what the framework wraps as { success, data, timestamp }.
       setData(envelopeData(await res.json()) as unknown as DuplicatesResponse);
     } catch (error) {
       setData(null);
-      setProblem(error instanceof Error ? error.message : "The duplicate groups could not be loaded.");
+      setProblem(userFailureText(error, tx('theDuplicateGroupsCouldNot'), failureLanguage(uiLocale)));
     } finally {
       setLoading(false);
     }
-  }, [statusFilter]);
+  }, [statusFilter, tx, uiLocale]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
 
@@ -112,12 +118,12 @@ export default function DuplicateReviewConsole() {
         body: JSON.stringify({ group_id: groupId, action }),
       });
       if (!res.ok) {
-        setProblem(await readApiError(res, "The change could not be saved."));
+        setProblem(await readUserFailure(res, tx('theChangeCouldNotBe'), failureLanguage(uiLocale)));
         return;
       }
       await fetchData();
     } catch (error) {
-      setProblem(error instanceof Error ? error.message : "The change could not be saved.");
+      setProblem(userFailureText(error, tx('theChangeCouldNotBe'), failureLanguage(uiLocale)));
     } finally {
       setActionLoading(null);
     }
@@ -128,16 +134,11 @@ export default function DuplicateReviewConsole() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight flex items-center gap-2">
-            <Copy className="h-6 w-6" />
-            Duplicate Review
-          </h1>
-          <p className="text-muted-foreground mt-1">
-            Review and resolve detected duplicate records
-          </p>
+            <Copy className="h-6 w-6" />{tx('duplicateReview')}</h1>
+          <p className="text-muted-foreground mt-1">{tx('reviewAndResolveDetectedDuplicateRecords')}</p>
         </div>
         <Button variant="outline" size="sm" onClick={fetchData} disabled={loading}>
-          <RefreshCw className={`mr-1 h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Refresh
-        </Button>
+          <RefreshCw className={`mr-1 h-4 w-4 ${loading ? "animate-spin" : ""}`} />{' '}{tx('refresh')}</Button>
       </div>
 
       {/* Status Filter */}
@@ -149,7 +150,7 @@ export default function DuplicateReviewConsole() {
             size="sm"
             onClick={() => setStatusFilter(s)}
           >
-            {s || "All"}
+            {s || tx('all')}
           </Button>
         ))}
       </div>
@@ -167,11 +168,9 @@ export default function DuplicateReviewConsole() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <CardTitle className="text-base">
-                  {group.groupType.charAt(0).toUpperCase() + group.groupType.slice(1)} Duplicate
-                </CardTitle>
-                {statusBadge(group.status)}
-                <span className={`text-sm ${scoreColor(group.autoScore)}`}>
-                  Score: {group.autoScore !== null ? (group.autoScore * 100).toFixed(0) + "%" : "—"}
+                  {tx('charatDuplicate', { charAt: group.groupType.charAt(0).toUpperCase() + group.groupType.slice(1) })}</CardTitle>
+                <StatusBadge status={group.status} />
+                <span className={`text-sm ${scoreColor(group.autoScore)}`}>{tx('score')}{' '}{group.autoScore !== null ? (group.autoScore * 100).toFixed(0) + "%" : "—"}
                 </span>
               </div>
               {group.status === "pending" && (
@@ -182,25 +181,22 @@ export default function DuplicateReviewConsole() {
                     onClick={() => handleAction(group.id, "dismiss")}
                     disabled={actionLoading === group.id}
                   >
-                    <XCircle className="mr-1 h-3 w-3" /> Dismiss
-                  </Button>
+                    <XCircle className="mr-1 h-3 w-3" />{' '}{tx('dismiss')}</Button>
                   <Button
                     size="sm"
                     variant="outline"
-                    className="text-red-600 border-red-200 hover:bg-red-50"
+                    className="text-red-700 border-red-200 hover:bg-red-50"
                     onClick={() => handleAction(group.id, "confirm")}
                     disabled={actionLoading === group.id}
                   >
-                    <CheckCircle2 className="mr-1 h-3 w-3" /> Confirm
-                  </Button>
+                    <CheckCircle2 className="mr-1 h-3 w-3" />{' '}{tx('confirm')}</Button>
                   <Button
                     size="sm"
                     variant="default"
                     onClick={() => handleAction(group.id, "merge")}
                     disabled={actionLoading === group.id}
                   >
-                    <Merge className="mr-1 h-3 w-3" /> Merge
-                  </Button>
+                    <Merge className="mr-1 h-3 w-3" />{' '}{tx('merge')}</Button>
                 </div>
               )}
             </div>
@@ -220,10 +216,10 @@ export default function DuplicateReviewConsole() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Role</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Record ID</TableHead>
-                  <TableHead>Similarity</TableHead>
+                  <TableHead>{tx('role')}</TableHead>
+                  <TableHead>{tx('type')}</TableHead>
+                  <TableHead>{tx('recordId')}</TableHead>
+                  <TableHead>{tx('similarity')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -231,12 +227,12 @@ export default function DuplicateReviewConsole() {
                   <TableRow key={m.id}>
                     <TableCell>
                       {m.isAnchor ? (
-                        <Badge className="bg-blue-100 text-blue-800 hover:bg-blue-100">Anchor</Badge>
+                        <Badge className="bg-blue-100 text-blue-800 hover:bg-blue-100">{tx('anchor')}</Badge>
                       ) : (
-                        <Badge variant="outline">Duplicate</Badge>
+                        <Badge variant="outline">{tx('duplicate')}</Badge>
                       )}
                     </TableCell>
-                    <TableCell>{m.recordType}</TableCell>
+                    <TableCell>{code('importRecordType', m.recordType)}</TableCell>
                     <TableCell className="font-mono text-xs">{m.recordId}</TableCell>
                     <TableCell className={scoreColor(m.similarityScore)}>
                       {m.similarityScore !== null ? (m.similarityScore * 100).toFixed(0) + "%" : "—"}
@@ -248,8 +244,7 @@ export default function DuplicateReviewConsole() {
 
             {/* Reviewed info */}
             {group.reviewedBy && (
-              <p className="text-xs text-muted-foreground mt-2">
-                Reviewed by {group.reviewedBy} on {group.reviewedAt ? new Date(group.reviewedAt).toLocaleString() : "—"}
+              <p className="text-xs text-muted-foreground mt-2">{tx('reviewedBy')}{' '}{group.reviewedBy}{' '}{tx('on')}{' '}{group.reviewedAt ? new Date(group.reviewedAt).toLocaleString(uiLocale) : "—"}
               </p>
             )}
           </CardContent>
@@ -258,9 +253,7 @@ export default function DuplicateReviewConsole() {
 
       {!loading && !problem && (!data?.groups || data.groups.length === 0) && (
         <Card>
-          <CardContent className="py-8 text-center text-muted-foreground">
-            No duplicate groups found
-          </CardContent>
+          <CardContent className="py-8 text-center text-muted-foreground">{tx('noDuplicateGroupsFound')}</CardContent>
         </Card>
       )}
     </div>

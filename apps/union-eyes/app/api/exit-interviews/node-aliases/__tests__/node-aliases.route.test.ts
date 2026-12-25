@@ -88,9 +88,9 @@ describe('POST /api/exit-interviews/node-aliases', () => {
     expect(m.createNodeAlias).not.toHaveBeenCalled();
   });
 
-  it('wraps a store rejection (e.g. self-referential alias) as a bad-request error', async () => {
-    m.createNodeAlias.mockRejectedValue(new Error('aliasLabel and canonicalConceptLabel must differ'));
+  it('passes the store’s own refusal through, and hides nothing behind it', async () => {
+    m.createNodeAlias.mockRejectedValue(new Error('connection lost'));
     const body = { aliasLabel: 'payroll_specialist', canonicalConceptLabel: 'payroll_specialist', reason: 'x' };
-    await expect(callPost(body)).rejects.toThrow(/must differ/);
+    await expect(callPost(body)).rejects.toThrow('connection lost');
   });
 });

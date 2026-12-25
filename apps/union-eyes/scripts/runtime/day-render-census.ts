@@ -26,7 +26,7 @@ export const ACCEPTED: ReadonlyArray<{ file: string; text: string; reason: strin
   },
   {
     file: 'app/[locale]/dashboard/dispatch/page.tsx',
-    text: 'new Date(req.requestedDate).toLocaleDateString()',
+    text: 'new Date(req.requestedDate).toLocaleDateString(uiLocale)',
     reason: 'requestedDate is the moment a request was placed: POST /api/dispatch/requests accepts only an ISO datetime and stamps the current time when none is sent',
   },
   {
@@ -36,12 +36,12 @@ export const ACCEPTED: ReadonlyArray<{ file: string; text: string; reason: strin
   },
   {
     file: 'components/health-safety/IncidentListTable.tsx',
-    text: 'format(incident.incidentDate',
+    text: 'incident.incidentDate.toLocaleDateString(locale',
     reason: 'incidentDate is a full instant: the report form requires a time of day (incident-payload.ts builds the instant from the day and the time in the reporter\'s zone), so the day shown is the reader\'s own for that moment',
   },
   {
     file: 'components/leadership/employer-hotspots-table.tsx',
-    text: 'new Date(emp.lastCommunicationDate).toLocaleDateString()',
+    text: 'new Date(emp.lastCommunicationDate).toLocaleDateString(uiLocale)',
     reason: 'lastCommunicationDate is the latest of the employer\'s grievance timestamps (updatedAt, meetingDate, resolvedDate, filedDate: dashboard-kpi-service takes their maximum and sends toISOString()), an instant',
   },
   {

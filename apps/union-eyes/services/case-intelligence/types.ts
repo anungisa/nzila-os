@@ -4,6 +4,17 @@ export type IntelligenceContext = {
   actorId: string;
 };
 
+/**
+ * Why a document or a case is suggested, as codes: the reader's words live under `codeLabels.matchReason` in the catalogs, so an answer
+ * says the same thing in both languages.
+ */
+export const MATCH_REASONS = [
+  'same_case', 'same_member', 'same_agreement', 'same_employer_or_worksite', 'shared_tags', 'same_document_type',
+  'used_by_assigned_representative', 'used_in_similar_case', 'template_or_precedent', 'same_grievance_type', 'similar_summary',
+  'similar_text', 'similar_pattern', 'used_as_precedent', 'fixed_rules_only', 'model_unavailable', 'authorized_precedent',
+] as const;
+export type MatchReason = (typeof MATCH_REASONS)[number];
+
 export type RelatedDocumentRankResult = {
   documentId: string;
   title: string;
@@ -11,10 +22,9 @@ export type RelatedDocumentRankResult = {
   finalScore: number;
   baseScore: number;
   mlScore: number;
-  reasons: string[];
+  reasons: MatchReason[];
   scoreBreakdown: Record<string, number>;
   documentType?: string | null;
-  fileUrl?: string;
   linkedEntities?: string[];
   updatedAt?: string;
 };
@@ -22,7 +32,7 @@ export type RelatedDocumentRankResult = {
 export type SimilarCaseResult = {
   caseId: string;
   score: number;
-  matchReasons: string[];
+  matchReasons: MatchReason[];
   matchedDimensions: Record<string, boolean>;
   title?: string;
   grievanceNumber?: string;
@@ -53,7 +63,6 @@ export type DocumentCandidate = {
   name: string;
   privacyLabel: string;
   documentType: string | null;
-  fileUrl: string;
   updatedAt: Date;
   linkedEntityType: string | null;
   linkedEntityId: string | null;

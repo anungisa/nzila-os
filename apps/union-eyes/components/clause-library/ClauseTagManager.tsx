@@ -5,6 +5,7 @@
  * Interface for adding and removing tags from clauses
  */
 
+import { useLocale, useTranslations } from 'next-intl';
 import { useState } from "react";
 import { Plus, X, Tag as TagIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,7 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
  
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { failureText } from "@/lib/client/api-envelope";
+import { failureLanguage, userFailureText } from "@/lib/client/api-envelope";
 
 interface ClauseTag {
   id: string;
@@ -35,6 +36,8 @@ export function ClauseTagManager({
   onAddTag,
   onRemoveTag,
 }: ClauseTagManagerProps) {
+  const tx = useTranslations('screens.clauseTagManager');
+  const locale = useLocale();
   const [newTagName, setNewTagName] = useState("");
   const [isAdding, setIsAdding] = useState(false);
   const [removingTags, setRemovingTags] = useState<Set<string>>(new Set());
@@ -45,17 +48,17 @@ export function ClauseTagManager({
 
     // Validation
     if (!trimmedTag) {
-      setError("Tag name cannot be empty");
+      setError(tx('tagNameCannotBeEmpty'));
       return;
     }
 
     if (trimmedTag.length > 100) {
-      setError("Tag name must be 100 characters or less");
+      setError(tx('tagNameMustBe100Characters'));
       return;
     }
 
     if (tags.some((tag) => tag.tagName.toLowerCase() === trimmedTag.toLowerCase())) {
-      setError("This tag already exists");
+      setError(tx('thisTagAlreadyExists'));
       return;
     }
 
@@ -66,7 +69,7 @@ export function ClauseTagManager({
       await onAddTag(trimmedTag);
       setNewTagName("");
     } catch (err) {
-      setError(failureText(err, "Failed to add tag"));
+      setError(userFailureText(err, tx('failedToAddTag'), failureLanguage(locale)));
     } finally {
       setIsAdding(false);
     }
@@ -79,7 +82,7 @@ export function ClauseTagManager({
     try {
       await onRemoveTag(tagName);
     } catch (err) {
-      setError(failureText(err, "Failed to remove tag"));
+      setError(userFailureText(err, tx('failedToRemoveTag'), failureLanguage(locale)));
     } finally {
       setRemovingTags((prev) => {
         const next = new Set(prev);
@@ -99,20 +102,16 @@ export function ClauseTagManager({
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <TagIcon className="h-5 w-5" />
-          Tags
-        </CardTitle>
-        <CardDescription>
-          Add keywords to make this clause easier to find and categorize
-        </CardDescription>
+          <TagIcon className="h-5 w-5" />{tx('tags')}</CardTitle>
+        <CardDescription>{tx('addKeywordsToMakeThisClause')}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {/* Add Tag Input */}
         {isOwner && (
           <div className="space-y-2">
             <div className="flex gap-2">
-              <Input
-                placeholder="Enter tag name..."
+              <Input aria-label={tx('enterTagName')}
+                placeholder={tx('enterTagName')}
                 value={newTagName}
                 onChange={(e) => setNewTagName(e.target.value)}
                 onKeyPress={handleKeyPress}
@@ -123,6 +122,7 @@ export function ClauseTagManager({
                 onClick={handleAddTag}
                 disabled={isAdding || !newTagName.trim()}
                 size="icon"
+            aria-label={tx('addTag')}
               >
                 <Plus className="h-4 w-4" />
               </Button>
@@ -132,9 +132,7 @@ export function ClauseTagManager({
                 <AlertDescription>{error}</AlertDescription>
               </Alert>
             )}
-            <p className="text-xs text-muted-foreground">
-              Tags help organize clauses and improve searchability. Press Enter to add.
-            </p>
+            <p className="text-xs text-muted-foreground">{tx('tagsHelpOrganizeClausesAndImprove')}</p>
           </div>
         )}
 
@@ -153,6 +151,7 @@ export function ClauseTagManager({
                     variant="ghost"
                     size="icon"
                     className="h-4 w-4 p-0 hover:bg-transparent"
+                aria-label={tx('removeTag', { name: tag.tagName })}
                     onClick={() => handleRemoveTag(tag.tagName)}
                     disabled={removingTags.has(tag.tagName)}
                   >
@@ -165,15 +164,15 @@ export function ClauseTagManager({
         ) : (
           <div className="text-center py-8 text-muted-foreground">
             <TagIcon className="h-12 w-12 mx-auto mb-2 opacity-50" />
-            <p className="text-sm">No tags yet</p>
-            {isOwner && <p className="text-xs mt-1">Add tags to improve organization</p>}
+            <p className="text-sm">{tx('noTagsYet')}</p>
+            {isOwner && <p className="text-xs mt-1">{tx('addTagsToImproveOrganization')}</p>}
           </div>
         )}
 
         {/* Tag Count */}
         {tags.length > 0 && (
           <div className="text-xs text-muted-foreground pt-2 border-t">
-            {tags.length} tag{tags.length !== 1 ? "s" : ""}
+            {tx('countTagCount', { count: tags.length })}
           </div>
         )}
       </CardContent>

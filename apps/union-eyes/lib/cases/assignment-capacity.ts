@@ -1,6 +1,7 @@
 import type { RLSTx } from '@/lib/db/with-rls-context'
+import {lockCaseAssignmentReadSet} from '@/lib/authority/store/read-lock'
 import { drizzleExecutor } from '@/lib/authority/store/route-adapter'
-import { AuthorityStoreError } from '@/lib/authority/store/executor'
+import { RepresentativeUnavailableError } from './assignment-errors'
 
 /** Parent case row, organization routing lock, then profile rows: every primary-assignment writer uses this order. */
 export async function lockAssignmentScope(tx: RLSTx, organizationId: string) {
@@ -34,9 +35,9 @@ export async function requireRepresentativeCapacity(tx: RLSTx, organizationId: s
   if (profiles.length === 0) return
   const profile = profiles[0]!
   if (profiles.length !== 1 || !profile.active || !Number.isSafeInteger(profile.max_caseload) || profile.max_caseload < 1)
-    throw new AuthorityStoreError('PRECONDITION', 'Representative availability or capacity is not valid')
+    throw new RepresentativeUnavailableError('This representative is not available for new cases.')
   const open = (await representativeWorkloads(tx, organizationId, [userId], caseId)).get(userId) ?? 0
-  if (open >= profile.max_caseload) throw new AuthorityStoreError('PRECONDITION', 'Representative has reached the configured capacity')
+  if (open >= profile.max_caseload) throw new RepresentativeUnavailableError('This representative has reached their limit of open cases.')
 }
 
 /** Keep the old display counter aligned with the authoritative relationships, including the outgoing representative. */
@@ -46,4 +47,11 @@ export async function refreshRepresentativeWorkloads(tx: RLSTx, organizationId: 
   for (const userId of ids)
     await drizzleExecutor(tx).query('UPDATE public.stewards SET current_caseload=$3,updated_at=now() WHERE org_id=$1::uuid AND user_id::text=$2',
       [organizationId, userId, workloads.get(userId) ?? 0])
+}
+
+/** Product entrypoints call before any case authorization/row lock, including automatic profile matching. */
+export async function prelockProductAssignmentIn(tx:RLSTx,input:{organizationId:string;userId:string;caseId:string;assigneeId?:string|null;stewardProfileId?:string|null;automatic?:boolean}){
+  await lockAssignmentScope(tx,input.organizationId)
+  const candidates=input.automatic||input.stewardProfileId?(await drizzleExecutor(tx).query<{user_id:string}>(`SELECT user_id::text FROM public.stewards WHERE org_id=$1::uuid AND (($2::uuid IS NULL AND active) OR id=$2::uuid) ORDER BY user_id::text`,[input.organizationId,input.stewardProfileId??null])).rows.map(row=>row.user_id):[]
+  await lockCaseAssignmentReadSet(drizzleExecutor(tx),{principalUserId:input.userId,organizationId:input.organizationId,caseId:input.caseId,relatedPrincipalIds:[...candidates,...(input.assigneeId?[input.assigneeId]:[])]})
 }

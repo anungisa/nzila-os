@@ -8,6 +8,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
 import { DocumentLibraryBrowser, type DocumentItem } from './document-library-browser'
 
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl());
+
 const file = (overrides: Partial<DocumentItem> = {}): DocumentItem => ({
   id: 'doc-1',
   name: 'Grievance form.pdf',

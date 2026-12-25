@@ -5,28 +5,34 @@
  * { error: "..." } (or the standard { message }). A request that never reached the server, an answer that is not JSON and a refusal are
  * three different things, and each ends as a message for the person: none of them is swallowed, and none is read as a success.
  */
-import { isRecord, readApiError } from '@/lib/client/api-envelope';
+import { failureLanguage, isRecord, readApiFailure } from '@/lib/client/api-envelope';
 
 export const NETWORK_MESSAGE = 'Could not reach the server. Check your connection and try again.';
 export const UNEXPECTED_MESSAGE = 'The server answered in a way this page does not understand. Please try again.';
 
-export type AuthAnswer = { ok: true; data: Record<string, unknown> } | { ok: false; message: string };
+/** `message` is what the server stated, in English, or the page's own sentence when it stated none; `fallback` is always the page's own sentence. */
+export type AuthRefusal = { ok: false; message: string; fallback: string };
+export type AuthAnswer = { ok: true; data: Record<string, unknown> } | AuthRefusal;
+
+/** What a person reads for a refusal the page holds no translation of: the server's reason on an English page, the page's own sentence on a French one. */
+export const untranslatedRefusal = (refusal: AuthRefusal, locale: string): string =>
+  failureLanguage(locale) === 'fr' ? refusal.fallback : refusal.message;
 
 async function answerOf(request: Promise<Response>, fallback: string): Promise<AuthAnswer> {
   let response: Response;
   try {
     response = await request;
   } catch {
-    return { ok: false, message: NETWORK_MESSAGE };
+    return { ok: false, message: NETWORK_MESSAGE, fallback };
   }
-  if (!response.ok) return { ok: false, message: await readApiError(response, fallback) };
+  if (!response.ok) return { ok: false, message: (await readApiFailure(response, fallback)).message, fallback };
   const data: unknown = await response.json().catch(() => null);
-  return isRecord(data) ? { ok: true, data } : { ok: false, message: UNEXPECTED_MESSAGE };
+  return isRecord(data) ? { ok: true, data } : { ok: false, message: UNEXPECTED_MESSAGE, fallback };
 }
 
-export function postJson(url: string, body: unknown, fallback: string): Promise<AuthAnswer> {
+export function postJson(url: string, body: unknown, fallback: string, locale?: string): Promise<AuthAnswer> {
   return answerOf(
-    fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+    fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(locale ? { 'Accept-Language': locale } : {}) }, body: JSON.stringify(body) }),
     fallback,
   );
 }

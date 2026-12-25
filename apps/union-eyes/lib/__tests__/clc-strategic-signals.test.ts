@@ -13,7 +13,6 @@ function makeSectorSignal(overrides: Partial<SectorSignal> = {}): SectorSignal {
     clauseCount: 20,
     precedentCount: 5,
     totalCitations: 30,
-    totalViews: 100,
     uniqueOrgs: 4,
     topClauseTypes: [{ clauseType: 'wages', count: 8 }],
     ...overrides,
@@ -58,23 +57,6 @@ describe('deriveStrategicSignals', () => {
     expect(anomaly!.dimension).toBe('Mining');
   });
 
-  it('detects gap when views are high but clauses are low', () => {
-    const signals = deriveStrategicSignals([
-      makeSectorSignal({ sector: 'Retail', clauseCount: 3, totalViews: 200 }),
-    ]);
-    const gap = signals.find((s) => s.signalType === 'gap');
-    expect(gap).toBeDefined();
-    expect(gap!.dimension).toBe('Retail');
-  });
-
-  it('does NOT flag gap for adequate supply', () => {
-    const signals = deriveStrategicSignals([
-      makeSectorSignal({ sector: 'Retail', clauseCount: 50, totalViews: 200 }),
-    ]);
-    const gap = signals.find((s) => s.signalType === 'gap');
-    expect(gap).toBeUndefined();
-  });
-
   it('detects emerging trend when top clause type >60%', () => {
     const signals = deriveStrategicSignals([
       makeSectorSignal({
@@ -103,20 +85,19 @@ describe('deriveStrategicSignals', () => {
   it('can detect multiple signal types simultaneously', () => {
     const signals = deriveStrategicSignals([
       // Concentration: 80/100 = 80%
-      makeSectorSignal({ sector: 'Healthcare', clauseCount: 80, precedentCount: 5, totalViews: 100, topClauseTypes: [{ clauseType: 'wages', count: 60 }] }),
-      // Gap: high views/clause, low supply
-      makeSectorSignal({ sector: 'Retail', clauseCount: 3, precedentCount: 1, totalViews: 200, topClauseTypes: [] }),
+      makeSectorSignal({ sector: 'Healthcare', clauseCount: 80, precedentCount: 5, topClauseTypes: [{ clauseType: 'wages', count: 60 }] }),
+      // A sector with few clauses gives no signal of its own.
+      makeSectorSignal({ sector: 'Retail', clauseCount: 3, precedentCount: 1, topClauseTypes: [] }),
     ]);
     const types = signals.map((s) => s.signalType);
     expect(types).toContain('concentration');
-    expect(types).toContain('gap');
     expect(types).toContain('emerging-trend');
   });
 
   it('all signals have valid confidence scores', () => {
     const signals = deriveStrategicSignals([
       makeSectorSignal({ sector: 'Healthcare', clauseCount: 80 }),
-      makeSectorSignal({ sector: 'Retail', clauseCount: 3, totalViews: 200 }),
+      makeSectorSignal({ sector: 'Retail', clauseCount: 3 }),
     ]);
     for (const s of signals) {
       expect(s.confidence).toBeGreaterThan(0);

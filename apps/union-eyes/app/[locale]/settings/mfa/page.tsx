@@ -1,5 +1,8 @@
 import { MfaSettings } from '@/components/auth/mfa-settings';
 import { getTranslations } from 'next-intl/server';
+import { titled } from '@/lib/page-title';
+
+export const generateMetadata = titled('mfa');
 
 export const dynamic = 'force-dynamic';
 

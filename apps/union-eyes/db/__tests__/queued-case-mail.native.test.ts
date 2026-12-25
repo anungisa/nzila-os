@@ -1,14 +1,16 @@
 /** Disposable PostgreSQL proof of capability binding and actual writer/admission lock ordering; no provider or live environment. */
-import { AUTH_BUSINESS_FUNCTION_CATALOG_QUERY, authBusinessFunctionViolations } from '@nzila/db/auth-storage-authority'
+import { AUTH_BUSINESS_FUNCTION_CATALOG_QUERY, authBusinessFunctionViolations } from '../../scripts/bootstrap-v2/auth-sql'
 import { execFileSync } from 'node:child_process'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { installQueuedMailFixture } from '../auth/queued-case-mail-testkit'
 import { QUEUED_CASE_MAIL_FUNCTION_CATALOG_QUERY, queuedCaseMailFunctionViolations } from '../auth/queued-case-mail'
-import { issueQueuedCaseMailCapability, queuedCaseMailContext } from '../../lib/authority/store/queued-case-mail'
+import { issueQueuedCaseMailCapability, queuedCaseMailContext, queuedCaseMailCreatedAt } from '../../lib/authority/store/queued-case-mail'
 import { loadRelationships } from '../../lib/authority/store/facts'
 
+// The fixture is an owned legacy-shaped container, not the canonical current database (no canonical audit chain-head companion).
+process.env.UE_CANONICAL_BOOTSTRAP_V2='0'
 const native=process.env.UE_QUEUED_MAIL_NATIVE==='1'?describe:describe.skip
 native('queued case mail on disposable native PostgreSQL',()=>{
   const owner=randomUUID(),name=`ue-mail-authority-${owner}`,password=randomBytes(24).toString('hex')
@@ -46,7 +48,7 @@ native('queued case mail on disposable native PostgreSQL',()=>{
     }catch(error){await runtime.query('ROLLBACK');throw error}
   }
   const issue=async(caseTarget=caseId)=>{
-    const queueId=randomUUID(),createdAt=new Date(),payload={purpose:'case_status_notification_v1',version:1,queueId,organizationId:org,
+    const queueId=randomUUID(),createdAt=await queuedCaseMailCreatedAt(adapt(admin)),payload={purpose:'case_status_notification_v1',version:1,queueId,organizationId:org,
       caseId:caseTarget,queuedBy:actor,recipientId:member,previousStatus:'submitted',newStatus:'under_review',createdAt:createdAt.toISOString(),mail:null,authorityCapability:null}
     const capability=await tenant(async()=>{
       await runtime.query("INSERT INTO public.notification_queue VALUES($1,$2,$3,$4,'pending')",[queueId,org,payload,createdAt])
@@ -87,6 +89,18 @@ native('queued case mail on disposable native PostgreSQL',()=>{
     await workerBegin();try{expect(await verify(first)).toEqual({allowed:false,recipientEmail:null})}finally{await worker.query('ROLLBACK')}
     await admin.query("UPDATE public.notification_queue SET status='completed' WHERE id=$1",[second.queueId])
     await workerBegin();try{expect(await verify(second)).toEqual({allowed:false,recipientEmail:null})}finally{await worker.query('ROLLBACK')}
+  })
+  it('stamps a queue row from the database clock and still refuses one from the future',async()=>{
+    const before=(await admin.query('SELECT clock_timestamp() AS now')).rows[0].now as Date
+    const stamped=await queuedCaseMailCreatedAt(adapt(runtime))
+    const after=(await admin.query('SELECT clock_timestamp() AS now')).rows[0].now as Date
+    expect(stamped.getTime()).toBeGreaterThanOrEqual(before.getTime()-1);expect(stamped.getTime()).toBeLessThanOrEqual(after.getTime())
+    const queueId=randomUUID(),ahead=new Date(after.getTime()+60_000)
+    await expect(tenant(async()=>{
+      await runtime.query("INSERT INTO public.notification_queue VALUES($1,$2,$3,$4,'pending')",[queueId,org,{purpose:'case_status_notification_v1',version:1,queueId,organizationId:org,
+        caseId,queuedBy:actor,recipientId:member,previousStatus:'submitted',newStatus:'under_review',createdAt:ahead.toISOString(),mail:null,authorityCapability:null},ahead])
+      await issueQueuedCaseMailCapability(adapt(runtime),{queueId})
+    })).rejects.toThrow('QUEUED_MAIL_MINT_DENIED')
   })
   it('linearizes an admitted claim before a concurrent actual membership revocation writer',async()=>{
     const intent=await issue()
@@ -146,7 +160,7 @@ native('queued case mail on disposable native PostgreSQL',()=>{
   })
 
   it.each(['raw','parent'] as const)('refuses mint after %s session authority expires during the same waiting statement',async(kind)=>{
-    const queueId=randomUUID(),createdAt=new Date(),parentId=randomUUID()
+    const queueId=randomUUID(),createdAt=await queuedCaseMailCreatedAt(adapt(admin)),parentId=randomUUID()
     let expires:Date
     if(kind==='parent'){
       expires=(await admin.query(`INSERT INTO user_management.user_sessions(session_id,user_id,organization_id,session_token_hash,is_active,expires_at)

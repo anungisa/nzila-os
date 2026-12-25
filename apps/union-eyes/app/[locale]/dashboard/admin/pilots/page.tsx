@@ -2,11 +2,13 @@
 
 export const dynamic = 'force-dynamic';
 
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { envelopeRows, readApiError } from '@/lib/client/api-envelope';
+import { MayOpen } from "@/components/dashboard/dashboard-role";
+import { envelopeRows, failureLanguage, ScreenFailure, readApiFailure, userFailureText } from '@/lib/client/api-envelope';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
@@ -20,6 +22,8 @@ import {
   normalizeCommercialState,
   previousCommercialState,
 } from '@/lib/pilot/commercialization-wave1';
+import { ScrollRegion } from '@/components/ui/scroll-region';
+import { useProcedureWords } from '@/components/procedure/controls';
 
 type PilotStatus = 'submitted' | 'review' | 'approved' | 'active' | 'completed' | 'declined';
 
@@ -73,16 +77,56 @@ const statusClass: Record<PilotStatus, string> = {
   review: 'bg-blue-100 text-blue-700 border-blue-200',
   approved: 'bg-emerald-100 text-emerald-700 border-emerald-200',
   active: 'bg-violet-100 text-violet-700 border-violet-200',
-  completed: 'bg-green-100 text-green-700 border-green-200',
+  completed: 'bg-green-100 text-green-800 border-green-200',
   declined: 'bg-rose-100 text-rose-700 border-rose-200',
 };
 
+const ORGANIZATION_TYPE_WORDS: Record<string, [string, string]> = {
+  local: ['Local', 'Section locale'],
+  regional: ['Regional', 'Régionale'],
+  national: ['National', 'Nationale'],
+};
+
+const STATUS_WORDS: Record<PilotStatus, [string, string]> = {
+  submitted: ['Submitted', 'Reçue'],
+  review: ['In review', 'À l’étude'],
+  approved: ['Approved', 'Approuvée'],
+  active: ['Active', 'En cours'],
+  completed: ['Completed', 'Terminée'],
+  declined: ['Declined', 'Refusée'],
+};
+
+const COMMERCIAL_WORDS: Record<CommercialState, [string, string]> = {
+  lead: ['Lead', 'Contact initial'],
+  qualified: ['Qualified', 'Demande qualifiée'],
+  pilot: ['Pilot', 'Projet pilote'],
+  proposal: ['Proposal', 'Proposition'],
+  approved: ['Approved', 'Approuvé'],
+  contract_sent: ['Contract sent', 'Contrat envoyé'],
+  contract_signed: ['Contract signed', 'Contrat signé'],
+  invoice_issued: ['Invoice issued', 'Facture émise'],
+  pilot_active: ['Pilot active', 'Projet pilote en cours'],
+  pilot_complete: ['Pilot complete', 'Projet pilote terminé'],
+  subscription_offered: ['Subscription offered', 'Abonnement proposé'],
+  subscription_active: ['Subscription active', 'Abonnement en vigueur'],
+};
+
+const EVENT_WORDS: Record<TimelineEventRecord['type'], [string, string]> = {
+  commercial_transition: ['Commercial state', 'État commercial'],
+  artifact_version: ['Documents', 'Documents'],
+  reference_version: ['Reference', 'Référence'],
+  intelligence: ['Assessment', 'Évaluation'],
+};
+
 export default function AdminPilotApplicationsPage() {
+  const tx = useTranslations('screens.pilotsPage');
+  const words = useProcedureWords();
+  const uiLocale = useLocale();
   const params = useParams();
   const locale = (params.locale as string) ?? 'en-CA';
   const [applications, setApplications] = useState<PilotApplicationRecord[]>([]);
   const [loading, setLoading] = useState(true);
-  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadFailure, setLoadFailure] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [proposalDraft, setProposalDraft] = useState('');
   const [search, setSearch] = useState('');
@@ -131,11 +175,11 @@ export default function AdminPilotApplicationsPage() {
 
   async function loadApplications() {
     setLoading(true);
-    setLoadFailed(false);
+    setLoadFailure(null);
     try {
       const response = await fetch('/api/pilot/apply', { cache: 'no-store' });
       if (!response.ok) {
-        throw new Error(`Failed to load applications (${response.status})`);
+        throw await readApiFailure(response, tx('failedToLoadPilotApplications'));
       }
       // The collection route is a CRUD list: { success, data: { data: rows, pagination } }. A body that is not that is an error, never an empty queue.
       const rows = (envelopeRows(await response.json()) as PilotApplicationRecord[]).sort((a, b) => {
@@ -148,8 +192,7 @@ export default function AdminPilotApplicationsPage() {
         setSelectedId(rows[0].id);
       }
     } catch (error) {
-      setLoadFailed(true);
-      toast.error((error as Error).message || 'Failed to load pilot applications');
+      setLoadFailure(userFailureText(error, tx('pilotApplicationsCouldNotBeLoaded'), failureLanguage(locale)));
     } finally {
       setLoading(false);
     }
@@ -279,14 +322,14 @@ export default function AdminPilotApplicationsPage() {
         body: JSON.stringify(body),
       });
       if (!response.ok) {
-        throw new Error(await readApiError(response, `Failed to update status (${response.status})`));
+        throw await readApiFailure(response, tx('unableToUpdateStatus'));
       }
 
       setApplications((prev) => prev.map((app) => (app.id === id ? { ...app, ...body } : app)));
       setOperationalRefresh((value) => value + 1);
-      toast.success(`Pilot application moved to ${nextStatus}`);
+      toast.success(tx('pilotApplicationMovedToNextstatus', { nextStatus: words(...STATUS_WORDS[nextStatus]) }));
     } catch (error) {
-      toast.error((error as Error).message || 'Unable to update status');
+      toast.error(userFailureText(error, tx('unableToUpdateStatus'), failureLanguage(locale)));
     } finally {
       setSavingStatusId(null);
     }
@@ -295,9 +338,9 @@ export default function AdminPilotApplicationsPage() {
   async function copyProposal() {
     try {
       await navigator.clipboard.writeText(proposalDraft);
-      toast.success('Proposal draft copied to clipboard');
+      toast.success(tx('proposalDraftCopiedToClipboard'));
     } catch {
-      toast.error('Unable to copy proposal draft');
+      toast.error(tx('unableToCopyProposalDraft'));
     }
   }
 
@@ -306,11 +349,11 @@ export default function AdminPilotApplicationsPage() {
     try {
       const response = await fetch(`/api/pilot/apply/${selected.id}/proposal`, { cache: 'no-store' });
       if (!response.ok) {
-        throw new Error(`Unable to generate proposal (${response.status})`);
+        throw await readApiFailure(response, tx('unableToDownloadProposalPackage'));
       }
       const payload = (await response.json()) as { data?: { markdown?: string } };
       const markdown = payload.data?.markdown;
-      if (!markdown) throw new Error('Proposal payload was empty');
+      if (!markdown) throw new ScreenFailure(tx('proposalPayloadWasEmpty'));
       const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' });
       const href = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
@@ -320,9 +363,9 @@ export default function AdminPilotApplicationsPage() {
       anchor.click();
       document.body.removeChild(anchor);
       URL.revokeObjectURL(href);
-      toast.success('Proposal package downloaded');
+      toast.success(tx('proposalPackageDownloaded'));
     } catch (error) {
-      toast.error((error as Error).message || 'Unable to download proposal package');
+      toast.error(userFailureText(error, tx('unableToDownloadProposalPackage'), failureLanguage(locale)));
     }
   }
 
@@ -331,12 +374,12 @@ export default function AdminPilotApplicationsPage() {
     try {
       const response = await fetch(`/api/pilot/apply/${selected.id}/package-export`, { cache: 'no-store' });
       if (!response.ok) {
-        throw new Error(`Unable to export pilot package (${response.status})`);
+        throw await readApiFailure(response, tx('unableToExportPilotPackage'));
       }
       const payload = (await response.json()) as { data?: { bundleMarkdown?: string; fileName?: string } };
       const markdown = payload.data?.bundleMarkdown;
       const fileName = payload.data?.fileName ?? 'pilot-package-export.md';
-      if (!markdown) throw new Error('Export payload was empty');
+      if (!markdown) throw new ScreenFailure(tx('exportPayloadWasEmpty'));
 
       const blob = new Blob([markdown], { type: 'text/markdown;charset=utf-8' });
       const href = URL.createObjectURL(blob);
@@ -347,9 +390,9 @@ export default function AdminPilotApplicationsPage() {
       anchor.click();
       document.body.removeChild(anchor);
       URL.revokeObjectURL(href);
-      toast.success('Pilot package export downloaded');
+      toast.success(tx('pilotPackageExportDownloaded'));
     } catch (error) {
-      toast.error((error as Error).message || 'Unable to export pilot package');
+      toast.error(userFailureText(error, tx('unableToExportPilotPackage'), failureLanguage(locale)));
     }
   }
 
@@ -368,14 +411,14 @@ export default function AdminPilotApplicationsPage() {
       });
 
       if (!response.ok) {
-        throw new Error(await readApiError(response, `Unable to update commercial state (${response.status})`));
+        throw await readApiFailure(response, tx('unableToUpdateCommercialState'));
       }
 
       await loadApplications();
       setOperationalRefresh((value) => value + 1);
-      toast.success(`Commercial state moved to ${next}`);
+      toast.success(tx('commercialStateMovedToNext', { next: words(...COMMERCIAL_WORDS[next]) }));
     } catch (error) {
-      toast.error((error as Error).message || 'Unable to update commercial state');
+      toast.error(userFailureText(error, tx('unableToUpdateCommercialState'), failureLanguage(locale)));
     } finally {
       setSavingCommercialId(null);
     }
@@ -387,17 +430,15 @@ export default function AdminPilotApplicationsPage() {
   return (
     <div className="container mx-auto p-6 space-y-6">
       <div className="space-y-1">
-        <h1 className="text-3xl font-bold tracking-tight">Pilot Applications</h1>
-        <p className="text-muted-foreground">
-          Review applications, advance pilot stages, and generate proposal drafts using existing pilot infrastructure.
-        </p>
+        <h1 className="text-3xl font-bold tracking-tight">{tx('pilotApplications')}</h1>
+        <p className="text-muted-foreground">{tx('reviewApplicationsAdvancePilotStagesAnd')}</p>
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
         {STATUS_ORDER.map((status) => (
           <Card key={status}>
             <CardContent className="pt-4">
-              <p className="text-xs uppercase tracking-wide text-muted-foreground">{status}</p>
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">{words(...STATUS_WORDS[status])}</p>
               <p className="text-2xl font-semibold">{counts[status]}</p>
             </CardContent>
           </Card>
@@ -407,20 +448,20 @@ export default function AdminPilotApplicationsPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <Card className="lg:col-span-5">
           <CardHeader className="space-y-3">
-            <CardTitle>Queue</CardTitle>
-            <Input
+            <CardTitle>{tx('queue')}</CardTitle>
+            <Input aria-label={tx('searchOrganizationContactEmailStatus')}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search organization, contact, email, status"
+              placeholder={tx('searchOrganizationContactEmailStatus')}
             />
           </CardHeader>
           <CardContent className="space-y-3">
             {loading ? (
-              <p className="text-sm text-muted-foreground">Loading pilot applications...</p>
-            ) : loadFailed ? (
-              <p role="alert" className="text-sm text-destructive">Pilot applications could not be loaded. Use Refresh queue to try again.</p>
+              <p className="text-sm text-muted-foreground">{tx('loadingPilotApplications')}</p>
+            ) : loadFailure ? (
+              <p role="alert" className="text-sm text-destructive">{loadFailure}</p>
             ) : filtered.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No pilot applications found.</p>
+              <p className="text-sm text-muted-foreground">{tx('noPilotApplicationsFound')}</p>
             ) : (
               filtered.map((app) => (
                 <button
@@ -436,120 +477,116 @@ export default function AdminPilotApplicationsPage() {
                       <p className="font-medium">{app.organizationName}</p>
                       <p className="text-xs text-muted-foreground">{app.contactName} · {app.contactEmail}</p>
                     </div>
-                    <Badge className={statusClass[app.status]}>{app.status}</Badge>
+                    <Badge className={statusClass[app.status]}>{words(...STATUS_WORDS[app.status])}</Badge>
                   </div>
                   <p className="mt-2 text-xs text-muted-foreground">
-                    {app.memberCount} members · readiness {app.readinessScore ?? 'n/a'}
+                    {tx('membercountMembersReadinessA', { memberCount: app.memberCount, a: app.readinessScore ?? tx('nA') })}
                   </p>
                 </button>
               ))
             )}
-            <Button variant="outline" onClick={loadApplications} className="w-full">
-              Refresh queue
-            </Button>
+            <Button variant="outline" onClick={loadApplications} className="w-full">{tx('refreshQueue')}</Button>
           </CardContent>
         </Card>
 
         <div className="lg:col-span-7 space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle>Application Review</CardTitle>
+              <CardTitle>{tx('applicationReview')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               {!selected ? (
-                <p className="text-sm text-muted-foreground">Select an application to review.</p>
+                <p className="text-sm text-muted-foreground">{tx('selectAnApplicationToReview')}</p>
               ) : (
                 <>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
                     <div>
-                      <p className="text-muted-foreground">Organization</p>
+                      <p className="text-muted-foreground">{tx('organization')}</p>
                       <p className="font-medium">{selected.organizationName}</p>
                     </div>
                     <div>
-                      <p className="text-muted-foreground">Type</p>
-                      <p className="font-medium">{selected.organizationType}</p>
+                      <p className="text-muted-foreground">{tx('type')}</p>
+                      <p className="font-medium">{ORGANIZATION_TYPE_WORDS[selected.organizationType] ? words(...ORGANIZATION_TYPE_WORDS[selected.organizationType]) : selected.organizationType}</p>
                     </div>
                     <div>
-                      <p className="text-muted-foreground">Contact</p>
+                      <p className="text-muted-foreground">{tx('contact')}</p>
                       <p className="font-medium">{selected.contactName}</p>
                     </div>
                     <div>
-                      <p className="text-muted-foreground">Email</p>
+                      <p className="text-muted-foreground">{tx('email')}</p>
                       <p className="font-medium">{selected.contactEmail}</p>
                     </div>
                     <div>
-                      <p className="text-muted-foreground">Member count</p>
+                      <p className="text-muted-foreground">{tx('memberCount')}</p>
                       <p className="font-medium">{selected.memberCount}</p>
                     </div>
                     <div>
-                      <p className="text-muted-foreground">Readiness score</p>
-                      <p className="font-medium">{selected.readinessScore ?? 'n/a'}</p>
+                      <p className="text-muted-foreground">{tx('readinessScore')}</p>
+                      <p className="font-medium">{selected.readinessScore ?? tx('nA')}</p>
                     </div>
                   </div>
 
                   <div className="text-sm">
-                    <p className="text-muted-foreground">Challenges</p>
-                    <p>{selected.challenges.join(', ') || 'n/a'}</p>
+                    <p className="text-muted-foreground">{tx('challenges')}</p>
+                    <p>{selected.challenges.join(', ') || tx('nA')}</p>
                   </div>
 
                   <div className="text-sm">
-                    <p className="text-muted-foreground">Goals</p>
-                    <p>{selected.goals.join(', ') || 'n/a'}</p>
+                    <p className="text-muted-foreground">{tx('goals')}</p>
+                    <p>{selected.goals.join(', ') || tx('nA')}</p>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
                     <div>
-                      <p className="text-muted-foreground">Recommended pilot tier</p>
+                      <p className="text-muted-foreground">{tx('recommendedPilotTier')}</p>
                       <p className="font-medium">{getRecommendedEconomicsTier(selected.memberCount).label}</p>
                     </div>
                     <div>
-                      <p className="text-muted-foreground">Target price band</p>
+                      <p className="text-muted-foreground">{tx('targetPriceBand')}</p>
                       <p className="font-medium">{getRecommendedEconomicsTier(selected.memberCount).targetPriceRange}</p>
                     </div>
                   </div>
 
                   <div className="space-y-2">
-                    <p className="text-sm text-muted-foreground">Commercial state machine</p>
+                    <p className="text-sm text-muted-foreground">{tx('commercialStateMachine')}</p>
                     <div className="flex flex-wrap gap-2">
                       {COMMERCIAL_STATE_ORDER.map((state) => (
                         <Badge
                           key={state}
                           className={selectedCommercialState === state ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}
                         >
-                          {state}
+                          {words(...COMMERCIAL_WORDS[state])}
                         </Badge>
                       ))}
                     </div>
                     {nextCommercialState(selectedCommercialState) === 'contract_signed' && (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                        <p className="md:col-span-2 text-sm text-muted-foreground">
-                          Recording the contract as signed requires evidence that the other party accepted it.
-                        </p>
+                        <p className="md:col-span-2 text-sm text-muted-foreground">{tx('recordingTheContractAsSignedRequires')}</p>
                         <Input
-                          aria-label="Accepted by (name)"
-                          placeholder="Accepted by (name)"
+                          aria-label={tx('acceptedByName')}
+                          placeholder={tx('acceptedByName')}
                           value={acceptance.acceptedByName}
                           onChange={(event) => setAcceptance({ ...acceptance, acceptedByName: event.target.value })}
                         />
                         <Input
-                          aria-label="Role of the person who accepted"
-                          placeholder="Their role"
+                          aria-label={tx('roleOfThePersonWhoAccepted')}
+                          placeholder={tx('theirRole')}
                           value={acceptance.acceptedByRole}
                           onChange={(event) => setAcceptance({ ...acceptance, acceptedByRole: event.target.value })}
                         />
                         <select
-                          aria-label="How the contract was accepted"
+                          aria-label={tx('howTheContractWasAccepted')}
                           className="h-9 rounded-md border bg-background px-2 text-sm"
                           value={acceptance.channel}
                           onChange={(event) => setAcceptance({ ...acceptance, channel: event.target.value })}
                         >
-                          <option value="countersigned_document">Countersigned document</option>
-                          <option value="e_signature_provider">E-signature provider</option>
-                          <option value="written_confirmation">Written confirmation</option>
+                          <option value="countersigned_document">{tx('countersignedDocument')}</option>
+                          <option value="e_signature_provider">{tx('eSignatureProvider')}</option>
+                          <option value="written_confirmation">{tx('writtenConfirmation')}</option>
                         </select>
                         <Input
-                          aria-label="Evidence reference"
-                          placeholder="Evidence reference (document or envelope id)"
+                          aria-label={tx('evidenceReference')}
+                          placeholder={tx('evidenceReferenceDocumentOrEnvelopeId')}
                           value={acceptance.evidenceReference}
                           onChange={(event) => setAcceptance({ ...acceptance, evidenceReference: event.target.value })}
                         />
@@ -561,50 +598,43 @@ export default function AdminPilotApplicationsPage() {
                         variant="outline"
                         disabled={!selected || savingCommercialId === selected.id}
                         onClick={() => updateCommercialState(previousCommercialState(selectedCommercialState))}
-                      >
-                        Move backward
-                      </Button>
+                      >{tx('moveBackward')}</Button>
                       <Button
                         size="sm"
                         disabled={!selected || savingCommercialId === selected.id}
                         onClick={() => updateCommercialState(nextCommercialState(selectedCommercialState))}
-                      >
-                        Move forward
-                      </Button>
+                      >{tx('moveForward')}</Button>
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
                     <Card>
                       <CardContent className="pt-4">
-                        <p className="text-xs text-muted-foreground">Commercial state</p>
-                        <p className="font-medium">{selectedCommercialState}</p>
+                        <p className="text-xs text-muted-foreground">{tx('commercialState')}</p>
+                        <p className="font-medium">{words(...COMMERCIAL_WORDS[selectedCommercialState])}</p>
                       </CardContent>
                     </Card>
                     <Card>
                       <CardContent className="pt-4">
-                        <p className="text-xs text-muted-foreground">Opportunity tier</p>
-                        <p className="font-medium">Tier {selectedProposal?.qualificationScores.opportunityTier ?? 'n/a'}</p>
+                        <p className="text-xs text-muted-foreground">{tx('opportunityTier')}</p>
+                        <p className="font-medium">{tx('tierA', { a: selectedProposal?.qualificationScores.opportunityTier ?? tx('nA') })}</p>
                       </CardContent>
                     </Card>
                     <Card>
                       <CardContent className="pt-4">
-                        <p className="text-xs text-muted-foreground">Latest artifact version</p>
-                        <p className="font-medium text-xs">{latestArtifactVersionId ?? 'not persisted yet'}</p>
+                        <p className="text-xs text-muted-foreground">{tx('latestArtifactVersion')}</p>
+                        <p className="font-medium text-xs">{latestArtifactVersionId ?? tx('notPersistedYet')}</p>
                       </CardContent>
                     </Card>
                   </div>
 
                   {latestArtifactDiff && (
                     <div className="rounded-md border p-3 text-xs text-muted-foreground space-y-1">
-                      <p>
-                        Artifact diff {latestArtifactDiff.fromVersionId} to {latestArtifactDiff.toVersionId}
+                      <p>{tx('artifactDiffFromversionidToToversionid', { fromVersionId: latestArtifactDiff.fromVersionId, toVersionId: latestArtifactDiff.toVersionId })}
                       </p>
-                      <p>
-                        Changed artifacts: {latestArtifactDiff.changedArtifactKeys.join(', ') || 'none'}
+                      <p>{tx('changedArtifactsNone', { none: latestArtifactDiff.changedArtifactKeys.join(', ') || tx('none') })}
                       </p>
-                      <p>
-                        Changed sections: {latestArtifactDiff.changedSectionCount} · Changed items: {latestArtifactDiff.changedItemCount}
+                      <p>{tx('changedSectionsChangedsectioncountChangedItemsChangeditemcount', { changedSectionCount: latestArtifactDiff.changedSectionCount, changedItemCount: latestArtifactDiff.changedItemCount })}
                       </p>
                     </div>
                   )}
@@ -614,40 +644,40 @@ export default function AdminPilotApplicationsPage() {
                       <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                         <Card>
                           <CardContent className="pt-4">
-                            <p className="text-xs text-muted-foreground">Opportunity</p>
+                            <p className="text-xs text-muted-foreground">{tx('opportunity')}</p>
                             <p className="text-xl font-semibold">
                               {selectedProposal.qualificationScores.overallOpportunityScore}
-                              <span className="ml-2 text-sm text-muted-foreground">Tier {selectedProposal.qualificationScores.opportunityTier}</span>
+                              <span className="ml-2 text-sm text-muted-foreground">{tx('tierOpportunitytier', { opportunityTier: selectedProposal.qualificationScores.opportunityTier ?? '' })}</span>
                             </p>
                           </CardContent>
                         </Card>
                         <Card>
                           <CardContent className="pt-4">
-                            <p className="text-xs text-muted-foreground">Pilot Fit</p>
+                            <p className="text-xs text-muted-foreground">{tx('pilotFit')}</p>
                             <p className="text-xl font-semibold">{selectedProposal.qualificationScores.pilotFitScore}</p>
                           </CardContent>
                         </Card>
                         <Card>
                           <CardContent className="pt-4">
-                            <p className="text-xs text-muted-foreground">Pilot Revenue</p>
+                            <p className="text-xs text-muted-foreground">{tx('pilotRevenue')}</p>
                             <p className="text-xl font-semibold">{selectedProposal.qualificationScores.pilotRevenueScore}</p>
                           </CardContent>
                         </Card>
                         <Card>
                           <CardContent className="pt-4">
-                            <p className="text-xs text-muted-foreground">Pilot Readiness</p>
+                            <p className="text-xs text-muted-foreground">{tx('pilotReadiness')}</p>
                             <p className="text-xl font-semibold">{selectedProposal.qualificationScores.pilotReadinessScore}</p>
                           </CardContent>
                         </Card>
                         <Card>
                           <CardContent className="pt-4">
-                            <p className="text-xs text-muted-foreground">Strategic Value</p>
+                            <p className="text-xs text-muted-foreground">{tx('strategicValue')}</p>
                             <p className="text-xl font-semibold">{selectedProposal.qualificationScores.pilotStrategicValueScore}</p>
                           </CardContent>
                         </Card>
                         <Card>
                           <CardContent className="pt-4">
-                            <p className="text-xs text-muted-foreground">Pilot Risk</p>
+                            <p className="text-xs text-muted-foreground">{tx('pilotRisk')}</p>
                             <p className="text-xl font-semibold">{selectedProposal.qualificationScores.pilotRiskScore}</p>
                           </CardContent>
                         </Card>
@@ -655,25 +685,25 @@ export default function AdminPilotApplicationsPage() {
                       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                         <Card>
                           <CardContent className="pt-4">
-                            <p className="text-xs text-muted-foreground">Adoption</p>
+                            <p className="text-xs text-muted-foreground">{tx('adoption')}</p>
                             <p className="text-xl font-semibold">{selectedProposal.signals.adoptionScore}</p>
                           </CardContent>
                         </Card>
                         <Card>
                           <CardContent className="pt-4">
-                            <p className="text-xs text-muted-foreground">Activity</p>
+                            <p className="text-xs text-muted-foreground">{tx('activity')}</p>
                             <p className="text-xl font-semibold">{selectedProposal.signals.activityScore}</p>
                           </CardContent>
                         </Card>
                         <Card>
                           <CardContent className="pt-4">
-                            <p className="text-xs text-muted-foreground">Champion</p>
+                            <p className="text-xs text-muted-foreground">{tx('champion')}</p>
                             <p className="text-xl font-semibold">{selectedProposal.signals.championScore}</p>
                           </CardContent>
                         </Card>
                         <Card>
                           <CardContent className="pt-4">
-                            <p className="text-xs text-muted-foreground">Risk</p>
+                            <p className="text-xs text-muted-foreground">{tx('risk')}</p>
                             <p className="text-xl font-semibold">{selectedProposal.signals.riskScore}</p>
                           </CardContent>
                         </Card>
@@ -690,7 +720,7 @@ export default function AdminPilotApplicationsPage() {
                         onClick={() => updateStatus(selected.id, status)}
                         disabled={savingStatusId === selected.id || selected.status === status}
                       >
-                        {status}
+                        {words(...STATUS_WORDS[status])}
                       </Button>
                     ))}
                   </div>
@@ -701,63 +731,55 @@ export default function AdminPilotApplicationsPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>Proposal Draft Generator</CardTitle>
+              <CardTitle>{tx('proposalDraftGenerator')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
-              <Textarea
+              <Textarea aria-label={tx('selectAnApplicationToGenerateA')}
                 value={proposalDraft}
                 onChange={(event) => setProposalDraft(event.target.value)}
                 className="min-h-[260px] font-mono text-xs"
-                placeholder="Select an application to generate a proposal draft."
+                placeholder={tx('selectAnApplicationToGenerateA')}
               />
               <div className="flex flex-wrap gap-2">
-                <Button onClick={copyProposal} disabled={!proposalDraft}>Copy draft</Button>
+                <Button onClick={copyProposal} disabled={!proposalDraft}>{tx('copyDraft')}</Button>
                 <Button
                   variant="outline"
                   onClick={() => selectedProposal && setProposalDraft(selectedProposal.markdown)}
                   disabled={!selected}
-                >
-                  Regenerate draft
-                </Button>
-                <Button variant="outline" onClick={downloadProposalPackage} disabled={!selected}>
-                  Download package
-                </Button>
-                <Button variant="outline" onClick={downloadPilotPackageExport} disabled={!selected}>
-                  Export pilot package
-                </Button>
-                <Button
-                  variant="outline"
-                  onClick={() => window.location.assign(`/${locale}/dashboard/billing-admin`)}
-                >
-                  Initiate conversion handoff
-                </Button>
+                >{tx('regenerateDraft')}</Button>
+                <Button variant="outline" onClick={downloadProposalPackage} disabled={!selected}>{tx('downloadPackage')}</Button>
+                <Button variant="outline" onClick={downloadPilotPackageExport} disabled={!selected}>{tx('exportPilotPackage')}</Button>
+                <MayOpen page="/dashboard/billing-admin">
+                  <Button
+                    variant="outline"
+                    onClick={() => window.location.assign(`/${locale}/dashboard/billing-admin`)}
+                  >{tx('initiateConversionHandoff')}</Button>
+                </MayOpen>
               </div>
-              <p className="text-xs text-muted-foreground">
-                Use this draft as the pilot proposal baseline, then finalize commercial terms.
-              </p>
+              <p className="text-xs text-muted-foreground">{tx('useThisDraftAsThePilot')}</p>
             </CardContent>
           </Card>
 
           <Card>
             <CardHeader>
-              <CardTitle>Commercialization Timeline</CardTitle>
+              <CardTitle>{tx('commercializationTimeline')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               {timelineLoading ? (
-                <p className="text-sm text-muted-foreground">Loading timeline...</p>
+                <p className="text-sm text-muted-foreground">{tx('loadingTimeline')}</p>
               ) : timeline.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No timeline events recorded yet.</p>
+                <p className="text-sm text-muted-foreground">{tx('noTimelineEventsRecordedYet')}</p>
               ) : (
-                <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                <ScrollRegion className="space-y-2 max-h-72 overflow-y-auto pr-1">
                   {timeline.slice(0, 30).map((event, idx) => (
                     <div key={`${event.at}-${event.type}-${idx}`} className="rounded-md border p-2">
                       <p className="text-xs text-muted-foreground">
-                        {new Date(event.at).toLocaleString()} · {event.type} · {event.source}
+                        {new Date(event.at).toLocaleString(uiLocale)} · {EVENT_WORDS[event.type] ? words(...EVENT_WORDS[event.type]) : event.type} · {event.source}
                       </p>
                       <p className="text-sm">{event.summary}</p>
                     </div>
                   ))}
-                </div>
+                </ScrollRegion>
               )}
             </CardContent>
           </Card>

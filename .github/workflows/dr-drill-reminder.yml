@@ -93,8 +93,10 @@ jobs:
 
             ### What needs to happen
 
-            Execute the Union Eyes quarterly restore drill to measure actual RTO and
-            produce a reproducible evidence artifact for procurement and IT governance.
+            Complete the Union Eyes quarterly recovery drill with the named operator
+            and the approved recovery verification runbook. Preserve private archive,
+            restored-data, security and actual-operation evidence. Source preflight or
+            migration replay cannot establish backup usability or service RTO/RPO.
 
             ### Commands
 
@@ -102,27 +104,48 @@ jobs:
             # Step 1: Pre-flight check
             pnpm exec tsx scripts/dr/drill-checklist.ts
 
-            # Step 2: Dry-run (no live restore)
+            # Step 2: Source preflight (no backup restored and no RTO/RPO measured)
             pnpm exec tsx scripts/db/restore-drill.ts
 
-            # Step 3: Live staging restore (measures actual RTO)
-            pnpm exec tsx scripts/db/restore-drill.ts -- --execute
-
-            # Step 4: Generate evidence report
+            # Step 3: Record the source-preflight report only
             pnpm exec tsx scripts/dr/drill-report.ts
+            \`\`\`
 
-            # Step 5: Commit evidence artifacts
+            For actual recovery, follow [Recovery verification](docs/union-eyes/dr/restore-drill-runbook.md).
+            The existing \`tooling/scripts/restore-union-eyes-snapshot.mjs\` interface
+            requires a trusted archive SHA-256 and byte size and an authorized disposable
+            target. It preserves the serving database. Verify the restored application
+            and canonical authentication data with the exact shared-snapshot manifest
+            using \`apps/union-eyes/scripts/dr/restore-verify.ts\`; verify the current
+            security contract before runtime access. Keep credentials and archive locators
+            out of issue comments and committed evidence. Record operation timestamps
+            from the actual recovery and independent service observations; verification
+            of supplied timestamp arithmetic alone does not measure service recovery.
+
+            \`\`\`bash
+            # Step 4: Commit only reviewed, sanitized source/report artifacts
             git add reports/dr/ reports/db/
             git commit -m "chore: ${quarter} DR restore drill evidence"
             \`\`\`
 
+            ### Recorded cadence
+
+            \`docs/union-eyes/dr/operations-cadence.json\` holds the maximum interval, named
+            owner and completed records for this drill and for the incident exercise
+            (due every 183 days, using
+            [Incident response](docs/categories/platform-and-operations/ops/incident-response.md)).
+            Add a record only after the exercise ran and someone other than its operator
+            accepted the result.
+
             ### Acceptance Criteria
 
             - [ ] \`pnpm exec tsx scripts/dr/drill-checklist.ts\` passes
-            - [ ] \`pnpm exec tsx scripts/db/restore-drill.ts -- --execute\` completes without error
-            - [ ] RTO actual recorded in \`reports/dr/restore-drill-${drillDate}.json\`
-            - [ ] Evidence artifacts committed and pushed
-            - [ ] \`apps/union-eyes/maturity.json\` updated with measured RTO
+            - [ ] Actual trusted backup restored to an authorized disposable target; serving data preserved
+            - [ ] Nonempty shared-snapshot manifest, exact restored table/data set and canonical authentication/security verified
+            - [ ] Actual-operation receipts and independent service recovery observations bound to source and archive digests
+            - [ ] Source-preflight and migration-rehearsal reports remain explicitly unmeasured recovery evidence
+            - [ ] Private evidence preserved; only reviewed, sanitized artifacts committed and pushed
+            - [ ] \`apps/union-eyes/maturity.json\` updated only when actual recovery measurements support it
             - [ ] SRE operator sign-off added to evidence report
 
             ### References

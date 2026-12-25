@@ -33,7 +33,7 @@ $remoteRefs = @(
 $stashRows = @(Invoke-Git stash list --format="%gd|%H|%ci|%gs")
 $worktreeLines = @(Invoke-Git worktree list --porcelain)
 
-$openPrJson = & gh pr list --repo anungis437/nzila-os --state open --limit 200 `
+$openPrJson = & gh pr list --repo anungisa/nzila-os --state open --limit 200 `
   --json number,title,isDraft,headRefName,headRefOid,baseRefName,mergeable,mergeStateStatus,author,url
 if ($LASTEXITCODE -ne 0) {
   throw "Unable to read open pull requests"

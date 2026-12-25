@@ -3,7 +3,7 @@
 /**
  * Union Eyes Workspace — honest empty state.
  *
- * Renders a calm, honest "awaiting data" message. The workspace NEVER fabricates
+ * Renders a calm, honest message. The workspace NEVER fabricates
  * metrics; where no canonical data source is cleanly available we say so.
  *
  * Doctrine: docs/workspace/UNION_EYES_WORKSPACE_DOCTRINE.md (Data rule)

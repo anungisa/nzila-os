@@ -5,7 +5,6 @@ import { z } from 'zod'
  * stored as sent and shown to other organizations, so nothing here is free text of unbounded size or a value of the wrong kind.
  * Unknown keys are refused rather than ignored, so a caller cannot learn that a field is silently dropped.
  */
-const SETTINGS_MAX_BYTES = 16 * 1024
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
 /** A real calendar date written YYYY-MM-DD: `new Date` alone normalizes impossible days (2020-02-31 becomes March), so the date is round-tripped. */
@@ -15,10 +14,19 @@ export function isCalendarDate(value: string): boolean {
   return Number.isFinite(instant.getTime()) && instant.toISOString().slice(0, 10) === value
 }
 
-const settingsSchema = z
-  .record(z.string().max(100), z.unknown())
-  .refine((value) => Object.keys(value).length <= 200, 'settings has too many keys')
-  .refine((value) => new TextEncoder().encode(JSON.stringify(value)).length <= SETTINGS_MAX_BYTES, 'settings is too large')
+/**
+ * The two descriptive facts the organization screens keep in `organizations.settings`. That JSON is also read as authority: the credit
+ * balance, the per-capita rate and the remittance day live in it, and so do stored security preferences that nothing enforces. No other
+ * key is accepted here. Preferences are changed at /api/settings/organization, which has its own list
+ * (lib/settings/organization-settings-policy.ts); a balance or a rate changes only through its own governed path.
+ */
+export const organizationProfileSettingsSchema = z
+  .object({
+    sector: z.string().trim().max(100),
+    jurisdiction: z.string().trim().max(100),
+  })
+  .partial()
+  .strict()
 
 export const organizationPatchSchema = z
   .object({
@@ -34,7 +42,7 @@ export const organizationPatchSchema = z
     website: z.string().trim().max(500).url().refine((value) => /^https?:\/\//i.test(value), 'website must be an http or https address').nullable(),
     sectors: z.array(z.string().trim().min(1).max(100)).max(50),
     parent_id: z.guid().nullable(),
-    settings: settingsSchema,
+    settings: organizationProfileSettingsSchema,
   })
   .partial()
   .strict()

@@ -17,8 +17,6 @@ const TRANSITIONS: Record<VotingSessionStatus, readonly VotingSessionStatus[]> =
   cancelled: [],
 }
 
-const TERM_FIELDS = ['title', 'description', 'startTime', 'endTime'] as const
-
 export type SessionChange = { ok: true } | { ok: false; code: 'UNKNOWN_STATUS' | 'ILLEGAL_TRANSITION' | 'TERMS_LOCKED'; message: string }
 
 export type InstrumentChange =
@@ -120,7 +118,8 @@ export function checkSessionUpdate(current: string, changes: Record<string, unkn
       return { ok: false, code: 'ILLEGAL_TRANSITION', message: `A ${current} voting session cannot become ${String(next)}.` }
     }
   }
-  const editsTerms = TERM_FIELDS.some((field) => changes[field] !== undefined)
+  // Everything but the status is a term: what is asked, who may vote, when, in what secrecy, and what decides the outcome.
+  const editsTerms = Object.entries(changes).some(([field, value]) => field !== 'status' && value !== undefined)
   if (editsTerms && current !== 'draft') {
     return { ok: false, code: 'TERMS_LOCKED', message: 'The terms of a voting session cannot change once it has opened.' }
   }
@@ -134,5 +133,37 @@ export function checkSessionDeletion(current: string, ballotCount: number): Sess
   if (!isStatus(current)) return { ok: false, code: 'UNKNOWN_STATUS', message: 'The session is in a state this operation does not recognise.' }
   if (current !== 'draft') return { ok: false, code: 'NOT_DRAFT', message: 'A voting session that has opened is cancelled, not deleted.' }
   if (ballotCount > 0) return { ok: false, code: 'HAS_BALLOTS', message: 'A voting session with ballots cannot be deleted.' }
+  return { ok: true }
+}
+
+/** A ballot is taken only while the session is open and inside its recorded window (closing instant excluded). */
+export function ballotWindowRefusal(
+  session: { status: string; startTime: Date | string | null; endTime: Date | string | null },
+  now: Date,
+): 'SESSION_NOT_OPEN' | 'BEFORE_WINDOW' | 'AFTER_WINDOW' | null {
+  if (session.status !== 'active') return 'SESSION_NOT_OPEN'
+  if (session.startTime && now.getTime() < new Date(session.startTime).getTime()) return 'BEFORE_WINDOW'
+  if (session.endTime && now.getTime() >= new Date(session.endTime).getTime()) return 'AFTER_WINDOW'
+  return null
+}
+
+export interface SessionOpeningFacts {
+  conductMethod: 'electronic' | 'external' | null
+  options: number
+  listed: number
+  undecided: number
+}
+export type SessionOpening =
+  | { ok: true }
+  | { ok: false; code: 'METHODS_MIXED' | 'NO_BALLOT_OPTIONS' | 'NO_ELIGIBILITY_LIST' | 'ELIGIBILITY_UNDECIDED'; message: string }
+
+/** A draft opens for ballots only when this system conducts it and its instrument is whole: choices, and a settled voter list. */
+export function checkSessionOpening(facts: SessionOpeningFacts): SessionOpening {
+  if (facts.conductMethod === 'external')
+    return { ok: false, code: 'METHODS_MIXED', message: 'An externally conducted vote is recorded with its certified result; it is never opened for ballots here.' }
+  if (facts.options < 1) return { ok: false, code: 'NO_BALLOT_OPTIONS', message: 'This session has no ballot options.' }
+  if (facts.listed < 1) return { ok: false, code: 'NO_ELIGIBILITY_LIST', message: 'Take the eligibility snapshot before opening the session.' }
+  if (facts.undecided > 0)
+    return { ok: false, code: 'ELIGIBILITY_UNDECIDED', message: `${facts.undecided} member(s) on the list are undecided. Resolve them before opening; the list locks when the session opens.` }
   return { ok: true }
 }

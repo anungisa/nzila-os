@@ -11,6 +11,7 @@ import { withSystemContext } from '@/lib/db/with-rls-context'
 import { baseOperationalReport, emitBaseOperationalMonitor } from '@/lib/operations/base-monitor-telemetry'
 import { processCorrespondenceEmails, readCorrespondenceQueueHealth } from '@/lib/correspondence/email-delivery'
 import { processCaseStatusEmails, readCaseStatusQueueHealth } from '@/lib/workflow/case-status-delivery'
+import { probeControlledEmailCanary } from '@/lib/operations/email-canary'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 300
@@ -32,7 +33,7 @@ export const POST = withApi({ auth: { cron: true }, openapi: {
   }
   const measured = <T extends { state: 'ok' | 'fail'; note: string }>(work: Promise<T>) =>
     work.catch(() => ({ state: 'fail' as const, note: 'Operational database measurement could not be read' }))
-  const [dependencies, audit, queue, mail] = await Promise.all([
+  const [dependencies, audit, queue, mail, canary] = await Promise.all([
     probeBaseApplicationReadiness(sourceSha, process.env.UE_APP_URL), probeDailyAuditSeals(),
     measured(withSystemContext(async tx => {
       const reminders = await readReminderHealth(tx)
@@ -42,8 +43,9 @@ export const POST = withApi({ auth: { cron: true }, openapi: {
         note:'Measured reminder, correspondence and case notification queue age, leases and unresolved failures',letters,caseNotices }
     })),
     measured(withSystemContext(tx => readLatestReminderReceipt(tx)).then(receipt => probeReminderMailProvider(receipt))),
+    probeControlledEmailCanary(sourceSha),
   ])
-  const report = baseOperationalReport({ ...azure, dependencies, audit, queue, mail })
+  const report = baseOperationalReport({ ...azure, dependencies, audit, queue, mail, canary })
   // Fixed, credential-free payload consumed by the external Azure monitor.
   // A stopped caller produces no heartbeat and is independently alertable.
   emitBaseOperationalMonitor(sourceSha, report)

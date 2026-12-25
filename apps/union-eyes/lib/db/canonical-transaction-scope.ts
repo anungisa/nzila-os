@@ -8,6 +8,12 @@ import type { RLSTx } from './with-rls-context'
 
 const scopes = new AsyncLocalStorage<{ tx: RLSTx; binding: AuthenticatedOrgBinding }>()
 
+/** A binding is reusable only while its session authority is live; a long-held transaction does not extend it. */
+function requireLiveBinding(binding: AuthenticatedOrgBinding): void {
+  if (!(binding.expiresAt instanceof Date) || !Number.isFinite(binding.expiresAt.getTime()) || binding.expiresAt.getTime() <= Date.now())
+    throw new AuthOrgBindingError('SESSION_AUTHORITY_REQUIRED')
+}
+
 /** Server-internal actor of the current verified transaction; never returns its bearer. */
 export function canonicalTenantPrincipal(): Pick<
   AuthenticatedOrgBinding, 'userId' | 'organizationId' | 'role' | 'isSystemAdmin'
@@ -15,8 +21,7 @@ export function canonicalTenantPrincipal(): Pick<
   const active = scopes.getStore()
   if (!active) return null
   if (getActiveSystemDb()) throw new AuthOrgBindingError('ROLE_REQUIRED')
-  if (!Number.isFinite(active.binding.expiresAt.getTime()) || active.binding.expiresAt.getTime() <= Date.now())
-    throw new AuthOrgBindingError('SESSION_AUTHORITY_REQUIRED')
+  requireLiveBinding(active.binding)
   const { userId, organizationId, role, isSystemAdmin } = active.binding
   return { userId, organizationId, role, isSystemAdmin }
 }
@@ -44,6 +49,7 @@ export async function nestedCanonicalTenantScope<T>(
     organizationId.toLowerCase() !== active.binding.organizationId.toLowerCase()
   )
     throw new AuthOrgBindingError('MEMBERSHIP_REQUIRED')
+  requireLiveBinding(active.binding)
   // Retain the savepoint rollback boundary, but never overwrite the outer
   // transaction's GUCs with a second bridge that ends before its commit.
   const value = await active.tx.transaction(async (tx) => {

@@ -8,9 +8,6 @@
 [![Next.js](https://img.shields.io/badge/Next.js-16-black)](https://nextjs.org)
 [![Django](https://img.shields.io/badge/Django-5-092E20)](https://djangoproject.com)
 [![License](https://img.shields.io/badge/License-Proprietary-red)](#license)
-[![Tests](https://img.shields.io/badge/Tests-7%2C669_passing-brightgreen?style=for-the-badge)](../../vitest.config.ts)
-[![Security](https://img.shields.io/badge/Security-10%2F10-brightgreen?style=for-the-badge)](#security-verification)
-[![Compliance](https://img.shields.io/badge/Compliance-GDPR_%7C_PIPEDA_%7C_AODA-blue?style=for-the-badge)](#security)
 
 ---
 
@@ -45,7 +42,7 @@ Union-Eyes is the case management vertical of the [Nzila OS](../../README.md) pl
 - **Dual-stack architecture** — React/Next.js speed for the UI with Django's proven ORM as the authoritative data layer, enforced by contract tests
 - **Evidence integrity by default** — SHA-256 hash-chained audit trails + AES-256 HMAC–sealed evidence packs hold up in arbitration proceedings
 - **Protocol-aware** — steward-led, LRO-led, national-rep-led, or officer-led workflows; one platform, every union type
-- **Enterprise-grade security** — Row-Level Security on every table, field-level encryption, 12 hardened HTTP headers, Gitleaks + CodeQL on every PR
+- **Enterprise-grade security** — PostgreSQL Row-Level Security on tenant data, field-level encryption, hardened HTTP headers, and Gitleaks and CodeQL on every pull request to the main branch
 - **Federation-scale** — CLC hierarchy support for locals, regionals, nationals, and sector-wide analytics across thousands of members
 
 ### What Union-Eyes Does
@@ -561,51 +558,21 @@ Evidence packs are sealed with AES-256 HMAC (`EVIDENCE_SEAL_KEY`) and stored in 
 |---------|-------|---------|
 | Gitleaks + TruffleHog | Secret detection | Every PR + pre-commit |
 | CodeQL | Static analysis (TS + Python) | Every PR + weekly |
-| Trivy | Container images | Dockerfile changes + weekly |
-| `pnpm audit` | Dependency CVEs | Every PR + weekly |
+| Trivy | Third-party components of the repository | Every PR + weekly |
+| Trivy | Union Eyes container image, critical known vulnerabilities | Before each publish by a build workflow |
+| `pnpm audit` | Dependency CVEs | Every PR that changes a dependency file + daily |
 
 ### Security Verification
 
-| Suite | Tests | Pass Rate |
-|-------|-------|-----------|
-| **RLS isolation** | 40/40 | 100% |
-| **Field-level encryption** | 40/40 | 100% |
-| **RBAC enforcement** | All routes | ✅ |
-| **CSRF / webhook sigs** | All endpoints | ✅ |
-| **Aggregate** | **80/80** | **100%** |
-
-Security rating: **10/10** — zero known vulnerabilities, full encryption + RLS coverage, all scanning gates green.
+This page gives no score. The tests run in CI, and the capability registry (`lib/reality/capability-registry.ts`) says what is proved. No
+independent penetration test and no SOC 2 audit has been done.
 
 ---
 
 ## Development Status
 
-| Phase | Milestone | Status |
-|-------|-----------|--------|
-| 1 | Foundation — auth, DB, RLS, project skeleton | ✅ Complete |
-| 2 | Core case management — grievances, members, CBA | ✅ Complete |
-| 3 | Finance — dues, strike fund, payments | ✅ Complete |
-| 4 | Communications — email, SMS, push, calendar | ✅ Complete |
-| 5 | Analytics — dashboards, KPIs, sector analytics | ✅ Complete |
-| 6 | Compliance — GDPR, evidence packs, audit chains | ✅ Complete |
-| 7 | Health & Safety — incidents, JOHS, inspections | ✅ Complete |
-| 8 | Federation — CLC hierarchy, cross-local analytics | ✅ Complete |
-| 9 | CAPE Pilot — LRO workflow, pilot scoring, demo | ✅ Complete |
-| 10 | Release Candidate — hardening, docs, validation | 🔄 In progress |
-
----
-
-## Test Coverage
-
-| Category | Coverage | Tests |
-|----------|----------|-------|
-| **Security (encryption + RLS)** | 100% | 80/80 ✅ |
-| **API routes** | 85%+ | 120+ ✅ |
-| **React components** | 75%+ | 200+ ✅ |
-| **Services & utilities** | 90%+ | 150+ ✅ |
-| **E2E workflows** | 6 flows | 16 tests ✅ |
-| **Contract tests** | 5,000+ | invariants ✅ |
-| **Monorepo total** | — | 7,669 passing ✅ |
+The gate `UE_SAAS_OPERATIONAL_READINESS` reads `NO_GO`. The state of each capability is in `lib/reality/capability-registry.ts`; the programme
+status is in [docs/union-eyes/README.md](../../docs/union-eyes/README.md). Code that exists is not a capability that is proved.
 
 ---
 
@@ -697,9 +664,9 @@ Union-Eyes is preparing for a **4-week controlled pilot with CAPE** (Canadian As
 
 | Document | Purpose |
 |----------|---------|
-| [CAPE Pilot Playbook](docs/CAPE-PILOT-PLAYBOOK.md) | Week-by-week deployment guide, training plan, success metrics |
-| [CAPE Pilot Audit Report](docs/CAPE-PILOT-AUDIT-REPORT.md) | Technical readiness assessment (score: 8.5/10, verdict: Pilot Ready) |
-| [CAPE Demo Flow](docs/CAPE-DEMO-FLOW.md) | 7-minute demo sequence for leadership |
+| [CAPE Pilot Playbook](./docs/procurement/CAPE-PILOT-PLAYBOOK.md) | Week-by-week deployment guide, training plan, success metrics |
+| [CAPE Pilot Audit Report](./docs/procurement/CAPE-PILOT-AUDIT-REPORT.md) | Technical readiness assessment (score: 8.5/10, verdict: Pilot Ready) |
+| [CAPE Demo Flow](./docs/procurement/CAPE-DEMO-FLOW.md) | 7-minute demo sequence for leadership |
 
 ### Representation Protocol
 
@@ -757,7 +724,7 @@ Proprietary — Nzila Digital Ventures. All rights reserved.
 | Nzila OS README | [README.md](../../README.md) |
 | Business Overview | [README.business.md](../../README.business.md) |
 | Architecture | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
-| Repo Contract | [docs/repo-contract/](../../docs/repo-contract/) |
+| Repo Contract | [Repo contract](../../docs/categories/platform-and-operations/repo-contract/) |
 | Security Policy | [SECURITY.md](../../SECURITY.md) |
 | Changelog | [CHANGELOG.md](../../CHANGELOG.md) |
 
@@ -766,10 +733,9 @@ Proprietary — Nzila Digital Ventures. All rights reserved.
 | Category | Key Documents |
 |----------|--------------|
 | **API** | [Health & Safety API](app/api/health-safety/README.md) |
-| **Components** | [Federation components](components/federation/README.md) |
 | **Database** | [Schema guide](db/README.md), [Migrations](db/migrations/README.md) |
 | **Integrations** | [Framework guide](lib/integrations/README.md), [Payment processor](lib/payment-processor/README.md) |
-| **CAPE Pilot** | [Playbook](docs/CAPE-PILOT-PLAYBOOK.md), [Audit report](docs/CAPE-PILOT-AUDIT-REPORT.md), [Demo flow](docs/CAPE-DEMO-FLOW.md) |
+| **CAPE Pilot** | [Playbook](./docs/procurement/CAPE-PILOT-PLAYBOOK.md), [Audit report](./docs/procurement/CAPE-PILOT-AUDIT-REPORT.md), [Demo flow](./docs/procurement/CAPE-DEMO-FLOW.md) |
 | **Security** | [SECURITY.md](../../SECURITY.md), [Governance](../../governance/) |
 | **Operations** | [Runbooks](../../ops/runbooks/), [Incident response](../../ops/incident-response/) |
 

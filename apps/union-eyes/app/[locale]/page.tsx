@@ -23,7 +23,7 @@ export async function generateMetadata({
   const t = await getTranslations({ locale, namespace: 'marketing.home' });
 
   return {
-    title: `UnionEyes | ${t('badge')}`,
+    title: t('badge'),
     description: t('heroDescription'),
     alternates: buildLocaleAlternates(locale),
   };
@@ -147,7 +147,7 @@ export default async function LocaleRootPage({
 
         <section className="py-10 bg-white border-y border-gray-100">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-            <p className="text-center text-xs font-semibold tracking-widest uppercase text-gray-400 mb-6">
+            <p className="text-center text-xs font-semibold tracking-widest uppercase text-gray-500 mb-6">
               {t('proofSectionLabel')}
             </p>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-6 text-center">
@@ -155,7 +155,7 @@ export default async function LocaleRootPage({
                 <div key={item.metric} className="p-4 rounded-xl bg-gray-50 border border-gray-100">
                   <div className="text-3xl font-extrabold text-electric mb-1">{item.metric}</div>
                   <div className="text-sm font-semibold text-navy mb-0.5">{item.label}</div>
-                  <div className="text-xs text-gray-400">{item.sub}</div>
+                  <div className="text-xs text-gray-500">{item.sub}</div>
                 </div>
               ))}
             </div>

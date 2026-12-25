@@ -9,6 +9,8 @@ vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: 
 
 import { OrganizationAnalytics } from '../organization-analytics';
 
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl());
+
 /** What GET /api/organizations/{id}/analytics answers (app/api/organizations/[id]/analytics/route.ts): plain { data }, with null for a figure it withholds or cannot define. */
 const analytics = (values: Record<string, unknown> = {}) => ({
   suppression: { minimumGroupSize: 5, members: false, claims: false },
@@ -238,7 +240,8 @@ describe('OrganizationAnalytics: when the figures cannot be shown', () => {
     answer = { status: 500, body: { code: 'INTERNAL_ERROR', message: 'Database unavailable' } };
     renderAnalytics();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Database unavailable');
+    expect(await screen.findByRole('alert')).toHaveTextContent('The service is temporarily unavailable. Try again shortly.');
+    expect(document.body).not.toHaveTextContent('Database unavailable');
   });
 
   it('reads the figures of another organization when the organization changes, and does not show the old ones meanwhile', async () => {
@@ -265,7 +268,9 @@ describe('OrganizationAnalytics: when the figures cannot be shown', () => {
     answer = { status: 200, body };
     renderAnalytics();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('The analytics could not be loaded.');
+    expect(alert).not.toHaveTextContent(message);
     expect(screen.queryByText('Member Status')).toBeNull();
   });
 });

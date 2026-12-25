@@ -42,9 +42,9 @@ export function MetricCard({
   const getTrendColor = () => {
     switch (trend) {
       case 'up':
-        return 'text-green-600';
+        return 'text-green-700';
       case 'down':
-        return 'text-red-600';
+        return 'text-red-700';
       default:
         return 'text-gray-600';
     }

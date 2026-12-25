@@ -237,9 +237,9 @@ describe('contexts/organization-context', () => {
     ]);
     const { result } = renderHook(() => useOrganization(), { wrapper });
     await waitFor(() => expect(result.current.isLoading).toBe(false));
-    expect(result.current.error).toContain('canonical organization path: 500');
+    expect(result.current.error).toBe('The service is temporarily unavailable. Try again shortly.');
     await act(async () => { await result.current.loadOrganizationTree(); });
-    expect(result.current.error).toContain('canonical organization tree: 403');
+    expect(result.current.error).toBe('You do not have permission to do this.');
     expect(result.current.organizationTree).toEqual([]);
   });
 
@@ -358,12 +358,23 @@ describe('contexts/organization-context', () => {
     await waitFor(() => expect(result.current.error).toBe('Please sign in to continue'));
   });
 
+  it('says what went wrong in the language the page is written in', async () => {
+    document.documentElement.lang = 'fr-CA';
+    try {
+      routeFetch([['/api/users/me/organizations', () => resp({ ok: false, status: 401 })]]);
+      const { result } = renderHook(() => useOrganization(), { wrapper });
+      await waitFor(() => expect(result.current.error).toBe('Connectez-vous pour continuer'));
+    } finally {
+      document.documentElement.removeAttribute('lang');
+    }
+  });
+
   it('sets a generic error on non-401 failures', async () => {
     routeFetch([['/api/users/me/organizations', () => resp({ ok: false, status: 500 })]]);
 
     const { result } = renderHook(() => useOrganization(), { wrapper });
 
-    await waitFor(() => expect(result.current.error).toContain('Failed to load organizations'));
+    await waitFor(() => expect(result.current.error).toBe('The service is temporarily unavailable. Try again shortly.'));
   });
 
   it('silently ignores aborted requests', async () => {
@@ -465,7 +476,7 @@ describe('contexts/organization-context', () => {
     await act(async () => {
       await result.current.switchOrganization('org-9');
     });
-    expect(result.current.error).toBe('Failed to switch organization');
+    expect(result.current.error).toBe('You do not have permission to do this.');
   });
 
   it('switchOrganization throws when validation is unsuccessful', async () => {

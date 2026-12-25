@@ -95,7 +95,8 @@ function campaignFrom(row: unknown): Campaign {
 const percent = (part: number, whole: number): number => (whole > 0 ? Math.round((part / whole) * 1000) / 10 : 0);
 
 export function SmsConsole() {
-  const copy = useLocale().toLowerCase().startsWith('fr') ? COPY.fr : COPY.en;
+  const uiLocale = useLocale();
+  const copy = uiLocale.toLowerCase().startsWith('fr') ? COPY.fr : COPY.en;
   const [activeView, setActiveView] = useState<'dashboard' | 'inbox'>('dashboard');
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [isLoadingCampaigns, setIsLoadingCampaigns] = useState(true);
@@ -148,7 +149,7 @@ export function SmsConsole() {
             <Send className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats.messagesSent.toLocaleString()}</div>
+            <div className="text-2xl font-bold">{stats.messagesSent.toLocaleString(uiLocale)}</div>
             <p className="text-xs text-muted-foreground">{copy.totals(campaigns.length)}</p>
           </CardContent>
         </Card>
@@ -159,7 +160,7 @@ export function SmsConsole() {
             <CheckCircle className="h-4 w-4 text-green-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats.messagesDelivered.toLocaleString()}</div>
+            <div className="text-2xl font-bold">{stats.messagesDelivered.toLocaleString(uiLocale)}</div>
             <p className="text-xs text-muted-foreground">
               {percent(stats.messagesDelivered, stats.messagesSent).toFixed(1)}% success rate
             </p>

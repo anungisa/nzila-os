@@ -733,11 +733,11 @@ export default function TemplateDetailPage() {
         <CardContent className="space-y-2 text-sm">
           <div className="flex justify-between">
             <span className="text-muted-foreground">{t('createdLabel')}:</span>
-            <span>{new Date(template.createdAt).toLocaleString()}</span>
+            <span>{new Date(template.createdAt).toLocaleString(locale)}</span>
           </div>
           <div className="flex justify-between">
             <span className="text-muted-foreground">{t('lastUpdatedLabel')}:</span>
-            <span>{new Date(template.updatedAt).toLocaleString()}</span>
+            <span>{new Date(template.updatedAt).toLocaleString(locale)}</span>
           </div>
         </CardContent>
       </Card>
@@ -751,9 +751,9 @@ export default function TemplateDetailPage() {
               { }
               {t('deleteDialogDescription', { name: template.name })}
               {template.isActive && (
-                <div className="mt-2 text-amber-600">
+                <span className="mt-2 block text-amber-700">
                   ⚠️ {t('deleteActiveTemplateWarning')}
-                </div>
+                </span>
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>

@@ -13,7 +13,10 @@
  * This shows ORGANIZATIONAL COVERAGE GAPS, not individual performance.
  */
 
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
+import { failureLanguage, userFailureText } from '@/lib/client/api-envelope';
+import { ScrollRegion } from '@/components/ui/scroll-region';
 
 interface ExpertiseDomain {
   domain: string;
@@ -37,23 +40,7 @@ interface HeatmapCell {
 }
 
 const ROLES = ['member', 'steward', 'chief_steward', 'officer', 'admin'];
-const ROLE_LABELS: Record<string, string> = {
-  member: 'Member',
-  steward: 'Steward',
-  chief_steward: 'Chief Steward',
-  officer: 'Officer',
-  admin: 'Admin',
-};
-
 const CATEGORIES = ['system', 'vendor', 'governance', 'compliance', 'operational'];
-const CATEGORY_LABELS: Record<string, string> = {
-  system: 'Systems',
-  vendor: 'Vendors',
-  governance: 'Governance',
-  compliance: 'Compliance',
-  operational: 'Operations',
-};
-
 function cellRisk(coverageCount: number, isSingleSourceDomains: number): HeatmapCell['riskLevel'] {
   if (coverageCount === 0) return 'none';
   if (isSingleSourceDomains > 3) return 'critical';
@@ -63,7 +50,7 @@ function cellRisk(coverageCount: number, isSingleSourceDomains: number): Heatmap
 }
 
 const CELL_STYLES: Record<string, string> = {
-  none: 'bg-slate-100/50 text-slate-300',
+  none: 'bg-slate-100/50 text-slate-600',
   low: 'bg-emerald-100 text-emerald-700',
   medium: 'bg-yellow-100 text-yellow-700',
   high: 'bg-orange-100 text-orange-700',
@@ -85,6 +72,21 @@ interface TooltipState {
 }
 
 export function ContinuityHeatmap({ domains }: { domains: ExpertiseDomain[] }) {
+  const tx = useTranslations('screens.continuityHeatmap');
+  const roleLabels: Record<string, string> = {
+    member: tx('member'),
+    steward: tx('steward'),
+    chief_steward: tx('chiefSteward'),
+    officer: tx('officer'),
+    admin: tx('admin'),
+  };
+  const categoryLabels: Record<string, string> = {
+    system: tx('systems'),
+    vendor: tx('vendors'),
+    governance: tx('governance'),
+    compliance: tx('compliance'),
+    operational: tx('operations'),
+  };
   const [tooltip, setTooltip] = useState<TooltipState | null>(null);
 
   const cells = useMemo<HeatmapCell[]>(() => {
@@ -119,16 +121,14 @@ export function ContinuityHeatmap({ domains }: { domains: ExpertiseDomain[] }) {
 
   return (
     <div className="space-y-3">
-      <div className="overflow-x-auto">
+      <ScrollRegion className="overflow-x-auto">
         <table className="w-full border-separate border-spacing-1">
           <thead>
             <tr>
-              <th className="text-left text-xs text-muted-foreground font-medium pb-1 pr-3 whitespace-nowrap">
-                Role ↓ / Domain →
-              </th>
+              <th className="text-left text-xs text-muted-foreground font-medium pb-1 pr-3 whitespace-nowrap">{tx('roleDomain')}</th>
               {CATEGORIES.map((cat) => (
                 <th key={cat} className="text-center text-xs text-muted-foreground font-medium pb-1 whitespace-nowrap">
-                  {CATEGORY_LABELS[cat]}
+                  {categoryLabels[cat]}
                 </th>
               ))}
             </tr>
@@ -137,7 +137,7 @@ export function ContinuityHeatmap({ domains }: { domains: ExpertiseDomain[] }) {
             {ROLES.map((role) => (
               <tr key={role}>
                 <td className="text-xs text-slate-600 font-medium pr-3 whitespace-nowrap py-0.5">
-                  {ROLE_LABELS[role]}
+                  {roleLabels[role]}
                 </td>
                 {CATEGORIES.map((cat) => {
                   const cell = getCell(role, cat);
@@ -166,7 +166,7 @@ export function ContinuityHeatmap({ domains }: { domains: ExpertiseDomain[] }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
 
       {/* Tooltip */}
       {tooltip && (
@@ -175,11 +175,10 @@ export function ContinuityHeatmap({ domains }: { domains: ExpertiseDomain[] }) {
           style={{ left: tooltip.x, top: tooltip.y + 6 }}
         >
           <p className="font-semibold text-slate-800 mb-1">
-            {ROLE_LABELS[tooltip.cell.role]} × {CATEGORY_LABELS[tooltip.cell.category]}
+            {roleLabels[tooltip.cell.role]} × {categoryLabels[tooltip.cell.category]}
           </p>
           <p className="text-muted-foreground mb-1">
-            {tooltip.cell.coverageCount} domain{tooltip.cell.coverageCount !== 1 ? 's' : ''} covered
-          </p>
+            {tx('coveragecountDomainCoveragecountCovered', { coverageCount: tooltip.cell.coverageCount })}</p>
           {tooltip.cell.domains.length > 0 && (
             <p className="text-slate-600">
               {tooltip.cell.domains.join(', ')}
@@ -187,20 +186,20 @@ export function ContinuityHeatmap({ domains }: { domains: ExpertiseDomain[] }) {
             </p>
           )}
           {tooltip.cell.coverageCount === 0 && (
-            <p className="text-slate-400 italic">No documented coverage for this area.</p>
+            <p className="text-slate-500 italic">{tx('noDocumentedCoverageForThisArea')}</p>
           )}
         </div>
       )}
 
       {/* Legend */}
       <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
-        <span className="font-medium text-slate-600">Coverage:</span>
+        <span className="font-medium text-slate-600">{tx('coverage')}</span>
         {[
-          { key: 'none', label: 'Not covered' },
-          { key: 'low', label: 'Well covered' },
-          { key: 'medium', label: 'Limited' },
-          { key: 'high', label: 'Concentrated' },
-          { key: 'critical', label: 'Single-source' },
+          { key: 'none', label: tx('notCovered') },
+          { key: 'low', label: tx('wellCovered') },
+          { key: 'medium', label: tx('limited') },
+          { key: 'high', label: tx('concentrated') },
+          { key: 'critical', label: tx('singleSource') },
         ].map(({ key, label }) => (
           <div key={key} className="flex items-center gap-1">
             <span className={`inline-block w-3 h-3 rounded ${RISK_DOTS[key] ?? 'bg-slate-200'}`} />
@@ -209,10 +208,7 @@ export function ContinuityHeatmap({ domains }: { domains: ExpertiseDomain[] }) {
         ))}
       </div>
 
-      <p className="text-xs text-muted-foreground">
-        Numbers indicate how many knowledge domains have been captured for that role–category combination.
-        Coverage reflects documented organizational knowledge, not individual capability.
-      </p>
+      <p className="text-xs text-muted-foreground">{tx('numbersIndicateHowManyKnowledgeDomains')}</p>
     </div>
   );
 }
@@ -221,6 +217,8 @@ export function ContinuityHeatmap({ domains }: { domains: ExpertiseDomain[] }) {
  * Self-loading heatmap that fetches expertise map data.
  */
 export function ContinuityHeatmapContainer() {
+  const tx = useTranslations('screens.continuityHeatmap');
+  const locale = useLocale();
   const [domains, setDomains] = useState<ExpertiseDomain[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -236,13 +234,13 @@ export function ContinuityHeatmapContainer() {
         const payload = await res.json() as { data: { domains: ExpertiseDomain[] } };
         setDomains(payload.data.domains);
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'Unknown error');
+        setError(userFailureText(e, tx('unknownError'), failureLanguage(locale)));
       } finally {
         setLoading(false);
       }
     }
     void load();
-  }, []);
+  }, [locale]);
 
   if (loading) {
     return <div className="h-48 rounded-lg bg-muted/30 animate-pulse" />;
@@ -250,17 +248,13 @@ export function ContinuityHeatmapContainer() {
 
   if (error) {
     return (
-      <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
-        Unable to load heatmap.
-      </div>
+      <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{tx('unableToLoadHeatmap')}</div>
     );
   }
 
   if (domains.length === 0) {
     return (
-      <div className="rounded-lg border bg-muted/20 p-6 text-center text-sm text-muted-foreground">
-        No expertise data to visualize yet.
-      </div>
+      <div className="rounded-lg border bg-muted/20 p-6 text-center text-sm text-muted-foreground">{tx('noExpertiseDataToVisualizeYet')}</div>
     );
   }
 

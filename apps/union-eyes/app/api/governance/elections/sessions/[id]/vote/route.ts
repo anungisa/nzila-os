@@ -12,6 +12,8 @@ import { db } from '@/db/db';
 import { votingOptions, votingSessions } from '@/db/schema';
 import { castVote, hasVoted } from '@/lib/services/voting-service';
 import { recordBallotAcceptance } from '@/lib/voting/ballot-process-audit';
+import { castRefusal } from '@/lib/voting/cast-refusal';
+import { sessionView } from '@/lib/voting/session-view';
 import { eq, and } from 'drizzle-orm';
 import { z } from 'zod';
 
@@ -43,7 +45,7 @@ export const GET = withApi(
 
     const options = await db.select().from(votingOptions).where(eq(votingOptions.sessionId, id));
 
-    return { session, options, hasVoted: await hasVoted(id, userId) };
+    return { session: sessionView(session), options, hasVoted: await hasVoted(id, userId) };
   },
 );
 
@@ -60,6 +62,7 @@ export const POST = withApi(
     if (!userId) throw ApiError.unauthorized('Authenticated user required');
 
     const parsed = castVoteSchema.parse(body);
+    if (!parsed.isAnonymous) throw ApiError.badRequest('Open-roll voting is not available: ballots are secret.');
 
     // Voter identity and eligibility are derived server-side from the
     // authenticated user via castVote() — never trust a client-supplied
@@ -77,7 +80,7 @@ export const POST = withApi(
         await recordBallotAcceptance(tx, { organizationId, sessionId: id, receiptId: cast.id });
         return cast;
       } catch (error) {
-        throw ApiError.badRequest(error instanceof Error ? error.message : 'Failed to cast vote');
+        throw castRefusal(error) ?? error;
       }
     });
 

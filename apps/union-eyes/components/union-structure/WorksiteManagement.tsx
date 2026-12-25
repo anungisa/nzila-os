@@ -7,7 +7,9 @@
  */
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useCodeLabel } from '@/lib/client/code-labels';
+import { useLocale } from "next-intl";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -22,13 +24,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/use-toast";
+import { useProcedureWords } from "@/components/procedure/controls";
 import { logger } from "@/lib/logger";
-import { readApiError } from "@/lib/client/api-envelope";
-import { humanize } from "@/lib/client/row-fields";
+import { failureLanguage, readApiFailure, userFailureText } from "@/lib/client/api-envelope";
 import {
   addressFieldsOf,
   EMPTY_ADDRESS_FIELDS,
-  failureText,
   formatLocation,
   integerOrNull,
   loadEmployers,
@@ -41,30 +42,33 @@ import {
   type WorksiteRow,
 } from "./structure-data";
 
-const WORKSITE_STATUSES: Record<string, string> = {
-  active: "Active",
-  temporarily_closed: "Temporarily Closed",
-  permanently_closed: "Permanently Closed",
-  seasonal: "Seasonal",
-  archived: "Archived",
+const WORKSITE_STATUSES: Record<string, readonly [en: string, fr: string]> = {
+  active: ['Active', 'Actif'],
+  temporarily_closed: ['Temporarily Closed', 'Fermé temporairement'],
+  permanently_closed: ['Permanently Closed', 'Fermé définitivement'],
+  seasonal: ['Seasonal', 'Saisonnier'],
+  archived: ['Archived', 'Archivé'],
 };
 
 const WORKSITE_STATUS_CODES = Object.keys(WORKSITE_STATUSES);
 
+type Words = (en: string, fr: string) => string;
+const statusWord = (code: string, t: Words) => (WORKSITE_STATUSES[code] ? t(WORKSITE_STATUSES[code][0], WORKSITE_STATUSES[code][1]) : t("Not named here", "Non nommé ici"));
+
 // Only what the form edits and /api/worksites takes from a steward. The count is text here so that a blank field is blank, not zero.
-const formSchema = z.object({
-  employerId: z.string().min(1, "Employer is required"),
-  name: z.string().trim().min(1, "Name is required").max(255),
+const formSchemaIn = (t: Words) => z.object({
+  employerId: z.string().min(1, t('Employer is required', 'L’employeur est requis')),
+  name: z.string().trim().min(1, t('Name is required', 'Le nom est requis')).max(255),
   code: z.string().max(50),
-  status: z.string().refine((code) => WORKSITE_STATUS_CODES.includes(code), "Select a status"),
-  employeeCount: z.string().regex(/^\d{0,9}$/, "Enter a whole number"),
+  status: z.string().refine((code) => WORKSITE_STATUS_CODES.includes(code), t('Select a status', 'Choisissez un statut')),
+  employeeCount: z.string().regex(/^\d{0,9}$/, t('Enter a whole number', 'Entrez un nombre entier')),
   street: z.string().max(255),
   city: z.string().max(255),
   province: z.string().max(50),
   postalCode: z.string().max(20),
 });
 
-type WorksiteFormValues = z.infer<typeof formSchema>;
+type WorksiteFormValues = z.infer<ReturnType<typeof formSchemaIn>>;
 
 const EMPTY_FORM: WorksiteFormValues = {
   employerId: "",
@@ -107,6 +111,9 @@ interface WorksiteManagementProps {
 }
 
 export function WorksiteManagement({ organizationId, onUpdate }: WorksiteManagementProps) {
+  const locale = useLocale();
+  const code = useCodeLabel();
+  const t = useProcedureWords();
   const [worksites, setWorksites] = useState<WorksiteRow[]>([]);
   const [employers, setEmployers] = useState<EmployerRow[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -118,7 +125,7 @@ export function WorksiteManagement({ organizationId, onUpdate }: WorksiteManagem
   const { toast } = useToast();
 
   const form = useForm<WorksiteFormValues>({
-    resolver: zodResolver(formSchema),
+    resolver: zodResolver(useMemo(() => formSchemaIn(t), [t])),
     defaultValues: EMPTY_FORM,
   });
 
@@ -138,14 +145,14 @@ export function WorksiteManagement({ organizationId, onUpdate }: WorksiteManagem
         // The employer names and choices come from the second list, so either one failing leaves the screen incomplete: an error, never a partial table.
         setWorksites([]);
         setEmployers([]);
-        setLoadError(failureText(error, "Unknown error"));
+        setLoadError(userFailureText(error, null, failureLanguage(locale)));
         setIsLoading(false);
       },
     );
     return () => {
       current = false;
     };
-  }, [organizationId, reloadKey]);
+  }, [organizationId, reloadKey, locale]);
 
   const reload = () => {
     setIsLoading(true);
@@ -165,19 +172,19 @@ export function WorksiteManagement({ organizationId, onUpdate }: WorksiteManagem
   };
 
   const handleArchive = async (worksite: WorksiteRow) => {
-    if (!confirm(`Archive worksite '${worksite.name}'? The record is kept, with its status set to archived.`)) return;
+    if (!confirm(t(`Archive worksite '${worksite.name}'? The record is kept, with its status set to archived.`, `Archiver le lieu « ${worksite.name} »? La fiche est conservée, avec le statut archivé.`))) return;
 
     try {
       const response = await fetch(`/api/worksites/${encodeURIComponent(worksite.id)}`, { method: "DELETE" });
-      if (!response.ok) throw new Error(await readApiError(response, "Failed to archive worksite"));
+      if (!response.ok) throw await readApiFailure(response, "Failed to archive worksite");
 
-      toast({ title: "Success", description: "Worksite archived" });
+      toast({ title: t('Success', 'Succès'), description: t('Worksite archived', 'Lieu de travail archivé') });
       reload();
       onUpdate?.();
     } catch (error) {
       toast({
-        title: "Error",
-        description: failureText(error, "Failed to archive worksite"),
+        title: t('Error', 'Erreur'),
+        description: userFailureText(error, null, failureLanguage(locale)),
         variant: "destructive",
       });
     }
@@ -193,11 +200,11 @@ export function WorksiteManagement({ organizationId, onUpdate }: WorksiteManagem
           body: JSON.stringify(toWorksitePayload(values, editingWorksite?.address ?? null)),
         },
       );
-      if (!response.ok) throw new Error(await readApiError(response, "Failed to save worksite"));
+      if (!response.ok) throw await readApiFailure(response, "Failed to save worksite");
 
       toast({
-        title: "Success",
-        description: `Worksite ${editingWorksite ? "updated" : "created"} successfully`,
+        title: t('Success', 'Succès'),
+        description: editingWorksite ? t("Worksite updated successfully", "Lieu de travail mis à jour") : t("Worksite created successfully", "Lieu de travail créé"),
       });
 
       setIsDialogOpen(false);
@@ -205,8 +212,8 @@ export function WorksiteManagement({ organizationId, onUpdate }: WorksiteManagem
       onUpdate?.();
     } catch (error) {
       toast({
-        title: "Error",
-        description: failureText(error, "Failed to save worksite"),
+        title: t('Error', 'Erreur'),
+        description: userFailureText(error, null, failureLanguage(locale)),
         variant: "destructive",
       });
     }
@@ -230,19 +237,19 @@ export function WorksiteManagement({ organizationId, onUpdate }: WorksiteManagem
         <CardHeader>
           <div className="flex justify-between items-center">
             <div>
-              <CardTitle>Worksites</CardTitle>
+              <CardTitle>{t('Worksites', 'Lieux de travail')}</CardTitle>
               <CardDescription>
-                Manage physical work locations
+                {t('Manage physical work locations', 'Gérer les lieux de travail')}
               </CardDescription>
             </div>
             <div className="flex items-center gap-2">
               <Button variant="outline" onClick={reload}>
                 <RefreshCw className="h-4 w-4 mr-2" />
-                Refresh
+                {t('Refresh', 'Actualiser')}
               </Button>
               <Button onClick={handleCreate}>
                 <Plus className="h-4 w-4 mr-2" />
-                Add Worksite
+                {t('Add Worksite', 'Ajouter un lieu')}
               </Button>
             </div>
           </div>
@@ -252,24 +259,24 @@ export function WorksiteManagement({ organizationId, onUpdate }: WorksiteManagem
             <div className="relative">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search worksites..."
+                placeholder={t('Search worksites...', 'Rechercher un lieu…')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-10"
-                aria-label="Search worksites"
+                aria-label={t('Search worksites', 'Rechercher un lieu de travail')}
               />
             </div>
           </div>
 
           {isLoading ? (
-            <div className="text-center py-8 text-sm text-muted-foreground">Loading...</div>
+            <div className="text-center py-8 text-sm text-muted-foreground">{t('Loading...', 'Chargement…')}</div>
           ) : loadError !== null ? (
             <div className="flex flex-col items-center gap-3 py-8">
               <p role="alert" className="text-sm text-destructive">
-                Failed to load worksites: {loadError}
+                {t("Failed to load worksites:", "Impossible de charger les lieux de travail :")} {loadError}
               </p>
               <Button variant="outline" onClick={reload}>
-                Retry
+                {t('Retry', 'Réessayer')}
               </Button>
             </div>
           ) : (
@@ -277,12 +284,12 @@ export function WorksiteManagement({ organizationId, onUpdate }: WorksiteManagem
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Code</TableHead>
-                    <TableHead>Employer</TableHead>
-                    <TableHead>Location</TableHead>
-                    <TableHead>Employees</TableHead>
-                    <TableHead>Status</TableHead>
+                    <TableHead>{t('Name', 'Nom')}</TableHead>
+                    <TableHead>{t('Code', 'Code')}</TableHead>
+                    <TableHead>{t('Employer', 'Employeur')}</TableHead>
+                    <TableHead>{t('Location', 'Lieu')}</TableHead>
+                    <TableHead>{t('Employees', 'Employés')}</TableHead>
+                    <TableHead>{t('Status', 'Statut')}</TableHead>
                     <TableHead className="w-[50px]"></TableHead>
                   </TableRow>
                 </TableHeader>
@@ -290,7 +297,7 @@ export function WorksiteManagement({ organizationId, onUpdate }: WorksiteManagem
                   {filteredWorksites.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
-                        {searchQuery ? "No worksites found" : "No worksites yet"}
+                        {searchQuery ? t('No worksites found', 'Aucun lieu trouvé') : t('No worksites yet', 'Aucun lieu pour l’instant')}
                       </TableCell>
                     </TableRow>
                   ) : (
@@ -318,32 +325,32 @@ export function WorksiteManagement({ organizationId, onUpdate }: WorksiteManagem
                             "—"
                           )}
                         </TableCell>
-                        <TableCell>{worksite.employeeCount === null ? "—" : worksite.employeeCount.toLocaleString()}</TableCell>
+                        <TableCell>{worksite.employeeCount === null ? "—" : worksite.employeeCount.toLocaleString(locale)}</TableCell>
                         <TableCell>
                           <Badge variant="secondary">
-                            {WORKSITE_STATUSES[worksite.status] ?? humanize(worksite.status)}
+                            {statusWord(worksite.status, t)}
                           </Badge>
                         </TableCell>
                         <TableCell>
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="icon" aria-label={`Actions for ${worksite.name}`}>
+                              <Button variant="ghost" size="icon" aria-label={t(`Actions for ${worksite.name}`, `Actions pour ${worksite.name}`)}>
                                 <MoreVertical className="h-4 w-4" />
                               </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                              <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                              <DropdownMenuLabel>{t('Actions', 'Actions')}</DropdownMenuLabel>
                               <DropdownMenuItem onClick={() => handleEdit(worksite)}>
                                 <Edit className="h-4 w-4 mr-2" />
-                                Edit
+                                {t('Edit', 'Modifier')}
                               </DropdownMenuItem>
                               <DropdownMenuSeparator />
                               <DropdownMenuItem
                                 onClick={() => handleArchive(worksite)}
-                                className="text-red-600"
+                                className="text-red-700"
                               >
                                 <Archive className="h-4 w-4 mr-2" />
-                                Archive
+                                {t('Archive', 'Archiver')}
                               </DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>
@@ -363,12 +370,12 @@ export function WorksiteManagement({ organizationId, onUpdate }: WorksiteManagem
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
-              {editingWorksite ? "Edit Worksite" : "Create Worksite"}
+              {editingWorksite ? t('Edit Worksite', 'Modifier le lieu de travail') : t('Create Worksite', 'Créer un lieu de travail')}
             </DialogTitle>
             <DialogDescription>
               {editingWorksite
-                ? "Update worksite information"
-                : "Add a new worksite location"}
+                ? t('Update worksite information', 'Mettre à jour les renseignements du lieu')
+                : t('Add a new worksite location', 'Ajouter un lieu de travail')}
             </DialogDescription>
           </DialogHeader>
 
@@ -379,11 +386,11 @@ export function WorksiteManagement({ organizationId, onUpdate }: WorksiteManagem
                 name="employerId"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Employer *</FormLabel>
+                    <FormLabel>{t('Employer *', 'Employeur *')}</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
                         <SelectTrigger>
-                          <SelectValue placeholder="Select employer" />
+                          <SelectValue placeholder={t('Select employer', 'Choisir un employeur')} />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
@@ -407,9 +414,9 @@ export function WorksiteManagement({ organizationId, onUpdate }: WorksiteManagem
                   name="name"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Worksite Name *</FormLabel>
+                      <FormLabel>{t('Worksite Name *', 'Nom du lieu *')}</FormLabel>
                       <FormControl>
-                        <Input placeholder="Main Plant" {...field} />
+                        <Input placeholder={t('Main Plant', 'Usine principale')} {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -421,7 +428,7 @@ export function WorksiteManagement({ organizationId, onUpdate }: WorksiteManagem
                   name="code"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Code</FormLabel>
+                      <FormLabel>{t('Code', 'Code')}</FormLabel>
                       <FormControl>
                         <Input placeholder="WS-001" {...field} />
                       </FormControl>
@@ -437,7 +444,7 @@ export function WorksiteManagement({ organizationId, onUpdate }: WorksiteManagem
                   name="status"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Status</FormLabel>
+                      <FormLabel>{t('Status', 'Statut')}</FormLabel>
                       <Select onValueChange={field.onChange} value={field.value}>
                         <FormControl>
                           <SelectTrigger>
@@ -445,9 +452,9 @@ export function WorksiteManagement({ organizationId, onUpdate }: WorksiteManagem
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          {Object.entries(WORKSITE_STATUSES).map(([code, label]) => (
+                          {WORKSITE_STATUS_CODES.map((code) => (
                             <SelectItem key={code} value={code}>
-                              {label}
+                              {statusWord(code, t)}
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -462,7 +469,7 @@ export function WorksiteManagement({ organizationId, onUpdate }: WorksiteManagem
                   name="employeeCount"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Employee Count</FormLabel>
+                      <FormLabel>{t('Employee Count', 'Nombre d’employés')}</FormLabel>
                       <FormControl>
                         <Input type="number" min="0" {...field} />
                       </FormControl>
@@ -477,9 +484,9 @@ export function WorksiteManagement({ organizationId, onUpdate }: WorksiteManagem
                 name="street"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Street Address</FormLabel>
+                    <FormLabel>{t('Street Address', 'Adresse')}</FormLabel>
                     <FormControl>
-                      <Input placeholder="123 Main St" {...field} />
+                      <Input placeholder={t('123 Main St', '123, rue Principale')} {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -492,9 +499,9 @@ export function WorksiteManagement({ organizationId, onUpdate }: WorksiteManagem
                   name="city"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>City</FormLabel>
+                      <FormLabel>{t('City', 'Ville')}</FormLabel>
                       <FormControl>
-                        <Input placeholder="Toronto" {...field} />
+                        <Input placeholder={t('Toronto', 'Montréal')} {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -506,17 +513,17 @@ export function WorksiteManagement({ organizationId, onUpdate }: WorksiteManagem
                   name="province"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Province</FormLabel>
+                      <FormLabel>{t('Province', 'Province')}</FormLabel>
                       <Select onValueChange={field.onChange} value={field.value}>
                         <FormControl>
                           <SelectTrigger>
-                            <SelectValue placeholder="Select" />
+                            <SelectValue placeholder={t('Select', 'Choisir')} />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
                           {provinceChoices(field.value).map((province) => (
-                            <SelectItem key={province.code} value={province.code}>
-                              {province.name}
+                            <SelectItem key={province} value={province}>
+                              {code('province', province)}
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -531,9 +538,9 @@ export function WorksiteManagement({ organizationId, onUpdate }: WorksiteManagem
                   name="postalCode"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Postal Code</FormLabel>
+                      <FormLabel>{t('Postal Code', 'Code postal')}</FormLabel>
                       <FormControl>
-                        <Input placeholder="M5A 1A1" {...field} />
+                        <Input placeholder={t('M5A 1A1', 'H2X 1Y4')} {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -548,10 +555,10 @@ export function WorksiteManagement({ organizationId, onUpdate }: WorksiteManagem
                   onClick={() => setIsDialogOpen(false)}
                   disabled={form.formState.isSubmitting}
                 >
-                  Cancel
+                  {t('Cancel', 'Annuler')}
                 </Button>
                 <Button type="submit" disabled={form.formState.isSubmitting}>
-                  {form.formState.isSubmitting ? "Saving..." : editingWorksite ? "Update" : "Create"}
+                  {form.formState.isSubmitting ? t('Saving...', 'Enregistrement…') : editingWorksite ? t('Update', 'Mettre à jour') : t('Create', 'Créer')}
                 </Button>
               </DialogFooter>
             </form>

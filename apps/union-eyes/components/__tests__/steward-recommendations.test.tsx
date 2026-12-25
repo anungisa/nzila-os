@@ -179,13 +179,13 @@ describe('StewardRecommendations: assignment', () => {
     server(async () => answer('nothing useful', 500));
     const english = await showCandidates();
     fireEvent.click(english.assign);
-    expect(await screen.findByText('The steward could not be assigned.')).toBeInTheDocument();
+    expect(await screen.findByText('The service is temporarily unavailable. Try again shortly.')).toBeInTheDocument();
     cleanup();
 
     server(async () => answer(null, 500));
     const french = await showCandidates(vi.fn(), 'fr-CA');
     fireEvent.click(french.assign);
-    expect(await screen.findByText('Le représentant n’a pas pu être attribué.')).toBeInTheDocument();
+    expect(await screen.findByText('Le service est momentanément indisponible. Réessayez sous peu.')).toBeInTheDocument();
     expect(french.onAssign).not.toHaveBeenCalled();
   });
 

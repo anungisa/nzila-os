@@ -41,7 +41,7 @@ import {
 function sector(overrides: Partial<SectorSignal> = {}): SectorSignal {
   return {
     sector: 'health', clauseCount: 1, precedentCount: 0, totalCitations: 0,
-    totalViews: 0, uniqueOrgs: 1, topClauseTypes: [], ...overrides,
+    uniqueOrgs: 1, topClauseTypes: [], ...overrides,
   };
 }
 
@@ -55,14 +55,14 @@ describe('lib/clc/data-products', () => {
       expect(deriveStrategicSignals([])).toEqual([]);
     });
 
-    it('detects concentration, anomaly, gap and emerging-trend signals', () => {
+    it('detects concentration, anomaly and emerging-trend signals', () => {
       const sectors = [
         sector({
-          sector: 'health', clauseCount: 20, precedentCount: 2, totalViews: 5,
+          sector: 'health', clauseCount: 20, precedentCount: 2,
           topClauseTypes: [{ clauseType: 'wages', count: 15 }],
         }),
         sector({
-          sector: 'transit', clauseCount: 2, precedentCount: 10, totalViews: 40,
+          sector: 'transit', clauseCount: 2, precedentCount: 10,
           topClauseTypes: [{ clauseType: 'safety', count: 1 }],
         }),
       ];
@@ -70,7 +70,6 @@ describe('lib/clc/data-products', () => {
       const types = signals.map((s) => s.signalType);
       expect(types).toContain('concentration');
       expect(types).toContain('anomaly');
-      expect(types).toContain('gap');
       expect(types).toContain('emerging-trend');
       for (const s of signals) {
         expect(s.confidence).toBeGreaterThan(0);
@@ -80,8 +79,8 @@ describe('lib/clc/data-products', () => {
 
     it('produces no signals for a balanced, unremarkable distribution', () => {
       const sectors = [
-        sector({ sector: 'a', clauseCount: 10, precedentCount: 1, totalViews: 5, topClauseTypes: [{ clauseType: 'x', count: 2 }] }),
-        sector({ sector: 'b', clauseCount: 10, precedentCount: 1, totalViews: 5, topClauseTypes: [{ clauseType: 'y', count: 2 }] }),
+        sector({ sector: 'a', clauseCount: 10, precedentCount: 1, topClauseTypes: [{ clauseType: 'x', count: 2 }] }),
+        sector({ sector: 'b', clauseCount: 10, precedentCount: 1, topClauseTypes: [{ clauseType: 'y', count: 2 }] }),
       ];
       expect(deriveStrategicSignals(sectors)).toEqual([]);
     });
@@ -131,7 +130,7 @@ describe('lib/clc/data-products', () => {
 
   it('querySectorSignals aggregates clause/precedent/type data', async () => {
     h.queue.push(
-      [{ sector: 'health', clauseCount: 5, totalCitations: 2, totalViews: 3, uniqueOrgs: 1 }],
+      [{ sector: 'health', clauseCount: 5, totalCitations: 2, uniqueOrgs: 1 }],
       [{ sector: 'health', precedentCount: 2 }],
       [
         { sector: 'health', clauseType: 'wages', count: 3 },

@@ -26,7 +26,8 @@ function getClientPilotSessionId(): string {
   return created;
 }
 
-export function DemoModeOverlay() {
+/** The root layout draws this outside the language provider, so it hands the words in. */
+export function DemoModeOverlay({ messages }: { messages: { demoMode: string; seededPilotDataIsActive: string } }) {
   const { organizationId } = useOrganization();
   const { userId, isLoaded } = useAuth();
   const [state, setState] = useState<DemoOverlayState>({ isActive: false });
@@ -82,7 +83,12 @@ export function DemoModeOverlay() {
           demoMode: true,
         },
       }),
-    });
+    })
+      // Read to the end: an unread body keeps the browser's request open and its connection occupied.
+      .then((response) => response.text())
+      .catch(() => {
+        // Tracking failures should never reach the person or the page.
+      });
   }, [state.isActive, state.telemetryTag, organizationId, userId, isLoaded]);
 
   const summary = useMemo(() => {
@@ -100,10 +106,10 @@ export function DemoModeOverlay() {
       >
         <div className="flex items-center gap-2">
           <FlaskConical className="h-4 w-4" />
-          <span>Demo Mode</span>
+          <span>{messages.demoMode}</span>
         </div>
         <div className="hidden text-[10px] tracking-[0.18em] text-amber-900 md:block">
-          {summary ?? "Seeded pilot data is active"}
+          {summary ?? messages.seededPilotDataIsActive}
         </div>
         <div className="flex items-center gap-2 text-[10px] tracking-[0.18em] text-amber-900">
           <Radar className="h-3.5 w-3.5" />
@@ -111,9 +117,7 @@ export function DemoModeOverlay() {
         </div>
       </div>
       <div className="pointer-events-none fixed inset-0 z-40 overflow-hidden" aria-hidden="true">
-        <div className="absolute -right-24 top-28 rotate-[-28deg] border border-amber-300/60 bg-amber-100/55 px-24 py-3 text-xs font-bold uppercase tracking-[0.6em] text-amber-900/80 shadow-sm">
-          Demo Mode
-        </div>
+        <div className="absolute -right-24 top-28 rotate-[-28deg] border border-amber-300/60 bg-amber-100/55 px-24 py-3 text-xs font-bold uppercase tracking-[0.6em] text-amber-900/80 shadow-sm">{messages.demoMode}</div>
       </div>
     </>
   );

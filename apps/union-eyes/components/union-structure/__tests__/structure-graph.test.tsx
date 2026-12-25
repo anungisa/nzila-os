@@ -10,6 +10,8 @@ vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: 
 
 import { StructureGraph } from '../StructureGraph';
 
+vi.mock("next-intl", async () => (await import("@/tests/support/catalog-next-intl")).catalogNextIntl());
+
 let employers: unknown[];
 let worksites: unknown[];
 let units: unknown[];
@@ -91,7 +93,8 @@ describe('StructureGraph', () => {
     const user = userEvent.setup();
     render(<StructureGraph organizationId="org-1" />);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load the organizational structure: Database unavailable');
+    expect(await screen.findByRole('alert')).toHaveTextContent('The service is temporarily unavailable. Try again shortly.');
+    expect(document.body).not.toHaveTextContent('Failed to load the organizational structure: Database unavailable');
     expect(screen.queryByText('No organizational structure data yet')).toBeNull();
     expect(screen.queryByText(/bargaining unit/)).toBeNull();
 
@@ -105,6 +108,6 @@ describe('StructureGraph', () => {
     respond = ({ url, method }) =>
       method === 'GET' && url.startsWith('/api/employers') ? { status: 200, body: { success: true, data: [] } } : undefined;
     render(<StructureGraph organizationId="org-1" />);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Unexpected API response');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong. Try again.');
   });
 });

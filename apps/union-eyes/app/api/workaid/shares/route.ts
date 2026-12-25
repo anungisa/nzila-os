@@ -16,10 +16,11 @@ export const dynamic = 'force-dynamic'
 
 const schema = z.object({
   matterId: z.guid(),
+  purpose: z.string().min(1).max(500),
   categories: z.array(z.string().min(1).max(64)).max(8).optional(),
   documentAuthorisationIds: z.array(z.guid()).max(100).optional(),
   confirm: z.literal(true),
-})
+}).strict()
 
 export async function POST(request: Request) {
   try {
@@ -31,6 +32,7 @@ export async function POST(request: Request) {
         organizationId: actor.organizationId,
         actorUserId: actor.userId,
         matterId: body.data.matterId,
+        purpose: body.data.purpose,
         categories: body.data.categories,
         documentAuthorisationIds: body.data.documentAuthorisationIds,
         confirm: true,

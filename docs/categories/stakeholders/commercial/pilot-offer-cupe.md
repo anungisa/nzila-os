@@ -2,6 +2,8 @@
 
 **Designed for CUPE Locals, Components, and National Staff**
 
+> **Not commitments.** The periods on this page are planning figures. They have not been approved or measured; only a signed agreement binds.
+
 ---
 
 ## What the Pilot Delivers
@@ -93,4 +95,4 @@ Full security documentation: [unioneyes.app/trust](https://unioneyes.app/trust)
 2. **Request the vendor risk package**: [support@unioneyes.app](mailto:support@unioneyes.app)
 3. **Sign pilot agreement**: Standard 2-page contract — no legal complexity
 
-Questions: [support@unioneyes.app](mailto:support@unioneyes.app) | Response within 1 business day
+Questions: [support@unioneyes.app](mailto:support@unioneyes.app)

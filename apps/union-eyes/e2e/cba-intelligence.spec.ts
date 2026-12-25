@@ -5,15 +5,12 @@
  * If commercial reporting access is granted, validates tabbed workflow behavior.
  * If access is denied, validates bounded and stable page render under entitlement gating.
  *
- * Requires test auth mode (PLAYWRIGHT_TEST_AUTH=true) since the
- * page is behind platform authentication and commercial_reporting
- * entitlement.
+ * The page is behind platform authentication and the commercial_reporting
+ * entitlement, so the seeded executive signs in first.
  */
 import { test, expect, type Page, type Locator } from "@playwright/test";
 import { ensureServerReady, seedOrVerifyTestState } from '../tests/e2e/_helpers';
-import { loginAsRole } from './helpers/auth';
-
-const isTestAuth = process.env.PLAYWRIGHT_TEST_AUTH === "true";
+import { canSignIn, loginAsRole } from './helpers/auth';
 
 /**
  * Clicks a Radix tab trigger and waits until it is actually selected.
@@ -41,7 +38,7 @@ async function selectTab(tabList: Locator, name: string): Promise<void> {
 }
 
 test.describe("Labor continuity intelligence page", () => {
-  test.skip(!isTestAuth, "Requires PLAYWRIGHT_TEST_AUTH=true");
+  test.skip(!canSignIn, "Seeded people cannot sign in on this lane");
 
   test.beforeAll(async ({ request }) => {
     await ensureServerReady(request);
@@ -49,8 +46,6 @@ test.describe("Labor continuity intelligence page", () => {
   });
 
   async function authenticateExecutiveSession(page: Page) {
-    // Use loginAsRole so cookie injection works in CI (PLAYWRIGHT_TEST_AUTH=true path)
-    // avoids the real /api/auth/login call which is unreliable in test environments.
     await loginAsRole(page, 'executive');
   }
 
@@ -133,7 +128,8 @@ test.describe("Labor continuity intelligence page", () => {
 
     await searchInput.fill("");
     await sectorInput.fill("");
-    await expect(exportLink).toHaveAttribute("href", /\/api\/cba-intelligence\/agreements\/export$/);
+    // Only the reader's language is left once the filters are cleared.
+    await expect(exportLink).toHaveAttribute("href", /\/api\/cba-intelligence\/agreements\/export\?locale=en-CA$/);
 
     await selectTab(primaryTabList, "Benchmark");
     await expect(page.getByPlaceholder("Paste agreement UUID...")).toBeVisible();

@@ -1,3 +1,4 @@
+import { getTranslations } from 'next-intl/server';
 import type { Metadata } from 'next';
 import fs from 'node:fs/promises';
 
@@ -63,13 +64,14 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const entryCopy = getWhitepaperLocaleContent(entry, locale);
 
   return {
-    title: `${entryCopy.title} | UnionEyes`,
+    title: entryCopy.title,
     description: entryCopy.subtitle,
     alternates: buildLocaleAlternates(locale, entry.href),
   };
 }
 
 export default async function MarkdownWhitepaperPage({ params }: Params) {
+  const tx = await getTranslations('screens.whitepapersPage');
   const { locale, slug } = await params;
   const entry = getWhitepaperBySlug(slug);
   if (!entry) {
@@ -96,9 +98,7 @@ export default async function MarkdownWhitepaperPage({ params }: Params) {
       title: entryCopy.title,
       tocItems: [],
       nodes: [
-        <p key="whitepaper-unavailable" className="text-[1.02rem] leading-8 text-slate-700">
-          The full whitepaper content is temporarily unavailable in this runtime revision. Please retry shortly.
-        </p>,
+        <p key="whitepaper-unavailable" className="text-[1.02rem] leading-8 text-slate-700">{tx('theFullWhitepaperContentIsTemporarily')}</p>,
       ],
     };
   }
@@ -177,7 +177,7 @@ export default async function MarkdownWhitepaperPage({ params }: Params) {
         </div>
       </section>
 
-      <main className="mx-auto w-full max-w-[1440px] px-4 py-12 sm:px-6 lg:px-8">
+      <div className="mx-auto w-full max-w-[1440px] px-4 py-12 sm:px-6 lg:px-8">
         <section className="grid gap-8 xl:grid-cols-12">
           <aside className="space-y-4 xl:col-span-3 xl:sticky xl:top-24 xl:self-start">
             <div className="rounded-2xl border border-slate-200 bg-white p-5">
@@ -191,7 +191,7 @@ export default async function MarkdownWhitepaperPage({ params }: Params) {
                       href={`#${item.slug}`}
                       className="group inline-flex items-start gap-2 transition-colors hover:text-[#1f5b84]"
                     >
-                      <span className="mt-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-slate-100 text-[11px] font-semibold text-slate-500 group-hover:bg-[#1f5b84]/10 group-hover:text-[#1f5b84]">
+                      <span className="mt-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-slate-100 text-[11px] font-semibold text-slate-600 group-hover:bg-[#1f5b84]/10 group-hover:text-[#1f5b84]">
                         {index + 1}
                       </span>
                       <span>{item.heading}</span>
@@ -237,7 +237,7 @@ export default async function MarkdownWhitepaperPage({ params }: Params) {
             {articleCopy.backToWhitepapers}
           </Link>
         </div>
-      </main>
+      </div>
     </div>
   );
 }

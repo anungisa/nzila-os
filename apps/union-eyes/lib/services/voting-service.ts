@@ -1,3 +1,5 @@
+import { ApiError } from '@/lib/api/errors';
+import { votingSessionTitleSchema } from '@/lib/voting/session-input';
 /**
  * Voting Service - Election and Ballot Management
  * 
@@ -17,8 +19,9 @@ import {
   votingOptions,
   votes,
   voterEligibility,
+  organizationMembers,
 } from "@/db/schema";
-import { eq, and, desc, asc, inArray, count, gte, lte } from "drizzle-orm";
+import { eq, and, desc, asc, inArray, isNull, count, gte, lte } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
 import { createHash, createHmac } from "crypto";
 import { env } from "@/lib/config/env-validation";
@@ -26,7 +29,7 @@ import { logger } from "@/lib/logger";
 import {
   deriveVotingSessionKey,
 } from "./voting-crypto-service";
-import { checkVotingInstrumentChange, VotingRuleError } from "@/lib/voting/session-lifecycle";
+import { ballotWindowRefusal, checkVotingInstrumentChange, VotingRuleError } from "@/lib/voting/session-lifecycle";
 
 // ============================================================================
 // Types
@@ -184,10 +187,12 @@ export async function listVotingSessions(
 export async function createVotingSession(
   data: NewVotingSession
 ): Promise<VotingSession> {
+  // Validate before any write and outside the database-error wrapper.
+  const title = votingSessionTitleSchema.parse(data.title);
   try {
     const [session] = await db
       .insert(votingSessions)
-      .values(data)
+      .values({ ...data, title })
       .returning();
 
     return session;
@@ -205,11 +210,13 @@ export async function updateVotingSession(
   organizationId: string,
   data: Partial<NewVotingSession>
 ): Promise<VotingSession | null> {
+  const validated = data.title === undefined ? data
+    : { ...data, title: votingSessionTitleSchema.parse(data.title) };
   try {
     const [updated] = await db
       .update(votingSessions)
       .set({
-        ...data,
+        ...validated,
         updatedAt: new Date(),
       })
       .where(and(eq(votingSessions.id, id), eq(votingSessions.organizationId, organizationId)))
@@ -367,84 +374,37 @@ export async function deleteVotingOption(id: string, organizationId: string): Pr
 // ============================================================================
 
 /**
- * Add voter eligibility
- */
-export async function addVoterEligibility(
-  data: NewVoterEligibility,
-  organizationId: string
-): Promise<VoterEligibility> {
-  try {
-    if (!data.sessionId) throw new VotingRuleError('UNKNOWN_STATUS', 'Voter eligibility belongs to a draft session.');
-    const session = await loadSession(data.sessionId, organizationId);
-    if (!session) throw new VotingRuleError('UNKNOWN_STATUS', 'The session is in a state this operation does not recognise.');
-    assertDraftInstrument(session.status);
-    const [eligibility] = await db
-      .insert(voterEligibility)
-      .values(data)
-      .returning();
-
-    return eligibility;
-  } catch (error) {
-    if (error instanceof VotingRuleError) throw error;
-    logger.error("Error adding voter eligibility", { error, data });
-    throw new Error("Failed to add voter eligibility");
-  }
-}
-
-/**
- * Bulk add voter eligibility
- */
-export async function bulkAddVoterEligibility(
-  sessionId: string,
-  memberIds: string[],
-  organizationId: string
-): Promise<number> {
-  try {
-    const session = await loadSession(sessionId, organizationId);
-    if (!session) throw new VotingRuleError('UNKNOWN_STATUS', 'The session is in a state this operation does not recognise.');
-    assertDraftInstrument(session.status);
-    const eligibilityRecords = memberIds.map(memberId => ({
-      sessionId,
-      memberId,
-      isEligible: true,
-      votingWeight: "1.0",
-    }));
-
-    const inserted = await db
-      .insert(voterEligibility)
-      .values(eligibilityRecords)
-      .returning();
-
-    return inserted.length;
-  } catch (error) {
-    logger.error("Error bulk adding voter eligibility", {
-      error,
-      sessionId,
-      memberCount: memberIds.length,
-    });
-    if (error instanceof VotingRuleError) throw error;
-    throw new Error("Failed to bulk add voter eligibility");
-  }
-}
-
-/**
- * Check voter eligibility
+ * A person's entry on a session's voter list. The list names roster records (organization_members.id), not accounts, so the
+ * account is resolved to its live roster record in the session's own organization. A later decision (an undecided voter
+ * resolved while the session was a draft) supersedes the snapshot entry, so the newest entry answers.
  */
 export async function checkVoterEligibility(
   sessionId: string,
-  memberId: string
+  userId: string
 ): Promise<VoterEligibility | null> {
   try {
+    const rosterRecords = db
+      .select({ id: organizationMembers.id })
+      .from(organizationMembers)
+      .where(and(
+        eq(organizationMembers.userId, userId),
+        isNull(organizationMembers.deletedAt),
+        inArray(
+          organizationMembers.organizationId,
+          db.select({ id: votingSessions.organizationId }).from(votingSessions).where(eq(votingSessions.id, sessionId)),
+        ),
+      ));
     const eligibility = await db.query.voterEligibility.findFirst({
       where: and(
         eq(voterEligibility.sessionId, sessionId),
-        eq(voterEligibility.memberId, memberId)
+        inArray(voterEligibility.memberId, rosterRecords)
       ),
+      orderBy: [desc(voterEligibility.createdAt), desc(voterEligibility.id)],
     });
 
     return eligibility || null;
   } catch (error) {
-    logger.error("Error checking voter eligibility", { error, sessionId, memberId });
+    logger.error("Error checking voter eligibility", { error, sessionId });
     throw new Error("Failed to check voter eligibility");
   }
 }
@@ -537,7 +497,8 @@ function generateAnonymousVoterId(
     return { voterId, voterHash };
   } catch (error) {
     logger.error("Failed to generate anonymous voter ID", { error, sessionId, memberId });
-    throw new Error("Voting system initialization failed - VOTING_SECRET not configured or invalid");
+    // The deployment holds no usable ballot secret: no ballot can be cast or looked up here, and the caller is told so.
+    throw ApiError.capabilityUnavailable('Voting is not available: this deployment is not configured to protect ballots');
   }
 }
 
@@ -549,15 +510,19 @@ function ballotIdentities(sessionId: string, memberId: string): string[] {
   return [generateAnonymousVoterId(sessionId, memberId).voterId, memberId];
 }
 
+const isSecondBallot = (error: unknown): boolean =>
+  [error, (error as { cause?: unknown } | null)?.cause].some((e) => (e as { code?: string } | null)?.code === "23505");
+
 /**
  * Cast vote. Ballots are secret: the stored voter id is always the anonymous one. An identified (open-roll) ballot is
  * refused, because it discloses the choice, and because it was never counted by the one-vote check, which let a member
- * vote once identified and once anonymously.
+ * vote once identified and once anonymously. A ballot outside the session's window is refused here, for every caller, and
+ * the session row is held so that a ballot and the closing of the session cannot pass each other.
  */
 export async function castVote(
   sessionId: string,
   optionId: string,
-  memberId: string,
+  userId: string,
   isAnonymous = true
 ): Promise<Vote> {
   try {
@@ -565,8 +530,14 @@ export async function castVote(
       throw new Error("Open-roll voting is not available: ballots are secret");
     }
 
+    const [session] = await db.select().from(votingSessions).where(eq(votingSessions.id, sessionId)).limit(1).for("share");
+    const outside = session ? ballotWindowRefusal(session, new Date()) : "SESSION_NOT_OPEN";
+    if (outside) {
+      throw new Error(outside === "SESSION_NOT_OPEN" ? "Voting session is not open" : "Ballot is outside the voting window");
+    }
+
     // Check eligibility
-    const eligibility = await checkVoterEligibility(sessionId, memberId);
+    const eligibility = await checkVoterEligibility(sessionId, userId);
     if (!eligibility || !eligibility.isEligible) {
       throw new Error("Voter is not eligible");
     }
@@ -588,7 +559,7 @@ export async function castVote(
     const existingVote = await db.query.votes.findFirst({
       where: and(
         eq(votes.sessionId, sessionId),
-        inArray(votes.voterId, ballotIdentities(sessionId, memberId))
+        inArray(votes.voterId, ballotIdentities(sessionId, userId))
       ),
     });
 
@@ -596,7 +567,7 @@ export async function castVote(
       throw new Error("Vote already cast");
     }
 
-    const { voterId: finalVoterId, voterHash } = generateAnonymousVoterId(sessionId, memberId);
+    const { voterId: finalVoterId, voterHash } = generateAnonymousVoterId(sessionId, userId);
 
     // Cast vote
     const [vote] = await db
@@ -613,6 +584,9 @@ export async function castVote(
 
     return vote;
   } catch (error) {
+    // Two ballots sent at once: the second meets the one-ballot index after both passed the look-up above.
+    if (isSecondBallot(error)) throw new Error("Vote already cast");
+    if (error instanceof ApiError) throw error;
     // Neither the member nor the option is logged: together they would disclose a secret ballot.
     logger.error("Error casting vote", { error, sessionId });
     throw new Error(error instanceof Error ? error.message : "Failed to cast vote");
@@ -636,6 +610,7 @@ export async function hasVoted(
 
     return !!vote;
   } catch (error) {
+    if (error instanceof ApiError) throw error;
     logger.error("Error checking if voted", { error, sessionId, memberId });
     throw new Error("Failed to check whether the member has voted");
   }

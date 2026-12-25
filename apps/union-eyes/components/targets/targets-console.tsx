@@ -32,7 +32,8 @@ import {
   Cell,
 } from 'recharts';
 
-import { DataTableAdvanced } from '@/components/ui/data-table-advanced';
+import { targetColumnLabel, targetSourceLabel, targetHealthLabel, targetEnumMatches } from './target-export';
+import { DataTableAdvanced, type DataTableExportMeta } from '@/components/ui/data-table-advanced';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -191,9 +192,9 @@ function CreateTargetDialog({ onCreated }: { onCreated: () => void }) {
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label>Data Source</Label>
+              <Label htmlFor="targets-console-form-datasource">Data Source</Label>
               <Select value={form.dataSource} onValueChange={(v) => setForm({ ...form, dataSource: v as typeof form.dataSource })}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger id="targets-console-form-datasource"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="claims">Claims</SelectItem>
                   <SelectItem value="members">Members</SelectItem>
@@ -204,9 +205,9 @@ function CreateTargetDialog({ onCreated }: { onCreated: () => void }) {
               <p className="text-xs text-muted-foreground">Groups targets. It does not change how the value is read.</p>
             </div>
             <div className="space-y-2">
-              <Label>Visualization</Label>
+              <Label htmlFor="targets-console-form-visualizationtype">Visualization</Label>
               <Select value={form.visualizationType} onValueChange={(v) => setForm({ ...form, visualizationType: v as typeof form.visualizationType })}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectTrigger id="targets-console-form-visualizationtype"><SelectValue /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="gauge">Gauge</SelectItem>
                   <SelectItem value="line">Line Chart</SelectItem>
@@ -248,7 +249,7 @@ function buildColumns(onToggle: (id: string, active: boolean) => void, busyId: s
   return [
     {
       accessorKey: 'name',
-      header: 'Target',
+      header: targetColumnLabel('Target', locale),
       cell: ({ row }) => {
         const VizIcon = VIZ_ICONS[row.original.visualizationType] || Target;
         return (
@@ -268,14 +269,16 @@ function buildColumns(onToggle: (id: string, active: boolean) => void, busyId: s
     },
     {
       accessorKey: 'dataSource',
-      header: 'Source',
+      filterFn: (row, id, filter) => targetEnumMatches(row.getValue<string>(id), targetSourceLabel(row.original.dataSource, locale), filter),
+      meta: { exportValue: target => targetSourceLabel(target.dataSource, locale) } satisfies DataTableExportMeta<KPITarget>,
+      header: targetColumnLabel('Source', locale),
       cell: ({ getValue }) => (
-        <Badge variant="outline">{SOURCE_LABELS[getValue() as string] ?? getValue()}</Badge>
+        <Badge variant="outline">{targetSourceLabel(getValue() as string, locale)}</Badge>
       ),
     },
     {
       accessorKey: 'progress',
-      header: 'Progress',
+      header: targetColumnLabel('Progress', locale),
       cell: ({ row }) => {
         const p = row.original.progress;
         if (p === null) return <span className="text-muted-foreground text-sm">{DASH}</span>;
@@ -289,15 +292,15 @@ function buildColumns(onToggle: (id: string, active: boolean) => void, busyId: s
     },
     {
       accessorKey: 'currentValue',
-      header: 'Current',
+      header: targetColumnLabel('Current', locale),
       cell: ({ row }) => {
         const val = row.original.currentValue;
         const tv = row.original.targetValue ? parseFloat(row.original.targetValue) : null;
         return (
           <div>
             <div className="flex items-center gap-2">
-              <span className="font-mono text-sm">{val !== null ? val.toLocaleString() : DASH}</span>
-              {tv !== null && <span className="text-xs text-muted-foreground">/ {tv.toLocaleString()}</span>}
+              <span className="font-mono text-sm">{val !== null ? val.toLocaleString(locale) : DASH}</span>
+              {tv !== null && <span className="text-xs text-muted-foreground">/ {tv.toLocaleString(locale)}</span>}
               <TrendIcon trend={row.original.trend} />
             </div>
             {row.original.asOf && <div className="text-[11px] text-muted-foreground">as of {formatAsOf(row.original.asOf, locale)}</div>}
@@ -311,13 +314,15 @@ function buildColumns(onToggle: (id: string, active: boolean) => void, busyId: s
     },
     {
       accessorKey: 'health',
-      header: 'Health',
+      filterFn: (row, id, filter) => targetEnumMatches(row.getValue<string>(id), targetHealthLabel(row.original.health, locale), filter),
+      meta: { exportValue: target => targetHealthLabel(target.health, locale) } satisfies DataTableExportMeta<KPITarget>,
+      header: targetColumnLabel('Health', locale),
       cell: ({ getValue }) => {
         const cfg = HEALTH_CONFIG[getValue() as keyof typeof HEALTH_CONFIG];
         const Icon = cfg.icon;
         return (
           <Badge variant={cfg.variant} className="gap-1">
-            <Icon className="h-3 w-3" /> {cfg.label}
+            <Icon className="h-3 w-3" /> {targetHealthLabel(getValue() as KPITarget['health'], locale)}
           </Badge>
         );
       },
@@ -593,8 +598,8 @@ export function TargetsConsole() {
                           <div className="flex items-center gap-4">
                             <div className="text-right">
                               <div className="font-mono text-sm">
-                                {t.currentValue !== null ? t.currentValue.toLocaleString() : DASH}
-                                <span className="text-muted-foreground"> / {t.targetValue ? parseFloat(t.targetValue).toLocaleString() : DASH}</span>
+                                {t.currentValue !== null ? t.currentValue.toLocaleString(locale) : DASH}
+                                <span className="text-muted-foreground"> / {t.targetValue ? parseFloat(t.targetValue).toLocaleString(locale) : DASH}</span>
                               </div>
                               <div className="text-xs text-muted-foreground">{t.progress === null ? DASH : `${t.progress}% complete`}</div>
                               {t.currentValue === null && t.notMeasuredReason && (

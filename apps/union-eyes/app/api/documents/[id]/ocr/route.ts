@@ -16,11 +16,13 @@ import { documents, documentVersions } from '@/db/schema/documents-schema';
 import { withRLSContext } from '@/lib/db/with-rls-context';
 import { downloadBuffer, computeSha256 } from '@/lib/blob-client';
 import { isDocumentId } from '@/lib/documents/canonical-journey';
-import { resolveOcrAuthority } from '@/lib/documents/ocr-authority';
+import { resolveCurrentOcrAuthorityIn } from '@/lib/documents/ocr-authority';
 import { extractTextFromBytes } from '@/lib/documents/ocr-extract';
 import { recordMachineExtraction } from '@/lib/documents/transcripts';
 import { logger } from '@/lib/logger';
 import { isBlobPathOwnedByOrganization } from '@/lib/services/document-blob-integrity-service';
+import { importedVersionContentAdmitted } from '@/lib/ingestion/document-admission-contract';
+import { AuthOrgBindingError } from '@nzila/platform-auth/org-binding';
 
 const DOCUMENT_BLOB_CONTAINER = process.env.AZURE_BLOB_CONTAINER ?? 'union-eyes';
 
@@ -42,24 +44,26 @@ export const POST = withApi(
 
     // The authority decision and the version to read are made in one organization transaction, closed before storage is read.
     const prepared = await withRLSContext({ organizationId }, async (tx) => {
-      const authority = await resolveOcrAuthority(tx, { organizationId, userId, documentId });
+      const authority = await resolveCurrentOcrAuthorityIn(tx, { organizationId, userId, documentId });
       if (!authority) return { kind: 'not_found' as const };
       if (!authority.decision.allowed) return { kind: 'denied' as const };
 
       const [document] = await tx
-        .select({ mimeType: documents.mimeType, fileType: documents.fileType })
+        .select({ mimeType: documents.mimeType, fileType: documents.fileType, importBatchId: documents.importBatchId })
         .from(documents)
         .where(and(eq(documents.id, authority.documentId), eq(documents.organizationId, organizationId)))
         .limit(1);
       const [version] = await tx
-        .select({ storageKey: documentVersions.storageKey, contentHash: documentVersions.contentHash })
+        .select({ id: documentVersions.id, storageKey: documentVersions.storageKey, contentHash: documentVersions.contentHash })
         .from(documentVersions)
         .where(and(eq(documentVersions.organizationId, organizationId), eq(documentVersions.documentId, authority.documentId)))
         .orderBy(desc(documentVersions.versionNo))
         .limit(1);
+      if (document?.importBatchId && (!version || !await importedVersionContentAdmitted(tx, { organizationId, documentId, versionId: version.id }))) return { kind: 'unadmitted' as const };
       return { kind: 'ready' as const, authority, document, version };
     });
     if (prepared.kind === 'not_found') return standardErrorResponse(ErrorCode.NOT_FOUND, 'Document not found');
+    if (prepared.kind === 'unadmitted') return standardErrorResponse(ErrorCode.CONFLICT, 'Imported document content has not been admitted');
     // The reason is deliberately not returned: it would tell a caller which relationship or grant they lack.
     if (prepared.kind === 'denied') return standardErrorResponse(ErrorCode.FORBIDDEN, 'You are not authorized to process this document');
 
@@ -79,15 +83,20 @@ export const POST = withApi(
       if (error instanceof Error && error.message === 'OCR_UNSUPPORTED') {
         return standardErrorResponse(ErrorCode.NOT_IMPLEMENTED, 'OCR is not available for this file type.');
       }
-      logger.error('Document OCR failed', { documentId: authority.documentId, error: error instanceof Error ? error.message : String(error) });
+      logger.error('Document OCR failed', { reason: 'PROCESSOR_OR_STORAGE_UNAVAILABLE' });
       return standardErrorResponse(ErrorCode.EXTERNAL_SERVICE_ERROR, 'OCR processing is unavailable');
     }
 
     const verified = { storageKey: version.storageKey, contentHash: version.contentHash };
     let outcome;
     try {
-      outcome = await withRLSContext({ organizationId }, (tx) =>
-        recordMachineExtraction(tx, {
+      outcome = await withRLSContext({ organizationId }, async (tx) => {
+        const current = await resolveCurrentOcrAuthorityIn(tx, { organizationId, userId, documentId });
+        if (!current || !current.decision.allowed || current.privacyLabel !== authority.privacyLabel
+            || current.linkedCaseId !== authority.linkedCaseId
+            || current.classificationFingerprint !== authority.classificationFingerprint)
+          return { ok: false as const, kind: 'authority_changed' as const };
+        return recordMachineExtraction(tx, {
           organizationId,
           userId,
           documentId: authority.documentId,
@@ -97,17 +106,22 @@ export const POST = withApi(
           engineVersion: extraction.engineVersion,
           language: extraction.language,
           confidence: extraction.confidence,
+          expectedVersionId: version.id,
           // The version may have changed while the bytes were read; only the one that was read may be attached to.
           verifySource: async (latest) => latest.storageKey === verified.storageKey && latest.contentHash === verified.contentHash,
-        }),
-      );
+        });
+      });
     } catch (error) {
       // The write and its audit are one transaction: neither exists, and no text leaves.
-      logger.error('Document OCR result could not be recorded', { documentId: authority.documentId, error: error instanceof Error ? error.message : String(error) });
+      if ((error instanceof AuthOrgBindingError && ['UNAUTHENTICATED','MEMBERSHIP_REQUIRED','SESSION_AUTHORITY_REQUIRED','ACTOR_MISMATCH','INVALID_ORGANIZATION','ROLE_REQUIRED'].includes(error.code))
+          || (error instanceof Error && error.message === 'Failed to establish the authenticated organization context (SQLSTATE 42501)'))
+        return standardErrorResponse(ErrorCode.FORBIDDEN, 'You are not authorized to process this document');
+      logger.error('Document OCR result could not be recorded', { reason: 'RESULT_OR_AUDIT_REFUSED' });
       return standardErrorResponse(ErrorCode.SERVICE_UNAVAILABLE, 'OCR result and audit could not be recorded');
     }
 
     if (!outcome.ok) {
+      if (outcome.kind === 'authority_changed') return standardErrorResponse(ErrorCode.FORBIDDEN, 'You are not authorized to process this document');
       if (outcome.kind === 'source_integrity') return standardErrorResponse(ErrorCode.CONFLICT, 'The document changed while it was processed; try again');
       if (outcome.kind === 'too_large') return standardErrorResponse(ErrorCode.VALIDATION_ERROR, 'The extracted text is too large');
       return standardErrorResponse(ErrorCode.NOT_FOUND, 'Document not found');

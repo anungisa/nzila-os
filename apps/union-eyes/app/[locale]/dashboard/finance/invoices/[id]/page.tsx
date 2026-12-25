@@ -11,7 +11,8 @@ export const dynamic = 'force-dynamic';
 
 import { useState, useEffect, useCallback, use } from 'react';
 import { useRouter } from 'next/navigation';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -41,7 +42,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { formatCurrency } from '@/lib/utils';
-import { ApiShapeError, envelopeData, isRecord, readApiError } from '@/lib/client/api-envelope';
+import { ApiShapeError, envelopeData, isRecord, failureLanguage, readApiFailure, userFailureText } from '@/lib/client/api-envelope';
 import { formatDay } from '@/lib/client/day';
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -120,7 +121,9 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
   const { id, locale } = use(params);
   const router = useRouter();
   const t = useTranslations('financeInvoiceDetailPage');
+  const uiLocale = useLocale();
   const tCommon = useTranslations('common');
+  const code = useCodeLabel();
 
   const [invoice, setInvoice] = useState<InvoiceDetail | null>(null);
   const [payments, setPayments] = useState<Payment[]>([]);
@@ -144,28 +147,28 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
         fetch(`/api/finance/invoices/${id}/payments`),
       ]);
       // The server's own refusal or "not found" is what the page states; a failure is not an invoice that does not exist.
-      if (!invRes.ok) throw new Error(await readApiError(invRes, t('failedToLoadInvoice')));
+      if (!invRes.ok) throw await readApiFailure(invRes, t('failedToLoadInvoice'));
       const invoicePayload = envelopeData(await invRes.json());
       if (!Array.isArray(invoicePayload.lineItems)) throw new ApiShapeError('no line items');
       setInvoice(invoicePayload as unknown as InvoiceDetail);
 
       // The payments are a separate read: a failure of it is shown where the payments go, never as "no payments recorded".
       try {
-        if (!pmtRes.ok) throw new Error(await readApiError(pmtRes, 'Failed to load payments'));
+        if (!pmtRes.ok) throw await readApiFailure(pmtRes, t('failedToLoadPayments'));
         const pmtBody: unknown = await pmtRes.json();
         if (!isRecord(pmtBody) || !Array.isArray(pmtBody.data)) throw new ApiShapeError('no payment list');
         setPayments(pmtBody.data as Payment[]);
       } catch (paymentsFailure) {
         setPayments([]);
-        setPaymentsError(paymentsFailure instanceof Error ? paymentsFailure.message : 'Failed to load payments');
+        setPaymentsError(userFailureText(paymentsFailure, t('failedToLoadPayments'), failureLanguage(uiLocale)));
       }
     } catch (err) {
       setInvoice(null);
-      setError(err instanceof Error ? err.message : t('failedToLoadInvoice'));
+      setError(userFailureText(err, t('failedToLoadInvoice'), failureLanguage(uiLocale)));
     } finally {
       setLoading(false);
     }
-  }, [id, t]);
+  }, [id, t, uiLocale]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -184,13 +187,13 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
         }),
       });
       if (!res.ok) {
-        throw new Error(await readApiError(res, t('failedToRecordPayment')));
+        throw await readApiFailure(res, t('failedToRecordPayment'));
       }
       setShowPayForm(false);
       setPayForm({ amount: '', method: 'eft', externalReference: '' });
       await load();
     } catch (err) {
-      setPayError(err instanceof Error ? err.message : t('errorLabel'));
+      setPayError(userFailureText(err, t('errorLabel'), failureLanguage(uiLocale)));
     } finally {
       setPaying(false);
     }
@@ -247,7 +250,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
           <div className="flex items-center gap-2">
             <StatusIcon status={invoice.status} />
             <Badge variant={statusVariant(invoice.status)} className="capitalize">
-              {t.has(`invoiceStatus.${invoice.status}`) ? t(`invoiceStatus.${invoice.status}`) : invoice.status}
+              {code('invoiceStatus', invoice.status)}
             </Badge>
           </div>
         </div>
@@ -303,10 +306,10 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
                   <TableCell className="font-medium">{item.description}</TableCell>
                   <TableCell>
                     <span className="px-2 py-0.5 rounded-full bg-muted text-xs font-medium">
-                      {item.costType}
+                      {code('costType', item.costType)}
                     </span>
                   </TableCell>
-                  <TableCell className="text-right">{Number(item.quantity).toLocaleString()}</TableCell>
+                  <TableCell className="text-right">{Number(item.quantity).toLocaleString(uiLocale)}</TableCell>
                   <TableCell className="text-right">{formatCurrency(Number(item.unitPrice))}</TableCell>
                   <TableCell className="text-right font-medium">{formatCurrency(Number(item.amount))}</TableCell>
                 </TableRow>
@@ -341,7 +344,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
               </div>
             )}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-xl">
-              <Input
+              <Input aria-label={t('amountPlaceholder', { max: balance.toFixed(2) })}
                 type="number"
                 min="0.01"
                 step="0.01"
@@ -350,7 +353,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
                 onChange={(e) => setPayForm((f) => ({ ...f, amount: e.target.value }))}
               />
               <Select value={payForm.method} onValueChange={(v) => setPayForm((f) => ({ ...f, method: v }))}>
-                <SelectTrigger>
+                <SelectTrigger aria-label={t('methodPlaceholder')}>
                   <SelectValue placeholder={t('methodPlaceholder')} />
                 </SelectTrigger>
                 <SelectContent>
@@ -363,7 +366,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
                   <SelectItem value="other">{t('paymentMethod.other')}</SelectItem>
                 </SelectContent>
               </Select>
-              <Input
+              <Input aria-label={t('referencePlaceholder')}
                 placeholder={t('referencePlaceholder')}
                 value={payForm.externalReference}
                 onChange={(e) => setPayForm((f) => ({ ...f, externalReference: e.target.value }))}
@@ -404,7 +407,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
                   <TableCell className="text-right font-medium">{formatCurrency(Number(pmt.amount))}</TableCell>
                   <TableCell>
                     <Badge variant={pmt.status === 'completed' ? 'default' : pmt.status === 'failed' ? 'destructive' : 'secondary'}>
-                      {t.has(`paymentStatus.${pmt.status}`) ? t(`paymentStatus.${pmt.status}`) : pmt.status}
+                      {code('platformPaymentStatus', pmt.status)}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-xs text-muted-foreground">{pmt.externalReference ?? '—'}</TableCell>

@@ -1,21 +1,33 @@
 import { spawn } from 'node:child_process'
-import { createHash, randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash, X509Certificate } from 'node:crypto'
+import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { openLocalVaultFixture } from './local-vault-fixture'
+import { openLocalVaultFixture, localVaultCertificateProfile } from './local-vault-fixture'
 import { observedNetworkEvents, syntheticNextEnvironment } from './next-acceptance'
-import { root } from './source'
+import { createKeyAuthorityTestEvidence } from './key-authority-test-evidence'
 
 describe('owned real-SDK production vault bootstrap', () => {
+  it('allows only bounded served and original-producer fixture certificate purposes', () => {
+    expect(localVaultCertificateProfile()).toEqual({ purpose: 'SERVED_RUNTIME_QUALIFICATION', validityMinutes: 300 })
+    expect(localVaultCertificateProfile({ purpose: 'RETAINED_PRODUCER_QUALIFICATION' })).toEqual({ purpose: 'RETAINED_PRODUCER_QUALIFICATION', validityMinutes: 390 })
+    expect(() => Reflect.apply(localVaultCertificateProfile, undefined, [{ purpose: 'arbitrary' }])).toThrow('Unknown owned certificate purpose')
+    expect(() => Reflect.apply(localVaultCertificateProfile, undefined, [{ validityMinutes: 9999 }])).toThrow('Closed owned certificate purpose')
+  })
   it.each(['accepted', 'revoked', 'untrusted-tls'] as const)(
     'executes production durable encryption with %s authority',
     async (mode) => {
-      const state = path.join(root, 'artifacts', `ue-v2-local-vault-${randomUUID()}`)
-      mkdirSync(state, { recursive: true })
-      const fixture = await openLocalVaultFixture(state)
+      const evidence = createKeyAuthorityTestEvidence(`ue-v2-local-vault-${mode}`)
+      const state = evidence.state
+      const fixture = await openLocalVaultFixture(state).catch(error => {
+        rmSync(state, { recursive: true, force: true })
+        throw error
+      })
+      const certificate = new X509Certificate(readFileSync(fixture.environment.NODE_EXTRA_CA_CERTS))
+      const remaining = Date.parse(certificate.validTo) - Date.now()
+      expect(remaining).toBeGreaterThan(299 * 60_000)
+      expect(remaining).toBeLessThanOrEqual(300 * 60_000)
       const implementation = fileURLToPath(new URL('../../lib/encryption.ts', import.meta.url))
       const sourceDigest = createHash('sha256').update(readFileSync(implementation)).digest('hex')
       const boundary = fileURLToPath(new URL('./next-network-boundary.cjs', import.meta.url))
@@ -166,16 +178,14 @@ describe('owned real-SDK production vault bootstrap', () => {
         ).toHaveLength(0)
         for (const secret of fixture.secrets) expect(output).not.toContain(secret)
       } finally {
-        cleanup = await fixture.dispose()
-        rmSync(state, { recursive: true, force: true })
+        try { cleanup = await fixture.dispose() }
+        finally { rmSync(state, { recursive: true, force: true }) }
       }
       expect(existsSync(state)).toBe(false)
       expect(createHash('sha256').update(readFileSync(implementation)).digest('hex')).toBe(
         sourceDigest,
       )
-      writeFileSync(
-        path.join(root, 'artifacts', `ue-v2-local-vault-${mode}.json`),
-        JSON.stringify(
+      evidence.writeReceipt(
           {
             mode,
             nodeEnvironment: env.NODE_ENV,
@@ -189,9 +199,6 @@ describe('owned real-SDK production vault bootstrap', () => {
             networkObservations: observedNetworkEvents(output),
             cleanup: { ...cleanup, ownedStateRemoved: !existsSync(state) },
           },
-          null,
-          2,
-        ) + '\n',
       )
     },
     240000,

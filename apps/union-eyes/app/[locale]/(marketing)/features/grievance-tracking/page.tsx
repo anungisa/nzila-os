@@ -20,6 +20,7 @@
  */
 export const dynamic = 'force-dynamic';
 
+import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import {
   FileText,
@@ -34,86 +35,85 @@ import { buildLocaleAlternates } from '@/lib/marketing-seo';
 
 export async function generateMetadata({params}: {params: Promise<{locale: string}>}) {
   const {locale} = await params;
+  const tx = await getTranslations({ locale, namespace: 'screens.grievanceTrackingPage' });
   return {
-    title: 'Work | UnionEyes',
-    description:
-      'The core UnionEyes representation surface for union representative casework, evidence management, deadlines, and formal grievance flow.',
+    title: tx('metaTitle'),
+    description: tx('metaDescription'),
     alternates: buildLocaleAlternates(locale, '/features/grievance-tracking'),
   };
 }
-
-const features = [
-  {
-    icon: FileText,
-    title: 'Convert intake into governed casework',
-    description:
-      'Union representatives turn intake into official representation records with ownership, context, and next steps captured from the start.',
-  },
-  {
-    icon: Layers,
-    title: 'Unified case timeline',
-    description:
-      'Notes, updates, attachments, status changes, and follow-up all live in one working record instead of scattered across channels.',
-  },
-  {
-    icon: Search,
-    title: 'Evidence and precedent access',
-    description:
-      'Pull supporting material, relevant documents, and precedent research into the same workspace where the case is being handled.',
-  },
-  {
-    icon: ShieldCheck,
-    title: 'Defensible evidence chain',
-    description:
-      'Critical materials stay traceable and audit-ready so the union can explain what was reviewed, added, and relied on.',
-  },
-  {
-    icon: Clock,
-    title: 'Deadline and escalation control',
-    description:
-      'Surface overdue work, procedural deadlines, and stalled activity before representation falls behind.',
-  },
-  {
-    icon: Scale,
-    title: 'Formal grievance workflow',
-    description:
-      'Move work from review to investigation, mediation, arbitration, and resolution with the process visible to the people responsible.',
-  },
-];
-
-const steps = [
-  {
-    step: '1',
-    label: 'Review intake',
-    desc: 'A union representative reviews what arrived through the member-facing intake flow.',
-  },
-  {
-    step: '2',
-    label: 'Open work',
-    desc: 'The matter becomes governed casework with assignment, context, and deadlines.',
-  },
-  {
-    step: '3',
-    label: 'Build the record',
-    desc: 'Evidence, notes, research, and updates accumulate in one traceable workspace.',
-  },
-  {
-    step: '4',
-    label: 'Represent',
-    desc: 'The union advances the matter through investigation, negotiation, or formal grievance steps.',
-  },
-  {
-    step: '5',
-    label: 'Resolve',
-    desc: 'The result and follow-through move forward into Outcomes for reporting and accountability.',
-  },
-];
 
 export default async function LocaleGrievanceTrackingPage({
   params,
 }: {
   params: Promise<{ locale: string }>;
 }) {
+  const tx = await getTranslations('screens.grievanceTrackingPage');
+  const features = [
+    {
+      icon: FileText,
+      title: tx('convertIntakeIntoGovernedCasework'),
+      description:
+        tx('unionRepresentativesTurnIntakeInto'),
+    },
+    {
+      icon: Layers,
+      title: tx('unifiedCaseTimeline'),
+      description:
+        tx('notesUpdatesAttachmentsStatusChanges'),
+    },
+    {
+      icon: Search,
+      title: tx('evidenceAndPrecedentAccess'),
+      description:
+        tx('pullSupportingMaterialRelevantDocuments'),
+    },
+    {
+      icon: ShieldCheck,
+      title: tx('defensibleEvidenceChain'),
+      description:
+        tx('criticalMaterialsStayTraceableAnd'),
+    },
+    {
+      icon: Clock,
+      title: tx('deadlineAndEscalationControl'),
+      description:
+        tx('surfaceOverdueWorkProceduralDeadlines'),
+    },
+    {
+      icon: Scale,
+      title: tx('formalGrievanceWorkflow'),
+      description:
+        tx('moveWorkFromReviewTo'),
+    },
+  ];
+  const steps = [
+    {
+      step: '1',
+      label: tx('reviewIntake'),
+      desc: tx('aUnionRepresentativeReviewsWhat'),
+    },
+    {
+      step: '2',
+      label: tx('openWork'),
+      desc: tx('theMatterBecomesGovernedCasework'),
+    },
+    {
+      step: '3',
+      label: tx('buildTheRecord'),
+      desc: tx('evidenceNotesResearchAndUpdates'),
+    },
+    {
+      step: '4',
+      label: tx('represent'),
+      desc: tx('theUnionAdvancesTheMatter'),
+    },
+    {
+      step: '5',
+      label: tx('resolve'),
+      desc: tx('theResultAndFollowThrough'),
+    },
+  ];
   const { locale } = await params;
   const briefingCta = locale === 'fr-CA' ? 'Faire le bilan' : 'Start a review';
 
@@ -123,19 +123,14 @@ export default async function LocaleGrievanceTrackingPage({
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24 text-center">
           <div className="inline-flex items-center gap-2 px-4 py-2 bg-violet-50 border border-violet-200 rounded-full text-sm text-violet-700 font-medium mb-6">
             <FileText className="h-4 w-4" />
-            <span>Core Admin Surface</span>
+            <span>{tx('coreAdminSurface')}</span>
           </div>
-          <h1 className="text-4xl sm:text-5xl font-bold text-slate-900 mb-6">
-            Work is where representation actually happens
-          </h1>
-          <p className="text-xl text-slate-600 leading-relaxed max-w-3xl mx-auto">
-            Intake becomes governed casework here. Union representatives manage evidence,
-            deadlines, updates, and formal grievance flow in one defensible workspace.
-          </p>
+          <h1 className="text-4xl sm:text-5xl font-bold text-slate-900 mb-6">{tx('workIsWhereRepresentationActuallyHappens')}</h1>
+          <p className="text-xl text-slate-600 leading-relaxed max-w-3xl mx-auto">{tx('intakeBecomesGovernedCaseworkHereUnion')}</p>
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-20">
           {features.map((feature) => (
             <div
@@ -154,9 +149,7 @@ export default async function LocaleGrievanceTrackingPage({
         </div>
 
         <section className="mb-20">
-          <h2 className="text-3xl font-bold text-slate-900 mb-8 text-center">
-            How Work fits the operating model
-          </h2>
+          <h2 className="text-3xl font-bold text-slate-900 mb-8 text-center">{tx('howWorkFitsTheOperatingModel')}</h2>
           <div className="flex flex-col md:flex-row items-start gap-4">
             {steps.map((item, i) => (
               <div key={item.step} className="flex-1 text-center">
@@ -174,12 +167,8 @@ export default async function LocaleGrievanceTrackingPage({
         </section>
 
         <section className="text-center bg-slate-50 rounded-2xl border border-slate-200 p-10">
-          <h2 className="text-2xl font-bold text-slate-900 mb-3">
-            See how Work connects triage to resolution
-          </h2>
-          <p className="text-slate-600 mb-6 max-w-lg mx-auto">
-            Work is the center of steward-led execution, not a standalone filing form or reporting dashboard.
-          </p>
+          <h2 className="text-2xl font-bold text-slate-900 mb-3">{tx('seeHowWorkConnectsTriageTo')}</h2>
+          <p className="text-slate-600 mb-6 max-w-lg mx-auto">{tx('workIsTheCenterOfSteward')}</p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <Link
               href={`/${locale}/organizational-continuity-risk`}
@@ -190,12 +179,10 @@ export default async function LocaleGrievanceTrackingPage({
             <Link
               href={`/${locale}/features/priorities`}
               className="inline-flex items-center justify-center px-6 py-3 bg-white text-slate-700 font-semibold rounded-xl border border-slate-200 hover:bg-slate-50 transition-colors text-sm"
-            >
-              See Priorities
-            </Link>
+            >{tx('seePriorities')}</Link>
           </div>
         </section>
-      </main>
+      </div>
     </div>
   );
 }

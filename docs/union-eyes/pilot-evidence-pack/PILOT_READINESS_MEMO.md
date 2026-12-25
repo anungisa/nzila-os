@@ -1,5 +1,10 @@
 # Union Eyes — Controlled Pilot Readiness Memo
 
+> **Status note (2026-12-24).** This page is a dated record. Its verdicts are not the current position of Union Eyes. The gate
+> `UE_SAAS_OPERATIONAL_READINESS` reads `NO_GO`: see [the programme page](../README.md). Do not quote a GO, READY or production
+> verdict from this page as current.
+
+
 **Classification:** Internal — Executive & Buyer Review  
 **Status:** ✅ CONTROLLED PILOT — GO  
 **Last updated:** 2026-05-14  
@@ -59,7 +64,7 @@ This is not a demo-only clearance. The security controls, type discipline, and o
 3. **Key Vault separation verification** — confirm prod Key Vault is `nzila-ue-prod-kv` (not staging); log in `reports/runtime/`.
 4. **DPA signature** — signed Data Processing Agreement (template at `docs/compliance/dpa-template.md`) on file before any real member data is entered.
 5. **Pilot scope acknowledgement** — the union IT contact (James persona) must receive and sign the pilot scope letter (template at `docs/union-eyes/pilot-evidence-pack/PILOT_SCOPE_LOCK.md`).
-6. **Restore drill** — ✅ **COMPLETE 2026-05-21** (RESTORE-DRILL-2026-05-20-001; manifest at `reports/runtime/live-captures/2026-05-20/restore-drill/restore-drill-manifest.json`). Quarterly cadence; next drill due 2026-08-21.
+6. **Restore drill** — executed 2026-05-21, of the earlier deployment, database only: restored data was not reconciled with the source and recovery time and point were not measured to a standard; see the [restore readiness summary](../../categories/stakeholders/public/restore-readiness-summary.md) (RESTORE-DRILL-2026-05-20-001; manifest at `reports/runtime/live-captures/2026-05-20/restore-drill/restore-drill-manifest.json`). A quarterly cadence was planned; no later drill is on file.
 
 ---
 

@@ -1,5 +1,6 @@
 // Simple in-memory rate limiter for API routes
 // In production, use Redis or a dedicated rate limiting service
+import { trustedClientAddress } from '@nzila/platform-auth/client-address';
 
 interface RateLimitEntry {
   count: number;
@@ -102,8 +103,7 @@ export function rateLimit(
  * Default key generator using IP address and user agent
  */
 function defaultKeyGenerator(request: Request): string {
-  const forwarded = request.headers.get('x-forwarded-for');
-  const ip = forwarded ? forwarded.split(',')[0] : 'unknown';
+  const ip = trustedClientAddress(request.headers) ?? 'unknown';
   const userAgent = request.headers.get('user-agent') || 'unknown';
   
   // Combine IP and a hash of user agent to create a unique key

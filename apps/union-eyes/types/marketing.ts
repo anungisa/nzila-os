@@ -305,7 +305,10 @@ export interface TrustMetricDetail {
   status: SystemStatus;
   verification: boolean;
   lastCheck: Date;
+  /** The reading in English, as the PDF report prints it. A screen shows `reading`. */
   description: string;
+  /** The message of the `trust.reading` catalog that says the same in the reader's language, with its figures. */
+  reading: { key: string; values?: Record<string, number> };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   metadata?: Record<string, any>;
 }

@@ -2,6 +2,9 @@ export const dynamic = 'force-dynamic';
 
 import OnboardingConsole from '@/app/[locale]/dashboard/pilot/onboarding/onboarding-console';
 import { supportEmail } from '@/lib/support-contact';
+import { titled } from '@/lib/page-title';
+
+export const generateMetadata = titled('adminOnboarding');
 
 export default async function AdminOnboardingPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;

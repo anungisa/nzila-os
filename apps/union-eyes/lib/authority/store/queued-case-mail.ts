@@ -46,6 +46,15 @@ function contextAllowed(value: unknown): value is Context {
 }
 
 /** Must run after inserting the intent and before final sealing, in the SAME authenticated tenant transaction. */
+/** The queue row's creation time, from the clock that checks it: the capability issuer refuses a row created later than its own clock,
+ * so an application server running slightly ahead of the database would otherwise be refused. Whole milliseconds, never rounded up. */
+export async function queuedCaseMailCreatedAt(exec: SqlExecutor): Promise<Date> {
+  const { rows } = await exec.query<{ created_ms: string }>("SELECT floor(extract(epoch FROM clock_timestamp())*1000)::bigint::text AS created_ms")
+  const createdAt = new Date(Number(rows[0]?.created_ms))
+  if (rows.length !== 1 || Number.isNaN(createdAt.getTime())) throw new Error('QUEUED_MAIL_CLOCK_UNAVAILABLE')
+  return createdAt
+}
+
 export async function issueQueuedCaseMailCapability(exec: SqlExecutor, input: { queueId: string }): Promise<string> {
   if (!isUuid(input.queueId)) throw new AuthorityStoreError('INVALID_CONTEXT', 'invalid mail queue id')
   const result = (await exec.query<{ issued: { capability: string; context: Context } }>(

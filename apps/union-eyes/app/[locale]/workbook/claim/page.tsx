@@ -13,6 +13,9 @@ import Link from 'next/link';
 import { auth } from '@nzila/platform-auth/entra/server';
 import ClaimWorkbookClient from './ClaimWorkbookClient';
 import { isFrench } from '@/lib/workbook/copy';
+import { titled } from '@/lib/page-title';
+
+export const generateMetadata = titled('workbookClaim');
 
 export const dynamic = 'force-dynamic';
 

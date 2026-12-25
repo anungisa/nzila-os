@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'crypto';
 import { NextResponse } from 'next/server';
 import { logger } from './logger';
+import { trustedClientAddress } from '@nzila/platform-auth/client-address';
 /**
  * World-class webhook security
  * 
@@ -81,24 +82,7 @@ export function isIPWhitelisted(
  * Get client IP from request headers
  */
 export function getClientIP(request: Request): string | null {
-  // Check various headers that might contain the real IP
-  const headers = [
-    'x-forwarded-for',
-    'x-real-ip',
-    'cf-connecting-ip', // Cloudflare
-    'fastly-client-ip', // Fastly
-    'x-client-ip',
-  ];
-
-  for (const header of headers) {
-    const value = request.headers.get(header);
-    if (value) {
-      // x-forwarded-for might contain multiple IPs
-      return value.split(',')[0].trim();
-    }
-  }
-
-  return null;
+  return trustedClientAddress(request.headers);
 }
 
 /**

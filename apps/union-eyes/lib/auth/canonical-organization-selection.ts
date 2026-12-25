@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { authOrganizationUsers, authUsers } from '@nzila/db/schema'
 import { authDb, withAuthContext } from '@nzila/platform-auth/auth-execution'
+import { resolveActorOnce } from '@nzila/platform-auth/actor-resolution'
 import { auth } from '@nzila/platform-auth/entra/server'
 import {
   SESSION_COOKIE_NAME,
@@ -85,7 +86,7 @@ export async function withCanonicalOrganizationBinding<T>(
 ): Promise<T> {
   const established = currentCanonicalRequest(options)
   if (established) return callback(established.binding)
-  const choices = await getCanonicalOrganizationChoices()
+  const choices = await organizationChoices(true)
   const organizationId = options.organizationId?.toLowerCase() ?? choices.activeOrganizationId
   if (
     !organizationId ||
@@ -108,7 +109,7 @@ async function choicesInIdentityScope(userId: string) {
     )
     .limit(1)
   if (!profile) throw new AuthOrgBindingError('UNAUTHENTICATED')
-  const memberships = await authDb
+  const held = await authDb
     .select({
       id: authOrganizationUsers.organizationUserId,
       organizationId: authOrganizationUsers.organizationId,
@@ -121,8 +122,21 @@ async function choicesInIdentityScope(userId: string) {
     .from(authOrganizationUsers)
     .where(and(eq(authOrganizationUsers.userId, userId), eq(authOrganizationUsers.isActive, true)))
     .orderBy(desc(authOrganizationUsers.isPrimary), asc(authOrganizationUsers.organizationId))
-  for (const membership of memberships)
-    canonicalMembershipRole(membership.role, profile.isSystemAdmin === true)
+  // A role this product does not recognise makes that one organization unselectable; it must not lock the person out of
+  // the others. The binder and request context resolve the selected role again, so omission here grants nothing.
+  const memberships = held.filter((membership) => {
+    try {
+      canonicalMembershipRole(membership.role, profile.isSystemAdmin === true)
+      return true
+    } catch (error) {
+      if (!(error instanceof AuthOrgBindingError) || error.code !== 'ROLE_REQUIRED') throw error
+      logger.warn('Membership omitted from organization choices: its role is not selectable', {
+        organizationId: membership.organizationId,
+      })
+      return false
+    }
+  })
+  if (held.length && !memberships.length) throw new AuthOrgBindingError('ROLE_REQUIRED')
   if (!memberships.length) return { organizations: [], memberships: [] }
   const { withSystemContext } = await import('@/lib/db/with-rls-context')
   const rows = await withSystemContext((tx) =>
@@ -176,11 +190,20 @@ async function choicesInIdentityScope(userId: string) {
   }
 }
 
+/** Memberships and their roles, read live: callers use the role as authority. */
 export async function getCanonicalOrganizationChoices() {
+  return organizationChoices(false)
+}
+
+/** `candidateOnly`: the caller is the binder, which re-reads the chosen membership itself, so the request may share one read. */
+async function organizationChoices(candidateOnly: boolean) {
   const actor = await selectionActor()
-  const choices = await withAuthContext({ phase: 'identity', userId: actor.userId }, () =>
+  const readChoices = () => withAuthContext({ phase: 'identity', userId: actor.userId }, () =>
     choicesInIdentityScope(actor.userId),
   )
+  const choices = await (candidateOnly
+    ? resolveActorOnce(`choices:${actor.userId}`, readChoices, (read) => read.memberships.length > 0)
+    : readChoices())
   const requested =
     actor.authority === 'pg-session'
       ? actor.session.organizationId

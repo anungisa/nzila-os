@@ -15,6 +15,7 @@ import { CookieConsentManager, CookieConsentOwnershipError } from "@/lib/gdpr/co
 import { publicCookieConsent } from '@/lib/gdpr/public-cookie-consent';
 import { logger } from '@/lib/logger';
 import { guardPublicIntake } from '@/lib/public-intake/guard';
+import { trustedClientAddress } from "@nzila/platform-auth/client-address";
 
 const gdprCookieConsentSchema = z.object({
   consentId: z.guid('Invalid consentId'),
@@ -43,9 +44,7 @@ export const POST = async (request: NextRequest) => {
     
     const { consentId, organizationId, functional, analytics, marketing, userAgent } = validation.data;
 
-    const ipAddress = request.headers.get("x-forwarded-for") || 
-                      request.headers.get("x-real-ip") || 
-                      "unknown";
+    const ipAddress = trustedClientAddress(request.headers) ?? "unknown";
 
     // Anonymous visitors have no organization binding, so the write and its audit run on the system connection; the
     // organization the banner names must exist, and a record held by a signed-in member cannot be changed by others.

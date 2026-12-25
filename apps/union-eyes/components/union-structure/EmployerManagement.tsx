@@ -7,7 +7,9 @@
  */
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useCodeLabel } from '@/lib/client/code-labels';
+import { useLocale } from "next-intl";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -58,13 +60,12 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/use-toast";
+import { useProcedureWords } from "@/components/procedure/controls";
 import { logger } from "@/lib/logger";
-import { readApiError } from "@/lib/client/api-envelope";
-import { humanize } from "@/lib/client/row-fields";
+import { failureLanguage, readApiFailure, userFailureText } from "@/lib/client/api-envelope";
 import {
   addressFieldsOf,
   EMPTY_ADDRESS_FIELDS,
-  failureText,
   formatLocation,
   integerOrNull,
   loadEmployers,
@@ -75,25 +76,25 @@ import {
   type EmployerRow,
 } from "./structure-data";
 
-const EMPLOYER_TYPES: Record<string, string> = {
-  private: "Private",
-  public: "Public",
-  non_profit: "Non-Profit",
-  crown_corporation: "Crown Corporation",
-  municipal: "Municipal",
-  provincial: "Provincial",
-  federal: "Federal",
-  educational: "Educational",
-  healthcare: "Healthcare",
+const EMPLOYER_TYPES: Record<string, readonly [en: string, fr: string]> = {
+  private: ['Private', 'Privé'],
+  public: ['Public', 'Public'],
+  non_profit: ['Non-Profit', 'Sans but lucratif'],
+  crown_corporation: ['Crown Corporation', 'Société d’État'],
+  municipal: ['Municipal', 'Municipal'],
+  provincial: ['Provincial', 'Provincial'],
+  federal: ['Federal', 'Fédéral'],
+  educational: ['Educational', 'Éducation'],
+  healthcare: ['Healthcare', 'Santé'],
 };
 
-const EMPLOYER_STATUSES: Record<string, string> = {
-  active: "Active",
-  inactive: "Inactive",
-  contract_expired: "Contract Expired",
-  in_bargaining: "In Bargaining",
-  dispute: "Dispute",
-  archived: "Archived",
+const EMPLOYER_STATUSES: Record<string, readonly [en: string, fr: string]> = {
+  active: ['Active', 'Actif'],
+  inactive: ['Inactive', 'Inactif'],
+  contract_expired: ['Contract Expired', 'Convention expirée'],
+  in_bargaining: ['In Bargaining', 'En négociation'],
+  dispute: ['Dispute', 'En conflit'],
+  archived: ['Archived', 'Archivé'],
 };
 
 const STATUS_STYLES: Record<string, string> = {
@@ -105,39 +106,42 @@ const STATUS_STYLES: Record<string, string> = {
   archived: "bg-gray-100 text-gray-800",
 };
 
-const labelOf = (labels: Record<string, string>, code: string) => labels[code] ?? humanize(code);
+type Words = (en: string, fr: string) => string;
+const labelOf = (labels: Record<string, readonly [en: string, fr: string]>, code: string, t: Words) =>
+  labels[code] ? t(labels[code][0], labels[code][1]) : t("Not named here", "Non nommé ici");
 
 const EMPLOYER_TYPE_CODES = Object.keys(EMPLOYER_TYPES);
 const EMPLOYER_STATUS_CODES = Object.keys(EMPLOYER_STATUSES);
 
 // Only what the form edits and /api/employers takes from a steward. Counts are text here so that a blank field is blank, not zero.
-const wholeNumber = z.string().regex(/^\d{0,9}$/, "Enter a whole number");
-
-const formSchema = z.object({
-  name: z.string().trim().min(1, "Name is required").max(255),
+const formSchemaIn = (t: Words) => {
+  const wholeNumber = z.string().regex(/^\d{0,9}$/, t('Enter a whole number', 'Entrez un nombre entier'));
+  return z.object({
+  name: z.string().trim().min(1, t('Name is required', 'Le nom est requis')).max(255),
   legalName: z.string().max(255),
   businessNumber: z.string().max(50),
-  employerType: z.string().refine((code) => EMPLOYER_TYPE_CODES.includes(code), "Select an employer type"),
-  status: z.string().refine((code) => EMPLOYER_STATUS_CODES.includes(code), "Select a status"),
+  employerType: z.string().refine((code) => EMPLOYER_TYPE_CODES.includes(code), t('Select an employer type', 'Choisissez un type d’employeur')),
+  status: z.string().refine((code) => EMPLOYER_STATUS_CODES.includes(code), t('Select a status', 'Choisissez un statut')),
   totalEmployees: wholeNumber,
   unionizedEmployees: wholeNumber,
   email: z
     .string()
     .max(255)
-    .refine((value) => value === "" || z.email().safeParse(value).success, "Enter a valid email address"),
-  phone: z.string().max(50).regex(/^[\d\s\-+().ext]*$/, "Invalid phone number format"),
+    .refine((value) => value === "" || z.email().safeParse(value).success, t('Enter a valid email address', 'Entrez une adresse courriel valide')),
+  phone: z.string().max(50).regex(/^[\d\s\-+().ext]*$/, t('Invalid phone number format', 'Numéro de téléphone non valide')),
   website: z
     .string()
     .max(500)
-    .refine((value) => value === "" || z.url().safeParse(value).success, "Enter a valid URL"),
+    .refine((value) => value === "" || z.url().safeParse(value).success, t('Enter a valid URL', 'Entrez une adresse Web valide')),
   street: z.string().max(255),
   city: z.string().max(255),
   province: z.string().max(50),
   postalCode: z.string().max(20),
   notes: z.string(),
-});
+  });
+};
 
-type EmployerFormValues = z.infer<typeof formSchema>;
+type EmployerFormValues = z.infer<ReturnType<typeof formSchemaIn>>;
 
 const EMPTY_FORM: EmployerFormValues = {
   name: "",
@@ -193,13 +197,15 @@ export function toEmployerPayload(values: EmployerFormValues, existingAddress: A
 }
 
 function EmployeeCounts({ employer }: { employer: EmployerRow }) {
+  const locale = useLocale();
+  const t = useProcedureWords();
   const { unionizedEmployees, totalEmployees } = employer;
   if (unionizedEmployees === null && totalEmployees === null) return <>—</>;
   return (
     <div className="text-sm">
-      {unionizedEmployees !== null && <div>{unionizedEmployees.toLocaleString()} union</div>}
+      {unionizedEmployees !== null && <div>{unionizedEmployees.toLocaleString(locale)} {t("union", "syndiqués")}</div>}
       {totalEmployees !== null && (
-        <div className="text-muted-foreground">{totalEmployees.toLocaleString()} total</div>
+        <div className="text-muted-foreground">{totalEmployees.toLocaleString(locale)} {t("total", "au total")}</div>
       )}
     </div>
   );
@@ -211,6 +217,9 @@ interface EmployerManagementProps {
 }
 
 export function EmployerManagement({ organizationId, onUpdate }: EmployerManagementProps) {
+  const locale = useLocale();
+  const code = useCodeLabel();
+  const t = useProcedureWords();
   const [employers, setEmployers] = useState<EmployerRow[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -221,7 +230,7 @@ export function EmployerManagement({ organizationId, onUpdate }: EmployerManagem
   const { toast } = useToast();
 
   const form = useForm<EmployerFormValues>({
-    resolver: zodResolver(formSchema),
+    resolver: zodResolver(useMemo(() => formSchemaIn(t), [t])),
     defaultValues: EMPTY_FORM,
   });
 
@@ -239,14 +248,14 @@ export function EmployerManagement({ organizationId, onUpdate }: EmployerManagem
         if (!current) return;
         // A list that did not load is an error on the page, never an empty list.
         setEmployers([]);
-        setLoadError(failureText(error, "Unknown error"));
+        setLoadError(userFailureText(error, null, failureLanguage(locale)));
         setIsLoading(false);
       },
     );
     return () => {
       current = false;
     };
-  }, [organizationId, reloadKey]);
+  }, [organizationId, reloadKey, locale]);
 
   const reload = () => {
     setIsLoading(true);
@@ -266,21 +275,21 @@ export function EmployerManagement({ organizationId, onUpdate }: EmployerManagem
   };
 
   const handleArchive = async (employer: EmployerRow) => {
-    if (!confirm(`Archive employer '${employer.name}'? The record is kept, with its status set to archived.`)) {
+    if (!confirm(t(`Archive employer '${employer.name}'? The record is kept, with its status set to archived.`, `Archiver l’employeur « ${employer.name} »? La fiche est conservée, avec le statut archivé.`))) {
       return;
     }
 
     try {
       const response = await fetch(`/api/employers/${encodeURIComponent(employer.id)}`, { method: "DELETE" });
-      if (!response.ok) throw new Error(await readApiError(response, "Failed to archive employer"));
+      if (!response.ok) throw await readApiFailure(response, "Failed to archive employer");
 
-      toast({ title: "Success", description: "Employer archived" });
+      toast({ title: t('Success', 'Succès'), description: t('Employer archived', 'Employeur archivé') });
       reload();
       onUpdate?.();
     } catch (error) {
       toast({
-        title: "Error",
-        description: failureText(error, "Failed to archive employer"),
+        title: t('Error', 'Erreur'),
+        description: userFailureText(error, null, failureLanguage(locale)),
         variant: "destructive",
       });
     }
@@ -296,11 +305,11 @@ export function EmployerManagement({ organizationId, onUpdate }: EmployerManagem
           body: JSON.stringify(toEmployerPayload(values, editingEmployer?.mainAddress ?? null)),
         },
       );
-      if (!response.ok) throw new Error(await readApiError(response, "Failed to save employer"));
+      if (!response.ok) throw await readApiFailure(response, "Failed to save employer");
 
       toast({
-        title: "Success",
-        description: `Employer ${editingEmployer ? "updated" : "created"} successfully`,
+        title: t('Success', 'Succès'),
+        description: editingEmployer ? t("Employer updated successfully", "Employeur mis à jour") : t("Employer created successfully", "Employeur créé"),
       });
 
       setIsDialogOpen(false);
@@ -308,8 +317,8 @@ export function EmployerManagement({ organizationId, onUpdate }: EmployerManagem
       onUpdate?.();
     } catch (error) {
       toast({
-        title: "Error",
-        description: failureText(error, "Failed to save employer"),
+        title: t('Error', 'Erreur'),
+        description: userFailureText(error, null, failureLanguage(locale)),
         variant: "destructive",
       });
     }
@@ -328,19 +337,19 @@ export function EmployerManagement({ organizationId, onUpdate }: EmployerManagem
         <CardHeader>
           <div className="flex justify-between items-center">
             <div>
-              <CardTitle>Employers</CardTitle>
+              <CardTitle>{t('Employers', 'Employeurs')}</CardTitle>
               <CardDescription>
-                Manage companies that employ union members
+                {t('Manage companies that employ union members', 'Gérer les employeurs des membres du syndicat')}
               </CardDescription>
             </div>
             <div className="flex items-center gap-2">
               <Button variant="outline" onClick={reload}>
                 <RefreshCw className="h-4 w-4 mr-2" />
-                Refresh
+                {t('Refresh', 'Actualiser')}
               </Button>
               <Button onClick={handleCreate}>
                 <Plus className="h-4 w-4 mr-2" />
-                Add Employer
+                {t('Add Employer', 'Ajouter un employeur')}
               </Button>
             </div>
           </div>
@@ -350,24 +359,24 @@ export function EmployerManagement({ organizationId, onUpdate }: EmployerManagem
             <div className="relative">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search employers..."
+                placeholder={t('Search employers...', 'Rechercher un employeur…')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-10"
-                aria-label="Search employers"
+                aria-label={t('Search employers', 'Rechercher un employeur')}
               />
             </div>
           </div>
 
           {isLoading ? (
-            <div className="text-center py-8 text-sm text-muted-foreground">Loading...</div>
+            <div className="text-center py-8 text-sm text-muted-foreground">{t('Loading...', 'Chargement…')}</div>
           ) : loadError !== null ? (
             <div className="flex flex-col items-center gap-3 py-8">
               <p role="alert" className="text-sm text-destructive">
-                Failed to load employers: {loadError}
+                {t("Failed to load employers:", "Impossible de charger les employeurs :")} {loadError}
               </p>
               <Button variant="outline" onClick={reload}>
-                Retry
+                {t('Retry', 'Réessayer')}
               </Button>
             </div>
           ) : (
@@ -375,11 +384,11 @@ export function EmployerManagement({ organizationId, onUpdate }: EmployerManagem
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Employees</TableHead>
-                    <TableHead>Location</TableHead>
-                    <TableHead>Status</TableHead>
+                    <TableHead>{t('Name', 'Nom')}</TableHead>
+                    <TableHead>{t('Type', 'Type')}</TableHead>
+                    <TableHead>{t('Employees', 'Employés')}</TableHead>
+                    <TableHead>{t('Location', 'Lieu')}</TableHead>
+                    <TableHead>{t('Status', 'Statut')}</TableHead>
                     <TableHead className="w-[50px]"></TableHead>
                   </TableRow>
                 </TableHeader>
@@ -387,7 +396,7 @@ export function EmployerManagement({ organizationId, onUpdate }: EmployerManagem
                   {filteredEmployers.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
-                        {searchQuery ? "No employers found" : "No employers yet"}
+                        {searchQuery ? t('No employers found', 'Aucun employeur trouvé') : t('No employers yet', 'Aucun employeur pour l’instant')}
                       </TableCell>
                     </TableRow>
                   ) : (
@@ -403,7 +412,7 @@ export function EmployerManagement({ organizationId, onUpdate }: EmployerManagem
                             )}
                           </div>
                         </TableCell>
-                        <TableCell>{labelOf(EMPLOYER_TYPES, employer.employerType)}</TableCell>
+                        <TableCell>{labelOf(EMPLOYER_TYPES, employer.employerType, t)}</TableCell>
                         <TableCell>
                           <EmployeeCounts employer={employer} />
                         </TableCell>
@@ -422,29 +431,29 @@ export function EmployerManagement({ organizationId, onUpdate }: EmployerManagem
                             variant="secondary"
                             className={STATUS_STYLES[employer.status] ?? "bg-gray-100 text-gray-800"}
                           >
-                            {labelOf(EMPLOYER_STATUSES, employer.status)}
+                            {labelOf(EMPLOYER_STATUSES, employer.status, t)}
                           </Badge>
                         </TableCell>
                         <TableCell>
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="icon" aria-label={`Actions for ${employer.name}`}>
+                              <Button variant="ghost" size="icon" aria-label={t(`Actions for ${employer.name}`, `Actions pour ${employer.name}`)}>
                                 <MoreVertical className="h-4 w-4" />
                               </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                              <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                              <DropdownMenuLabel>{t('Actions', 'Actions')}</DropdownMenuLabel>
                               <DropdownMenuItem onClick={() => handleEdit(employer)}>
                                 <Edit className="h-4 w-4 mr-2" />
-                                Edit
+                                {t('Edit', 'Modifier')}
                               </DropdownMenuItem>
                               <DropdownMenuSeparator />
                               <DropdownMenuItem
                                 onClick={() => handleArchive(employer)}
-                                className="text-red-600"
+                                className="text-red-700"
                               >
                                 <Archive className="h-4 w-4 mr-2" />
-                                Archive
+                                {t('Archive', 'Archiver')}
                               </DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>
@@ -464,12 +473,12 @@ export function EmployerManagement({ organizationId, onUpdate }: EmployerManagem
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
-              {editingEmployer ? "Edit Employer" : "Create Employer"}
+              {editingEmployer ? t('Edit Employer', 'Modifier l’employeur') : t('Create Employer', 'Créer un employeur')}
             </DialogTitle>
             <DialogDescription>
               {editingEmployer
-                ? "Update employer information"
-                : "Add a new employer to your organization"}
+                ? t('Update employer information', 'Mettre à jour les renseignements de l’employeur')
+                : t('Add a new employer to your organization', 'Ajouter un employeur à votre organisation')}
             </DialogDescription>
           </DialogHeader>
 
@@ -477,16 +486,16 @@ export function EmployerManagement({ organizationId, onUpdate }: EmployerManagem
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
               {/* Basic Information */}
               <div className="space-y-4">
-                <h3 className="font-medium">Basic Information</h3>
+                <h3 className="font-medium">{t('Basic Information', 'Renseignements de base')}</h3>
 
                 <FormField
                   control={form.control}
                   name="name"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Employer Name *</FormLabel>
+                      <FormLabel>{t('Employer Name *', 'Nom de l’employeur *')}</FormLabel>
                       <FormControl>
-                        <Input placeholder="ABC Corporation" {...field} />
+                        <Input placeholder={t('ABC Corporation', 'Société ABC')} {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -498,12 +507,12 @@ export function EmployerManagement({ organizationId, onUpdate }: EmployerManagem
                   name="legalName"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Legal Name</FormLabel>
+                      <FormLabel>{t('Legal Name', 'Dénomination sociale')}</FormLabel>
                       <FormControl>
-                        <Input placeholder="ABC Corporation Inc." {...field} />
+                        <Input placeholder={t('ABC Corporation Inc.', 'Société ABC inc.')} {...field} />
                       </FormControl>
                       <FormDescription>
-                        Full legal name if different from employer name
+                        {t('Full legal name if different from employer name', 'Dénomination sociale complète si elle diffère du nom de l’employeur')}
                       </FormDescription>
                       <FormMessage />
                     </FormItem>
@@ -516,7 +525,7 @@ export function EmployerManagement({ organizationId, onUpdate }: EmployerManagem
                     name="businessNumber"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Business Number</FormLabel>
+                        <FormLabel>{t('Business Number', 'Numéro d’entreprise')}</FormLabel>
                         <FormControl>
                           <Input placeholder="123456789RC0001" {...field} />
                         </FormControl>
@@ -530,17 +539,17 @@ export function EmployerManagement({ organizationId, onUpdate }: EmployerManagem
                     name="employerType"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Employer Type *</FormLabel>
+                        <FormLabel>{t('Employer Type *', 'Type d’employeur *')}</FormLabel>
                         <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
                             <SelectTrigger>
-                              <SelectValue placeholder="Select type" />
+                              <SelectValue placeholder={t('Select type', 'Choisir un type')} />
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            {Object.entries(EMPLOYER_TYPES).map(([code, label]) => (
+                            {Object.keys(EMPLOYER_TYPES).map((code) => (
                               <SelectItem key={code} value={code}>
-                                {label}
+                                {labelOf(EMPLOYER_TYPES, code, t)}
                               </SelectItem>
                             ))}
                           </SelectContent>
@@ -557,7 +566,7 @@ export function EmployerManagement({ organizationId, onUpdate }: EmployerManagem
                     name="totalEmployees"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Total Employees</FormLabel>
+                        <FormLabel>{t('Total Employees', 'Total des employés')}</FormLabel>
                         <FormControl>
                           <Input type="number" min="0" {...field} />
                         </FormControl>
@@ -571,7 +580,7 @@ export function EmployerManagement({ organizationId, onUpdate }: EmployerManagem
                     name="unionizedEmployees"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Unionized Employees</FormLabel>
+                        <FormLabel>{t('Unionized Employees', 'Employés syndiqués')}</FormLabel>
                         <FormControl>
                           <Input type="number" min="0" {...field} />
                         </FormControl>
@@ -584,7 +593,7 @@ export function EmployerManagement({ organizationId, onUpdate }: EmployerManagem
 
               {/* Contact Information */}
               <div className="space-y-4">
-                <h3 className="font-medium">Contact Information</h3>
+                <h3 className="font-medium">{t('Contact Information', 'Coordonnées')}</h3>
 
                 <div className="grid grid-cols-2 gap-4">
                   <FormField
@@ -592,7 +601,7 @@ export function EmployerManagement({ organizationId, onUpdate }: EmployerManagem
                     name="email"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Email</FormLabel>
+                        <FormLabel>{t('Email', 'Courriel')}</FormLabel>
                         <FormControl>
                           <Input type="email" placeholder="hr@company.com" {...field} />
                         </FormControl>
@@ -606,7 +615,7 @@ export function EmployerManagement({ organizationId, onUpdate }: EmployerManagem
                     name="phone"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Phone</FormLabel>
+                        <FormLabel>{t('Phone', 'Téléphone')}</FormLabel>
                         <FormControl>
                           <Input type="tel" placeholder="(555) 123-4567" {...field} />
                         </FormControl>
@@ -621,7 +630,7 @@ export function EmployerManagement({ organizationId, onUpdate }: EmployerManagem
                   name="website"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Website</FormLabel>
+                      <FormLabel>{t('Website', 'Site Web')}</FormLabel>
                       <FormControl>
                         <Input type="url" placeholder="https://company.com" {...field} />
                       </FormControl>
@@ -633,16 +642,16 @@ export function EmployerManagement({ organizationId, onUpdate }: EmployerManagem
 
               {/* Address */}
               <div className="space-y-4">
-                <h3 className="font-medium">Address</h3>
+                <h3 className="font-medium">{t('Address', 'Adresse')}</h3>
 
                 <FormField
                   control={form.control}
                   name="street"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Street Address</FormLabel>
+                      <FormLabel>{t('Street Address', 'Adresse')}</FormLabel>
                       <FormControl>
-                        <Input placeholder="123 Main St" {...field} />
+                        <Input placeholder={t('123 Main St', '123, rue Principale')} {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -655,9 +664,9 @@ export function EmployerManagement({ organizationId, onUpdate }: EmployerManagem
                     name="city"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>City</FormLabel>
+                        <FormLabel>{t('City', 'Ville')}</FormLabel>
                         <FormControl>
-                          <Input placeholder="Toronto" {...field} />
+                          <Input placeholder={t('Toronto', 'Montréal')} {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -669,17 +678,17 @@ export function EmployerManagement({ organizationId, onUpdate }: EmployerManagem
                     name="province"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Province</FormLabel>
+                        <FormLabel>{t('Province', 'Province')}</FormLabel>
                         <Select onValueChange={field.onChange} value={field.value}>
                           <FormControl>
                             <SelectTrigger>
-                              <SelectValue placeholder="Select" />
+                              <SelectValue placeholder={t('Select', 'Choisir')} />
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
                             {provinceChoices(field.value).map((province) => (
-                              <SelectItem key={province.code} value={province.code}>
-                                {province.name}
+                              <SelectItem key={province} value={province}>
+                                {code('province', province)}
                               </SelectItem>
                             ))}
                           </SelectContent>
@@ -694,9 +703,9 @@ export function EmployerManagement({ organizationId, onUpdate }: EmployerManagem
                     name="postalCode"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Postal Code</FormLabel>
+                        <FormLabel>{t('Postal Code', 'Code postal')}</FormLabel>
                         <FormControl>
-                          <Input placeholder="M5A 1A1" {...field} />
+                          <Input placeholder={t('M5A 1A1', 'H2X 1Y4')} {...field} />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -707,14 +716,14 @@ export function EmployerManagement({ organizationId, onUpdate }: EmployerManagem
 
               {/* Status & Notes */}
               <div className="space-y-4">
-                <h3 className="font-medium">Status & Notes</h3>
+                <h3 className="font-medium">{t('Status & Notes', 'Statut et notes')}</h3>
 
                 <FormField
                   control={form.control}
                   name="status"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Status</FormLabel>
+                      <FormLabel>{t('Status', 'Statut')}</FormLabel>
                       <Select onValueChange={field.onChange} value={field.value}>
                         <FormControl>
                           <SelectTrigger>
@@ -722,9 +731,9 @@ export function EmployerManagement({ organizationId, onUpdate }: EmployerManagem
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          {Object.entries(EMPLOYER_STATUSES).map(([code, label]) => (
+                          {Object.keys(EMPLOYER_STATUSES).map((code) => (
                             <SelectItem key={code} value={code}>
-                              {label}
+                              {labelOf(EMPLOYER_STATUSES, code, t)}
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -739,10 +748,10 @@ export function EmployerManagement({ organizationId, onUpdate }: EmployerManagem
                   name="notes"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Notes</FormLabel>
+                      <FormLabel>{t('Notes', 'Notes')}</FormLabel>
                       <FormControl>
                         <Textarea
-                          placeholder="Additional notes about this employer..."
+                          placeholder={t('Additional notes about this employer...', 'Notes sur cet employeur…')}
                           rows={3}
                           {...field}
                         />
@@ -760,10 +769,10 @@ export function EmployerManagement({ organizationId, onUpdate }: EmployerManagem
                   onClick={() => setIsDialogOpen(false)}
                   disabled={form.formState.isSubmitting}
                 >
-                  Cancel
+                  {t('Cancel', 'Annuler')}
                 </Button>
                 <Button type="submit" disabled={form.formState.isSubmitting}>
-                  {form.formState.isSubmitting ? "Saving..." : editingEmployer ? "Update" : "Create"}
+                  {form.formState.isSubmitting ? t('Saving...', 'Enregistrement…') : editingEmployer ? t('Update', 'Mettre à jour') : t('Create', 'Créer')}
                 </Button>
               </DialogFooter>
             </form>

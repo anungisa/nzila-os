@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, type ReactElement } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { AnimatePresence, motion } from 'framer-motion';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Card } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
@@ -19,10 +19,11 @@ import {
   Settings,
   Trash2,
 } from 'lucide-react';
-import { ApiShapeError, readApiError } from '@/lib/client/api-envelope';
+import { failureLanguage, readApiFailure, userFailureText } from '@/lib/client/api-envelope';
 import { humanize } from '@/lib/client/row-fields';
 import { inboxFrom, type Inbox } from '@/lib/notifications/inbox-record';
 import { announceInboxChanged } from '@/lib/notifications/unread-count';
+import { ScrollRegion } from '@/components/ui/scroll-region';
 
 // The values of the type column that every writer of the inbox uses. A row of any other type is shown as the text it holds, never as one of these.
 const KNOWN_TYPES = ['info', 'success', 'warning', 'error'] as const;
@@ -31,21 +32,21 @@ const isKnownType = (type: string): type is KnownType => (KNOWN_TYPES as readonl
 
 const TYPE_STYLE: Record<KnownType, { icon: ReactElement; color: string }> = {
   info: { icon: <Info className="w-5 h-5" />, color: 'bg-blue-100 text-blue-700' },
-  success: { icon: <CheckCircle className="w-5 h-5" />, color: 'bg-green-100 text-green-700' },
+  success: { icon: <CheckCircle className="w-5 h-5" />, color: 'bg-green-100 text-green-800' },
   warning: { icon: <AlertTriangle className="w-5 h-5" />, color: 'bg-yellow-100 text-yellow-700' },
   error: { icon: <AlertTriangle className="w-5 h-5" />, color: 'bg-red-100 text-red-700' },
 };
 const OTHER_STYLE = { icon: <Bell className="w-5 h-5" />, color: 'bg-gray-100 text-gray-700' };
 
-/** What the user is told about a failure: the server's own message when it gave one, else the screen's wording. */
-const reason = (err: unknown, fallback: string) =>
-  err instanceof Error && !(err instanceof ApiShapeError) && err.message ? err.message : fallback;
+/** What the user is told about a failure: what the refusal says in the reader's language, else the screen's wording. */
+const reason = (err: unknown, fallback: string, locale: string) => userFailureText(err, fallback, failureLanguage(locale));
 
 /** The inbox as read, with the filter it was read for. */
 type Loaded = Inbox & { view: string };
 
 export default function NotificationsConsole() {
   const t = useTranslations();
+  const locale = useLocale();
   const params = useParams<{ locale?: string }>();
   const localePrefix = params?.locale ? `/${params.locale}` : '';
 
@@ -71,7 +72,7 @@ export default function NotificationsConsole() {
     if (unreadOnly) query.set('unreadOnly', 'true');
     if (typeFilter !== 'all') query.set('type', typeFilter);
     const response = await fetch(`/api/notifications?${query.toString()}`);
-    if (!response.ok) throw new Error(await readApiError(response, ''));
+    if (!response.ok) throw await readApiFailure(response);
     return { ...inboxFrom(await response.json()), view: `${typeFilter}|${unreadOnly}` };
   }, [typeFilter, unreadOnly]);
 
@@ -86,14 +87,14 @@ export default function NotificationsConsole() {
       },
       (err: unknown) => {
         if (!current) return;
-        setLoadError(reason(err, t('notifications.loadFailed')));
+        setLoadError(reason(err, t('notifications.loadFailed'), locale));
         setLoading(false);
       },
     );
     return () => {
       current = false;
     };
-  }, [read, t]);
+  }, [read, t, locale]);
 
   // Counts and rows are the server's: after anything changes, the inbox is read again instead of patched up locally.
   const reload = useCallback(async () => {
@@ -101,9 +102,9 @@ export default function NotificationsConsole() {
       setInbox(await read());
       setLoadError(null);
     } catch (err) {
-      setLoadError(reason(err, t('notifications.loadFailed')));
+      setLoadError(reason(err, t('notifications.loadFailed'), locale));
     }
-  }, [read, t]);
+  }, [read, t, locale]);
 
   const retry = () => {
     setLoading(true);
@@ -116,12 +117,12 @@ export default function NotificationsConsole() {
     setActionError(null);
     try {
       const response = await call();
-      if (!response.ok) throw new Error(await readApiError(response, ''));
+      if (!response.ok) throw await readApiFailure(response);
       // The route did it: the header's unread count is read again, whether or not this screen's own re-read succeeds.
       announceInboxChanged();
       await reload();
     } catch (err) {
-      setActionError(reason(err, fallback));
+      setActionError(reason(err, fallback, locale));
     } finally {
       setBusy(false);
     }
@@ -258,7 +259,7 @@ export default function NotificationsConsole() {
           </div>
 
           {/* Type Filters */}
-          <div className="flex items-center gap-3 mb-4 overflow-x-auto pb-2">
+          <ScrollRegion className="flex items-center gap-3 mb-4 overflow-x-auto pb-2">
             {filters.map((filter) => (
               <button
                 key={filter.id}
@@ -274,7 +275,7 @@ export default function NotificationsConsole() {
                 {filter.label}
               </button>
             ))}
-          </div>
+          </ScrollRegion>
 
           {/* Unread Only Toggle */}
           <div className="flex items-center gap-2">
@@ -415,6 +416,19 @@ export default function NotificationsConsole() {
                               >
                                 {notification.actionLabel || t('common.view')}
                               </Link>
+                            )}
+                            {!notification.read && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  void markAsRead(notification.id);
+                                }}
+                                disabled={locked}
+                                className="px-3 py-1 border border-gray-300 rounded-lg text-xs font-medium text-gray-700 hover:bg-gray-50 transition-colors disabled:opacity-50"
+                              >
+                                {t('notifications.markAsRead')}
+                              </button>
                             )}
                             <button
                               onClick={(e) => {

@@ -1,8 +1,8 @@
 /**
  * @nzila/ue-cognition/schema — Phase-2 Drizzle schema declarations.
  *
- * NOT YET RUN AS A MIGRATION. Phase-1 storage is file-backed JSON under
- * `ops/ue-cognition/`. These tables describe the eventual move to Postgres
+ * NOT YET RUN AS A MIGRATION. The engines keep nothing by default; only the
+ * report command writes JSON files. These tables describe a move to Postgres
  * so the schema is reviewable + testable today and the file→DB swap is a
  * single store-adapter change.
  *

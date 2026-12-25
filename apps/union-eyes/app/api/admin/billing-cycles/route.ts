@@ -11,6 +11,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { BillingCycleService } from '@/lib/services/billing-cycle-service';
 import { resolveBillingPeriod } from '@/lib/finance/billing-period-input';
 import { requireBillingCycleAuthority } from '@/lib/finance/billing-cycle-authority';
+import { containedStorageRefusal } from '@/lib/reality/contained-storage';
 import { withApiAuth, getCurrentUser, hasMinRole } from '@/lib/api-auth-guard';
 import {
   ErrorCode,
@@ -83,6 +84,9 @@ export const POST = withApiAuth(async (request: NextRequest) => {
     } catch {
       return standardErrorResponse(ErrorCode.FORBIDDEN, 'Live financial execution mandate required for target organization');
     }
+
+    const refused = containedStorageRefusal('dues_transactions');
+    if (refused) return refused;
 
     const period = resolveBillingPeriod(
       { periodStart, periodEnd },

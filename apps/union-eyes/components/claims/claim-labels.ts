@@ -1,16 +1,11 @@
 'use client';
 
+import { useMemo } from 'react';
 import { useTranslations } from 'next-intl';
+import { codeKey, codeWords } from '@/lib/client/code-labels';
 
 /** `grievance_pay` -> `grievancePay`, matching the `claimTypes` message keys. */
-export function claimLabelKey(value: string): string {
-  return value.toLowerCase().replace(/[-_\s]+(.)/g, (_match, char: string) => char.toUpperCase());
-}
-
-function humanize(value: string): string {
-  const spaced = value.replace(/[-_]+/g, ' ').trim();
-  return spaced ? spaced.charAt(0).toUpperCase() + spaced.slice(1) : '';
-}
+export const claimLabelKey = codeKey;
 
 /** The database calls the highest priority `critical`; the messages call it `urgent`. */
 const PRIORITY_KEYS: Record<string, string> = { critical: 'urgent' };
@@ -21,20 +16,20 @@ export function useClaimLabels() {
   const priorities = useTranslations('priority');
   const statuses = useTranslations('status');
 
-  return {
+  return useMemo(() => ({
     typeLabel: (value: string) => {
       const key = claimLabelKey(value);
-      return value && types.has(key) ? types(key) : humanize(value);
+      return value && types.has(key) ? types(key) : codeWords(value);
     },
+    // Case statuses (under_review, pending_documentation ...) are worded under claimTypes; the shared status vocabulary comes second.
     statusLabel: (value: string) => {
       const key = claimLabelKey(value);
       if (types.has(key)) return types(key);
-      if (statuses.has(key)) return statuses(key);
-      return humanize(value);
+      return statuses.has(key) ? statuses(key) : codeWords(value);
     },
     priorityLabel: (value: string) => {
       const key = PRIORITY_KEYS[value] ?? value;
-      return priorities.has(key) ? priorities(key) : humanize(value);
+      return priorities.has(key) ? priorities(key) : codeWords(value);
     },
-  };
+  }), [types, priorities, statuses]);
 }

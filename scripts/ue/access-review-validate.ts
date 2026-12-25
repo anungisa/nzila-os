@@ -2,8 +2,10 @@
 /**
  * access-review-validate.ts — CI governance gate for quarterly access review.
  *
- * A review passes only after it is approved, signed, dated, and backed by
- * referenced review evidence. Pending or framework-only packets always fail.
+ * A review passes only after it is approved, signed and dated, and after it holds
+ * every item of REQUIRED_EVIDENCE, its findings and its control results. An owner
+ * statement alone does not pass: each required item needs its own artifact, either a
+ * file in this repository or the SHA-256 of a file held privately.
  */
 
 import * as fs from 'node:fs'
@@ -11,6 +13,33 @@ import * as path from 'node:path'
 
 const ROOT = path.resolve(__dirname, '..', '..')
 const ACCESS_REVIEW_DIR = path.join(ROOT, 'reports', 'compliance', 'access-review')
+
+/** What every quarterly review must hold. The packet repeats the list; it cannot shorten it. */
+export const REQUIRED_EVIDENCE = [
+  'Current privileged account and elevated-role enumeration',
+  'Dormant and orphaned account review',
+  'SSO/SCIM provisioning and deprovisioning evidence',
+  'Cross-organization access-isolation review',
+  'Completed findings, dispositions, and remediation owners',
+] as const
+/** Counts the reviewer reports, taken from the evidence. */
+export const REQUIRED_FINDINGS = [
+  'activeAdminCount',
+  'privilegedRoleCount',
+  'dormantElevatedAccounts',
+  'orphanedAdmins',
+  'ssoScimMismatches',
+  'crossOrgAnomalies',
+] as const
+/** Controls the reviewer tested. `false` is a valid result, and then needs a remediation owner and date. */
+export const REQUIRED_CONTROLS = [
+  'rbacVerified',
+  'ssoEnforced',
+  'mfaEnforced',
+  'dormantAccountsAudited',
+  'privilegedAccessMinimized',
+  'crossOrgIsolationVerified',
+] as const
 
 interface AccessReviewJson {
   schemaVersion?: unknown
@@ -23,6 +52,11 @@ interface AccessReviewJson {
   approvedBy?: unknown
   approvedAt?: unknown
   evidence?: unknown
+  findings?: unknown
+  controls?: unknown
+  exceptions?: unknown
+  remediationOwner?: unknown
+  remediationTarget?: unknown
   nextReviewDue?: unknown
 }
 
@@ -54,7 +88,16 @@ function isValidTimestamp(value: unknown): value is string {
   )
 }
 
-export function validateAccessReview(value: unknown, expectedQuarter: string): string[] {
+const fileExists = (reference: string): boolean => {
+  const file = path.resolve(ROOT, reference)
+  return file.startsWith(ROOT + path.sep) && fs.existsSync(file) && fs.statSync(file).isFile()
+}
+
+export function validateAccessReview(
+  value: unknown,
+  expectedQuarter: string,
+  exists: (reference: string) => boolean = fileExists,
+): string[] {
   if (!isRecord(value)) return ['Review packet must contain a JSON object.']
 
   const review = value as AccessReviewJson
@@ -70,6 +113,8 @@ export function validateAccessReview(value: unknown, expectedQuarter: string): s
   }
   if (!nonEmptyString(review.preparedBy))
     errors.push('preparedBy must identify the packet preparer.')
+  else if (/^(unidentified|unknown|anonymous)\b/i.test(review.preparedBy.trim()))
+    errors.push('preparedBy must name a person or account, not an unidentified operator.')
   if (!nonEmptyString(review.reviewer))
     errors.push('reviewer must identify the completed reviewer.')
   if (
@@ -94,6 +139,55 @@ export function validateAccessReview(value: unknown, expectedQuarter: string): s
     )
   ) {
     errors.push('Each evidence artifact must include a non-empty kind and reference.')
+  } else {
+    const artifacts = review.evidence as Record<string, unknown>[]
+    // One file cannot be the proof of two items: it would let a single unrelated file stand for the whole review.
+    const usedFor = new Map<string, string>()
+    for (const requirement of REQUIRED_EVIDENCE) {
+      const own = artifacts.filter((artifact) => artifact.requirement === requirement)
+      if (own.length === 0) errors.push(`No evidence for: ${requirement}.`)
+      else if (
+        !own.some(
+          (artifact) =>
+            (typeof artifact.sha256 === 'string' && /^[0-9a-f]{64}$/.test(artifact.sha256)) ||
+            exists(String(artifact.reference)),
+        )
+      ) {
+        errors.push(`The evidence is neither a file here nor a SHA-256 of a private file: ${requirement}.`)
+      }
+      for (const artifact of own) {
+        const identities = [
+          ...(typeof artifact.sha256 === 'string' ? [artifact.sha256] : []),
+          ...(exists(String(artifact.reference)) ? [path.normalize(String(artifact.reference))] : []),
+        ]
+        const other = identities.map((identity) => usedFor.get(identity)).find((item) => item && item !== requirement)
+        if (other) errors.push(`One artifact is cited for two items: ${other}; ${requirement}.`)
+        for (const identity of identities) usedFor.set(identity, requirement)
+        if (identities.some((identity) => /access-review\/\d{4}-Q\d\.(?:json|md)$/.test(identity))) {
+          errors.push(`A review packet is not evidence for itself: ${requirement}.`)
+        }
+      }
+    }
+  }
+
+  const findings = isRecord(review.findings) ? review.findings : {}
+  const controls = isRecord(review.controls) ? review.controls : {}
+  for (const name of REQUIRED_FINDINGS) {
+    if (!Number.isInteger(findings[name]) || Number(findings[name]) < 0) {
+      errors.push(`findings.${name} must be a count.`)
+    }
+  }
+  for (const name of REQUIRED_CONTROLS) {
+    if (typeof controls[name] !== 'boolean') errors.push(`controls.${name} must be true or false.`)
+  }
+  if (!Array.isArray(review.exceptions)) {
+    errors.push('exceptions must be a list (empty when there are none).')
+  }
+  const open =
+    (Array.isArray(review.exceptions) && review.exceptions.length > 0) ||
+    REQUIRED_CONTROLS.some((name) => controls[name] === false)
+  if (open && (!nonEmptyString(review.remediationOwner) || !isValidDate(review.remediationTarget))) {
+    errors.push('An exception or a failed control needs a remediationOwner and a remediationTarget date.')
   }
 
   return errors

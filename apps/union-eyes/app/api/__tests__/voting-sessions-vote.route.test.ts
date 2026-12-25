@@ -59,6 +59,8 @@ describe('voting/sessions/[id]/vote', () => {
     ['Vote already cast', ErrorCode.CONFLICT],
     ['Voter is not eligible', ErrorCode.FORBIDDEN],
     ['Option does not belong to this voting session', ErrorCode.VALIDATION_ERROR],
+    ['Ballot is outside the voting window', ErrorCode.CONFLICT],
+    ['Voting session is not open', ErrorCode.CONFLICT],
   ])('states the refusal "%s" instead of answering a server fault', async (message, code) => {
     m.castVote.mockRejectedValue(new Error(message));
     const { POST } = await loadRoute();

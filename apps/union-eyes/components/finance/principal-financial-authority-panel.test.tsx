@@ -39,7 +39,7 @@ describe('principal financial authority panel', () => {
     renderPanel()
     expect(await screen.findByText('emp')).toBeInTheDocument()
     expect(screen.getByText('10.00')).toBeInTheDocument()
-    expect(screen.getByText('pending')).toBeInTheDocument()
+    expect(screen.getByText('Pending')).toBeInTheDocument()
   })
 
   it('shows an empty ledger only when the route answered with no rows', async () => {
@@ -51,14 +51,14 @@ describe('principal financial authority panel', () => {
   it('does not read a bare { data: rows } body: a body that is not the route envelope is an error, not an empty ledger', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ data: [{ id: 'r1' }] }) })))
     renderPanel()
-    expect(await screen.findByRole('alert')).toHaveTextContent('Unexpected API response')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load data. Please refresh the page.')
     expect(screen.queryByText('No remittance is visible under your mandate.')).not.toBeInTheDocument()
   })
 
   it('shows an error, not an empty ledger, when the request cannot be made', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new Error('Failed to fetch'))))
     renderPanel()
-    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to fetch')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load data. Please refresh the page.')
     expect(screen.queryByText('No remittance is visible under your mandate.')).not.toBeInTheDocument()
   })
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useState } from "react";
 import { CommitteeManagement } from "@/components/union-structure/CommitteeManagement";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,8 @@ const WRITE_ROLES = [
 type Recovery = { attempt: number } & ({ organizationId: string | null } | { error: string });
 
 export function CommitteesPage({ userRole }: { userRole: string }) {
+  const tx = useTranslations('screens.committeesPage');
+  const locale = useLocale();
   const { organizationId, organization, userOrganizations, isLoading, error, refreshOrganizations } = useOrganization();
   const [attempt, setAttempt] = useState(0);
   const [recovery, setRecovery] = useState<Recovery | null>(null);
@@ -34,13 +37,13 @@ export function CommitteesPage({ userRole }: { userRole: string }) {
       },
       (failure: unknown) => {
         logger.error("Failed to look up the organization of the signed-in user", failure);
-        if (!cancelled) setRecovery({ attempt, error: reasonOf(failure) });
+        if (!cancelled) setRecovery({ attempt, error: reasonOf(failure, locale) });
       },
     );
     return () => {
       cancelled = true;
     };
-  }, [needsRecovery, attempt]);
+  }, [needsRecovery, attempt, locale]);
 
   const settled = recovery !== null && recovery.attempt === attempt ? recovery : null;
   const resolvedOrganizationId = contextOrganizationId ?? (settled !== null && "organizationId" in settled ? settled.organizationId : null);
@@ -52,7 +55,7 @@ export function CommitteesPage({ userRole }: { userRole: string }) {
 
   if (isLoading || settled === null) {
     return (
-      <div role="status" aria-label="Loading organization" className="flex items-center justify-center py-20">
+      <div role="status" aria-label={tx('loadingOrganization')} className="flex items-center justify-center py-20">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" />
       </div>
     );
@@ -63,7 +66,7 @@ export function CommitteesPage({ userRole }: { userRole: string }) {
   if (problem) {
     return (
       <div role="alert" className="flex flex-col items-center gap-3 py-8 text-center">
-        <p className="text-sm text-destructive">Your organization could not be loaded: {problem}</p>
+        <p className="text-sm text-destructive">{tx('yourOrganizationCouldNotBeLoaded', { problem })}</p>
         <Button
           variant="outline"
           size="sm"
@@ -71,16 +74,12 @@ export function CommitteesPage({ userRole }: { userRole: string }) {
             setAttempt((count) => count + 1);
             void refreshOrganizations();
           }}
-        >
-          Retry
-        </Button>
+        >{tx('retry')}</Button>
       </div>
     );
   }
 
   return (
-    <p className="text-sm text-gray-400 py-8 text-center">
-      Select an organization to manage committees.
-    </p>
+    <p className="text-sm text-gray-500 py-8 text-center">{tx('selectAnOrganizationToManageCommittees')}</p>
   );
 }

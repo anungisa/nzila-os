@@ -39,6 +39,11 @@ jobs:
       - uses: actions/checkout@v5
       - uses: ./.github/actions/setup-monorepo
 
+      - name: The scanner itself still catches what it exists to catch
+        run: >-
+          pnpm exec vitest run --root tooling/reality --reporter=default --reporter=json
+          --outputFile="$GITHUB_WORKSPACE/reports/anti-theatre-self-tests.json"
+
       - name: Anti-theatre scan
         # Fails (exit 1) on any error-severity finding. Warnings are
         # emitted to stdout but do not fail the job during Wave 0 while
@@ -67,6 +72,7 @@ jobs:
           path: |
             reports/anti-theatre.json
             reports/anti-theatre.md
+            reports/anti-theatre-self-tests.json
             reports/union-eyes-capability-inventory.json
             reports/union-eyes-capability-inventory.md
           if-no-files-found: warn

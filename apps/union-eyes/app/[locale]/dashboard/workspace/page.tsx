@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { auth } from "@nzila/platform-auth/entra/server";
 import { WorkspaceShell } from "@/components/workspace/workspace-shell";
-import { selectWorkspaceRoleInput } from "@/components/workspace/workspace-persona-availability";
+import { hasWorkspace, selectWorkspaceRoleInput } from "@/components/workspace/workspace-persona-availability";
 import { getUserRole } from "@/lib/auth/rbac-server";
 import { getDashboardExperience, getRoleLandingPath } from "@/lib/dashboard/role-experience";
 import { logger } from "@/lib/logger";
@@ -59,8 +59,9 @@ export default async function WorkspacePage({ params }: WorkspacePageProps) {
     resolvedRole,
   });
 
-  // Members have no orientation hub; they start at My Cases.
-  if (getDashboardExperience(role) === "member") {
+  // Members have no orientation hub, and neither have the roles no section is in role for (administrators, office staff, the bargaining committee,
+  // health and safety representatives): they start at their own first page.
+  if (getDashboardExperience(role) === "member" || !hasWorkspace(role)) {
     redirect(`/${locale}${getRoleLandingPath(role)}`);
   }
 

@@ -347,9 +347,9 @@ export interface UpdateCorrespondenceParams {
  */
 export async function updateCorrespondence(params: UpdateCorrespondenceParams) {
   const existing = await getCorrespondenceById(params.id);
-  if (!existing) throw new Error("Correspondence not found");
+  if (!existing) throw ApiError.notFound("Correspondence");
   if (existing.status !== "draft") {
-    throw new Error(`Cannot edit correspondence in "${existing.status}" status — must be in draft`);
+    throw ApiError.conflict("Only a draft can be edited");
   }
 
   const updates: Record<string, unknown> = { updatedAt: new Date() };
@@ -405,9 +405,7 @@ function validateTransition(
 ): void {
   const allowed = STATE_TRANSITIONS[current];
   if (!allowed?.includes(target)) {
-    throw new Error(
-      `Invalid transition: "${current}" → "${target}". Allowed: ${allowed?.join(", ") ?? "none"}`,
-    );
+    throw ApiError.conflict("This letter is no longer at the step where that can be done", { from: current, to: target });
   }
 }
 
@@ -440,7 +438,7 @@ interface TransitionSpec {
  */
 async function transition(id: string, ctx: TransitionContext, spec: TransitionSpec) {
   const existing = await getCorrespondenceById(id);
-  if (!existing) throw new Error("Correspondence not found");
+  if (!existing) throw ApiError.notFound("Correspondence");
   validateTransition(existing.status as CorrespondenceStatus, spec.target);
 
   return withRLSContext({ organizationId: existing.organizationId }, async (tx) => {
@@ -488,7 +486,7 @@ export async function submitForReview(id: string, ctx: TransitionContext) {
     action: "CORRESPONDENCE_SUBMITTED_FOR_REVIEW",
     description: "Submitted for review",
     guard: (existing) => {
-      if (!existing.assignedSignerId) throw new Error("Cannot submit for review without an assigned signer");
+      if (!existing.assignedSignerId) throw ApiError.conflict("Choose who will sign this letter before submitting it for review");
     },
   });
 }
@@ -546,7 +544,7 @@ export async function signCorrespondence(id: string, params: SignCorrespondenceP
     set: signingColumns,
     guard: async (existing, tx) => {
       if (existing.assignedSignerId && existing.assignedSignerId !== params.actorUserId) {
-        throw new Error("Only the assigned signer can sign this correspondence");
+        throw ApiError.forbidden("Only the assigned signer can sign this letter");
       }
       const sig = await tx
         .select()
@@ -560,7 +558,7 @@ export async function signCorrespondence(id: string, params: SignCorrespondenceP
           ),
         )
         .limit(1);
-      if (!sig[0]) throw new Error("Signature not found or does not belong to this user");
+      if (!sig[0]) throw ApiError.badRequest("Choose one of your own signatures");
       if (currentStateContextEnabled()) {
         const recipients=await tx.select().from(correspondenceRecipients).where(eq(correspondenceRecipients.correspondenceId,id));
         const summary=sealCorrespondenceSignature({purpose:'ue-correspondence-signature/1',organizationId:existing.organizationId,

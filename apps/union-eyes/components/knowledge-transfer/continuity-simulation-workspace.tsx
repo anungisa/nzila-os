@@ -17,6 +17,7 @@
  * nothing says nothing, so neither is offered.
  */
 
+import { useTranslations } from 'next-intl';
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import type { GovernanceCascadeAnalysis } from '@/lib/knowledge-transfer/cascade-analysis/cascade-analyzer';
 import type { MitigationComparison, MitigationScenario } from '@/lib/knowledge-transfer/mitigation-comparison/mitigation-models';
@@ -62,12 +63,11 @@ function LoadingState({ message }: { message: string }) {
 }
 
 function ErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
+  const tx = useTranslations('screens.continuitySimulationWorkspace');
   return (
     <div className="flex flex-col items-center justify-center h-48 text-slate-400 text-sm gap-3">
       <p>{message}</p>
-      <button onClick={onRetry} className="text-xs px-3 py-1.5 rounded border border-slate-200 hover:bg-slate-50 text-slate-600">
-        Retry
-      </button>
+      <button onClick={onRetry} className="text-xs px-3 py-1.5 rounded border border-slate-200 hover:bg-slate-50 text-slate-600">{tx('retry')}</button>
     </div>
   );
 }
@@ -77,6 +77,7 @@ function EmptyState({ message }: { message: string }) {
 }
 
 export function ContinuitySimulationWorkspace() {
+  const tx = useTranslations('screens.continuitySimulationWorkspace');
   const [activeTab, setActiveTab] = useState<WorkspaceTab>('graph');
   const [overlay, setOverlay] = useState<OverlayMode>('risk');
 
@@ -109,7 +110,7 @@ export function ContinuitySimulationWorkspace() {
       if (!json.data) throw new Error('Failed to load propagation data');
       setPropagationMap(json.data);
     } catch {
-      setPropagationError('Unable to load organizational dependency graph.');
+      setPropagationError(tx('unableToLoadOrganizationalDependencyGraph'));
     } finally {
       setPropagationLoading(false);
     }
@@ -121,12 +122,12 @@ export function ContinuitySimulationWorkspace() {
       setGovernanceLoading(true);
       setGovernanceError(null);
       const res = await fetch('/api/exit-interviews/cascade-analysis');
-      if (!res.ok) throw new Error(await failureMessage(res, 'Failed to load governance data'));
+      if (!res.ok) throw new Error(await failureMessage(res, tx('failedToLoadGovernanceData')));
       const json = (await res.json()) as Answer<GovernanceCascadeAnalysis>;
-      if (!json.data) throw new Error('Failed to load governance data');
+      if (!json.data) throw new Error(tx('failedToLoadGovernanceData'));
       setGovernanceData(toGovernanceImpact(json.data, propagationMap));
     } catch (error) {
-      setGovernanceError(error instanceof Error ? error.message : 'Failed to load governance data');
+      setGovernanceError(error instanceof Error ? error.message : tx('failedToLoadGovernanceData'));
     } finally {
       setGovernanceLoading(false);
     }
@@ -142,12 +143,12 @@ export function ContinuitySimulationWorkspace() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ simulationType: preset.simulationType, affectedNodeIds: preset.affected(graph) }),
       });
-      if (!res.ok) throw new Error(await failureMessage(res, 'Failed to run simulation'));
+      if (!res.ok) throw new Error(await failureMessage(res, tx('failedToRunSimulation')));
       const json = (await res.json()) as Answer<ContinuitySimulationResult>;
-      if (!json.data) throw new Error('Failed to run simulation');
+      if (!json.data) throw new Error(tx('failedToRunSimulation'));
       setPlaybackData(toPlayback(json.data, preset.label));
     } catch (error) {
-      setPlaybackError(error instanceof Error ? error.message : 'Failed to run simulation');
+      setPlaybackError(error instanceof Error ? error.message : tx('failedToRunSimulation'));
     } finally {
       setPlaybackLoading(false);
     }
@@ -157,7 +158,7 @@ export function ContinuitySimulationWorkspace() {
     if (mitigationData || !graph) return;
     const scenarios: MitigationScenario[] = mitigationScenarios(graph);
     if (scenarios.length === 0) {
-      setMitigationNote('No single-source or governance knowledge is recorded, so there is nothing to aim a mitigation at.');
+      setMitigationNote(tx('noSingleSourceOrGovernance'));
       return;
     }
     try {
@@ -168,16 +169,16 @@ export function ContinuitySimulationWorkspace() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ scenarios }),
       });
-      if (!res.ok) throw new Error(await failureMessage(res, 'Failed to load mitigation comparison'));
+      if (!res.ok) throw new Error(await failureMessage(res, tx('failedToLoadMitigationComparison')));
       const json = (await res.json()) as Answer<MitigationComparison>;
-      if (!json.data) throw new Error('Failed to load mitigation comparison');
+      if (!json.data) throw new Error(tx('failedToLoadMitigationComparison'));
       setMitigationData(toMitigationView(json.data, scenarios));
     } catch (error) {
-      setMitigationNote(error instanceof Error ? error.message : 'Failed to load mitigation comparison');
+      setMitigationNote(error instanceof Error ? error.message : tx('failedToLoadMitigationComparison'));
     } finally {
       setMitigationLoading(false);
     }
-  }, [mitigationData, graph]);
+  }, [mitigationData, graph, tx]);
 
   useEffect(() => {
     fetchPropagation();
@@ -193,10 +194,17 @@ export function ContinuitySimulationWorkspace() {
   }, [activeTab, fetchGovernance, fetchMitigationComparison]);
 
   const tabs: Array<{ id: WorkspaceTab; label: string }> = [
-    { id: 'graph', label: 'Dependency Graph' },
-    { id: 'playback', label: 'Propagation Playback' },
-    { id: 'governance', label: 'Governance Impact' },
-    { id: 'comparison', label: 'Mitigation Comparison' },
+    { id: 'graph', label: tx('dependencyGraph') },
+    { id: 'playback', label: tx('propagationPlayback') },
+    { id: 'governance', label: tx('governanceImpact') },
+    { id: 'comparison', label: tx('mitigationComparison') },
+  ];
+
+  const overlays: Array<{ id: OverlayMode; label: string }> = [
+    { id: 'risk', label: tx('risk') },
+    { id: 'governance', label: tx('governance') },
+    { id: 'propagation', label: tx('propagation') },
+    { id: 'none', label: tx('type') },
   ];
 
   const unavailablePresets = graph ? SIMULATION_PRESETS.filter((preset) => preset.affected(graph).length === 0) : [];
@@ -205,11 +213,8 @@ export function ContinuitySimulationWorkspace() {
     <div className="space-y-6">
       {/* Header */}
       <div>
-        <h1 className="text-2xl font-semibold text-slate-900">Continuity Simulation Workspace</h1>
-        <p className="text-sm text-slate-500 mt-1">
-          Interactively explore organizational continuity fragility, simulate disruption scenarios,
-          and compare mitigation strategies.
-        </p>
+        <h1 className="text-2xl font-semibold text-slate-900">{tx('continuitySimulationWorkspace')}</h1>
+        <p className="text-sm text-slate-500 mt-1">{tx('interactivelyExploreOrganizationalContinuityFragilitySimulate')}</p>
       </div>
 
       {/* Tabs */}
@@ -235,8 +240,8 @@ export function ContinuitySimulationWorkspace() {
       {activeTab === 'graph' && (
         <div className="space-y-4">
           <div className="flex items-center gap-2">
-            <span className="text-xs text-slate-500">Overlay:</span>
-            {(['risk', 'governance', 'propagation', 'none'] as OverlayMode[]).map((m) => (
+            <span className="text-xs text-slate-500">{tx('overlay')}</span>
+            {overlays.map(({ id: m, label }) => (
               <button
                 key={m}
                 onClick={() => setOverlay(m)}
@@ -246,17 +251,17 @@ export function ContinuitySimulationWorkspace() {
                     : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'
                 }`}
               >
-                {m === 'none' ? 'Type' : m.charAt(0).toUpperCase() + m.slice(1)}
+                {label}
               </button>
             ))}
           </div>
 
           {propagationLoading ? (
-            <LoadingState message="Loading organizational dependency graph..." />
+            <LoadingState message={tx('loadingOrganizationalDependencyGraph')} />
           ) : propagationError ? (
             <ErrorState message={propagationError} onRetry={fetchPropagation} />
           ) : graph && graph.nodes.length === 0 ? (
-            <EmptyState message={propagationMap?.message ?? 'No published interviews to analyze yet.'} />
+            <EmptyState message={propagationMap?.message ?? tx('noPublishedInterviewsToAnalyzeYet')} />
           ) : graph ? (
             <CognitionGraphViz graph={graph} overlay={overlay} />
           ) : null}
@@ -267,13 +272,13 @@ export function ContinuitySimulationWorkspace() {
       {activeTab === 'playback' && (
         <div className="space-y-4">
           {propagationLoading ? (
-            <LoadingState message="Loading organizational dependency graph..." />
+            <LoadingState message={tx('loadingOrganizationalDependencyGraph')} />
           ) : propagationError || !graph ? (
-            <ErrorState message={propagationError ?? 'The dependency graph is not available.'} onRetry={fetchPropagation} />
+            <ErrorState message={propagationError ?? tx('theDependencyGraphIsNotAvailable')} onRetry={fetchPropagation} />
           ) : (
             <>
               <div>
-                <div className="text-xs font-medium text-slate-700 mb-2">Select a scenario to simulate</div>
+                <div className="text-xs font-medium text-slate-700 mb-2">{tx('selectAScenarioToSimulate')}</div>
                 <div className="flex flex-wrap gap-2">
                   {SIMULATION_PRESETS.map((s) => (
                     <button
@@ -298,7 +303,7 @@ export function ContinuitySimulationWorkspace() {
                   <ul className="mt-2 space-y-0.5 text-xs text-slate-400">
                     {unavailablePresets.map((s) => (
                       <li key={s.id}>
-                        {s.label} is not available: {s.noneReason}
+                        {tx('labelIsNotAvailableNonereason', { label: s.label, noneReason: s.noneReason })}
                       </li>
                     ))}
                   </ul>
@@ -306,11 +311,11 @@ export function ContinuitySimulationWorkspace() {
               </div>
 
               {!selectedPreset && (
-                <EmptyState message="Select a scenario above to begin propagation playback simulation." />
+                <EmptyState message={tx('selectAScenarioAboveToBegin')} />
               )}
 
               {selectedPreset && playbackLoading && (
-                <LoadingState message={`Running ${selectedPreset.label} simulation...`} />
+                <LoadingState message={tx('runningLabelSimulation', { label: selectedPreset.label })} />
               )}
 
               {selectedPreset && !playbackLoading && playbackData && (
@@ -320,7 +325,7 @@ export function ContinuitySimulationWorkspace() {
               )}
 
               {selectedPreset && !playbackLoading && !playbackData && (
-                <EmptyState message={playbackError ?? 'Simulation could not be completed.'} />
+                <EmptyState message={playbackError ?? tx('simulationCouldNotBeCompleted')} />
               )}
             </>
           )}
@@ -331,11 +336,11 @@ export function ContinuitySimulationWorkspace() {
       {activeTab === 'governance' && (
         <div>
           {governanceLoading ? (
-            <LoadingState message="Loading governance impact analysis..." />
+            <LoadingState message={tx('loadingGovernanceImpactAnalysis')} />
           ) : governanceData ? (
             <GovernanceImpactExplorer data={governanceData} />
           ) : (
-            <EmptyState message={governanceError ?? 'No governance impact data available. Ensure exit interviews have been published.'} />
+            <EmptyState message={governanceError ?? tx('noGovernanceImpactDataAvailableEnsure')} />
           )}
         </div>
       )}
@@ -344,7 +349,7 @@ export function ContinuitySimulationWorkspace() {
       {activeTab === 'comparison' && (
         <div>
           {mitigationLoading ? (
-            <LoadingState message="Running mitigation comparison analysis..." />
+            <LoadingState message={tx('runningMitigationComparisonAnalysis')} />
           ) : mitigationData ? (
             <div className="space-y-4">
               {mitigationData.noNodesEvaluated ? (
@@ -352,8 +357,7 @@ export function ContinuitySimulationWorkspace() {
               ) : (
                 <div className="bg-emerald-50 border border-emerald-200 rounded-lg p-3 text-sm text-emerald-700 space-y-1">
                   {mitigationData.recommended && (
-                    <div>
-                      Highest projected gain: <span className="font-medium">{mitigationData.recommended}</span>
+                    <div>{tx('highestProjectedGain')}{' '}<span className="font-medium">{mitigationData.recommended}</span>
                     </div>
                   )}
                   <div className="text-xs">{mitigationData.rationale}</div>
@@ -364,16 +368,16 @@ export function ContinuitySimulationWorkspace() {
                   <div key={s.scenarioId} className="border border-slate-200 rounded-lg p-4 bg-white space-y-2">
                     <div className="font-medium text-slate-800 text-sm">{s.label}</div>
                     {s.durationWeeks !== null && s.investmentLevel !== null && (
-                      <div className="text-xs text-slate-500">{s.durationWeeks} weeks · {s.investmentLevel} investment</div>
+                      <div className="text-xs text-slate-500">{tx('durationweeksWeeksInvestmentlevelInvestment', { durationWeeks: s.durationWeeks, investmentLevel: s.investmentLevel })}</div>
                     )}
                     <div className="flex items-baseline gap-1.5">
                       <span className="text-2xl font-semibold text-indigo-600">+{s.resilienceGain}</span>
-                      <span className="text-xs text-slate-500">resilience points (assumed)</span>
+                      <span className="text-xs text-slate-500">{tx('resiliencePointsAssumed')}</span>
                     </div>
-                    <div className="text-xs text-slate-600">Exposure reduced by {Math.round(s.exposureReductionPct)}%</div>
+                    <div className="text-xs text-slate-600">{tx('exposureReducedByValue', { value: Math.round(s.exposureReductionPct) })}</div>
                     {s.domainDeltas.slice(0, 3).map((d) => (
                       <div key={d.domain} className="text-xs text-slate-600">
-                        {d.domain}: exposure {Math.round(d.baselineExposure)} → <span className="text-emerald-600">{Math.round(d.mitigatedExposure)}</span>
+                        {tx('domainExposureValue', { domain: d.domain, value: Math.round(d.baselineExposure) })}{' '}<span className="text-emerald-600">{Math.round(d.mitigatedExposure)}</span>
                       </div>
                     ))}
                   </div>
@@ -381,7 +385,7 @@ export function ContinuitySimulationWorkspace() {
               </div>
               {mitigationData.residualRisks.length > 0 && (
                 <div>
-                  <h4 className="text-xs font-semibold text-slate-700 mb-1">Still unaddressed</h4>
+                  <h4 className="text-xs font-semibold text-slate-700 mb-1">{tx('stillUnaddressed')}</h4>
                   <ul className="space-y-0.5 text-xs text-slate-600">
                     {mitigationData.residualRisks.map((risk) => (
                       <li key={risk}>• {risk}</li>
@@ -390,19 +394,18 @@ export function ContinuitySimulationWorkspace() {
                 </div>
               )}
               <details className="text-xs text-slate-500">
-                <summary className="cursor-pointer font-medium text-slate-600">How these figures are produced</summary>
+                <summary className="cursor-pointer font-medium text-slate-600">{tx('howTheseFiguresAreProduced')}</summary>
                 <ul className="mt-1 space-y-0.5">
                   {mitigationData.assumptions.map((assumption) => (
                     <li key={assumption}>• {assumption}</li>
                   ))}
                 </ul>
                 <p className="mt-1">
-                  {mitigationData.verifiedEvidenceCoverage.verifiedEdgeCount} of {mitigationData.verifiedEvidenceCoverage.exploratoryEdgeCount} inferred dependencies are currently verified in their stated direction; every other dependency, and every node-level figure, is exploratory signal only.
-                </p>
+                  {tx('verifiededgecountOfExploratoryedgecountInferredDependenciesAre', { verifiedEdgeCount: mitigationData.verifiedEvidenceCoverage.verifiedEdgeCount, exploratoryEdgeCount: mitigationData.verifiedEvidenceCoverage.exploratoryEdgeCount })}</p>
               </details>
             </div>
           ) : (
-            <EmptyState message={mitigationNote ?? 'Mitigation comparison data unavailable. Ensure exit interviews have been published.'} />
+            <EmptyState message={mitigationNote ?? tx('mitigationComparisonDataUnavailableEnsureExit')} />
           )}
         </div>
       )}

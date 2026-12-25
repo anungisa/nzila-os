@@ -1,4 +1,6 @@
 import crypto from 'crypto';
+import { preferredLocale } from '@/lib/locales';
+import { exportLocale } from '@/lib/export-locale';
 import { and, eq, gt, isNull, lte, or } from 'drizzle-orm';
 import { withApi, ApiError, z } from '@/lib/api/framework';
 import { withRLSContext } from '@/lib/db/with-rls-context';
@@ -8,14 +10,15 @@ import { renderOrganizingFormPdf } from '@/lib/organizing/form-pdf';
 
 export const dynamic = 'force-dynamic';
 
-const bodySchema = z.object({ campaignId: z.guid(), templateKey: z.string().min(1).max(100) });
+const bodySchema = z.object({ locale: z.enum(['en-CA', 'fr-CA']).optional(), campaignId: z.guid(), templateKey: z.string().min(1).max(100) });
 const digest = (value: Buffer | string) => crypto.createHash('sha256').update(value).digest('hex');
 
 export const POST = withApi({
   auth: { required: true, minRole: 'steward' },
   body: bodySchema,
   registry: { audience: 'steward', productionStatus: 'active', evidenceRequired: true, orgScoping: 'caller-org' },
-}, async ({ organizationId, userId, body }) => {
+}, async ({ organizationId, userId, body, request }) => {
+  const locale = exportLocale(body.locale ?? preferredLocale(request.headers.get('cookie'), request.headers.get('accept-language')));
   if (!organizationId || !userId) throw ApiError.badRequest('Organization context required');
   const result = await withRLSContext({ organizationId, userId }, async (tx) => {
     const [campaign] = await tx.select().from(organizingCampaigns).where(and(
@@ -50,8 +53,8 @@ export const POST = withApi({
       if (!Object.prototype.hasOwnProperty.call(values, field.source)) throw ApiError.conflict(`Template source field is not approved: ${field.source}`);
       return { label: field.label, value: String(values[field.source] ?? '') };
     });
-    const inputDigest = digest(JSON.stringify({ campaignId: campaign.id, templateId: template.id, fields }));
-    const pdf = await renderOrganizingFormPdf({ title: template.title, templateVersion: template.version, jurisdiction, sourceUri: template.sourceUri, fields });
+    const inputDigest = digest(JSON.stringify({ campaignId: campaign.id, templateId: template.id, locale, fields }));
+    const pdf = await renderOrganizingFormPdf({ locale, title: template.title, templateVersion: template.version, jurisdiction, sourceUri: template.sourceUri, fields });
     if (pdf.length < 5 || pdf.subarray(0, 5).toString('ascii') !== '%PDF-') throw ApiError.internal('PDF renderer returned invalid output');
     if (pdf.length > 5 * 1024 * 1024) throw ApiError.conflict('Generated PDF exceeds the allowed size');
     const pdfDigest = digest(pdf);
@@ -63,7 +66,7 @@ export const POST = withApi({
     }).returning();
     await persistAtomicAudit(tx, {
       organizationId, userId, action: 'organizing.form.generate', resourceType: 'organizing_form_generation_receipts', resourceId: receipt.id,
-      details: { campaignId: campaign.id, templateVersionId: template.id, inputDigest, pdfDigest, byteLength: pdf.length },
+      details: { locale, campaignId: campaign.id, templateVersionId: template.id, inputDigest, pdfDigest, byteLength: pdf.length },
     });
     return { pdf, fileName, receiptId: receipt.id, pdfDigest };
   });
@@ -71,6 +74,7 @@ export const POST = withApi({
     status: 200,
     headers: {
       'Content-Type': 'application/pdf',
+      'Content-Language': locale,
       'Content-Disposition': `attachment; filename="${result.fileName}"`,
       'Content-Length': String(result.pdf.length),
       'X-Document-Receipt': result.receiptId,

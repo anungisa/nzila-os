@@ -4,9 +4,11 @@ import { AI_FEATURES } from '@/lib/services/feature-flags';
 import { enforceAISafety } from '@nzila/policies';
 import { claims, mlPredictions, modelMetadata } from '@/db/schema';
 import { SLA_MODEL_VERSION, SLA_SCORING_METHOD, caseFacts, computeVerifiedCaseSlaRisk } from '@/lib/ml/sla-breach-score';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { withRLSContext } from '@/lib/db/with-rls-context';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
+import { mayReadCaseIn, visibleCaseIds } from '@/lib/cognition/case-visibility';
+import { caseReadScope } from '@/lib/cases/case-authorization';
 
 const bodySchema = z.object({
   caseId: z.guid(),
@@ -36,7 +38,7 @@ export const POST = withApi(
     },
   },
   async ({ body, organizationId, userId }) => {
-    if (!organizationId) throw ApiError.badRequest('Organization context required');
+    if (!organizationId || !userId) throw ApiError.badRequest('Organization context required');
 
     const blocked = await guardAiFeature(AI_FEATURES.GRIEVANCE_TRIAGE, {
       organizationId: organizationId!,
@@ -51,6 +53,8 @@ export const POST = withApi(
 
     // The model record (when first used), the prediction and their audit record commit together
     const { activeModel, prediction, score, derived } = await withRLSContext({ organizationId }, async (tx) => {
+      // A role opens the tool, not the case: a case this person may not read is not found.
+      if (!(await mayReadCaseIn(tx, organizationId, userId, body.caseId))) throw ApiError.notFound('Case');
       // The case must exist in this organization, and its priority and deadline decide the score.
       const [claim] = await tx
         .select({ status: claims.status, priority: claims.priority, statusChangedAt: claims.statusChangedAt, createdAt: claims.createdAt })
@@ -162,7 +166,7 @@ export const GET = withApi(
     },
   },
   async ({ organizationId, userId }) => {
-    if (!organizationId) throw ApiError.badRequest('Organization context required');
+    if (!organizationId || !userId) throw ApiError.badRequest('Organization context required');
 
     const blocked = await guardAiFeature(AI_FEATURES.GRIEVANCE_TRIAGE, {
       organizationId,
@@ -184,12 +188,15 @@ export const GET = withApi(
             eq(mlPredictions.predictionType, 'sla_breach_risk'),
             // Legacy v1 scores could incorporate unverified caller history; do not serve them as current.
             eq(mlPredictions.modelVersion, SLA_MODEL_VERSION),
+            // Only predictions about cases this person may read; the kernel then decides each one listed.
+            sql`EXISTS (SELECT 1 FROM ${claims} WHERE ${claims.claimId}::text = ${mlPredictions.subjectId}::text AND ${caseReadScope({ userId, organizationId })})`,
           ),
         )
         .orderBy(desc(mlPredictions.createdAt))
         .limit(25),
     );
+    const readable = await visibleCaseIds(organizationId, userId, predictions.flatMap((row) => (row.subjectId ? [row.subjectId] : [])));
 
-    return { predictions };
+    return { predictions: predictions.filter((row) => row.subjectId !== null && readable.has(row.subjectId)) };
   },
 );

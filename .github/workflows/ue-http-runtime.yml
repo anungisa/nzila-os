@@ -15,8 +15,23 @@ on:
       - 'tooling/ci/configure-ubuntu-archives.py'
       - 'tooling/ci/test_configure_ubuntu_archives.py'
       - 'tooling/scripts/ue-runtime-up.mjs'
+      - 'tooling/scripts/ue-emitted-log-scan*.mjs'
+      - 'tooling/scripts/lib/ue-served-runtime-admission*'
+      - 'tooling/scripts/lib/ue-c01-private-run*'
+      - 'tooling/scripts/lib/ue-private-qualification-*'
+      - 'tooling/scripts/qualify-ue-c01-private.mjs'
+      - 'tooling/scripts/lib/ue-native-results-contract.mjs'
+      - 'tooling/scripts/run-ue-owned-restore.mjs'
+      - 'tooling/scripts/run-ue-retained-proof-qualification*.mjs'
+      - 'tooling/scripts/run-ue-enterprise-load-qualification*.mjs'
+      - 'tooling/scripts/lib/ue-enterprise-load-contract*'
+      - 'tooling/scripts/prepare-ue-hosted-capacity*.mjs'
+      - 'tooling/scripts/development-storage-health*.mjs'
+      - 'tooling/scripts/lib/ue-private-restore-paths*'
+      - 'tooling/scripts/ue-local-vault-fixture-server.mjs'
       - 'tooling/scripts/lib/ue-disposable-container-ownership*.mjs'
       - 'tooling/scripts/lib/ue-runtime-restart-handoff*.mjs'
+      - 'tooling/scripts/lib/ue-runtime-canonical-auth*.mjs'
       - '.github/workflows/ue-http-runtime.yml'
   workflow_dispatch:
 
@@ -28,10 +43,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  v2-engineering-runtime:
-    name: V2 production build, real login, four browser profiles and full casework load
-    runs-on: ubuntu-24.04 # pinned: ubuntu-latest moved to 26.04, where Playwright Chromium and setup-python 3.11.14 are unavailable
-    timeout-minutes: 90
+  enterprise-load-qualification:
+    name: Actual national 100, 500 and 1000 user qualification
+    # Six one-CPU instances, a four-CPU database and the generator do not fit the standard four-CPU runner. The repository variable
+    # UE_LOAD_RUNNER names a larger GitHub-hosted runner (a paid product, the owner's decision); nothing else changes with it.
+    runs-on: ${{ vars.UE_LOAD_RUNNER || 'ubuntu-24.04' }} # pinned: ubuntu-latest moved to 26.04, where Playwright Chromium and setup-python 3.11.14 are unavailable
+    timeout-minutes: 360
+    permissions:
+      contents: read
+      id-token: write # official hosted identity for bounded unused SDK capacity preparation
     env:
       UE_V2_PYTHON_IMAGE: python:3.11-slim@sha256:e88e9763f943ec1834f992a4b51e0f24500486803e8bc534e5767af9ea65f6ce
     steps:
@@ -39,6 +59,12 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+
+      - name: Prepare measured capacity on the authenticated disposable runner
+        run: |
+          mkdir -p artifacts/ue-enterprise-storage
+          node --test tooling/scripts/prepare-ue-hosted-capacity.test.mjs tooling/scripts/development-storage-health.test.mjs
+          node tooling/scripts/prepare-ue-hosted-capacity.mjs --apply > artifacts/ue-enterprise-storage/hosted-capacity.json
 
       - uses: ./.github/actions/setup-monorepo
         with:
@@ -70,7 +96,7 @@ jobs:
         working-directory: apps/union-eyes
         env:
           DOCKER_DEFAULT_PLATFORM: linux/amd64
-        run: pnpm exec tsx scripts/bootstrap-v2/plan.ts --self-test --check
+        run: node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx scripts/bootstrap-v2/plan.ts --self-test --check
 
       - name: Install the locked cryptography runtime for the owned local vault
         run: python -m pip install --no-index --find-links="$UE_V2_WHEELHOUSE" --require-hashes -r apps/union-eyes/backend/requirements.lock
@@ -81,12 +107,154 @@ jobs:
           set -euo pipefail
           python3 -m unittest discover -s tooling/ci -p test_configure_ubuntu_archives.py -v
           sudo env GITHUB_ACTIONS="$GITHUB_ACTIONS" RUNNER_OS="$RUNNER_OS" RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" python3 tooling/ci/configure-ubuntu-archives.py
-          pnpm --filter @nzila/union-eyes exec playwright install --with-deps chromium
+          pnpm --filter @nzila/union-eyes exec playwright install --with-deps chromium webkit
 
       - name: Pull the exact PostgreSQL 16 fixture image
         run: docker pull pgvector/pgvector:0.8.1-pg16@sha256:33198da2828a14c30348d2ccb4750833d5ed9a44c88d840a0e523d7417120337
       - name: Pull the exact Redis fixture image for production rate limiting
         run: docker pull redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+
+      - &ocr-component-readiness
+        name: Verify bundled OCR processor and component readiness (not native or served qualification)
+        timeout-minutes: 10
+        env:
+          NODE_OPTIONS: --max-old-space-size=2048
+          SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          umask 077
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" <<'OCR_SOURCE'
+          const { execFileSync } = require('node:child_process')
+          const assertCleanCandidate = () => {
+            try {
+              const options = { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] }
+              const head = execFileSync('git', ['rev-parse', 'HEAD'], options).trim()
+              const status = execFileSync('git', ['status', '--porcelain=v1', '--untracked-files=all'], options)
+              if (!/^[a-f0-9]{40}$/.test(process.env.SOURCE_SHA || '') || head !== process.env.SOURCE_SHA || status !== '') throw new Error()
+            } catch { throw new Error('UE_OCR_READINESS_DIRTY_OR_UNBOUND_SOURCE') }
+          }
+          assertCleanCandidate()
+          OCR_SOURCE
+          pnpm exec vitest run --project union-eyes --maxWorkers=1 \
+            apps/union-eyes/lib/services/__tests__/ocr-engine-real.test.ts \
+            apps/union-eyes/lib/services/__tests__/ocr-pdf-real.test.ts \
+            apps/union-eyes/lib/services/__tests__/ocr-service.test.ts \
+            --reporter=default --reporter=json --outputFile="$RUNNER_TEMP/ue-ocr-readiness.private.json"
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --input-type=module <<'OCR_DEPS'
+          import fs from 'node:fs'
+          import path from 'node:path'
+          import { createHash } from 'node:crypto'
+          import { execFileSync } from 'node:child_process'
+          import { pathToFileURL } from 'node:url'
+          const requireCondition = (condition) => { if (!condition) throw new Error('UE_OCR_DEPENDENCY_COPY_CUSTODY_REFUSED') }
+          const hash = bytes => createHash('sha256').update(bytes).digest('hex')
+          const root = fs.realpathSync(process.cwd()), uid = process.getuid()
+          const parent = path.join(root, 'artifacts/ue-ocr-readiness')
+          execFileSync('git', ['check-ignore', '--quiet', '--', 'artifacts/ue-ocr-readiness/'], { stdio: 'pipe' })
+          const checkParent = directory => {
+            const stat = fs.lstatSync(directory)
+            requireCondition(stat.isDirectory() && !stat.isSymbolicLink() && stat.uid === uid && fs.realpathSync(directory) === directory)
+          }
+          for (const directory of [path.join(root, 'artifacts'), parent]) {
+            if (!fs.existsSync(directory)) fs.mkdirSync(directory, { mode: 0o700 })
+            checkParent(directory)
+          }
+          const created = fs.mkdtempSync(path.join(parent, 'dependencies-'))
+          fs.chmodSync(created, 0o700)
+          const identity = fs.lstatSync(created)
+          const checkCreated = () => {
+            checkParent(path.join(root, 'artifacts')); checkParent(parent)
+            const stat = fs.lstatSync(created)
+            requireCondition(path.dirname(created) === parent && /^dependencies-[A-Za-z0-9]{6}$/.test(path.basename(created))
+              && stat.isDirectory() && !stat.isSymbolicLink() && stat.uid === uid && (stat.mode & 0o777) === 0o700
+              && stat.dev === identity.dev && stat.ino === identity.ino && fs.realpathSync(created) === created)
+          }
+          let observation, failed = false
+          try {
+            checkCreated()
+            const helper = path.join(root, 'tooling/scripts/lib/ue-document-runtime-deps.mjs')
+            const helperSha256 = hash(fs.readFileSync(helper))
+            const { copyDocumentRuntimeDependencies, verifyDocumentRuntimeDependencies } = await import(pathToFileURL(helper).href)
+            const report = copyDocumentRuntimeDependencies({ root, standaloneDirectory: created })
+            verifyDocumentRuntimeDependencies(created, report)
+            requireCondition(hash(fs.readFileSync(helper)) === helperSha256 && report.packages.length > 0 && report.packages.length < 2048)
+            for (const code of ['eng', 'fra']) requireCondition(report.packages.some(row => row.name === '@tesseract.js-data/' + code && row.version === '1.0.0'))
+            observation = { kind: 'UE_DOCUMENT_RUNTIME_COPY_READINESS', sourceSha: process.env.SOURCE_SHA,
+              runId: process.env.GITHUB_RUN_ID, runAttempt: process.env.GITHUB_RUN_ATTEMPT,
+              helperSha256, copiedManifestSha256: hash(fs.readFileSync(path.join(created, 'ue-document-runtime-dependencies.json'))),
+              packages: report.packages.length, status: 'COPY_LOAD_MODELS_AND_OWNED_CLEANUP_VERIFIED' }
+          } catch { failed = true }
+          finally {
+            try {
+              checkCreated()
+              fs.rmSync(created, { recursive: true, force: false })
+              requireCondition(!fs.existsSync(created))
+            } catch { failed = true }
+          }
+          if (failed || !observation) throw new Error('UE_OCR_DEPENDENCY_COPY_OR_OWNED_CLEANUP_FAILED')
+          fs.writeFileSync(path.join(process.env.RUNNER_TEMP, 'ue-ocr-dependencies.private.json'), JSON.stringify(observation) + '\n', { flag: 'wx', mode: 0o600 })
+          OCR_DEPS
+          node <<'NODE'
+          const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto')
+          const { execFileSync } = require('node:child_process')
+          const assertCleanCandidate = () => {
+            try {
+              const options = { encoding: 'utf8', maxBuffer: 8 * 1024 * 1024, stdio: ['ignore', 'pipe', 'pipe'] }
+              const head = execFileSync('git', ['rev-parse', 'HEAD'], options).trim()
+              const status = execFileSync('git', ['status', '--porcelain=v1', '--untracked-files=all'], options)
+              if (!/^[a-f0-9]{40}$/.test(process.env.SOURCE_SHA || '') || head !== process.env.SOURCE_SHA || status !== '') throw new Error()
+            } catch { throw new Error('UE_OCR_READINESS_DIRTY_OR_UNBOUND_SOURCE') }
+          }
+          const requireCondition = (condition, code) => { if (!condition) throw new Error('UE_OCR_READINESS_' + code) }
+          const cohort = [
+            ['apps/union-eyes/lib/services/__tests__/ocr-engine-real.test.ts', 6, 'ACTUAL_UNMOCKED_OCR_ENGINE'],
+            ['apps/union-eyes/lib/services/__tests__/ocr-pdf-real.test.ts', 3, 'REAL_PDF_PARSER_MOCKED_RECOGNITION'],
+            ['apps/union-eyes/lib/services/__tests__/ocr-service.test.ts', 33, 'MOCKED_RECOGNIZER_COMPONENT_CONTROLS'],
+          ]
+          const raw = fs.readFileSync(path.join(process.env.RUNNER_TEMP, 'ue-ocr-readiness.private.json'))
+          let report
+          try { report = JSON.parse(raw.toString('utf8')) } catch { throw new Error('UE_OCR_READINESS_REPORT_DECODE_FAILED') }
+          requireCondition(report.success === true, 'RUN_FAILED')
+          requireCondition(report.numTotalTests === 42 && report.numPassedTests === 42, 'EXACT_TOTAL_REQUIRED')
+          requireCondition(report.numFailedTests === 0 && report.numPendingTests === 0 && report.numTodoTests === 0, 'ZERO_FAILURES_SKIPS_TODO_REQUIRED')
+          requireCondition(report.numFailedTestSuites === 0 && report.numPendingTestSuites === 0, 'ZERO_FAILED_OR_PENDING_SUITES_REQUIRED')
+          requireCondition(Array.isArray(report.testResults) && report.testResults.length === cohort.length, 'EXACT_FILE_POPULATION_REQUIRED')
+          requireCondition(/^[a-f0-9]{40}$/.test(process.env.SOURCE_SHA || ''), 'SOURCE_SHA_REQUIRED')
+          const remaining = new Map(cohort.map(row => [path.resolve(row[0]), row]))
+          const observations = []
+          for (const suite of report.testResults) {
+            const expected = remaining.get(suite.name)
+            requireCondition(Boolean(expected), 'UNKNOWN_OR_DUPLICATE_FILE')
+            remaining.delete(suite.name)
+            requireCondition(suite.status === 'passed', 'FILE_NOT_PASSED')
+            requireCondition(Array.isArray(suite.assertionResults) && suite.assertionResults.length === expected[1], 'EXACT_FILE_COUNT_REQUIRED')
+            requireCondition(suite.assertionResults.every(test => test.status === 'passed'), 'ASSERTION_NOT_PASSED')
+            observations.push({ file: expected[0], sourceSha256: crypto.createHash('sha256').update(fs.readFileSync(expected[0])).digest('hex'),
+              evidenceClass: expected[2], passed: expected[1] })
+          }
+          requireCondition(remaining.size === 0, 'MISSING_FILE')
+          let dependencies
+          try { dependencies = JSON.parse(fs.readFileSync(path.join(process.env.RUNNER_TEMP, 'ue-ocr-dependencies.private.json'), 'utf8')) }
+          catch { throw new Error('UE_OCR_READINESS_DEPENDENCY_COPY_RECEIPT_REQUIRED') }
+          requireCondition(dependencies.kind === 'UE_DOCUMENT_RUNTIME_COPY_READINESS'
+            && dependencies.status === 'COPY_LOAD_MODELS_AND_OWNED_CLEANUP_VERIFIED'
+            && dependencies.sourceSha === process.env.SOURCE_SHA
+            && dependencies.runId === process.env.GITHUB_RUN_ID && dependencies.runAttempt === process.env.GITHUB_RUN_ATTEMPT
+            && /^[a-f0-9]{64}$/.test(dependencies.helperSha256) && /^[a-f0-9]{64}$/.test(dependencies.copiedManifestSha256)
+            && Number.isInteger(dependencies.packages) && dependencies.packages > 0 && dependencies.packages < 2048, 'EXACT_DEPENDENCY_COPY_RECEIPT_REQUIRED')
+          observations.sort((a, b) => a.file.localeCompare(b.file))
+          assertCleanCandidate()
+          fs.mkdirSync('artifacts/ue-ocr-readiness', { recursive: true })
+          fs.writeFileSync('artifacts/ue-ocr-readiness/receipt.json', JSON.stringify({
+            kind: 'UE_OCR_COMPONENT_REAL_PROCESSOR_READINESS', sourceSha: process.env.SOURCE_SHA,
+            runId: process.env.GITHUB_RUN_ID, runAttempt: process.env.GITHUB_RUN_ATTEMPT,
+            status: 'PASS_COMPONENT_READINESS_ONLY', total: 42, passed: 42, failed: 0, skipped: 0, todo: 0,
+            rawResultsSha256: crypto.createHash('sha256').update(raw).digest('hex'), observations,
+            documentRuntimeDependencies: { helperSha256: dependencies.helperSha256, copiedManifestSha256: dependencies.copiedManifestSha256, packages: dependencies.packages, status: dependencies.status },
+            nativeQualification: false, servedQualification: false,
+            limitation: 'Four actual OCR-engine cases plus 36 parser/service component cases; does not establish native persistence, served UI, provider or final acceptance.',
+          }, null, 2) + '\n', { flag: 'wx', mode: 0o600 })
+          NODE
 
       - name: Verify the component evidence parser fails closed
         env:
@@ -98,10 +266,19 @@ jobs:
           apps/union-eyes/scripts/bootstrap-v2/browser-acceptance.test.ts
           apps/union-eyes/scripts/bootstrap-v2/authenticated-casework-load.test.ts
 
+      - name: Verify unchanged enterprise profiles, authentication privacy and closed programme contracts
+        run: |
+          node --test tooling/scripts/lib/ue-enterprise-load-contract.test.mjs tooling/scripts/lib/ue-load-ingress.test.mjs tooling/scripts/run-ue-enterprise-load-qualification.test.mjs
+          pnpm exec vitest run --project union-eyes-heavy --maxWorkers=1 apps/union-eyes/scripts/bootstrap-v2/enterprise-load-profiles.test.ts apps/union-eyes/scripts/bootstrap-v2/enterprise-load-cli.test.ts apps/union-eyes/scripts/bootstrap-v2/enterprise-authenticated-load.test.ts apps/union-eyes/scripts/bootstrap-v2/load-authentication-budget.test.ts
+
+      - name: Verify measured retained-build producer and runtime refusal contracts
+        run: node --test tooling/scripts/lib/ue-served-runtime-admission.test.mjs tooling/scripts/lib/ue-native-admission-contract.test.mjs tooling/scripts/lib/ue-native-results-contract.test.mjs tooling/scripts/run-ue-owned-restore.test.mjs tooling/scripts/lib/ue-private-restore-paths.test.mjs tooling/scripts/lib/ue-c01-private-run.test.mjs tooling/scripts/lib/ue-private-qualification-environment.test.mjs tooling/scripts/lib/ue-private-evidence-envelope.test.mjs tooling/scripts/lib/ue-frozen-demo-evidence.test.mjs tooling/scripts/lib/ue-frozen-demo-evidence-reader.test.mjs tooling/scripts/lib/ue-phase-failure-summary.test.mjs
+
       # The default CLI must retain its real exit 1 and global acceptance-unproven status.
       # This wrapper preserves that raw result and only accepts every explicit engineering
       # component, exact candidate provenance, safe observations and completed cleanup.
       - name: Execute and verify actual V2 build, HTTP, browser and unchanged full load components
+        # Measure canonical20GiB admission outside the fresh proof directory.
         working-directory: apps/union-eyes
         timeout-minutes: 75
         env:
@@ -111,21 +288,247 @@ jobs:
           UE_V2_AUTHENTICATED_CASEWORK_LOAD: '1'
           UE_V2_NEXT_MAX_HEAP_MB: '6144' # the production build exceeds 4 GB; the HTTP QA job builds at 6 GB on the same runner
           NODE_OPTIONS: --max-old-space-size=2048
-        run: pnpm exec tsx scripts/bootstrap-v2/next-acceptance.ts --ci-engineering-components
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/artifacts/ue-enterprise-storage"
+          node "$GITHUB_WORKSPACE/tooling/scripts/prepare-ue-hosted-capacity.mjs" --apply > "$GITHUB_WORKSPACE/artifacts/ue-enterprise-storage/before-engineering-hosted-capacity.json"
+          node "$GITHUB_WORKSPACE/tooling/scripts/development-storage-health.mjs" --workload full-qualification "$GITHUB_WORKSPACE" "$RUNNER_TEMP" > "$GITHUB_WORKSPACE/artifacts/ue-enterprise-storage/before-engineering.json"
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx scripts/bootstrap-v2/next-acceptance.ts --ci-engineering-components --retain-qualified-build
+
+      - name: Execute every unchanged enterprise profile against separate real native clones
+        timeout-minutes: 275
+        env:
+          UE_ENTERPRISE_LOAD_EXECUTION: actual-national-clones-100-500-1000-v1
+          UE_ENTERPRISE_EXPECTED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          NODE_OPTIONS: --max-old-space-size=2048
+        run: node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" tooling/scripts/run-ue-enterprise-load-qualification.mjs --execute
+
+      - name: Preserve actual measurements and closed receipts without private logs or handoffs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ue-enterprise-load-${{ github.event.pull_request.head.sha || github.sha }}
+          path: |
+            artifacts/ue-enterprise-load/*.json
+            artifacts/ue-enterprise-load/*.authentication.jsonl
+            artifacts/ue-enterprise-storage/*.json
+            artifacts/ue-ocr-readiness/receipt.json
+          if-no-files-found: warn
+          retention-days: 7
+
+  v2-engineering-runtime:
+    name: V2 production build, real login, four browser profiles and full casework load
+    runs-on: ubuntu-24.04 # pinned: ubuntu-latest moved to 26.04, where Playwright Chromium and setup-python 3.11.14 are unavailable
+    timeout-minutes: 340
+    permissions:
+      contents: read
+      id-token: write # official hosted identity for bounded unused SDK capacity preparation
+    env:
+      UE_V2_PYTHON_IMAGE: python:3.11-slim@sha256:e88e9763f943ec1834f992a4b51e0f24500486803e8bc534e5767af9ea65f6ce
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Prepare measured capacity on the authenticated disposable runner
+        run: |
+          mkdir -p artifacts/ue-http-storage
+          node --test tooling/scripts/prepare-ue-hosted-capacity.test.mjs tooling/scripts/development-storage-health.test.mjs
+          node tooling/scripts/prepare-ue-hosted-capacity.mjs --apply > artifacts/ue-http-storage/hosted-capacity.json
+
+      - uses: ./.github/actions/setup-monorepo
+        with:
+          node-version: '24'
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: '3.11'
+
+      - name: Build and verify the pinned Linux cp311 wheelhouse
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          wheelhouse="$RUNNER_TEMP/ue-v2-http-wheelhouse"
+          mkdir -p "$wheelhouse"
+          docker run --rm --platform linux/amd64 --memory 1536m --cpus 2 \
+            -v "$GITHUB_WORKSPACE/apps/union-eyes/backend/requirements.lock:/req/requirements.lock:ro" \
+            -v "$wheelhouse:/wheels" \
+            "$UE_V2_PYTHON_IMAGE" \
+            python -m pip download --quiet --disable-pip-version-check --no-cache-dir \
+              --require-hashes --no-deps --only-binary=:all: \
+              -r /req/requirements.lock -d /wheels
+          diff <(grep -o 'sha256:[0-9a-f]*' apps/union-eyes/backend/requirements.lock | cut -d: -f2 | sort) \
+               <(sha256sum "$wheelhouse"/*.whl | awk '{print $1}' | sort)
+          echo "UE_V2_WHEELHOUSE=$wheelhouse" >> "$GITHUB_ENV"
+
+      - name: Verify the committed V2 source plan twice without source drift
+        working-directory: apps/union-eyes
+        env:
+          DOCKER_DEFAULT_PLATFORM: linux/amd64
+        run: node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx scripts/bootstrap-v2/plan.ts --self-test --check
+
+      - name: Install the locked cryptography runtime for the owned local vault
+        run: python -m pip install --no-index --find-links="$UE_V2_WHEELHOUSE" --require-hashes -r apps/union-eyes/backend/requirements.lock
+
+      - name: Verify official Ubuntu archive bootstrap and install Chromium
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tooling/ci -p test_configure_ubuntu_archives.py -v
+          sudo env GITHUB_ACTIONS="$GITHUB_ACTIONS" RUNNER_OS="$RUNNER_OS" RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" python3 tooling/ci/configure-ubuntu-archives.py
+          pnpm --filter @nzila/union-eyes exec playwright install --with-deps chromium webkit
+
+      - name: Pull the exact PostgreSQL 16 fixture image
+        run: docker pull pgvector/pgvector:0.8.1-pg16@sha256:33198da2828a14c30348d2ccb4750833d5ed9a44c88d840a0e523d7417120337
+      - name: Pull the exact Redis fixture image for production rate limiting
+        run: docker pull redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+
+      - *ocr-component-readiness
+
+      - name: Verify the component evidence parser fails closed
+        env:
+          NODE_OPTIONS: --max-old-space-size=2048
+        run: >-
+          pnpm exec vitest run --project union-eyes-heavy --maxWorkers=1
+          apps/union-eyes/scripts/bootstrap-v2/next-acceptance.test.ts
+          apps/union-eyes/scripts/bootstrap-v2/native-runtime-fixture.test.ts
+          apps/union-eyes/scripts/bootstrap-v2/browser-acceptance.test.ts
+          apps/union-eyes/scripts/bootstrap-v2/authenticated-casework-load.test.ts
+
+      - name: Verify measured retained-build producer and runtime refusal contracts
+        run: node --test tooling/scripts/lib/ue-served-runtime-admission.test.mjs tooling/scripts/lib/ue-native-admission-contract.test.mjs tooling/scripts/lib/ue-native-results-contract.test.mjs tooling/scripts/run-ue-owned-restore.test.mjs tooling/scripts/lib/ue-private-restore-paths.test.mjs tooling/scripts/lib/ue-c01-private-run.test.mjs tooling/scripts/lib/ue-private-qualification-environment.test.mjs tooling/scripts/lib/ue-private-evidence-envelope.test.mjs tooling/scripts/lib/ue-frozen-demo-evidence.test.mjs tooling/scripts/lib/ue-frozen-demo-evidence-reader.test.mjs tooling/scripts/lib/ue-phase-failure-summary.test.mjs
+
+      # The default CLI must retain its real exit 1 and global acceptance-unproven status.
+      # This wrapper preserves that raw result and only accepts every explicit engineering
+      # component, exact candidate provenance, safe observations and completed cleanup.
+      - name: Execute and verify actual V2 build, HTTP, browser and unchanged full load components
+        # Measure canonical20GiB admission outside the fresh proof directory.
+        working-directory: apps/union-eyes
+        timeout-minutes: 75
+        env:
+          DOCKER_DEFAULT_PLATFORM: linux/amd64
+          UE_V2_EXPECTED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          UE_V2_BROWSER_ACCEPTANCE: '1'
+          UE_V2_AUTHENTICATED_CASEWORK_LOAD: '1'
+          UE_V2_NEXT_MAX_HEAP_MB: '6144' # the production build exceeds 4 GB; the HTTP QA job builds at 6 GB on the same runner
+          NODE_OPTIONS: --max-old-space-size=2048
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/artifacts/ue-http-storage"
+          node "$GITHUB_WORKSPACE/tooling/scripts/prepare-ue-hosted-capacity.mjs" --apply > "$GITHUB_WORKSPACE/artifacts/ue-http-storage/before-engineering-hosted-capacity.json"
+          node "$GITHUB_WORKSPACE/tooling/scripts/development-storage-health.mjs" --workload full-qualification "$GITHUB_WORKSPACE" "$RUNNER_TEMP" > "$GITHUB_WORKSPACE/artifacts/ue-http-storage/before-engineering.json"
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx scripts/bootstrap-v2/next-acceptance.ts --ci-engineering-components --retain-qualified-build
+
+      - name: Admit the existing reviewed evidence recipient before any served demo effects
+        run: node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" tooling/scripts/lib/ue-frozen-demo-evidence.mjs --admit-reviewed-recipient
+
+      - name: Start fresh canonical runtime from the exact fully qualified retained build
+        id: qualified_runtime
+        timeout-minutes: 35
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+          TSX_TSCONFIG_PATH: apps/union-eyes/tsconfig.json
+        run: |
+          node tooling/scripts/prepare-ue-hosted-capacity.mjs --apply > artifacts/ue-http-storage/before-served-runtime-hosted-capacity.json
+          node tooling/scripts/development-storage-health.mjs --workload full-qualification "$GITHUB_WORKSPACE" "$RUNNER_TEMP" > artifacts/ue-http-storage/before-served-runtime.json
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx tooling/scripts/ue-runtime-up.mjs up --canonical-current --fresh --postgres-version 16 \
+            --prod --redis --azurite --served-profile default-off --qualified-build "$GITHUB_WORKSPACE/artifacts/ue-v2-next-ci"
+
+      - name: Select real PostgreSQL 16 archive clients
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! -x /usr/lib/postgresql/16/bin/pg_restore ]]; then
+            sudo apt-get update
+            sudo apt-get install --yes --no-install-recommends postgresql-client-16
+          fi
+          echo /usr/lib/postgresql/16/bin >> "$GITHUB_PATH"
+          /usr/lib/postgresql/16/bin/psql --version
+          /usr/lib/postgresql/16/bin/pg_dump --version
+          /usr/lib/postgresql/16/bin/pg_restore --version
+
+      - name: Execute actual owned backup, guarded restore and restricted authority readback
+        id: owned_restore
+        timeout-minutes: 20
+        run: |
+          node tooling/scripts/prepare-ue-hosted-capacity.mjs --apply > artifacts/ue-http-storage/before-restore-hosted-capacity.json
+          node tooling/scripts/development-storage-health.mjs --workload full-qualification "$GITHUB_WORKSPACE" "$RUNNER_TEMP" > artifacts/ue-http-storage/before-restore.json
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" tooling/scripts/run-ue-owned-restore.mjs --artifact-dir "$GITHUB_WORKSPACE/artifacts/ue-v2-next-ci/restore"
+
+      - name: Execute all general source-owned phases on the same measured runtime
+        if: always() && steps.qualified_runtime.outcome == 'success'
+        timeout-minutes: 170 # every phase of the manifest; at 90 the last phases were cut off (2026-12-23)
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+          TSX_TSCONFIG_PATH: apps/union-eyes/tsconfig.json
+          UE_RESTORE_DRILL_RECEIPT_FILE: ${{ steps.owned_restore.outputs.receipt_file }}
+          UE_RESTORE_DRILL_PUBLIC_KEY_FILE: ${{ steps.owned_restore.outputs.public_key_file }}
+          UE_RESTORE_DRILL_KEY_ID: ${{ steps.owned_restore.outputs.key_id }}
+          UE_RESTORE_DRILL_OPERATOR: ${{ steps.owned_restore.outputs.operator }}
+        run: >-
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx tooling/scripts/ue-runtime-up.mjs phases --canonical-current --fresh --postgres-version 16
+          --prod --redis --azurite --served-profile default-off --qualified-build "$GITHUB_WORKSPACE/artifacts/ue-v2-next-ci"
 
       - name: Preserve source-bound sanitized raw component evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: ue-v2-next-engineering-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_attempt }}
-          path: artifacts/ue-v2-next-ci/
+          # The retained executable build stays private on this runner. Only
+          # source-bound sanitized proof and its nonsecret manifest are uploaded.
+          path: |
+            artifacts/ue-v2-next-ci/*.json
+            artifacts/ue-v2-next-ci/*.log
+            artifacts/ue-v2-next-ci/retained-build/manifest.json
+            artifacts/ue-ocr-readiness/receipt.json
+            artifacts/ue-v2-next-ci/restore/*.json
+            artifacts/ue-v2-next-ci/restore/operator-public.pem
           if-no-files-found: error
+          retention-days: 14
+
+      - name: Preserve measured phase reports without private fixture credentials
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ue-v2-served-phases-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_attempt }}
+          path: |
+            .ue-runtime/served-phase-*.json
+            .ue-runtime/served-runtime-admission-*.json
+            .ue-runtime/served-native-observation-*.json
+            .ue-runtime/served-general-programme.json
+            .ue-runtime/served-restart-*.json
+            .ue-runtime/journey-a-state.json
+            .ue-runtime/triage-journey-state.json
+            .ue-runtime/finance-boundary-state.json
+            .ue-runtime/served-national-publication.json
+            .ue-runtime/national-reporting-fixture.json
+            # Only established encrypted envelopes and closed indexes. Never
+            # raw qualified-private runs, packet states, bodies or diagnostics.
+            .ue-runtime/ux05-encrypted/*.json
+          include-hidden-files: true
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Remove owned general phase services
+        if: always()
+        run: node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" tooling/scripts/ue-runtime-up.mjs down
+
+      - name: Preserve this runner's measured storage admission
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ue-v2-storage-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.run_attempt }}
+          path: artifacts/ue-http-storage/*.json
+          if-no-files-found: warn
           retention-days: 14
 
   synthetic-browser-runtime:
     name: Production-build HTTP, cross-tenant and restart QA
     runs-on: ubuntu-24.04 # pinned: ubuntu-latest moved to 26.04, where Playwright Chromium and setup-python 3.11.14 are unavailable
-    timeout-minutes: 90
+    timeout-minutes: 165
+    permissions:
+      contents: read
+      id-token: write # official hosted identity for bounded unused SDK capacity preparation
     steps:
       - uses: actions/checkout@v5
         with:
@@ -137,6 +540,12 @@ jobs:
           node --check tooling/scripts/ue-runtime-up.mjs
           node --check tooling/scripts/lib/ue-disposable-container-ownership.mjs
           node --check tooling/scripts/lib/ue-runtime-restart-handoff.mjs
+
+      - name: Prepare measured capacity on the authenticated disposable runner
+        run: |
+          mkdir -p artifacts/ue-http-storage
+          node --test tooling/scripts/prepare-ue-hosted-capacity.test.mjs tooling/scripts/development-storage-health.test.mjs
+          node tooling/scripts/prepare-ue-hosted-capacity.mjs --apply > artifacts/ue-http-storage/hosted-capacity.json
 
       - uses: ./.github/actions/setup-monorepo
 
@@ -172,11 +581,47 @@ jobs:
           test -z "$(docker ps -aq --filter name='^/ue-runtime-pg$')"
           test -z "$(docker ps -aq --filter name='^/ue-runtime-redis$')"
 
-      - name: Execute real production build, all QA journeys and restart persistence
-        timeout-minutes: 65
+      - name: Execute the real production build on the owned runtime
+        id: qa_runtime
+        timeout-minutes: 35
         env:
           NODE_OPTIONS: --max-old-space-size=6144
-        run: node tooling/scripts/ue-runtime-up.mjs all --prod --fresh --rebuild --redis
+          TSX_TSCONFIG_PATH: apps/union-eyes/tsconfig.json
+        run: node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx tooling/scripts/ue-runtime-up.mjs up --canonical-current --postgres-version 16 --prod --fresh --redis --azurite --rebuild
+
+      - name: Select real PostgreSQL 16 archive clients
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! -x /usr/lib/postgresql/16/bin/pg_restore ]]; then
+            sudo apt-get update
+            sudo apt-get install --yes --no-install-recommends postgresql-client-16
+          fi
+          echo /usr/lib/postgresql/16/bin >> "$GITHUB_PATH"
+          /usr/lib/postgresql/16/bin/pg_restore --version
+
+      # The operations demo is one of these journeys and reads a signed receipt from a restore of this same runtime.
+      - name: Execute actual owned backup, guarded restore and restricted authority readback
+        id: owned_restore
+        timeout-minutes: 20
+        run: node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" tooling/scripts/run-ue-owned-restore.mjs --artifact-dir "$GITHUB_WORKSPACE/artifacts/ue-http-runtime/restore"
+
+      - name: Execute all QA journeys and restart persistence
+        if: always() && steps.qa_runtime.outcome == 'success'
+        timeout-minutes: 85  # all QA journeys, authority cohorts and the restart check; measured >65 min on hosted runners
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+          TSX_TSCONFIG_PATH: apps/union-eyes/tsconfig.json
+          UE_RESTORE_DRILL_RECEIPT_FILE: ${{ steps.owned_restore.outputs.receipt_file }}
+          UE_RESTORE_DRILL_PUBLIC_KEY_FILE: ${{ steps.owned_restore.outputs.public_key_file }}
+          UE_RESTORE_DRILL_KEY_ID: ${{ steps.owned_restore.outputs.key_id }}
+          UE_RESTORE_DRILL_OPERATOR: ${{ steps.owned_restore.outputs.operator }}
+        run: node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx tooling/scripts/ue-runtime-up.mjs journeys --canonical-current --postgres-version 16 --prod --fresh --redis --azurite
+
+      - name: Refuse statement values, credentials and recognizable contact or identity numbers in the runtime log
+        run: |
+          node --test tooling/scripts/ue-emitted-log-scan.test.mjs
+          node tooling/scripts/ue-emitted-log-scan.mjs .ue-runtime/app.log
 
       - name: Validate distinct Playwright phase reports (synthetic QA, NOT real login)
         shell: bash
@@ -191,6 +636,9 @@ jobs:
             'restart-pre-case',
             'restart-pre-mandates',
             'restart-persistence',
+            'authority-http',
+            'authority-review-browser',
+            'authority-session',
           ]
           const observations = []
           for (const name of phases) {
@@ -203,6 +651,10 @@ jobs:
             const skipped = Number(r.stats?.skipped ?? 0)
             if (expected < 1 || unexpected !== 0 || flaky !== 0) {
               throw new Error(JSON.stringify({ name, expected, unexpected, flaky, skipped }))
+            }
+            const authorityExpected = { 'authority-http': 7, 'authority-review-browser': 8, 'authority-session': 1 }[name]
+            if (authorityExpected !== undefined && (expected !== authorityExpected || skipped !== 0)) {
+              throw new Error(JSON.stringify({ name, expected, authorityExpected, skipped }))
             }
             observations.push({ phase: name, expected, unexpected, flaky, skipped })
           }
@@ -229,13 +681,16 @@ jobs:
             .ue-runtime/playwright-restart-pre-case.json
             .ue-runtime/playwright-restart-pre-mandates.json
             .ue-runtime/playwright-restart-persistence.json
+            .ue-runtime/playwright-authority-http.json
+            .ue-runtime/playwright-authority-review-browser.json
+            .ue-runtime/playwright-authority-session.json
             artifacts/ue-http-runtime/receipt.json
-            apps/union-eyes/test-results/runtime/**/error-context.md
-            apps/union-eyes/test-results/runtime/**/test-failed-*.png
+            artifacts/ue-http-runtime/restore/*
+            artifacts/ue-http-storage/*.json
           include-hidden-files: true
           if-no-files-found: warn
           retention-days: 7
 
       - name: Remove owned disposable containers
         if: always()
-        run: node tooling/scripts/ue-runtime-up.mjs down
+        run: node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" tooling/scripts/ue-runtime-up.mjs down

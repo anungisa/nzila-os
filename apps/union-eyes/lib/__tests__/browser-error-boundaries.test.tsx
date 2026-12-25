@@ -9,6 +9,7 @@ import fr from '../../messages/fr-CA.json'
 const telemetry = vi.hoisted(() => ({ captureException: vi.fn() }))
 vi.mock('@sentry/nextjs', () => telemetry)
 import UnionEyesDashboardError from '../../app/[locale]/dashboard/error'
+import { DashboardRoleProvider } from '../../components/dashboard/dashboard-role'
 type Props = { error: Error & { digest?: string }; reset: () => void }
 type Boundary = ComponentType<Props>
 const boundaries: { name: string; load: () => Promise<Boundary> }[] = [
@@ -59,7 +60,7 @@ describe('real browser error boundary reporting and recovery', () => {
     it(`Union Eyes ${locale} preserves translated retry/home/help and existing SDK capture without claiming delivery`, async () => {
       const error = Object.assign(new Error('private-error-message-canary'), { digest: 'opaque-ue-error' })
       const reset = vi.fn()
-      render(<NextIntlClientProvider locale={locale} messages={messages} timeZone="UTC"><UnionEyesDashboardError error={error} reset={reset} /></NextIntlClientProvider>)
+      render(<NextIntlClientProvider locale={locale} messages={messages} timeZone="UTC"><DashboardRoleProvider role="member"><UnionEyesDashboardError error={error} reset={reset} /></DashboardRoleProvider></NextIntlClientProvider>)
       expect(screen.getByRole('heading', { name: title })).toBeTruthy()
       expect(screen.getByRole('link', { name: home }).getAttribute('href')).toBe(`/${locale}`)
       expect(screen.getByRole('link', { name: help }).getAttribute('href')).toBe(`/${locale}/dashboard/help`)
@@ -71,6 +72,18 @@ describe('real browser error boundary reporting and recovery', () => {
       expect(JSON.stringify(readBrowserDiagnostics())).not.toContain('private-error-message-canary')
     })
   }
+
+  it('Union Eyes offers help only at an address the reader may open', () => {
+    const helpFor = (role?: string) => {
+      const boundary = <UnionEyesDashboardError error={new Error('x')} reset={vi.fn()} />
+      const { unmount } = render(<NextIntlClientProvider locale="en-CA" messages={en} timeZone="UTC">{role ? <DashboardRoleProvider role={role}>{boundary}</DashboardRoleProvider> : boundary}</NextIntlClientProvider>)
+      const href = screen.getByRole('link', { name: 'get help' }).getAttribute('href')
+      unmount()
+      return href
+    }
+    expect(helpFor('member')).toBe('/en-CA/dashboard/help')
+    for (const role of ['steward', 'admin', 'president', undefined]) expect(helpFor(role)).toBe('/en-CA/contact')
+  })
 
   it('Union Eyes recovery still works when the SDK throws and no server digest exists', async () => {
     telemetry.captureException.mockImplementation(() => { throw new Error('private-sdk-failure') })

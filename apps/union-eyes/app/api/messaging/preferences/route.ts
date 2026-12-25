@@ -6,15 +6,13 @@ import { userNotificationPreferences } from '@/db/schema';
 
 export const dynamic = 'force-dynamic';
 
-const { GET, POST } = crudRoutes({
+const { GET } = crudRoutes({
   table: userNotificationPreferences,
   pk: 'id',
   tags: ['Communications'],
   orgScoped: true,
   readRole: 'member',
-  // Deprecated (canonical: /api/notifications/preferences). The route has no owner column, so a body could name any user's preferences:
-  // it accepts no field and the canonical route is the writer.
-  writableFields: [],
-  writeRole: 'member',
+  // Deprecated (canonical: /api/notifications/preferences, which is the only writer). A row created here would name no person, so this
+  // route offers no POST.
 });
-export { GET, POST };
+export { GET };

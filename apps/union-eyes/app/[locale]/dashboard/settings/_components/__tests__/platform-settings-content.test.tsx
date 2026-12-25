@@ -27,7 +27,7 @@ vi.mock('framer-motion', () => {
     ),
   };
 });
-vi.mock('next-intl', () => ({ useLocale: () => 'en-CA' }));
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl());
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
 
 import PlatformSettingsContent, { type PlatformSettingsData, type PlatformSettingsValues } from '../platform-settings-content';
@@ -57,7 +57,7 @@ const data = (values: Partial<PlatformSettingsValues> = {}): PlatformSettingsDat
     ...values,
   },
   apiKeys: [{ id: 'key-1', keyName: 'CI key', keyPrefix: 'ue_live_ab12', status: 'active', scopes: ['read'], requestCount: 12345 }],
-  integrations: [{ label: 'Database', status: 'healthy', detail: 'healthy' }],
+  integrations: [{ label: 'Database', status: 'healthy' }],
   featuresEnabled: ['claims'],
 });
 
@@ -217,7 +217,7 @@ describe('PlatformSettingsContent: saving', () => {
     await user.click(screen.getByRole('checkbox', { name: 'SMS alerts' }));
     await user.click(saveButton());
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to fetch');
+    expect(await screen.findByRole('alert')).toHaveTextContent('The settings were not saved.');
     expect(screen.getByText('You have unsaved changes')).toBeInTheDocument();
   });
 

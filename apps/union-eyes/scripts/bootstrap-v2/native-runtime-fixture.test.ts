@@ -6,11 +6,16 @@ import { runOwnedRuntimeAuthorityTransaction } from './authenticated-casework-lo
 import { compileSyntheticAuthFixtureSql } from './auth-fixture'
 import { compileAuthBootstrapSql, AUTH_EXECUTION_ROLES, authContextSettings } from './auth-sql'
 import type { SqlExecutor } from '../../lib/authority/store/executor'
+import { RETENTION_PRIMARY_EXECUTOR } from '../../db/auth/retention-primary-roles'
+import { EXIT_CATALOGUE_READER, EXIT_CLOSURE_EXECUTOR } from '../../db/auth/institution-exit-roles'
+import { DOCUMENT_COPY_CUSTODIAN } from '../../db/auth/document-copy-roles'
+import { BRANCH_REPORTING_CUSTODIAN } from '../../db/auth/branch-reporting-roles'
 
 const org = '11111111-1111-4111-8111-111111111111'
 const foreign = '22222222-2222-4222-8222-222222222222'
 const context = { organizationId: org, userId: 'owned-fixture-president' }
 let db: PGlite
+const privateAuthConsumers = [RETENTION_PRIMARY_EXECUTOR, EXIT_CLOSURE_EXECUTOR, EXIT_CATALOGUE_READER, DOCUMENT_COPY_CUSTODIAN, BRANCH_REPORTING_CUSTODIAN]
 const executor: SqlExecutor = {
   query: async <T>(text: string, params?: unknown[]) => ({ rows: (await db.query<T>(text, params)).rows }),
 }
@@ -35,6 +40,10 @@ beforeAll(async () => {
   await db.exec(compileSyntheticAuthFixtureSql())
   await db.exec(`CREATE ROLE union_eyes_runtime NOLOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS;
     CREATE ROLE union_eyes_system NOLOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS;`)
+  // UE auth SQL grants its exact current consumers; none may become a fixture
+  // login or a role the business runtime can enter.
+  for (const role of privateAuthConsumers)
+    await db.exec(`CREATE ROLE ${role} NOLOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;`)
   await db.exec(compileAuthBootstrapSql())
   await db.exec(nativeFixtureLoginSql('1'.repeat(48), true))
   await db.exec(`CREATE TABLE public.owned_assignment_role_probe(organization_id uuid PRIMARY KEY, label text);
@@ -125,7 +134,7 @@ describe('owned qualification fixture credential boundaries', () => {
 
   it('does not give the business runtime either auth gateway or an auth-system execution role', async () => {
     await asLogin('ue_v2_mutation_runtime', async () => {
-      for (const role of [AUTH_EXECUTION_ROLES.gateway, AUTH_EXECUTION_ROLES.systemGateway, AUTH_EXECUTION_ROLES.system])
+      for (const role of [AUTH_EXECUTION_ROLES.gateway, AUTH_EXECUTION_ROLES.systemGateway, AUTH_EXECUTION_ROLES.system, ...privateAuthConsumers])
         await expect(db.exec(`SET ROLE ${role}`)).rejects.toMatchObject({ code: '42501' })
     })
   })

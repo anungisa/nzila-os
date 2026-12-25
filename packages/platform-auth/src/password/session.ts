@@ -15,7 +15,11 @@ import { authUserSessions } from '@nzila/db/schema'
 import { eq, and, gt, sql } from 'drizzle-orm'
 import { cookies } from 'next/headers'
 import { authDb, getAuthContext, withAuthContext } from '../auth-db'
+import { organizationSessionDenialStatement } from './organization-denial'
+import { lockSessionOwner, lockSessionPrincipal } from '../session-principal-lock'
 import { isLocalQaRuntime } from '../runtime-identity'
+import { requireExternalProviderSessionAuthority } from '../external-session-authority'
+import { forgetActorResolutions, resolveActorOnce } from '../actor-resolution'
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 
@@ -23,6 +27,7 @@ import { isLocalQaRuntime } from '../runtime-identity'
 export const SESSION_COOKIE_NAME = 'nzila_session'
 const SESSION_TOKEN_BYTES = 32 // 256-bit token
 const SESSION_DURATION_MS = 24 * 60 * 60 * 1000 // 24 hours
+const SESSION_ACTIVITY_INTERVAL_MS = 60 * 1000
 
 // ─── Token Utilities ────────────────────────────────────────────────────────
 
@@ -43,6 +48,7 @@ export interface CreateSessionOptions {
   organizationId?: string | null
   ipAddress?: string | null
   userAgent?: string | null
+  deviceInfo?: Record<string, unknown>
 }
 
 export interface SessionData {
@@ -59,6 +65,22 @@ export async function createSession(
   options: CreateSessionOptions,
   dbExecutor: typeof db = authDb,
 ): Promise<{ token: string; session: SessionData }> {
+  return createSessionWithState(options, true, dbExecutor)
+}
+
+/** Server-internal SSO staging. An unpublished credential never validates. */
+export async function createInactiveSession(
+  options: CreateSessionOptions,
+  dbExecutor: typeof db = authDb,
+): Promise<{ token: string; session: SessionData }> {
+  return createSessionWithState(options, false, dbExecutor)
+}
+
+async function createSessionWithState(
+  options: CreateSessionOptions,
+  isActive: boolean,
+  dbExecutor: typeof db,
+): Promise<{ token: string; session: SessionData }> {
   const token = generateSessionToken()
   const tokenHash = hashToken(token)
   const expiresAt = new Date(Date.now() + SESSION_DURATION_MS)
@@ -73,7 +95,8 @@ export async function createSession(
       ipAddress: options.ipAddress ?? null,
       userAgent: options.userAgent ?? null,
       expiresAt,
-      isActive: true,
+      isActive,
+      ...(options.deviceInfo ? { deviceInfo: options.deviceInfo } : {}),
     })
     .returning({
       sessionId: authUserSessions.sessionId,
@@ -103,9 +126,10 @@ export async function validateSession(
 ): Promise<SessionData | null> {
   const tokenHash = hashToken(token)
   if (dbExecutor === authDb) {
-    return withAuthContext({ phase: 'lookup', selector: { kind: 'session', tokenHash } }, () =>
+    const validate = () => withAuthContext({ phase: 'lookup', selector: { kind: 'session', tokenHash } }, () =>
       validateSessionWithExecutor(tokenHash, authDb),
     )
+    return resolveActorOnce(`session:${tokenHash}`, validate)
   }
   return validateSessionWithExecutor(tokenHash, dbExecutor)
 }
@@ -148,6 +172,8 @@ async function validateSessionWithExecutor(
       organizationId: authUserSessions.organizationId,
       expiresAt: authUserSessions.expiresAt,
       isActive: authUserSessions.isActive,
+      deviceInfo: authUserSessions.deviceInfo,
+      lastUsedAt: authUserSessions.lastUsedAt,
     })
     .from(authUserSessions)
     .where(
@@ -161,7 +187,11 @@ async function validateSessionWithExecutor(
 
   if (!session) return null
 
-  await touchSessionLastUsed(dbExecutor, session.sessionId)
+  await requireExternalProviderSessionAuthority(session, session.deviceInfo)
+
+  // The stamp is shown to people as "last active"; one write a minute says the same as one per request.
+  if (!session.lastUsedAt || Date.now() - new Date(session.lastUsedAt).getTime() >= SESSION_ACTIVITY_INTERVAL_MS)
+    await touchSessionLastUsed(dbExecutor, session.sessionId)
 
   return {
     sessionId: session.sessionId,
@@ -178,6 +208,8 @@ export async function revokeSession(
   sessionId: string,
   dbExecutor: typeof db = authDb,
 ): Promise<void> {
+  forgetActorResolutions()
+  await lockSessionOwner(dbExecutor, sessionId)
   await dbExecutor
     .update(authUserSessions)
     .set({ isActive: false })
@@ -196,10 +228,26 @@ export async function revokeAllUserSessions(
   userId: string,
   dbExecutor: typeof db = authDb,
 ): Promise<void> {
+  forgetActorResolutions()
+  await lockSessionPrincipal(dbExecutor, userId)
   await dbExecutor
     .update(authUserSessions)
     .set({ isActive: false })
     .where(and(eq(authUserSessions.userId, userId), eq(authUserSessions.isActive, true)))
+}
+
+/** Institution-specific revocation retains sessions bound to other organizations and global identity sessions.
+ * Uses the same dedicated auth-system gateway; it grants no business-role access to auth storage.
+ */
+export async function revokeUserOrganizationSessions(userId: string, organizationId: string, dbExecutor: typeof db = authDb): Promise<void> {
+  const context = getAuthContext()
+  if (!userId || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(organizationId) ||
+      context?.phase !== 'system' || context.operation !== 'revoke-sessions' || context.targetUserId !== userId ||
+      context.organizationId?.toLowerCase() !== organizationId.toLowerCase())
+    throw new Error('Exact organization-bound session revocation context required')
+  forgetActorResolutions()
+  await lockSessionPrincipal(dbExecutor, userId)
+  await dbExecutor.execute(organizationSessionDenialStatement(userId,organizationId.toLowerCase()))
 }
 
 /**
@@ -233,6 +281,7 @@ export async function rebindSessionOrganization(options: {
     throw new Error(
       'Session organization rebinding requires the authenticated identity transaction',
     )
+  await lockSessionPrincipal(authDb, options.userId)
   const [previous] = await authDb
     .select({
       sessionId: authUserSessions.sessionId,
@@ -252,6 +301,11 @@ export async function rebindSessionOrganization(options: {
     .limit(1)
     .for('update')
   if (!previous) throw new SessionRebindDenied()
+  // A durable external authorization is bound to one exact session and org.
+  // Copying its tag to a rotated session would advertise unusable authority.
+  if (previous.deviceInfo && typeof previous.deviceInfo === 'object' &&
+      (('purpose' in previous.deviceInfo && previous.deviceInfo.purpose === 'external-provider-session-v1') || Object.hasOwn(previous.deviceInfo, 'externalAuthority')))
+    throw new SessionRebindDenied()
   const token = generateSessionToken()
   const tokenHash = hashToken(token)
   const [session] = await authDb
@@ -288,6 +342,7 @@ export async function rebindSessionOrganization(options: {
     )
     .returning({ sessionId: authUserSessions.sessionId })
   if (!revoked) throw new SessionRebindDenied()
+  forgetActorResolutions()
   return { token, session }
 }
 
@@ -314,6 +369,7 @@ export function sessionCookieAttributes(expiresAt: Date) {
  * Set the session cookie on the response.
  */
 export async function setSessionCookie(token: string, expiresAt: Date): Promise<void> {
+  forgetActorResolutions()
   const cookieStore = await cookies()
   cookieStore.set(SESSION_COOKIE_NAME, token, sessionCookieAttributes(expiresAt))
 }
@@ -322,6 +378,7 @@ export async function setSessionCookie(token: string, expiresAt: Date): Promise<
  * Clear the session cookie.
  */
 export async function clearSessionCookie(): Promise<void> {
+  forgetActorResolutions()
   const cookieStore = await cookies()
   cookieStore.set(SESSION_COOKIE_NAME, '', {
     httpOnly: true,
@@ -329,6 +386,16 @@ export async function clearSessionCookie(): Promise<void> {
     sameSite: 'lax',
     expires: new Date(0),
     path: '/',
+  })
+}
+
+/** Compensation must never erase a different, previously established session. */
+export async function clearSessionCookieIfMatches(token: string): Promise<void> {
+  const cookieStore = await cookies()
+  if (cookieStore.get(SESSION_COOKIE_NAME)?.value !== token) return
+  forgetActorResolutions()
+  cookieStore.set(SESSION_COOKIE_NAME, '', {
+    ...sessionCookieAttributes(new Date(0)),
   })
 }
 

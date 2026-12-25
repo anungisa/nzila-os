@@ -1,8 +1,13 @@
 # Union Eyes — Executive Brief
 
+> **WITHDRAWN — do not share.** Not approved for buyers. The capability registry
+> (`apps/union-eyes/lib/reality/capability-registry.ts`) decides what the product does, and the gate `UE_SAAS_OPERATIONAL_READINESS`
+> reads `NO_GO` (see `docs/union-eyes/README.md`). Nzila can share this document again only after each row is checked against the registry
+> and the founder approves it.
+
 > **Document type:** Executive Brief  
 > **Generated:** {{GENERATED_AT}} · Git SHA {{GIT_SHA}}  
-> **Classification:** Buyer-shareable
+> **Classification:** Internal draft
 
 ---
 
@@ -51,8 +56,8 @@ with built-in audit trails, RBAC, and member transparency.
 | Deployment | {{STATUS}} |
 | Data integrity | {{DATA_INTEGRITY}} |
 | Observability | {{OBSERVABILITY}} |
-| DR / continuity | Runbooks published · Quarterly drill cadence active |
-| SOC 2 Type I | Target Q3 2026 (readiness 95%) |
+| DR / continuity | Runbooks written; no measured restore on file |
+| SOC 2 | Not done. No audit date is set. |
 
 ---
 
@@ -82,7 +87,7 @@ response time, evidence pack exports.
 | CUPE pilot → contracted SaaS | {{REVENUE_MILESTONE}} |
 | Per-route performance dashboards | {{OBSERVABILITY_TARGET}} |
 | Live DR staging drill (measured RTO) | {{BACKUP_TARGET}} |
-| SOC 2 Type I | Q3 2026 |
+| SOC 2 Type I | Not done. No audit date is set. |
 | Second pilot (federation or provincial body) | H2 2026 |
 
 ---

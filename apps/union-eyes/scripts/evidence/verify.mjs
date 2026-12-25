@@ -7,11 +7,11 @@
  * exits 1 if the seal is invalid. This script is a REQUIRED CI gate.
  *
  * Usage:
- *   pnpm tsx scripts/evidence/verify.mjs [--output <dir>]
+ *   pnpm tsx scripts/evidence/verify.mjs [--output <dir>] [--require <artifact-name>]...
  *
  * Exit codes:
  *   0  — seal verified OK
- *   1  — seal INVALID or files missing (CI MUST fail)
+ *   1  — seal INVALID, files missing, empty pack or a required artifact absent (CI MUST fail)
  *
  * Environment:
  *   EVIDENCE_SEAL_KEY   — HMAC key used when pack was sealed (required if HMAC-signed)
@@ -28,12 +28,14 @@ const { values } = parseArgs({
   options: {
     output: { type: 'string', default: 'evidence-output' },
     'base-path': { type: 'string', default: process.cwd() },
+    require: { type: 'string', multiple: true, default: [] },
   },
   strict: false,
 })
 
 const OUTPUT_DIR = resolve(typeof values.output === 'string' ? values.output : 'evidence-output')
 const BASE_PATH = realpathSync(resolve(typeof values['base-path'] === 'string' ? values['base-path'] : process.cwd()))
+const REQUIRED_NAMES = values.require ?? []
 const PACK_PATH = join(OUTPUT_DIR, 'pack.json')
 const SEAL_PATH = join(OUTPUT_DIR, 'seal.json')
 
@@ -67,6 +69,11 @@ async function verify(packData, sealData) {
       !Array.isArray(packData.artifacts) || sealData.artifactCount !== packData.artifacts.length) {
     throw new Error('Malformed or inconsistent evidence seal envelope')
   }
+  // A valid seal over an empty or incomplete list is not evidence.
+  if (packData.artifacts.length === 0) throw new Error('Evidence pack holds no artifacts')
+  const sealedNames = new Set(packData.artifacts.map((/** @type {{ name?: unknown } | null} */ artifact) => artifact?.name))
+  const absent = REQUIRED_NAMES.filter((name) => !sealedNames.has(name))
+  if (absent.length > 0) throw new Error(`Required evidence is not in the pack: ${absent.join(', ')}`)
   if (key && (!/^[a-f0-9]{64}$/.test(sealData.hmacSignature) ||
       sealData.hmacKeyId !== createHash('sha256').update(key).digest('hex').slice(-8))) {
     throw new Error('Configured evidence key requires its matching HMAC signature and key identifier')

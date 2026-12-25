@@ -36,6 +36,8 @@ export type Shape = ObjectShape | ArrayShape | null
 /** What can say, for a node of the source, which JSON its value becomes: the type checker (type-shapes.ts). Null is "not known". */
 export interface TypeOracle {
   shapeOfNode(node: ts.Node): Shape
+  /** Actual library codec input/output correspondence at this call; null when unproven. */
+  shapeOfCodec?(call: ts.CallExpression): Shape
   /** The row a Drizzle table selects (`$inferSelect`): what `crudRoutes({ table })` lists and returns. Null where the node is not a table the checker knows. */
   rowShapeOfTable?(node: ts.Node): Shape
 }
@@ -50,7 +52,7 @@ const REFUSAL_MEMBER = /^(?:response|error|denied|failure|refusal)$/i
 /** A call that builds an HTTP response: whatever it holds is the answer itself, not the handler's data. */
 const BUILDS_RESPONSE = /Response|\.json$/i
 /** A call that runs its callback in a context of the database and hands back what the callback returns. */
-const CONTEXT_WRAPPER = /^(?:with\w*Context|inOrganization)$|(?:^|\.)transaction$/
+const CONTEXT_WRAPPER = /^(?:with\w*Context|withRequestBinding|inOrganization)$|(?:^|\.)transaction$/
 
 export const objectOf = (keys: Record<string, Shape>, open = false): ObjectShape => ({ kind: 'object', keys: new Map(Object.entries(keys)), open })
 
@@ -210,12 +212,19 @@ export class RouteResponseReader {
       let element: Shape = null
       let first = true
       for (const item of node.elements) {
-        if (ts.isSpreadElement(item)) return { kind: 'array', element: null }
-        const shape = this.shapeOf(item, source, depth + 1)
+        let shape: Shape
+        if (ts.isSpreadElement(item)) {
+          // A spread contributes the elements of that exact source array. An
+          // unresolved/non-array branch keeps the whole element unknown.
+          const spread = this.shapeOf(item.expression, source, depth + 1)
+          if (spread?.kind !== 'array') return { kind: 'array', element: null }
+          if (spread.empty) continue
+          shape = spread.element
+        } else shape = this.shapeOf(item, source, depth + 1)
         element = first ? shape : union(element, shape)
         first = false
       }
-      return { kind: 'array', element }
+      return first ? { kind: 'array', element: null, empty: true } : { kind: 'array', element }
     }
     if (ts.isIdentifier(node)) {
       const declaration = this.localConst(node)
@@ -296,7 +305,11 @@ export class RouteResponseReader {
       if (depth < 3 && ts.isCallExpression(node) && CONTEXT_WRAPPER.test(calleeText(node))) {
         const callback = [...node.arguments].reverse().map(unwrap).find(isFunction)
         if (callback) {
-          out.push(...this.expandedReturns(callback as ts.ArrowFunction | ts.FunctionExpression, depth + 1))
+          // `withRequestBinding(() => listNotes(params))`: the handler proper is a function of the same file.
+          const [only, ...others] = returnsOf(callback as ts.ArrowFunction | ts.FunctionExpression)
+          const call = only && others.length === 0 ? unwrap(only) : null
+          const named = calleeText(node) === 'withRequestBinding' && call && ts.isCallExpression(call) && ts.isIdentifier(call.expression) ? this.topLevelFunction(fn.getSourceFile(), call.expression.text) : null
+          out.push(...this.expandedReturns(named ?? (callback as ts.ArrowFunction | ts.FunctionExpression), depth + 1))
           continue
         }
       }

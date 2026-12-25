@@ -11,6 +11,8 @@
  * response resolving after a newer scope change has already superseded it.
  */
 import { useState, useEffect, useCallback, useRef } from "react";
+import { useLocale, useTranslations } from "next-intl";
+import { ApiShapeError, failureDetail, failureLanguage, isRecord, readApiFailure } from "@/lib/client/api-envelope";
 
 export interface MembersConsoleOrganization {
   id: string;
@@ -52,6 +54,8 @@ export function useMembersConsoleData(
   organizations: MembersConsoleOrganization[],
   isLoadingOrgs: boolean,
 ): MembersConsoleData {
+  const tx = useTranslations('screens.membersConsole');
+  const language = failureLanguage(useLocale());
   const [stats, setStats] = useState<MembersConsoleMemberStats | null>(null);
   const [isLoadingStats, setIsLoadingStats] = useState(true);
   const [statsError, setStatsError] = useState<string | null>(null);
@@ -74,19 +78,18 @@ export function useMembersConsoleData(
         ? '/api/admin/members/stats'
         : `/api/admin/members/stats?organizationId=${selectedOrg}`;
       const response = await fetch(url);
-      if (!response.ok) {
-        throw new Error(`Failed to load member statistics (${response.status})`);
-      }
-      const data = await response.json();
+      if (!response.ok) throw await readApiFailure(response);
+      const data: unknown = await response.json().catch(() => null);
+      if (!isRecord(data)) throw new ApiShapeError('no statistics');
       if (statsRequestRef.current !== requestId) return; // superseded by a newer org selection
-      setStats(data);
+      setStats(data as unknown as MembersConsoleMemberStats);
     } catch (error) {
       if (statsRequestRef.current !== requestId) return;
-      setStatsError(error instanceof Error ? error.message : 'Failed to load member statistics');
+      setStatsError([tx('statsNotLoaded'), failureDetail(error, language)].filter(Boolean).join(' '));
     } finally {
       if (statsRequestRef.current === requestId) setIsLoadingStats(false);
     }
-  }, [selectedOrg]);
+  }, [selectedOrg, tx, language]);
 
   const fetchMembers = useCallback(async () => {
     const requestId = ++membersRequestRef.current;
@@ -103,9 +106,13 @@ export function useMembersConsoleData(
         const failedOrgs: string[] = [];
         for (const org of organizations) {
           const response = await fetch(`/api/organizations/${org.id}/members`);
-          if (response.ok) {
-            const data = await response.json();
-            allMembers.push(...(data.data || []));
+          if (!response.ok) {
+            failedOrgs.push(org.name);
+            continue;
+          }
+          const data: unknown = await response.json().catch(() => null);
+          if (isRecord(data) && Array.isArray(data.data)) {
+            allMembers.push(...(data.data as MembersConsoleMember[]));
           } else {
             failedOrgs.push(org.name);
           }
@@ -113,11 +120,11 @@ export function useMembersConsoleData(
         if (membersRequestRef.current !== requestId) return; // superseded
         setMembers(allMembers);
         if (failedOrgs.length > 0) {
-          setMembersError(`Failed to load members for: ${failedOrgs.join(', ')}`);
+          setMembersError(tx('membersNotLoadedFor', { organizations: failedOrgs.join(', ') }));
         }
       } catch (error) {
         if (membersRequestRef.current !== requestId) return;
-        setMembersError(error instanceof Error ? error.message : 'Failed to load members');
+        setMembersError([tx('membersNotLoaded'), failureDetail(error, language)].filter(Boolean).join(' '));
       } finally {
         if (membersRequestRef.current === requestId) setIsLoadingMembers(false);
       }
@@ -125,20 +132,19 @@ export function useMembersConsoleData(
       try {
         setIsLoadingMembers(true);
         const response = await fetch(`/api/organizations/${selectedOrg}/members`);
-        if (!response.ok) {
-          throw new Error(`Failed to load members (${response.status})`);
-        }
-        const data = await response.json();
+        if (!response.ok) throw await readApiFailure(response);
+        const data: unknown = await response.json().catch(() => null);
+        if (!isRecord(data) || !Array.isArray(data.data)) throw new ApiShapeError('no member list');
         if (membersRequestRef.current !== requestId) return;
-        setMembers(data.data || []);
+        setMembers(data.data as MembersConsoleMember[]);
       } catch (error) {
         if (membersRequestRef.current !== requestId) return;
-        setMembersError(error instanceof Error ? error.message : 'Failed to load members');
+        setMembersError([tx('membersNotLoaded'), failureDetail(error, language)].filter(Boolean).join(' '));
       } finally {
         if (membersRequestRef.current === requestId) setIsLoadingMembers(false);
       }
     }
-  }, [selectedOrg, organizations]);
+  }, [selectedOrg, organizations, tx, language]);
 
   useEffect(() => {
     fetchStats();

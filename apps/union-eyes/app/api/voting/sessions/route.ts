@@ -1,8 +1,11 @@
+import { VOTING_MEETING_TYPES, VOTING_SESSION_TYPES, votingSessionTitleSchema } from '@/lib/voting/session-input';
 /**
  * Voting sessions collection route
  * GET  /api/voting/sessions — list sessions with filtering
  * POST /api/voting/sessions — create a new session
  */
+import { sessionGovernanceSchema } from '@/lib/voting/decision-rule';
+import { sessionView } from '@/lib/voting/session-view';
 import { withApi, z } from '@/lib/api/framework';
 import {
   listVotingSessions,
@@ -12,6 +15,7 @@ import { db } from '@/db/db';
 import { votingOptions, votes as votesTable } from '@/db/schema';
 import { inArray, count } from 'drizzle-orm';
 import { buildUnionEvidencePack } from '@/lib/evidence';
+import { settleUnionEvidencePack } from '@/lib/evidence-settlement';
 import { logger } from '@/lib/logger';
 import { withRLSContext } from '@/lib/db/with-rls-context';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
@@ -81,7 +85,7 @@ export const GET = withApi(
         const opts = optionsBySession[s.id] || [];
         const totalVotes = opts.reduce((sum, o) => sum + (voteCountMap[o.id] || 0), 0);
         return {
-          ...s,
+          ...sessionView(s),
           options: opts.map((o) => ({
             id: o.id,
             text: o.text,
@@ -106,16 +110,21 @@ export const POST = withApi(
   {
     auth: { required: true, minRole: 'steward' },
     body: z.object({
-      title: z.string().min(1),
-      description: z.string().optional(),
-      type: z.enum(['convention', 'ratification', 'special_vote', 'election', 'strike_authorization', 'bylaw_amendment', 'policy', 'pulse_check']),
-      meetingType: z.enum(['convention', 'ratification', 'emergency', 'special', 'general_membership', 'annual_general_meeting', 'special_meeting', 'executive_board']),
+      title: votingSessionTitleSchema,
+      description: z.string().max(5000).optional(),
+      type: z.enum(VOTING_SESSION_TYPES),
+      meetingType: z.enum(VOTING_MEETING_TYPES),
       startTime: z.string().datetime().optional(),
       endTime: z.string().datetime().optional(),
       allowAnonymous: z.boolean().optional().default(true),
       requiresQuorum: z.boolean().optional().default(true),
       quorumThreshold: z.number().min(0).max(100).optional().default(50),
-    }),
+      /** The adopted decision threshold and conduct rules, fixed with the draft (lib/voting/decision-rule.ts). */
+      governance: sessionGovernanceSchema.optional(),
+    }).refine(
+      (b) => !['ratification', 'strike_authorization'].includes(b.type) || b.allowAnonymous !== false,
+      { message: 'A ratification or strike vote is secret', path: ['allowAnonymous'] },
+    ),
     openapi: {
       tags: ['Governance'],
       summary: 'Create voting session',
@@ -125,8 +134,10 @@ export const POST = withApi(
   },
   async ({ body, userId, organizationId }) => {
     const session = await withRLSContext({ organizationId: organizationId! }, async (tx) => {
+      const { governance, ...terms } = body;
       const created = await createVotingSession({
-        ...body,
+        ...terms,
+        ...(governance ? { settings: governance } : {}),
         organizationId: organizationId!,
         createdBy: userId!,
         startTime: body.startTime ? new Date(body.startTime) : undefined,
@@ -144,13 +155,13 @@ export const POST = withApi(
     });
 
     // Evidence: democratic governance audit trail
-    buildUnionEvidencePack({
+    await settleUnionEvidencePack(buildUnionEvidencePack({
       actionType: 'VOTING_SESSION_CREATED',
       orgId: organizationId!,
       actorId: userId!,
       artifacts: [{ type: 'voting_session', data: { sessionId: session.id, type: body.type, meetingType: body.meetingType } }],
-    }).catch((err) => logger.warn('Evidence pack failed', { error: String(err), actionType: 'VOTING_SESSION_CREATED' }))
+    }), 'VOTING_SESSION_CREATED');
 
-    return session;
+    return sessionView(session);
   }
 );

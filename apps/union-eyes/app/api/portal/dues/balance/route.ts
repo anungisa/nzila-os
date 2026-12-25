@@ -11,6 +11,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@nzila/platform-auth/entra/server';
 import { withRLSContext } from '@/lib/db/with-rls-context';
 import { requireUserForOrganization } from '@/lib/api-auth-guard';
+import { containedStorageRefusal } from '@/lib/reality/contained-storage';
 import { memberDuesLedger } from '@/db/schema/dues-finance-schema';
 import { eq, and, sql, desc } from 'drizzle-orm';
 import { createLogger } from '@nzila/os-core'
@@ -28,6 +29,8 @@ export async function GET(req: NextRequest) {
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
+    const refused = containedStorageRefusal('member_dues_ledger');
+    if (refused) return refused;
 
     // Get the organizationId from query params or header
     const orgId = req.nextUrl.searchParams.get('organizationId')

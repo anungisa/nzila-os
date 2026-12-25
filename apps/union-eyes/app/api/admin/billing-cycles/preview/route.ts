@@ -10,6 +10,7 @@ import { NextResponse } from 'next/server';
 import { BillingCycleService } from '@/lib/services/billing-cycle-service';
 import { resolveBillingPeriod } from '@/lib/finance/billing-period-input';
 import { requireBillingCycleAuthority } from '@/lib/finance/billing-cycle-authority';
+import { containedStorageRefusal } from '@/lib/reality/contained-storage';
 import { withApi } from '@/lib/api/framework';
 import {
   ErrorCode,
@@ -69,6 +70,9 @@ export const POST = withApi(
       logger.warn('Billing cycle preview refused: the live financial mandate could not be confirmed', { organizationId, userId: user.id, error });
       return standardErrorResponse(ErrorCode.FORBIDDEN, 'Live financial execution mandate required for target organization');
     }
+
+    const refused = containedStorageRefusal('dues_transactions');
+    if (refused) return refused;
 
     const period = resolveBillingPeriod(
       { periodStart, periodEnd },

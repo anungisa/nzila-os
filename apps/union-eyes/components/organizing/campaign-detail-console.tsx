@@ -66,7 +66,7 @@ function getStatusIcon(status: string) {
   return <Icon className="w-4 h-4" />;
 }
 
-const figure = (value: number | null) => (value === null ? DASH : value.toLocaleString());
+const figure = (value: number | null, locale: string) => (value === null ? DASH : value.toLocaleString(locale));
 
 export function CampaignDetailConsole({ campaignId }: { campaignId: string }) {
   const locale = useLocale();
@@ -128,11 +128,11 @@ export function CampaignDetailConsole({ campaignId }: { campaignId: string }) {
                     Retry
                   </Button>
                 )}
-                <Link href={`${localePrefix}/dashboard/organizing`}>
-                  <Button variant="outline">
+                <Button variant="outline" asChild>
+                  <Link href={`${localePrefix}/dashboard/organizing`}>
                     <ArrowLeft className="w-4 h-4 mr-2" /> Back to Campaigns
-                  </Button>
-                </Link>
+                  </Link>
+                </Button>
               </div>
             </div>
           </CardContent>
@@ -148,11 +148,11 @@ export function CampaignDetailConsole({ campaignId }: { campaignId: string }) {
   return (
     <div className="p-6 space-y-6">
       <div className="flex items-center gap-4">
-        <Link href={`${localePrefix}/dashboard/organizing`}>
-          <Button variant="ghost" size="sm">
+        <Button variant="ghost" size="sm" asChild>
+          <Link href={`${localePrefix}/dashboard/organizing`}>
             <ArrowLeft className="w-4 h-4 mr-1" /> Back
-          </Button>
-        </Link>
+          </Link>
+        </Button>
       </div>
 
       <div className="flex items-start justify-between">
@@ -187,7 +187,7 @@ export function CampaignDetailConsole({ campaignId }: { campaignId: string }) {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">Estimated Workers</p>
-                <p className="text-2xl font-bold">{campaign.estimatedUnitSize.toLocaleString()}</p>
+                <p className="text-2xl font-bold">{campaign.estimatedUnitSize.toLocaleString(locale)}</p>
               </div>
               <Users className="w-8 h-8 text-blue-600" />
             </div>
@@ -198,7 +198,7 @@ export function CampaignDetailConsole({ campaignId }: { campaignId: string }) {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">Cards Signed</p>
-                <p className="text-2xl font-bold">{figure(campaign.cardsSigned)}</p>
+                <p className="text-2xl font-bold">{figure(campaign.cardsSigned, locale)}</p>
               </div>
               <FileText className="w-8 h-8 text-green-600" />
             </div>
@@ -220,7 +220,7 @@ export function CampaignDetailConsole({ campaignId }: { campaignId: string }) {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">Organizing Team</p>
-                <p className="text-2xl font-bold">{figure(campaign.teamSize)}</p>
+                <p className="text-2xl font-bold">{figure(campaign.teamSize, locale)}</p>
               </div>
               <Target className="w-8 h-8 text-orange-600" />
             </div>
@@ -232,7 +232,7 @@ export function CampaignDetailConsole({ campaignId }: { campaignId: string }) {
         <CardHeader>
           <CardTitle>Card Signing Progress</CardTitle>
           <CardDescription>
-            {figure(campaign.cardsSigned)} of {campaign.estimatedUnitSize.toLocaleString()} workers signed ({percentText})
+            {figure(campaign.cardsSigned, locale)} of {campaign.estimatedUnitSize.toLocaleString(locale)} workers signed ({percentText})
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -244,7 +244,7 @@ export function CampaignDetailConsole({ campaignId }: { campaignId: string }) {
             <span>0%</span>
             {campaign.targetCardCount !== null && (
               <span className="flex items-center gap-1">
-                <span className="inline-block w-3 h-0.5 bg-yellow-800" /> Card target ({campaign.targetCardCount.toLocaleString()} cards)
+                <span className="inline-block w-3 h-0.5 bg-yellow-800" /> Card target ({campaign.targetCardCount.toLocaleString(locale)} cards)
               </span>
             )}
             <span>100%</span>
@@ -359,9 +359,9 @@ export function CampaignDetailConsole({ campaignId }: { campaignId: string }) {
               </CardHeader>
               <CardContent className="space-y-3 text-sm">
                 <Row label="Result" value={formatStatusLabel(campaign.electionResult)} />
-                <Row label="Eligible Voters" value={figure(campaign.electionEligibleVoters)} />
-                <Row label="Votes For" value={figure(campaign.votesForUnion)} />
-                <Row label="Votes Against" value={figure(campaign.votesAgainstUnion)} />
+                <Row label="Eligible Voters" value={figure(campaign.electionEligibleVoters, locale)} />
+                <Row label="Votes For" value={figure(campaign.votesForUnion, locale)} />
+                <Row label="Votes Against" value={figure(campaign.votesAgainstUnion, locale)} />
               </CardContent>
             </Card>
           </TabsContent>
@@ -402,10 +402,11 @@ function TimelineItem({ label, date, icon }: { label: string; date: string | nul
 }
 
 function MetricCard({ label, value }: { label: string; value: number | null }) {
+  const locale = useLocale();
   return (
     <Card>
       <CardContent className="pt-6 text-center">
-        <p className="text-2xl font-bold">{figure(value)}</p>
+        <p className="text-2xl font-bold">{figure(value, locale)}</p>
         <p className="text-xs text-muted-foreground">{label}</p>
       </CardContent>
     </Card>
@@ -413,6 +414,7 @@ function MetricCard({ label, value }: { label: string; value: number | null }) {
 }
 
 function FunnelRow({ label, value, total }: { label: string; value: number | null; total: number }) {
+  const locale = useLocale();
   if (value === null) return null;
   const pct = total > 0 ? Math.round((value / total) * 100) : 0;
   return (
@@ -420,7 +422,7 @@ function FunnelRow({ label, value, total }: { label: string; value: number | nul
       <div className="flex items-center justify-between text-sm">
         <span>{label}</span>
         <span className="font-medium">
-          {value.toLocaleString()} ({pct}%)
+          {value.toLocaleString(locale)} ({pct}%)
         </span>
       </div>
       <Progress value={Math.min(pct, 100)} className="h-2" />

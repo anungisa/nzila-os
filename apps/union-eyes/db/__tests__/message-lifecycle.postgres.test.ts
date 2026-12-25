@@ -76,8 +76,8 @@ describe.skipIf(!URL)('conversation lifecycle, retention and read markers on the
   const count = async (query: string, params: unknown[] = []) => Number((await admin.query(query, params)).rows[0].n)
   const audits = (action: string, resourceId?: string) =>
     count(
-      `SELECT (SELECT count(*) FROM audit_security.audit_logs WHERE action = $1 AND organization_id = $2 AND ($3::text IS NULL OR resource_id::text = $3))
-            + (SELECT count(*) FROM public.audit_logs WHERE action = $1 AND organization_id = $2 AND ($3::text IS NULL OR resource_id = $3)) AS n`,
+      `SELECT count(*) AS n FROM public.audit_logs
+       WHERE action = $1 AND organization_id = $2 AND ($3::text IS NULL OR resource_id = $3)`,
       [action, ORG_A, resourceId ?? null],
     )
   const failAudit = (action: string) => admin.query(`INSERT INTO ue_msg_audit_faults(action) VALUES ($1) ON CONFLICT DO NOTHING`, [action])
@@ -129,16 +129,17 @@ describe.skipIf(!URL)('conversation lifecycle, retention and read markers on the
       await seedMembership(d, user, org, role)
       // The compatibility projection the legacy lineage read; canonical V2 reads user_management.organization_users (seeded above).
       await admin.query(
-        `INSERT INTO organization_members (id, created_at, updated_at, user_id, role, status, is_primary, organization_id, name, email) VALUES (gen_random_uuid(), now(), now(), $1, $2, 'active', false, $3, $1, $1 || '@example.test')`,
+        `INSERT INTO organization_members (exempt_from_per_capita, id, created_at, updated_at, user_id, role, status, is_primary, organization_id, name, email) VALUES (false, gen_random_uuid(), now(), now(), $1, $2, 'active', false, $3, $1, $1 || '@example.test')`,
         [user, role, org],
       )
     }
-    // Fault injection on both audit sinks of the disposable database, so rollback is proven against the real audit paths.
+    // Canonical audit faults target the actual current sink; no legacy audit table is fabricated.
+    expect((await admin.query("SELECT to_regclass('audit_security.audit_logs') AS legacy")).rows[0].legacy).toBeNull()
     await admin.query(`CREATE TABLE IF NOT EXISTS ue_msg_audit_faults (action text PRIMARY KEY)`)
     await admin.query(`GRANT SELECT ON ue_msg_audit_faults TO PUBLIC`)
     await admin.query(`CREATE OR REPLACE FUNCTION ue_msg_audit_fault() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
         IF EXISTS (SELECT 1 FROM ue_msg_audit_faults WHERE action = NEW.action) THEN RAISE EXCEPTION 'injected audit fault'; END IF; RETURN NEW; END $$`)
-    for (const table of ['audit_security.audit_logs', 'public.audit_logs']) {
+    for (const table of ['public.audit_logs']) {
       await admin.query(`DROP TRIGGER IF EXISTS ue_msg_audit_fault_trg ON ${table}`)
       await admin.query(`CREATE TRIGGER ue_msg_audit_fault_trg BEFORE INSERT ON ${table} FOR EACH ROW EXECUTE FUNCTION ue_msg_audit_fault()`)
     }
@@ -148,7 +149,7 @@ describe.skipIf(!URL)('conversation lifecycle, retention and read markers on the
 
   afterAll(async () => {
     vi.unstubAllEnvs()
-    for (const table of ['audit_security.audit_logs', 'public.audit_logs']) await admin?.query(`DROP TRIGGER IF EXISTS ue_msg_audit_fault_trg ON ${table}`).catch(() => undefined)
+    for (const table of ['public.audit_logs']) await admin?.query(`DROP TRIGGER IF EXISTS ue_msg_audit_fault_trg ON ${table}`).catch(() => undefined)
     await pool?.end()
     await admin?.end()
   })
@@ -184,8 +185,8 @@ describe.skipIf(!URL)('conversation lifecycle, retention and read markers on the
   it('creates a conversation as the member, tenant-bound and audited without content, invisible to every other tenant and member', async () => {
     const created = await as(member, (tx) => access!.createMemberThread(tx, member, { subject: SUBJECT, body: BODY }))
     expect(await audits('messages.thread.create', created.id)).toBe(1)
-    expect((await as(member, (tx) => access!.listThreads(tx, member))).map((t) => t.id)).toContain(created.id)
-    expect(await as(member2, (tx) => access!.listThreads(tx, member2))).toEqual([])
+    expect((await as(member, (tx) => access!.threadPage(tx, member).then((page) => page.threads))).map((t) => t.id)).toContain(created.id)
+    expect(await as(member2, (tx) => access!.threadPage(tx, member2).then((page) => page.threads))).toEqual([])
     expect(await as(member2, (tx) => access!.findReadableThread(tx, member2, created.id))).toBeNull()
     const foreignMember = actor(U.foreignMember, 'member', ORG_B)
     expect(await as(foreignMember, (tx) => access!.findReadableThread(tx, foreignMember, created.id))).toBeNull()
@@ -212,34 +213,34 @@ describe.skipIf(!URL)('conversation lifecycle, retention and read markers on the
       ['membership demoted to member', { role: 'member' }],
     ] as const)('an assignee whose %s can no longer list, read, reply, close or mark read', async (_label, patch) => {
       const id = await mkThread(U.member, { staffId: U.steward })
-      expect((await as(steward, (tx) => access!.listThreads(tx, steward))).map((t) => t.id)).toContain(id)
+      expect((await as(steward, (tx) => access!.threadPage(tx, steward).then((page) => page.threads))).map((t) => t.id)).toContain(id)
       expect(await as(steward, (tx) => access!.postThreadMessage(tx, steward, id, { body: 'while live' }))).toMatchObject({ kind: 'ok' })
 
       await setMembership(U.steward, patch)
       try {
         const messagesBefore = await count(`SELECT count(*) AS n FROM messages`)
-        expect(await as(steward, (tx) => access!.listThreads(tx, steward))).toEqual([])
+        expect(await as(steward, (tx) => access!.threadPage(tx, steward).then((page) => page.threads))).toEqual([])
         expect(await as(steward, (tx) => access!.findReadableThread(tx, steward, id))).toBeNull()
-        expect(await as(steward, (tx) => access!.listThreadMessages(tx, steward, id))).toBeNull()
+        expect(await as(steward, (tx) => access!.messagePage(tx, steward, id).then((page) => page?.messages ?? null))).toBeNull()
         expect(await as(steward, (tx) => access!.postThreadMessage(tx, steward, id, { body: 'after revocation' }))).toEqual({ kind: 'not_found' })
         expect(await as(steward, (tx) => lifecycle!.changeThreadLifecycle(tx, steward, id, 'close'))).toEqual({ kind: 'not_found' })
         expect(await as(steward, (tx) => readState!.markThreadRead(tx, steward, id))).toEqual({ kind: 'not_found' })
         expect(await as(steward, (tx) => readState!.getThreadDetail(tx, steward, id))).toBeNull()
         expect(await count(`SELECT count(*) AS n FROM messages`)).toBe(messagesBefore)
         // The member is unaffected.
-        expect((await as(member, (tx) => access!.listThreads(tx, member))).map((t) => t.id)).toContain(id)
+        expect((await as(member, (tx) => access!.threadPage(tx, member).then((page) => page.threads))).map((t) => t.id)).toContain(id)
       } finally {
         await setMembership(U.steward, { status: 'active', role: 'steward' })
       }
-      expect((await as(steward, (tx) => access!.listThreads(tx, steward))).map((t) => t.id)).toContain(id)
+      expect((await as(steward, (tx) => access!.threadPage(tx, steward).then((page) => page.threads))).map((t) => t.id)).toContain(id)
     })
 
     it('a staff member with no membership row at all, or one only in another organization, sees nothing', async () => {
       const id = await mkThread(U.member, { staffId: U.ghost })
       const ghost = actor(U.ghost)
-      expect(await as(ghost, (tx) => access!.listThreads(tx, ghost))).toEqual([])
+      expect(await as(ghost, (tx) => access!.threadPage(tx, ghost).then((page) => page.threads))).toEqual([])
       expect(await as(ghost, (tx) => access!.findReadableThread(tx, ghost, id))).toBeNull()
-      await admin.query(`INSERT INTO organization_members (id, created_at, updated_at, user_id, role, status, is_primary, organization_id, name, email) VALUES (gen_random_uuid(), now(), now(), $1, 'steward', 'active', false, $2, $1, $1 || '@example.test')`, [U.ghost, ORG_B])
+      await admin.query(`INSERT INTO organization_members (exempt_from_per_capita, id, created_at, updated_at, user_id, role, status, is_primary, organization_id, name, email) VALUES (false, gen_random_uuid(), now(), now(), $1, 'steward', 'active', false, $2, $1, $1 || '@example.test')`, [U.ghost, ORG_B])
       expect(await as(ghost, (tx) => access!.findReadableThread(tx, ghost, id))).toBeNull()
     })
 
@@ -301,7 +302,7 @@ describe.skipIf(!URL)('conversation lifecycle, retention and read markers on the
       expect(await as(steward, (tx) => access!.postThreadMessage(tx, steward, id, { body: 'x' }))).toEqual({ kind: 'closed' })
       expect(await as(steward, (tx) => lifecycle!.changeThreadLifecycle(tx, steward, id, 'close'))).toEqual({ kind: 'conflict', code: 'ALREADY_CLOSED' })
       // The content stays readable to both participants.
-      expect((await as(steward, (tx) => access!.listThreadMessages(tx, steward, id)))!.map((m) => m.content)).toEqual([BODY])
+      expect((await as(steward, (tx) => access!.messagePage(tx, steward, id).then((page) => page?.messages ?? null)))!.map((m) => m.content)).toEqual([BODY])
     })
 
     it('lets the current assignee close and archive, and nobody else', async () => {
@@ -318,8 +319,8 @@ describe.skipIf(!URL)('conversation lifecycle, retention and read markers on the
         { action: 'close', acted_via: 'current_assignee' },
         { action: 'archive', acted_via: 'current_assignee' },
       ])
-      expect((await as(member, (tx) => access!.listThreads(tx, member))).find((t) => t.id === id)).toMatchObject({ isArchived: true, status: 'closed' })
-      expect(await as(member, (tx) => access!.listThreadMessages(tx, member, id))).toHaveLength(1)
+      expect((await as(member, (tx) => access!.threadPage(tx, member).then((page) => page.threads))).find((t) => t.id === id)).toMatchObject({ isArchived: true, status: 'closed' })
+      expect(await as(member, (tx) => access!.messagePage(tx, member, id).then((page) => page?.messages ?? null))).toHaveLength(1)
     })
 
     it('rolls the close, the archive and their history back when either audit sink cannot record them', async () => {
@@ -412,7 +413,7 @@ describe.skipIf(!URL)('conversation lifecycle, retention and read markers on the
       expect(await as(adminActor, (tx) => lifecycle!.setLegalHold(tx, adminActor, id, 'place', 'HOLD-REF-9921'))).toEqual({ kind: 'forbidden' })
       await as(member, (tx) => lifecycle!.changeThreadLifecycle(tx, member, id, 'close'))
       await as(member, (tx) => lifecycle!.changeThreadLifecycle(tx, member, id, 'archive'))
-      const audit = JSON.stringify((await admin.query(`SELECT row_to_json(a) AS r FROM audit_security.audit_logs a WHERE organization_id = $1`, [ORG_A])).rows)
+      const audit = JSON.stringify((await admin.query(`SELECT row_to_json(a) AS r FROM public.audit_logs a WHERE organization_id = $1`, [ORG_A])).rows)
       expect(audit).not.toMatch(/PRIVATE-BODY-TEXT|PRIVATE-SUBJECT|HOLD-REF-9921|POLICY-REF-1|AUTH-REF-1|dues file/)
       for (const action of ['messages.message.create', 'messages.thread.read', 'messages.thread.close', 'messages.thread.archive']) {
         expect(await audits(action), action).toBeGreaterThan(0)
@@ -511,7 +512,7 @@ describe.skipIf(!URL)('conversation lifecycle, retention and read markers on the
       expect(memberDetail).toContain('"state":"retained"')
       expect(memberDetail).not.toMatch(/legal|hold|MATTER-1/)
       expect(await as(adminActor, (tx) => access!.findReadableThread(tx, adminActor, id))).toBeNull()
-      expect(await as(adminActor, (tx) => access!.listThreadMessages(tx, adminActor, id))).toBeNull()
+      expect(await as(adminActor, (tx) => access!.messagePage(tx, adminActor, id).then((page) => page?.messages ?? null))).toBeNull()
 
       await admin.query(
         `INSERT INTO message_thread_lifecycle(organization_id,thread_id,action,acted_by,acted_via,reference) VALUES($1,$2,'hold_release',$3,'organization_administrator','MATTER-1 closed')`,
@@ -531,15 +532,15 @@ describe.skipIf(!URL)('conversation lifecycle, retention and read markers on the
     it('shows each side that the other has read, without saying who, and writes only when something new was seen', async () => {
       const id = await mkThread(U.member, { staffId: U.steward })
       await as(steward, (tx) => access!.postThreadMessage(tx, steward, id, { body: 'union reply' }))
-      expect((await as(member, (tx) => access!.listThreadMessages(tx, member, id)))!.map((m) => m.readByCounterpart)).toEqual([false, false])
+      expect((await as(member, (tx) => access!.messagePage(tx, member, id).then((page) => page?.messages ?? null)))!.map((m) => m.readByCounterpart)).toEqual([false, false])
 
       expect(await as(member, (tx) => readState!.markThreadRead(tx, member, id))).toEqual({ kind: 'ok', changed: true })
       expect(await as(member, (tx) => readState!.markThreadRead(tx, member, id))).toEqual({ kind: 'ok', changed: false })
       expect(await audits('messages.thread.read', id)).toBe(1)
-      expect((await as(steward, (tx) => access!.listThreadMessages(tx, steward, id)))!.map((m) => [m.fromMe, m.readByCounterpart])).toEqual([[false, false], [true, true]])
+      expect((await as(steward, (tx) => access!.messagePage(tx, steward, id).then((page) => page?.messages ?? null)))!.map((m) => [m.fromMe, m.readByCounterpart])).toEqual([[false, false], [true, true]])
       expect(await as(steward, (tx) => readState!.markThreadRead(tx, steward, id))).toEqual({ kind: 'ok', changed: true })
-      expect((await as(member, (tx) => access!.listThreadMessages(tx, member, id)))!.map((m) => [m.fromMe, m.readByCounterpart])).toEqual([[true, true], [false, true]])
-      expect(JSON.stringify(await as(member, (tx) => access!.listThreadMessages(tx, member, id)))).not.toMatch(new RegExp(`${U.steward}|${U.member}`))
+      expect((await as(member, (tx) => access!.messagePage(tx, member, id).then((page) => page?.messages ?? null)))!.map((m) => [m.fromMe, m.readByCounterpart])).toEqual([[true, true], [false, true]])
+      expect(JSON.stringify(await as(member, (tx) => access!.messagePage(tx, member, id).then((page) => page?.messages ?? null)))).not.toMatch(new RegExp(`${U.steward}|${U.member}`))
       expect(await as(steward2, (tx) => readState!.markThreadRead(tx, steward2, id))).toEqual({ kind: 'not_found' })
       expect(await as(member2, (tx) => readState!.markThreadRead(tx, member2, id))).toEqual({ kind: 'not_found' })
       expect(await count(`SELECT count(*) AS n FROM message_thread_reads WHERE thread_id = $1`, [id])).toBe(2)

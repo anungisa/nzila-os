@@ -17,6 +17,7 @@ import { assertOriginalClauseOwned } from '@/lib/clause-library/original-clause'
 import { z } from 'zod';
 import { withRLSContext } from '@/lib/db/with-rls-context';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
+import { NEGOTIATION_ROUTE_RULES } from '@/lib/bargaining/negotiation-route-rules';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,7 +41,8 @@ const createTentativeAgreementSchema = z.object({
 export const GET = withApi(
   {
     rlsOrgContext: true,
-    auth: { required: true, minRole: 'member' },
+    // Costs, votes and negotiators' notes: read by those who may read the negotiation itself.
+    auth: { required: true, minRole: NEGOTIATION_ROUTE_RULES.readRole },
     openapi: {
       tags: ['Bargaining'],
       summary: 'List tentativeAgreements',

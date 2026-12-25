@@ -10,6 +10,7 @@ export const dynamic = 'force-dynamic';
 
 import { useState, useEffect, useCallback } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -17,7 +18,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AlertCircle, CreditCard, CheckCircle, Pencil, X } from 'lucide-react';
-import { ApiShapeError, envelopeData, readApiError } from '@/lib/client/api-envelope';
+import { ApiShapeError, envelopeData, failureLanguage, readApiFailure, userFailureText } from '@/lib/client/api-envelope';
 
 interface BillingAddress {
   line1: string;
@@ -67,8 +68,10 @@ function readAccount(body: unknown): BillingAccount {
 }
 
 export default function BillingPage() {
+  const tx = useTranslations('screens.billingPage');
   const t = useTranslations('financeBillingPage');
   const tCommon = useTranslations('common');
+  const code = useCodeLabel();
   const locale = useLocale();
   const [account, setAccount] = useState<BillingAccount | null>(null);
   const [loading, setLoading] = useState(true);
@@ -95,17 +98,17 @@ export default function BillingPage() {
         // The route answers 404 only when the organization has no billing account yet.
         setAccount(null);
       } else if (!res.ok) {
-        throw new Error(await readApiError(res, t('errorLoadingAccount')));
+        throw await readApiFailure(res, t('errorLoadingAccount'));
       } else {
         setAccount(readAccount(await res.json()));
       }
     } catch (err) {
       setAccount(null);
-      setLoadError(err instanceof Error ? err.message : t('errorLoadingAccount'));
+      setLoadError(userFailureText(err, t('errorLoadingAccount'), failureLanguage(locale)));
     } finally {
       setLoading(false);
     }
-  }, [t]);
+  }, [t, locale]);
 
   useEffect(() => { fetchAccount(); }, [fetchAccount]);
 
@@ -157,12 +160,12 @@ export default function BillingPage() {
         body: JSON.stringify(body),
       });
       if (!res.ok) {
-        throw new Error(await readApiError(res, 'Failed to save'));
+        throw await readApiFailure(res, tx('failedToSave'));
       }
       setAccount(readAccount(await res.json()));
       setEditing(false);
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : 'Error saving changes');
+      setSaveError(userFailureText(err, tx('errorSavingChanges'), failureLanguage(locale)));
     } finally {
       setSaving(false);
     }
@@ -178,10 +181,10 @@ export default function BillingPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(createForm),
       });
-      if (!res.ok) throw new Error(await readApiError(res, 'Failed to create billing account'));
+      if (!res.ok) throw await readApiFailure(res, tx('failedToCreateBillingAccount'));
       setAccount(readAccount(await res.json()));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error');
+      setError(userFailureText(err, tx('error'), failureLanguage(locale)));
     } finally {
       setCreating(false);
     }
@@ -220,7 +223,7 @@ export default function BillingPage() {
               <CreditCard className="h-5 w-5 text-muted-foreground" />
               <h2 className="text-lg font-semibold">{account.displayName}</h2>
               <Badge variant={account.status === 'active' ? 'default' : 'secondary'}>
-                {account.status}
+                {code('billingAccountStatus', account.status)}
               </Badge>
             </div>
             {!editing && (
@@ -275,7 +278,7 @@ export default function BillingPage() {
                   <Input value={editForm.billingPhone} onChange={(e) => setEditForm((f) => ({ ...f, billingPhone: e.target.value }))} />
                 </Field>
                 <Field label={t('taxId')}>
-                  <Input value={editForm.taxId} placeholder={t('taxIdPlaceholder')} onChange={(e) => setEditForm((f) => ({ ...f, taxId: e.target.value }))} />
+                  <Input aria-label={t('taxIdPlaceholder')} value={editForm.taxId} placeholder={t('taxIdPlaceholder')} onChange={(e) => setEditForm((f) => ({ ...f, taxId: e.target.value }))} />
                 </Field>
                 <Field label={t('netTermsDays')}>
                   <Input type="number" min={1} max={120} value={editForm.netTermsDays} onChange={(e) => setEditForm((f) => ({ ...f, netTermsDays: e.target.value }))} />
@@ -295,10 +298,10 @@ export default function BillingPage() {
                     <Input value={editForm.city} onChange={(e) => setEditForm((f) => ({ ...f, city: e.target.value }))} />
                   </Field>
                   <Field label={t('province')}>
-                    <Input value={editForm.province} placeholder={t('provincePlaceholder')} onChange={(e) => setEditForm((f) => ({ ...f, province: e.target.value }))} />
+                    <Input aria-label={t('provincePlaceholder')} value={editForm.province} placeholder={t('provincePlaceholder')} onChange={(e) => setEditForm((f) => ({ ...f, province: e.target.value }))} />
                   </Field>
                   <Field label={t('postalCode')}>
-                    <Input value={editForm.postalCode} placeholder={t('postalCodePlaceholder')} onChange={(e) => setEditForm((f) => ({ ...f, postalCode: e.target.value }))} />
+                    <Input aria-label={t('postalCodePlaceholder')} value={editForm.postalCode} placeholder={t('postalCodePlaceholder')} onChange={(e) => setEditForm((f) => ({ ...f, postalCode: e.target.value }))} />
                   </Field>
                   <Field label={t('country')}>
                     <Input value={editForm.country} onChange={(e) => setEditForm((f) => ({ ...f, country: e.target.value }))} />
@@ -333,12 +336,12 @@ export default function BillingPage() {
             {t('setupBillingDescription')}
           </p>
           <div className="space-y-3">
-            <Input
+            <Input aria-label={t('organizationNamePlaceholder')}
               placeholder={t('organizationNamePlaceholder')}
               value={createForm.displayName}
               onChange={(e) => setCreateForm((f) => ({ ...f, displayName: e.target.value }))}
             />
-            <Input
+            <Input aria-label={t('billingEmailPlaceholder')}
               type="email"
               placeholder={t('billingEmailPlaceholder')}
               value={createForm.billingEmail}
@@ -355,10 +358,11 @@ export default function BillingPage() {
 }
 
 function Detail({ label, value }: { label: string; value: string | null | undefined }) {
+  const tx = useTranslations('screens.billingPage');
   return (
     <div>
       <p className="text-muted-foreground">{label}</p>
-      <p className="font-medium">{value || <span className="text-muted-foreground italic">Not set</span>}</p>
+      <p className="font-medium">{value || <span className="text-muted-foreground italic">{tx('notSet')}</span>}</p>
     </div>
   );
 }
@@ -371,10 +375,10 @@ function Field({ label, required, children, className }: {
 }) {
   return (
     <div className={className}>
-      <Label className="text-sm font-medium mb-1 block">
-        {label}{required && <span className="text-destructive ml-0.5">*</span>}
+      <Label className="block">
+        <span className="text-sm font-medium mb-1 block">{label}{required && <span className="text-destructive ml-0.5">*</span>}</span>
+        {children}
       </Label>
-      {children}
     </div>
   );
 }

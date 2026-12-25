@@ -39,6 +39,7 @@
  * @module lib/api/with-api
  */
 
+import { withActorResolution } from '@nzila/platform-auth/actor-resolution';
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { logger } from '@/lib/logger';
@@ -60,6 +61,8 @@ import {
   type UserRole,
 } from '@/lib/api-auth-guard';
 import { UserRole as CanonicalUserRole } from '@/lib/auth/roles';
+import { officesSuspended } from '@/lib/auth/office-standing';
+import type { RLSTx } from '@/lib/db/with-rls-context';
 import {
   checkRateLimit,
   createRateLimitHeaders,
@@ -321,6 +324,8 @@ function mayBeJsonBody(request: NextRequest): boolean {
   return type === 'application/json' || type.endsWith('+json') || type.startsWith('text/');
 }
 
+const ORGANIZATION_REQUIRED = 'Organization context required — select an organization before accessing this resource';
+
 /**
  * Build a Next.js route handler with declarative auth, validation, rate-limit,
  * error-handling and OpenAPI registration.
@@ -380,8 +385,7 @@ export function withApi<
   // registration time — zero per-request overhead (no I/O, no dynamic lookup).
   const policy: PolicyDirectives = evaluateRoutePolicy(options.registry);
 
-  // Return the actual Next.js handler
-  return async (
+  const handleRequest = async (
     request: NextRequest,
     nextContext?: { params?: Promise<Record<string, string>> | Record<string, string> },
   ): Promise<NextResponse> => {
@@ -523,11 +527,37 @@ export function withApi<
         }
       }
 
+      // ── 4a. Office suspension (excluded-management appointment) ─────────
+      // A title gate above membership is closed to a member whose offices are suspended; measured in their own tenant
+      // transaction, and a check that cannot run refuses rather than admits. A route open to every member still serves them,
+      // as a member (step 8), so a handler that compares titles itself sees no office either.
+      const titleGated = (minRoleLevel !== null && minRoleLevel > ROLE_HIERARCHY.member)
+        || (allowedRoles?.some((role) => role !== 'member') ?? false);
+      const titled = user && resolvedOrganizationId
+        ? { userId: user.id, organizationId: resolvedOrganizationId, role: user.role, isSystemAdmin: user.isSystemAdmin }
+        : null;
+      if (titled && titleGated) {
+        let suspended: boolean;
+        try {
+          suspended = await officesSuspended(titled);
+        } catch {
+          return standardErrorResponse(ErrorCode.SERVICE_UNAVAILABLE, 'Office standing could not be verified', undefined, traceId);
+        }
+        if (suspended) {
+          return standardErrorResponse(
+            ErrorCode.INSUFFICIENT_PERMISSIONS,
+            'Your union offices are suspended during an excluded-management appointment',
+            { code: 'OFFICE_SUSPENDED' },
+            traceId,
+          );
+        }
+      }
+
       // ── 4b. Org-scope enforcement ─────────────────────────────────────
       if (requireOrg && user && !resolvedOrganizationId) {
         return standardErrorResponse(
           ErrorCode.INSUFFICIENT_PERMISSIONS,
-          'Organization context required — select an organization before accessing this resource',
+          ORGANIZATION_REQUIRED,
           undefined,
           traceId,
         );
@@ -721,7 +751,15 @@ export function withApi<
         machine,
       };
 
-      const runHandler = async () => handler(ctx);
+      // Asked inside the handler's own tenant transaction where it has one.
+      const runHandler = async (tx?: RLSTx) => {
+        if (titled && !titleGated) {
+          const suspended = await officesSuspended(titled, tx).catch(() => null);
+          if (suspended === null) throw new ApiError(ErrorCode.SERVICE_UNAVAILABLE, 'Office standing could not be verified');
+          if (suspended) ctx.user = { ...ctx.user!, role: 'member' };
+        }
+        return handler(ctx);
+      };
       const result = await (async () => {
         // Opt-in: run org-scoped handlers inside a transaction-local RLS
         // context so the handler's own DB work is visible to the
@@ -746,11 +784,13 @@ export function withApi<
         return runHandler();
       })();
 
-      // ── 8b. Post-handler policies (fire-and-forget) ────────────────────
-      // Auto-audit emission for routes with evidenceRequired: true.
-      // Never awaited in the hot path — must not delay or alter the response.
-      if (policy.autoAudit && user) {
-        void executePostHandlerPolicies(policy, {
+      // ── 8b. Post-handler policies ──────────────────────────────────────
+      // Auto-audit emission for routes with evidenceRequired: true. Awaited: the record needs this request's
+      // session scope, which closes with the response. A failure is logged and never alters the response. The record says the
+      // action succeeded, so an answer that refuses it (4xx/5xx) leaves none, exactly like a refusal that is thrown.
+      const refused = result instanceof Response && result.status >= 400;
+      if (policy.autoAudit && user && !refused) {
+        await executePostHandlerPolicies(policy, {
           userId: user.id,
           organizationId: resolvedOrganizationId,
           routePath: request.nextUrl.pathname,
@@ -761,20 +801,24 @@ export function withApi<
 
       // ── 9. Build response ──────────────────────────────────────────────
 
-      // Escape-hatch: handler already returned a NextResponse
-      if (result instanceof NextResponse) {
-        result.headers.set('X-Trace-ID', traceId);
-        if (!result.headers.has('Cache-Control')) {
-          result.headers.set('Cache-Control', 'private, no-store');
+      // Escape-hatch: handler already returned a response. A plain web Response (a file download, for example) is the handler's
+      // complete answer too: enveloping it as data would send an empty object with a success status in place of the file.
+      const reply = result instanceof Response && !(result instanceof NextResponse)
+        ? new NextResponse(result.body, { status: result.status, statusText: result.statusText, headers: result.headers })
+        : result;
+      if (reply instanceof NextResponse) {
+        reply.headers.set('X-Trace-ID', traceId);
+        if (!reply.headers.has('Cache-Control')) {
+          reply.headers.set('Cache-Control', 'private, no-store');
         }
         if (policy.routeStatusHeader) {
-          result.headers.set('X-Route-Status', policy.routeStatusHeader);
+          reply.headers.set('X-Route-Status', policy.routeStatusHeader);
         }
         // Shadow-mode governance correlation headers (non-blocking)
         for (const [k, v] of Object.entries(governanceHeaders)) {
-          result.headers.set(k, v);
+          reply.headers.set(k, v);
         }
-        return result;
+        return reply;
       }
 
       // void / null → 204
@@ -822,6 +866,11 @@ export function withApi<
 
     } catch (error: any) {
       if (error instanceof AuthOrgBindingError) {
+        // A signed-in person who holds no usable organization, or no role in one, is refused, not asked to sign in again.
+        if (['MEMBERSHIP_REQUIRED', 'ROLE_REQUIRED', 'INVALID_ORGANIZATION'].includes(error.code) && options.canonicalRequestScope) {
+          return standardErrorResponse(ErrorCode.INSUFFICIENT_PERMISSIONS,
+            error.code === 'ROLE_REQUIRED' ? 'Your account has no role in this organization' : ORGANIZATION_REQUIRED, undefined, traceId);
+        }
         return standardErrorResponse(ErrorCode.AUTH_REQUIRED, 'Authentication required', undefined, traceId);
       }
       // ── Known API errors ───────────────────────────────────────────────
@@ -888,4 +937,10 @@ export function withApi<
       );
     }
   };
+
+  // The actual Next.js handler. One request resolves its signed-in actor once (see actor-resolution).
+  return (
+    request: NextRequest,
+    nextContext?: { params?: Promise<Record<string, string>> | Record<string, string> },
+  ): Promise<NextResponse> => withActorResolution(() => handleRequest(request, nextContext));
 }

@@ -2,8 +2,10 @@ import { createHash, randomBytes } from 'node:crypto'
 import { and, asc, desc, eq, sql } from 'drizzle-orm'
 import { authOrganizationUsers, authUserSessions, authUsers } from '@nzila/db/schema'
 import { authDb, withAuthContext } from './auth-db'
+import { withoutActorResolution } from './actor-resolution'
 import { AUTH_BRIDGE_PROVIDER_NO_PARENT, AUTH_BRIDGE_PURPOSE } from '@nzila/db/auth-storage-authority'
 import { SESSION_COOKIE_NAME, validateSession, type SessionData } from './password/session'
+import { lockSessionPrincipal } from './session-principal-lock'
 
 export class AuthOrgBindingError extends Error {
   constructor(
@@ -26,6 +28,8 @@ export interface AuthenticatedOrgBinding {
   readonly organizationId: string
   readonly role: string
   readonly isSystemAdmin?: boolean
+  /** The active account's own contact names, read with the row that proved it active. */
+  readonly profile?: { readonly email: string; readonly firstName: string | null; readonly lastName: string | null }
   /** Server-held bearer. Never serialize, log or expose through an API response. */
   readonly sessionToken: string
   readonly expiresAt: Date
@@ -48,7 +52,10 @@ export async function withAuthenticatedOrgBinding<T>(
   callback: (binding: AuthenticatedOrgBinding) => Promise<T>,
 ): Promise<T> {
   const { auth } = await import('./entra/server')
-  const actor = await auth()
+  let actor = await auth()
+  // A password session is re-read by PostgreSQL as the bridge's parent. A provider sign-in has no parent, so its binding
+  // is resolved live before a bridge is issued.
+  if (actor.userId && actor.identityProvider !== 'nzila-password') actor = await withoutActorResolution(auth)
   const userId = actor.userId
   if (!userId) throw new AuthOrgBindingError('UNAUTHENTICATED')
   if (options.expectedActorUserId && options.expectedActorUserId !== userId)
@@ -147,6 +154,9 @@ async function withResolvedOrgBinding<T>(
         .select({
           userId: authUsers.userId,
           isSystemAdmin: authUsers.isSystemAdmin,
+          email: authUsers.email,
+          firstName: authUsers.firstName,
+          lastName: authUsers.lastName,
         })
         .from(authUsers)
         .where(
@@ -209,6 +219,7 @@ async function withResolvedOrgBinding<T>(
         organizationId: membership.organizationId,
         role: membership.role,
         isSystemAdmin: user.isSystemAdmin === true,
+        profile: { email: user.email, firstName: user.firstName, lastName: user.lastName },
         sessionToken: token,
         expiresAt: created.expiresAt,
         authority,
@@ -227,14 +238,15 @@ async function withResolvedOrgBinding<T>(
     {
       const hash = createHash('sha256').update(binding.sessionToken).digest('hex')
       try {
-        await withAuthContext({ phase: 'identity', userId }, () =>
-          authDb
+        await withAuthContext({ phase: 'identity', userId }, async () => {
+          await lockSessionPrincipal(authDb, userId)
+          await authDb
             .update(authUserSessions)
             .set({ isActive: false })
             .where(
               and(eq(authUserSessions.userId, userId), eq(authUserSessions.sessionTokenHash, hash)),
-            ),
-        )
+            )
+        })
       } catch (error) {
         if (callbackFailed)
           throw new AggregateError(

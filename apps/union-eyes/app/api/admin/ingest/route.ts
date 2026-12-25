@@ -22,20 +22,26 @@ import {
 } from '@/lib/ingestion';
 import { performAuditedOperation, OperationAuditError } from '@/lib/audit/operation-audit';
 import { verifyImportBatch, type VerificationResult } from '@/lib/ingestion/post-import-verification';
+import { IMPORT_PRIVACY_LABELS } from '@/lib/ingestion/validation-pipeline';
+
+// Every schema below is loose: a field the import contract does not name reaches the import, which accounts for it (an accepted
+// documentary field, or a record held for review with its source), instead of being dropped here without trace (MIG-04).
 
 const timelineEventSchema = z.object({
   date: z.string().optional(),
   action: z.string(),
   actor: z.string().optional(),
   notes: z.string().optional(),
-});
+}).loose();
 
 const documentSchema = z.object({
   external_id: z.string().optional(),
   name: z.string(),
   file_url: z.string().optional(),
   file_type: z.string().optional(),
-});
+  sha256: z.string().regex(/^[0-9a-f]{64}$/).optional(),
+  confidentiality_label: z.string().max(100).optional(),
+}).loose();
 
 const recordSchema = z.object({
   external_case_id: z.string().min(1),
@@ -53,15 +59,33 @@ const recordSchema = z.object({
   filed_date: z.string().optional(),
   assigned_to: z.string().optional(),
   filed_by: z.string().optional(),
+  grievant_user_id: z.string().max(255).optional(),
+  grievant_external_id: z.string().max(255).optional(),
+  representative_user_id: z.string().max(255).optional(),
+  representative_external_id: z.string().max(255).optional(),
   source_system: z.string().optional(),
   timeline: z.array(timelineEventSchema).optional(),
   documents: z.array(documentSchema).optional(),
-});
+  confidentiality_label: z.string().max(100).optional(),
+  // Historical deadlines, decisions, consents, signatures and authority instruments: classified by the import, never trusted as current.
+  historical: z.record(z.string(), z.unknown()).optional(),
+}).loose();
 
 const ingestBodySchema = z.object({
   source_system: z.string().min(1).max(100),
   dry_run: z.boolean().optional().default(false),
   continue_on_error: z.boolean().optional().default(true),
+  // The organization's declared expected source manifest; verification cannot pass without one.
+  source_manifest_id: z.guid().optional(),
+  // Explicit mappings for source priorities and stages the platform does not use; an unmapped unknown value is refused.
+  value_mapping: z.object({
+    priority: z.record(z.string(), z.string()).optional(),
+    step: z.record(z.string(), z.string()).optional(),
+    // Source confidentiality label -> platform privacy label; an unmapped label holds the record for review, never defaults down.
+    confidentiality: z.record(z.string(), z.enum(IMPORT_PRIVACY_LABELS)).optional(),
+    // Source fields the operator declares documentary history: kept beside the case, never interpreted.
+    documentary_fields: z.array(z.string().min(1).max(200)).max(200).optional(),
+  }).optional(),
   records: z.array(recordSchema).min(1).max(5000),
 });
 
@@ -105,6 +129,13 @@ export const POST = withApi(
           createdBy: userId ?? 'system',
           dryRun: body.dry_run,
           continueOnError: body.continue_on_error,
+          sourceManifestId: body.source_manifest_id,
+          valueMapping: body.value_mapping && {
+            priority: body.value_mapping.priority,
+            step: body.value_mapping.step,
+            confidentiality: body.value_mapping.confidentiality,
+            documentaryFields: body.value_mapping.documentary_fields,
+          },
         }),
       );
 

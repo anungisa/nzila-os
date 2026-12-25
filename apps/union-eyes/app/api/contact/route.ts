@@ -9,9 +9,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { logger } from '@/lib/logger';
-import { upsertContact, createDeal } from '@/lib/services/crm-service';
+import { copyToCrm } from '@/lib/contact/submissions';
 import { guardPublicIntake } from '@/lib/public-intake/guard';
-import { eq } from 'drizzle-orm';
 import { withSystemContext } from '@/lib/db/with-rls-context';
 import { contactSubmissions } from '@/db/schema/domains/communications/contact-submissions';
 
@@ -54,50 +53,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Your message could not be recorded. Please try again later.' }, { status: 503 });
     }
 
-    // Synchronise to HubSpot. A CRM that is unconfigured or failing leaves the row marked failed for a later retry; it does not
-    // un-record the submission.
-    let crmStatus: 'recorded' | 'failed' = 'failed';
-    let crmContactId: string | null = null;
-    let crmDealId: string | null = null;
-    try {
-      crmContactId = (await upsertContact({
-        email,
-        firstName,
-        lastName: lastName ?? undefined,
-        properties: {
-          ...(organization ? { company: organization } : {}),
-          ...(role ? { jobtitle: role } : {}),
-          ...(inquiryType ? { ue_inquiry_type: inquiryType } : {}),
-          ue_source: 'union-eyes-contact-form',
-        },
-      })) ?? null;
-      if (crmContactId) {
-        crmDealId = (await createDeal({
-          name: `UE inquiry — ${organization || email}`,
-          stage: 'inquiry',
-          contactId: crmContactId,
-          properties: {
-            ue_inquiry_type: inquiryType || 'general',
-            ...(message ? { ue_message: message.slice(0, 500) } : {}),
-          },
-        })) ?? null;
-      }
-      if (crmContactId && crmDealId) crmStatus = 'recorded';
-    } catch (crmError) {
-      logger.error('contact_form:crm_error', { error: (crmError as Error).message });
-    }
-    if (crmStatus === 'failed') logger.error('contact_form:crm_not_synced', { inquiryType });
-
-    try {
-      await withSystemContext(async (tx) =>
-        tx
-          .update(contactSubmissions)
-          .set({ crmStatus, crmContactId, crmDealId, crmSyncedAt: crmStatus === 'recorded' ? new Date() : null })
-          .where(eq(contactSubmissions.id, submissionId)),
-      );
-    } catch (statusError) {
-      logger.error('contact_form:status_not_saved', { error: (statusError as Error).message });
-    }
+    // Copy it to the CRM. An unconfigured or failing CRM leaves the row marked failed; the scheduled job tries again
+    // (app/api/cron/contact-submissions), and platform staff read the message in the application either way.
+    await copyToCrm({ id: submissionId, firstName, lastName: lastName ?? null, email, organization: organization ?? null, role: role ?? null, inquiryType: inquiryType ?? null, message: message ?? null });
 
     return NextResponse.json({ ok: true });
   } catch (err) {

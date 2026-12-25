@@ -9,18 +9,21 @@ import '@testing-library/jest-dom/vitest';
 import type { TrustMetrics } from '@/types/marketing';
 
 const h = vi.hoisted(() => ({ locale: 'fr-CA' }));
-vi.mock('next-intl/server', () => ({ getLocale: async () => h.locale, getTranslations: async () => (key: string) => key }));
+vi.mock('next-intl/server', async () => {
+  const { catalogNextIntl } = await import('@/tests/support/catalog-next-intl');
+  return { getLocale: async () => h.locale, getTranslations: async (namespace: string) => catalogNextIntl(() => h.locale).useTranslations(namespace) };
+});
 // The status badges are client components that format in the reader's locale (useLocale).
-vi.mock('next-intl', () => ({ useLocale: () => h.locale, useTranslations: () => (key: string) => key }));
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl(() => h.locale));
 vi.mock('@/lib/page-data/organization-scope', () => ({ requireOrganizationScope: async () => ({ organizationId: 'org-1' }) }));
 
 const AUDIT = new Date('2026-05-24T18:30:00.000Z');
 const metrics: TrustMetrics = {
-  immutability: { status: 'active', verification: true, lastCheck: AUDIT, description: 'Immutable historical records verified.', triggersActive: true, tablesProtected: ['audit_logs', 'approval_records'], violationAttempts: null, lastAudit: AUDIT },
-  rlsEnforcement: { status: 'degraded', verification: false, lastCheck: AUDIT, description: '2 of 3 tables enforce row-level security.', policiesActive: 6, orgIsolation: '66%', lastPolicyCheck: AUDIT, tablesProtected: ['organizations', 'members'] },
-  fsmValidation: { status: 'unknown', verification: false, lastCheck: AUDIT, description: 'FSM metrics source not configured.', invalidTransitionsBlocked: 0, complianceRate: 0, lastValidation: AUDIT },
-  governance: { status: 'active', verification: true, lastCheck: AUDIT, description: 'Golden share oversight is active.', goldenShareActive: true, goldenShareHolder: 'Member Oversight Council', lastElectionDate: new Date('2026-01-01T00:00:00.000Z'), reservedMattersProtection: 'active' },
-  auditLog: { status: 'active', verification: true, lastCheck: AUDIT, description: 'Audit trail is healthy.', eventsLogged: 1234567, retentionPolicy: '7 years' },
+  immutability: { status: 'active', verification: true, lastCheck: AUDIT, description: 'Immutable historical records verified.', reading: { key: 'historyTables', values: { protected: 2, total: 2 } }, triggersActive: true, tablesProtected: ['audit_logs', 'approval_records'], violationAttempts: null, lastAudit: AUDIT },
+  rlsEnforcement: { status: 'degraded', verification: false, lastCheck: AUDIT, description: '2 of 3 tables enforce row-level security.', reading: { key: 'isolation', values: { protected: 2, total: 3 } }, policiesActive: 6, orgIsolation: '66%', lastPolicyCheck: AUDIT, tablesProtected: ['organizations', 'members'] },
+  fsmValidation: { status: 'unknown', verification: false, lastCheck: AUDIT, description: 'FSM metrics source not configured.', reading: { key: 'transitionsNotMeasured' }, invalidTransitionsBlocked: 0, complianceRate: 0, lastValidation: AUDIT },
+  governance: { status: 'active', verification: true, lastCheck: AUDIT, description: 'Golden share oversight is active.', reading: { key: 'governance' }, goldenShareActive: true, goldenShareHolder: 'Member Oversight Council', lastElectionDate: new Date('2026-01-01T00:00:00.000Z'), reservedMattersProtection: 'active' },
+  auditLog: { status: 'active', verification: true, lastCheck: AUDIT, description: 'Audit trail is healthy.', reading: { key: 'auditEvents' }, eventsLogged: 1234567, retentionPolicy: '7 years' },
   lastUpdated: AUDIT,
 };
 vi.mock('@/lib/trust/system-metrics', () => ({ getTrustMetrics: async () => metrics }));
@@ -55,12 +58,20 @@ describe('trust page', () => {
     expect((1234567).toLocaleString('fr-CA')).not.toBe((1234567).toLocaleString('it'));
   });
 
+  it('describes each measurement in the language of the reader, not in the words the measurement was made with', async () => {
+    h.locale = 'fr-CA';
+    const french = await textOf();
+    for (const metric of [metrics.immutability, metrics.rlsEnforcement, metrics.fsmValidation, metrics.governance, metrics.auditLog]) expect(french).not.toContain(metric.description);
+    expect(french).not.toMatch(/\b(?:Unknown|None|active|years|Last updated|tables enforce)\b/);
+    expect(french).toContain('7 ans');
+  });
+
   it('shows the day of the last election that was recorded, not the evening before it, in a zone west of Greenwich', async () => {
     process.env.TZ = 'America/Toronto';
     h.locale = 'fr-CA';
     const text = await textOf();
     // Stored as UTC midnight on 1 January: read as an instant in Toronto it would be 31 December.
-    expect(text).toContain('lastElection: 2026-01-01');
+    expect(text).toContain('Dernière élection : 2026-01-01');
     expect(text).not.toContain('2025-12-31');
   });
 });

@@ -78,6 +78,10 @@ export const POST = withOrganizationAuth(async (request, context) => {
 
     // The communication record and its audit record commit together.
     const communication = await withRLSContext({ organizationId }, async (tx) => {
+      // A grievance the sender may not read answers as one that does not exist.
+      if (data.grievanceId && !(await kernelCaseAccess(tx, { organizationId, grievanceId: data.grievanceId, userId })).canViewCase) {
+        throw ApiError.notFound('grievanceId')
+      }
       const [row] = await tx
         .insert(employerCommunications)
         .values({

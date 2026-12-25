@@ -3,7 +3,7 @@
 #
 # Detects governance drift across target apps.
 # Runs on every push to main and weekly scheduled checks.
-# Requires 'governance-approved' label on PRs that change governance paths.
+# Requires a named reviewer's approval, bound to the reviewed commit, on PRs that change governance paths.
 ##
 
 name: Compliance Drift
@@ -61,7 +61,9 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - name: Check for governance-approved label
+      - uses: actions/checkout@v5
+
+      - name: Require a named reviewer's approval of the current governance files
         uses: actions/github-script@v8
         with:
           script: |
@@ -127,14 +129,12 @@ jobs:
               return;
             }
 
-            const { data: pr } = await github.rest.pulls.get({
-              owner,
-              repo,
-              pull_number,
+            // A label does not say which commit was reviewed or by whom, and it stays after new commits. See the script.
+            const { requireApproval } = require(`${process.env.GITHUB_WORKSPACE}/tooling/security/sha-bound-approval.cjs`);
+            await requireApproval({
+              github, core, context,
+              gate: 'governance',
+              statement: 'governance-approved',
+              sensitive: sensitiveFiles.map((file) => file.filename),
+              listed: files.length,
             });
-            const labels = pr.labels.map(l => l.name);
-            if (!labels.includes('governance-approved')) {
-              core.setFailed(
-                'PR modifies governance-sensitive paths. Add the "governance-approved" label after review.'
-              );
-            }

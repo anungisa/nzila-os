@@ -1,20 +1,18 @@
 /**
  * Canadian Labour Standards — Jurisdictions List
  *
- * GET /api/labour-standards — list all 14 Canadian jurisdictions with summary data
+ * GET /api/labour-standards — the 14 Canadian jurisdictions, their boards, and whether a reviewed statutory rule is on record for today.
+ *
+ * It states no figure from the statutes. A threshold, a notice period or a holiday count is served only from a reviewed rule version with
+ * its source and effective date (lib/canadian-labour-standards/rule-resolver.ts), by the route of the jurisdiction itself.
  */
 import { withApi } from '@/lib/api/with-api';
 import {
-  BREAK_RULES,
-  OVERTIME_RULES,
-  TERMINATION_NOTICE,
-  STATUTORY_HOLIDAYS,
   WCB_BOARDS,
   LRB_BOARDS,
-  ANTI_SCAB_PROVISIONS,
-  PAY_EQUITY_REGIMES,
   type CanadianJurisdiction,
 } from '@/lib/canadian-labour-standards';
+import { resolveStatutoryRulesFor } from '@/lib/canadian-labour-standards/rule-resolver';
 
 export const dynamic = 'force-dynamic';
 
@@ -38,24 +36,22 @@ const JURISDICTION_NAMES: Record<CanadianJurisdiction, string> = {
 const ALL_JURISDICTIONS = Object.keys(JURISDICTION_NAMES) as CanadianJurisdiction[];
 
 export const GET = withApi({
-  auth: { required: false },
+  auth: { required: true },
   openapi: {
     tags: ['Labour Standards'],
-    summary: 'List all Canadian jurisdictions with labour standards summary',
+    summary: 'List the Canadian jurisdictions, their boards and whether a reviewed statutory rule is on record',
   },
 }, async () => {
-  const jurisdictions = ALL_JURISDICTIONS.map((code) => ({
-    code,
-    name: JURISDICTION_NAMES[code],
-    breakRulesCount: BREAK_RULES[code]?.length ?? 0,
-    weeklyOvertimeThreshold: OVERTIME_RULES[code]?.weeklyThresholdHours ?? null,
-    terminationNoticeTiers: TERMINATION_NOTICE[code]?.tiers.length ?? 0,
-    statutoryHolidayCount: STATUTORY_HOLIDAYS[code]?.length ?? 0,
-    wcbBoard: WCB_BOARDS[code]?.acronym ?? null,
-    lrbBoard: LRB_BOARDS[code]?.acronym ?? null,
-    hasAntiScab: ANTI_SCAB_PROVISIONS[code]?.hasAntiScab ?? false,
-    hasPayEquityLegislation: PAY_EQUITY_REGIMES[code]?.hasProactivePayEquity ?? false,
-  }));
-
-  return jurisdictions;
+  const resolutions = await resolveStatutoryRulesFor(ALL_JURISDICTIONS, new Date());
+  return ALL_JURISDICTIONS.map((code) => {
+    const resolution = resolutions.get(code)!;
+    return {
+      code,
+      name: JURISDICTION_NAMES[code],
+      wcbBoard: WCB_BOARDS[code]?.acronym ?? null,
+      lrbBoard: LRB_BOARDS[code]?.acronym ?? null,
+      ruleStatus: resolution.status,
+      reviewedRuleCount: resolution.rules.length,
+    };
+  });
 });

@@ -13,6 +13,7 @@ import useSWR from "swr";
 import { useRouter } from "next/navigation";
 import { useTranslations } from 'next-intl';
 import { useOrganization } from "@/lib/hooks/use-organization";
+import { reportedCount } from "@/lib/organizations/reported-count";
 import {
   Building2,
   Globe,
@@ -58,8 +59,10 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Checkbox } from "@/components/ui/checkbox";
+import { PageDirectory } from "@/components/dashboard/page-directory";
 import { OrganizationBreadcrumb } from "@/components/organization/organization-breadcrumb";
 import { OrganizationTree } from "@/components/organization/organization-tree";
+import { ProvisioningImport } from "@/components/organization/provisioning-import";
 import { BulkOperations } from "@/components/organization/bulk-operations";
  
 import type { Organization, OrganizationType, OrganizationStatus } from "@/types/organization";
@@ -77,14 +80,14 @@ const typeConfig: Record<OrganizationType, { icon: React.ReactElement; color: st
   platform: { icon: <Layers className="w-4 h-4" />, color: "text-rose-700 bg-rose-100 border-rose-200" },
   congress: { icon: <Globe className="w-4 h-4" />, color: "text-blue-700 bg-blue-100 border-blue-200" },
   federation: { icon: <Network className="w-4 h-4" />, color: "text-purple-700 bg-purple-100 border-purple-200" },
-  union: { icon: <Building2 className="w-4 h-4" />, color: "text-green-700 bg-green-100 border-green-200" },
+  union: { icon: <Building2 className="w-4 h-4" />, color: "text-green-800 bg-green-100 border-green-200" },
   local: { icon: <Users className="w-4 h-4" />, color: "text-orange-700 bg-orange-100 border-orange-200" },
   region: { icon: <MapPin className="w-4 h-4" />, color: "text-teal-700 bg-teal-100 border-teal-200" },
   district: { icon: <GitBranch className="w-4 h-4" />, color: "text-indigo-700 bg-indigo-100 border-indigo-200" }
 };
 
 const statusConfig: Record<OrganizationStatus, { color: string; dotColor: string }> = {
-  active: { color: "text-green-700 bg-green-100 border-green-200", dotColor: "bg-green-500" },
+  active: { color: "text-green-800 bg-green-100 border-green-200", dotColor: "bg-green-500" },
   inactive: { color: "text-gray-700 bg-gray-100 border-gray-200", dotColor: "bg-gray-500" },
   suspended: { color: "text-red-700 bg-red-100 border-red-200", dotColor: "bg-red-500" },
   archived: { color: "text-slate-700 bg-slate-100 border-slate-200", dotColor: "bg-slate-500" }
@@ -96,9 +99,6 @@ interface OrganizationWithStats extends Organization {
   activeClaims?: number;
   parentName?: string;
 }
-
-/** A count the server reports per organization, or a dash: the list withholds member and claim counts for organizations the caller does not administer, and a withheld count is not zero. */
-const reported = (value: number | undefined): number | string => (typeof value === 'number' ? value : '—');
 
 /** The sum of a per-organization count, or a dash when any listed organization withheld it: a partial sum would understate the total. */
 function totalOf(organizations: OrganizationWithStats[], pick: (organization: OrganizationWithStats) => number | undefined): number | string {
@@ -211,6 +211,10 @@ export default function OrganizationsPage() {
         </div>
       </div>
 
+      <PageDirectory kind="administration" />
+
+      <ProvisioningImport onSuccess={() => { void mutate(); }} />
+
       {/* Stats Cards: shown only for a list that loaded, so a failed or pending load never reads as zeros */}
       {loaded && (
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -276,7 +280,7 @@ export default function OrganizationsPage() {
           <div className="flex flex-col sm:flex-row gap-4">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input
+              <Input aria-label={t('searchPlaceholder')}
                 placeholder={t('searchPlaceholder')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -285,7 +289,7 @@ export default function OrganizationsPage() {
             </div>
             
             <Select value={typeFilter} onValueChange={setTypeFilter}>
-              <SelectTrigger className="w-full sm:w-45">
+              <SelectTrigger aria-label={t('typePlaceholder')} className="w-full sm:w-45">
                 <SelectValue placeholder={t('typePlaceholder')} />
               </SelectTrigger>
               <SelectContent>
@@ -300,7 +304,7 @@ export default function OrganizationsPage() {
             </Select>
             
             <Select value={statusFilter} onValueChange={setStatusFilter}>
-              <SelectTrigger className="w-full sm:w-45">
+              <SelectTrigger aria-label={t('statusPlaceholder')} className="w-full sm:w-45">
                 <SelectValue placeholder={t('statusPlaceholder')} />
               </SelectTrigger>
               <SelectContent>
@@ -363,6 +367,7 @@ export default function OrganizationsPage() {
                       <TableRow>
                         <TableHead className="w-12">
                           <Checkbox
+                            aria-label={t('selectAll')}
                             checked={selectedOrgs.size === filteredOrganizations.length}
                             onCheckedChange={toggleAllOrgs}
                           />
@@ -386,6 +391,7 @@ export default function OrganizationsPage() {
                           <TableRow key={org.id}>
                             <TableCell>
                               <Checkbox
+                                aria-label={t('selectOne', { name: org.name })}
                                 checked={selectedOrgs.has(org.id)}
                                 onCheckedChange={() => toggleOrgSelection(org.id)}
                               />
@@ -422,20 +428,20 @@ export default function OrganizationsPage() {
                               )}
                             </TableCell>
                             <TableCell className="text-right">
-                              {reported(org.memberCount)}
+                              {reportedCount(org.memberCount)}
                             </TableCell>
                             <TableCell className="text-right">
-                              {reported(org.childCount)}
+                              {reportedCount(org.childCount)}
                             </TableCell>
                             <TableCell className="text-right">
-                              <span className={org.activeClaims ? "text-orange-600 font-medium" : ""}>
-                                {reported(org.activeClaims)}
+                              <span className={org.activeClaims ? "text-orange-700 font-medium" : ""}>
+                                {reportedCount(org.activeClaims)}
                               </span>
                             </TableCell>
                             <TableCell className="text-right">
                               <DropdownMenu>
                                 <DropdownMenuTrigger asChild>
-                                  <Button variant="ghost" size="icon">
+                                  <Button variant="ghost" size="icon" aria-label={t('actionsFor', { name: org.name })}>
                                     <MoreVertical className="w-4 h-4" />
                                   </Button>
                                 </DropdownMenuTrigger>
@@ -454,7 +460,7 @@ export default function OrganizationsPage() {
                                   </DropdownMenuItem>
                                   <DropdownMenuItem 
                                     onClick={() => handleDelete(org.id)}
-                                    className="text-red-600"
+                                    className="text-red-700"
                                   >
                                     <Trash2 className="w-4 h-4 mr-2" />
                                     {t('archiveAction')}

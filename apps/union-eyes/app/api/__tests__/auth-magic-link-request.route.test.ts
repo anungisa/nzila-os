@@ -81,3 +81,15 @@ describe('auth/magic-link/request route', () => {
     expect(response.status).toBe(500);
   });
 });
+describe('magic-link email language', () => {
+  it('forwards the selected French language without exposing the minted bearer', async () => {
+    vi.clearAllMocks(); process.env.NODE_ENV = 'test';
+    m.requestMagicLink.mockResolvedValue({ token: 'private-bearer', expiresAt: new Date('2030-01-01') });
+    m.sendMagicLinkEmail.mockResolvedValue({ success: true });
+    const { POST } = await loadRoute();
+    const response = await POST(new NextRequest('http://localhost/api/auth/magic-link/request', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept-Language': 'fr-CA,en;q=0.5' }, body: JSON.stringify({ email: 'person@example.invalid' }) }));
+    expect(response.status).toBe(200);
+    expect(m.sendMagicLinkEmail).toHaveBeenCalledWith(expect.objectContaining({ locale: 'fr', token: 'private-bearer' }));
+    expect(await response.text()).not.toContain('private-bearer');
+  });
+});

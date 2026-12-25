@@ -72,7 +72,12 @@ export {
   type GuardResult,
 } from './guards'
 
-export { resolveExternalAuthIdentity, completeExternalProviderAuth } from './provider-identity'
+export {
+  resolveExternalAuthIdentity, completeExternalProviderAuth, prepareExternalProviderAuth,
+  activatePreparedExternalProviderAuth, publishPreparedExternalProviderAuth,
+  cancelPreparedExternalProviderAuth, readPublishedExternalProviderAuth,
+  type PreparedExternalProviderAuth, type ExternalProviderAuthCompletion,
+} from './provider-identity'
 
 // ── Middleware Helpers ───────────────────────────────────────────────────────
 export {

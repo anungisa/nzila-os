@@ -12,7 +12,6 @@
 import crypto from 'node:crypto';
 import { and, eq } from 'drizzle-orm';
 import { withApi, ApiError } from '@/lib/api/framework';
-import { db } from '@/db/db';
 import { withRLSContext } from '@/lib/db/with-rls-context';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
 import { exitInterviews, exitInterviewDocuments } from '@/db/schema';
@@ -37,7 +36,7 @@ const UE_CONTAINER = process.env.AZURE_BLOB_CONTAINER ?? 'union-eyes';
 
 export const POST = withApi(
   {
-    rlsOrgContext: true,
+    rlsOrgContext: false, // The stored file and its record are separate steps: a record that does not commit takes its file with it.
     auth: { required: true, minRole: 'steward' },
     entitlement: 'union_knowledge_suite',
     openapi: {
@@ -49,11 +48,11 @@ export const POST = withApi(
   async ({ params, request, organizationId, userId, user }) => {
     if (!organizationId || !userId) throw ApiError.forbidden('Organization context required');
 
-    const [interview] = await db
+    const [interview] = await withRLSContext({ organizationId }, (tx) => tx
       .select({ id: exitInterviews.id, createdBy: exitInterviews.createdBy, status: exitInterviews.status })
       .from(exitInterviews)
       .where(and(eq(exitInterviews.id, params.id), eq(exitInterviews.organizationId, organizationId)))
-      .limit(1);
+      .limit(1));
     if (!interview) throw ApiError.notFound('Exit interview');
 
     const normalized = normalizeRole((user?.role ?? 'member') as never);

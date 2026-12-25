@@ -14,6 +14,7 @@
 
 "use client";
 
+import { useLocale, useTranslations } from 'next-intl';
 import * as React from "react";
 import {
   Clock,
@@ -43,7 +44,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
  
-import { format, formatDistanceToNow } from "date-fns";
+import { formatDistanceToNow } from "date-fns";
 
 export interface DocumentVersion {
   id: string;
@@ -95,6 +96,8 @@ export function DocumentVersionControl({
   onPreview,
   onCompare,
 }: DocumentVersionControlProps) {
+  const tx = useTranslations('screens.documentVersionControl');
+  const uiLocale = useLocale();
   const [restoreDialogOpen, setRestoreDialogOpen] = React.useState(false);
   const [selectedVersion, setSelectedVersion] = React.useState<DocumentVersion | null>(null);
   const [restoreComment, setRestoreComment] = React.useState("");
@@ -139,7 +142,7 @@ export function DocumentVersionControl({
       {/* Header */}
       <div>
         <div className="flex items-center justify-between mb-2">
-          <h2 className="text-2xl font-bold">Version History</h2>
+          <h2 className="text-2xl font-bold">{tx('versionHistory')}</h2>
           <div className="flex gap-2">
             {!onCompare ? null : !compareMode ? (
               <Button
@@ -147,26 +150,20 @@ export function DocumentVersionControl({
                 onClick={() => setCompareMode(true)}
                 disabled={versions.length < 2}
               >
-                <GitBranch className="h-4 w-4 mr-2" />
-                Compare Versions
-              </Button>
+                <GitBranch className="h-4 w-4 mr-2" />{tx('compareVersions')}</Button>
             ) : (
               <>
                 <Button
                   onClick={handleCompare}
                   disabled={compareVersions.length !== 2}
-                >
-                  Compare Selected
-                </Button>
+                >{tx('compareSelected')}</Button>
                 <Button
                   variant="outline"
                   onClick={() => {
                     setCompareMode(false);
                     setCompareVersions([]);
                   }}
-                >
-                  Cancel
-                </Button>
+                >{tx('cancel')}</Button>
               </>
             )}
           </div>
@@ -184,7 +181,7 @@ export function DocumentVersionControl({
               </div>
               <div>
                 <div className="text-2xl font-bold">v{document.currentVersion}</div>
-                <div className="text-sm text-gray-600">Current Version</div>
+                <div className="text-sm text-gray-600">{tx('currentVersion')}</div>
               </div>
             </div>
           </CardContent>
@@ -198,7 +195,7 @@ export function DocumentVersionControl({
               </div>
               <div>
                 <div className="text-2xl font-bold">{document.totalVersions}</div>
-                <div className="text-sm text-gray-600">Total Versions</div>
+                <div className="text-sm text-gray-600">{tx('totalVersions')}</div>
               </div>
             </div>
           </CardContent>
@@ -211,9 +208,9 @@ export function DocumentVersionControl({
                 <Calendar className="h-5 w-5 text-green-600" />
               </div>
               <div>
-                <div className="text-sm font-medium">Last Updated</div>
+                <div className="text-sm font-medium">{tx('lastUpdated')}</div>
                 <div className="text-sm text-gray-600">
-                  {currentVersion && format(currentVersion.createdAt, "MMM d, yyyy")}
+                  {currentVersion && new Date(currentVersion.createdAt).toLocaleDateString(uiLocale, { dateStyle: 'medium' })}
                 </div>
               </div>
             </div>
@@ -225,9 +222,7 @@ export function DocumentVersionControl({
       {compareMode && (
         <Alert>
           <GitBranch className="h-4 w-4" />
-          <AlertDescription>
-            Select two versions to compare. ({compareVersions.length}/2 selected)
-          </AlertDescription>
+          <AlertDescription>{tx('selectTwoVersionsToCompareCount', { count: compareVersions.length })}</AlertDescription>
         </Alert>
       )}
 
@@ -235,9 +230,7 @@ export function DocumentVersionControl({
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <Clock className="h-5 w-5" />
-            Version Timeline
-          </CardTitle>
+            <Clock className="h-5 w-5" />{tx('versionTimeline')}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="relative space-y-6">
@@ -272,24 +265,21 @@ export function DocumentVersionControl({
       <Dialog open={restoreDialogOpen} onOpenChange={setRestoreDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Restore Version</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to restore version {selectedVersion?.versionNumber}? This
-              will create a new version with the content from the selected version.
-            </DialogDescription>
+            <DialogTitle>{tx('restoreVersion')}</DialogTitle>
+            <DialogDescription>{tx('areYouSureYouWantTo', { versionNumber: selectedVersion?.versionNumber ?? '' })}</DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4">
             {selectedVersion && (
               <div className="p-4 bg-gray-50 rounded-lg space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="font-medium">Version {selectedVersion.versionNumber}</span>
+                  <span className="font-medium">{tx('versionVersionnumber', { versionNumber: selectedVersion.versionNumber })}</span>
                   <Badge variant="outline">
-                    {format(selectedVersion.createdAt, "MMM d, yyyy")}
+                    {new Date(selectedVersion.createdAt).toLocaleDateString(uiLocale, { dateStyle: 'medium' })}
                   </Badge>
                 </div>
                 <div className="text-sm text-gray-600">
-                  {selectedVersion.createdBy ? `by ${selectedVersion.createdBy.name}` : null}
+                  {selectedVersion.createdBy ? tx('byName', { name: selectedVersion.createdBy.name }) : null}
                 </div>
                 {selectedVersion.comment && (
                   <div className="text-sm mt-2">{selectedVersion.comment}</div>
@@ -298,10 +288,10 @@ export function DocumentVersionControl({
             )}
 
             <div>
-              <Label htmlFor="restoreComment">Restore Comment (Optional)</Label>
+              <Label htmlFor="restoreComment">{tx('restoreCommentOptional')}</Label>
               <Textarea
                 id="restoreComment"
-                placeholder="Explain why you&apos;re restoring this version..."
+                placeholder={tx('explainWhyYoureRestoringThisVersion')}
                 value={restoreComment}
                 onChange={(e) => setRestoreComment(e.target.value)}
                 rows={3}
@@ -311,10 +301,7 @@ export function DocumentVersionControl({
 
             <Alert>
               <AlertCircle className="h-4 w-4" />
-              <AlertDescription>
-                The current version will be preserved. Restoring creates a new version with
-                the old content.
-              </AlertDescription>
+              <AlertDescription>{tx('theCurrentVersionWillBePreserved')}</AlertDescription>
             </Alert>
           </div>
 
@@ -323,11 +310,9 @@ export function DocumentVersionControl({
               variant="outline"
               onClick={() => setRestoreDialogOpen(false)}
               disabled={isRestoring}
-            >
-              Cancel
-            </Button>
+            >{tx('cancel')}</Button>
             <Button onClick={handleRestore} disabled={isRestoring}>
-              {isRestoring ? "Restoring..." : "Restore Version"}
+              {isRestoring ? tx('restoring') : tx('restoreVersion')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -355,11 +340,13 @@ function VersionItem({
   onPreview?: () => void;
   onRestore?: () => void;
 }) {
+  const tx = useTranslations('screens.documentVersionControl');
+  const uiLocale = useLocale();
   const changeTypeConfig = {
-    created: { label: "Created", color: "bg-green-500" },
-    updated: { label: "Updated", color: "bg-blue-500" },
-    minor: { label: "Minor Update", color: "bg-gray-500" },
-    major: { label: "Major Update", color: "bg-purple-500" },
+    created: { label: tx('created'), color: "bg-green-500" },
+    updated: { label: tx('updated'), color: "bg-blue-500" },
+    minor: { label: tx('minorUpdate'), color: "bg-gray-500" },
+    major: { label: tx('majorUpdate'), color: "bg-purple-500" },
   };
 
   const config = version.changes
@@ -396,9 +383,18 @@ function VersionItem({
         <CardContent className="p-4">
           <div className="flex items-start justify-between mb-3">
             <div className="flex items-center gap-2">
-              <h4 className="font-semibold">Version {version.versionNumber}</h4>
+              {compareMode && (
+                <input
+                  type="checkbox"
+                  checked={isSelected}
+                  aria-label={tx('selectForComparison', { number: version.versionNumber })}
+                  onClick={(event) => event.stopPropagation()}
+                  onChange={onSelect}
+                />
+              )}
+              <h4 className="font-semibold">{tx('versionVersionnumber', { versionNumber: version.versionNumber })}</h4>
               {version.isCurrent && (
-                <Badge variant="default">Current</Badge>
+                <Badge variant="default">{tx('current')}</Badge>
               )}
               {version.changes && (
                 <Badge variant="outline">{config.label}</Badge>
@@ -417,7 +413,7 @@ function VersionItem({
                     <User className="h-4 w-4 text-gray-400" />
                     <span className="font-medium">{version.createdBy.name}</span>
                   </div>
-                  <span className="text-gray-400">•</span>
+                  <span className="text-gray-500">•</span>
                 </>
               )}
               {typeof version.size === "number" && (
@@ -425,11 +421,11 @@ function VersionItem({
                   <span className="text-gray-600">
                     {formatFileSize(version.size)}
                   </span>
-                  <span className="text-gray-400">•</span>
+                  <span className="text-gray-500">•</span>
                 </>
               )}
               <span className="text-gray-600">
-                {format(version.createdAt, "MMM d, yyyy 'at' h:mm a")}
+                {new Date(version.createdAt).toLocaleString(uiLocale, { dateStyle: 'medium', timeStyle: 'short' })}
               </span>
             </div>
 
@@ -441,8 +437,7 @@ function VersionItem({
             )}
 
             {version.contentHash && (
-              <div className="text-xs text-gray-500 break-all">
-                Content hash: <span className="font-mono">{version.contentHash}</span>
+              <div className="text-xs text-gray-500 break-all">{tx('contentHash')}{' '}<span className="font-mono">{version.contentHash}</span>
               </div>
             )}
 
@@ -460,9 +455,7 @@ function VersionItem({
                     size="sm"
                     onClick={onPreview}
                   >
-                    <Eye className="h-3 w-3 mr-1" />
-                    Preview
-                  </Button>
+                    <Eye className="h-3 w-3 mr-1" />{tx('preview')}</Button>
                 )}
                 {onDownload && (
                   <Button
@@ -470,9 +463,7 @@ function VersionItem({
                     size="sm"
                     onClick={onDownload}
                   >
-                    <Download className="h-3 w-3 mr-1" />
-                    Download
-                  </Button>
+                    <Download className="h-3 w-3 mr-1" />{tx('download')}</Button>
                 )}
                 {onRestore && !version.isCurrent && (
                   <Button
@@ -480,9 +471,7 @@ function VersionItem({
                     size="sm"
                     onClick={onRestore}
                   >
-                    <RotateCcw className="h-3 w-3 mr-1" />
-                    Restore
-                  </Button>
+                    <RotateCcw className="h-3 w-3 mr-1" />{tx('restore')}</Button>
                 )}
               </div>
             )}

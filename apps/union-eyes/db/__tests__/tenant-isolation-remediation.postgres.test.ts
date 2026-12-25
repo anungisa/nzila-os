@@ -291,7 +291,7 @@ describe.skipIf(!URL)('remediated routes on the combined schema, as the runtime 
 
     beforeAll(async () => {
       const member = (id: string, org: string, user: string) =>
-        admin.query(`INSERT INTO organization_members (id, created_at, updated_at, user_id, role, status, is_primary, organization_id, name, email) VALUES ($1, now(), now(), $2, 'member', 'active', false, $3, $2, $2 || '@example.test')`, [id, user, org])
+        admin.query(`INSERT INTO organization_members (exempt_from_per_capita, id, created_at, updated_at, user_id, role, status, is_primary, organization_id, name, email) VALUES (false, $1, now(), now(), $2, 'member', 'active', false, $3, $2, $2 || '@example.test')`, [id, user, org])
       await member(MEMBER_A, ORG_A, `rep-user-a-${MEMBER_A.slice(0, 6)}`)
       await member(MEMBER_B, ORG_B, `rep-user-b-${MEMBER_B.slice(0, 6)}`)
       const claim = (id: string, org: string) =>
@@ -300,8 +300,8 @@ describe.skipIf(!URL)('remediated routes on the combined schema, as the runtime 
       await claim(CLAIM_B, ORG_B)
       await admin.query(
         `INSERT INTO claim_deadlines (id, created_at, updated_at, claim_id, alert_count, days_overdue, extension_count, is_overdue, priority, status, total_extension_days, organization_id,
-                                      deadline_name, deadline_type, due_date, event_date, original_deadline)
-         VALUES ($1, now(), now(), $2, 0, 0, 0, false, 'medium', 'open', 0, $3, 'Fixture deadline', 'filing', now() + interval '30 days', now(), now() + interval '30 days')`,
+                                      deadline_name, deadline_type, due_date, event_date, original_deadline, confirmation_status, calculation_provenance)
+         VALUES ($1, now(), now(), $2, 0, 0, 0, false, 'medium', 'open', 0, $3, 'Fixture deadline', 'filing', now() + interval '30 days', now(), now() + interval '30 days', 'LEGACY_RECORDED', '{}'::jsonb)`,
         [DEADLINE_B, CLAIM_B, ORG_B],
       )
     })
@@ -519,12 +519,15 @@ describe.skipIf(!URL)('remediated routes on the combined schema, as the runtime 
       await enrol(ORG_A, 'Bob A', '5.0')
       await enrol(ORG_B, 'Zed B', '44.0')
       const { GET } = await import('../../app/api/pension/retirement-eligibility/route')
-      const call = (organizationId: string, threshold: string) =>
+      const call = (organizationId: string, threshold: string, role = 'secretary_treasurer') =>
         (GET as unknown as (c: unknown) => Promise<{ data: Array<Record<string, unknown>> }>)({
           request: new Request(`http://localhost/api/pension/retirement-eligibility${threshold}`),
           organizationId,
           userId: 'officer-1',
+          user: { id: 'officer-1', role },
         })
+      // Years of service and names are the members' pension records: an office without a financial duty does not open them.
+      for (const role of ['president', 'steward', 'admin']) await expect(call(ORG_A, '?threshold=25', role), role).rejects.toMatchObject({ status: 403 })
       await expect(call(ORG_A, '')).rejects.toMatchObject({ status: 400 })
       await expect(call(ORG_A, '?threshold=0')).rejects.toMatchObject({ status: 400 })
       await expect(call(ORG_A, '?threshold=61')).rejects.toMatchObject({ status: 400 })

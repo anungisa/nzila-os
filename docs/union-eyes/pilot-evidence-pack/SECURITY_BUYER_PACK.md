@@ -1,7 +1,12 @@
 # Union Eyes — Security Buyer Pack
 
+> **Status note (2026-12-24).** This page is a dated record. Its verdicts are not the current position of Union Eyes. The gate
+> `UE_SAAS_OPERATIONAL_READINESS` reads `NO_GO`: see [the programme page](../README.md). Do not quote a GO, READY or production
+> verdict from this page as current.
+
+
 **Version:** 2.0 (2026-05-14 — post-hardening)  
-**Status:** CURRENT  
+**Status:** Dated record (see the status note)  
 **Last updated:** 2026-05-14  
 **Source of truth:** `apps/union-eyes/lib/db/with-rls-context.ts`, `scripts/check-ue-db-import-guard.ts`, `reports/runtime/platform-runtime-truth-latest.json`  
 **Supersedes:** Any version referencing EXC-001 open, DEGRADED status, or fail-open org isolation  
@@ -18,7 +23,7 @@ Union Eyes is a **Canadian-data-residency, privacy-by-design, org-isolated** Saa
 - DB access is **zero-tolerance** — no raw db imports in the guarded surface
 - TypeScript is **strict** — `noImplicitAny: true`, 0 typecheck errors
 - Prod/staging are **separate** — blast-radius gate hard-blocks cross-contamination
-- All data is in **Azure Canada Central** — no US or EU residency
+- All data is hosted and stored in **Azure Canada Central**. AI inference, where enabled, uses Azure OpenAI in `eastus` / `eastus2`, so prompts are processed in the United States (section 3)
 
 ---
 
@@ -70,8 +75,9 @@ Now:
 | Requirement | Implementation |
 |---|---|
 | Canadian data residency | All 14 container apps in Azure Canada Central (`canadacentral`) |
-| No US/EU data routing | 0 `eastus` / `eastus2` / EU region violations detected |
-| Allowed regions | `canadacentral`, `canadaeast` only |
+| Hosting and storage regions | No US or EU hosting or storage region detected |
+| AI inference (where enabled) | Azure OpenAI in `eastus` / `eastus2`: prompts are processed in the United States |
+| Allowed hosting and storage regions | `canadacentral`, `canadaeast` only |
 | DPA commitment | Template at `docs/compliance/dpa-template.md`; PIPEDA-aware |
 | Storage | Azure Blob Storage (Canada Central) |
 | Key Vault | `nzila-ue-prod-kv` (production); separate from staging |

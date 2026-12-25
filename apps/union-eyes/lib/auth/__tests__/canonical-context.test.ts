@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   binding: vi.fn(),
-  passwordActor: vi.fn(),
+  localActor: vi.fn(),
   limit: vi.fn(),
   context: vi.fn(),
 }))
@@ -11,7 +11,7 @@ vi.mock('@nzila/platform-auth/org-binding', async (original) => ({
   ...(await original<typeof import('@nzila/platform-auth/org-binding')>()),
   withAuthenticatedOrgBinding: mocks.binding,
 }))
-vi.mock('@nzila/platform-auth/password', () => ({ getAuthUser: mocks.passwordActor }))
+vi.mock('@nzila/platform-auth/password', () => ({ getAuthUser: mocks.localActor }))
 vi.mock('../canonical-organization-selection', () => ({
   withCanonicalOrganizationBinding: mocks.binding,
 }))
@@ -23,7 +23,7 @@ vi.mock('@nzila/platform-auth/auth-execution', () => ({
 }))
 
 import { AuthOrgBindingError } from '@nzila/platform-auth/org-binding'
-import { getCanonicalOrganizationContext, getCanonicalPasswordActor, withCanonicalApiContext } from '../canonical-context'
+import { getCanonicalOrganizationContext, getCanonicalLocalActor, withCanonicalApiContext } from '../canonical-context'
 import { currentCanonicalRequest } from '../canonical-request-scope'
 import { UserRole } from '../roles'
 
@@ -47,7 +47,7 @@ describe('canonical current organization authority', () => {
     mocks.binding.mockImplementation(async (_options, callback) => callback(binding))
     mocks.context.mockImplementation(async (_options, callback) => callback())
     mocks.limit.mockResolvedValue([profile])
-    mocks.passwordActor.mockResolvedValue(null)
+    mocks.localActor.mockResolvedValue(null)
   })
 
   it('uses live canonical membership and identity without returning the bearer', async () => {
@@ -118,8 +118,8 @@ describe('canonical current organization authority', () => {
   })
 
   it('preserves authenticated password profile access without inventing organization membership', async () => {
-    mocks.passwordActor.mockResolvedValueOnce({ id: binding.userId, organizationId: null })
-    expect(await getCanonicalPasswordActor()).toEqual({
+    mocks.localActor.mockResolvedValueOnce({ id: binding.userId, organizationId: null })
+    expect(await getCanonicalLocalActor()).toEqual({
       ...profile,
       userId: binding.userId,
       organizationId: null,
@@ -127,7 +127,7 @@ describe('canonical current organization authority', () => {
   })
 
   it('does not access canonical profiles for an unauthenticated password request', async () => {
-    expect(await getCanonicalPasswordActor()).toBeNull()
+    expect(await getCanonicalLocalActor()).toBeNull()
     expect(mocks.context).not.toHaveBeenCalled()
   })
 

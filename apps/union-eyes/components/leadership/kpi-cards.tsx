@@ -114,7 +114,7 @@ export function KpiCards({
       delta: formatDelta(resolvedThisMonth, previousPeriod?.resolvedThisMonth),
       trend: computeTrend(resolvedThisMonth, previousPeriod?.resolvedThisMonth),
       trendPositive: resolvedThisMonth >= (previousPeriod?.resolvedThisMonth ?? resolvedThisMonth),
-      accent: "text-green-600",
+      accent: "text-green-700",
     },
     {
       icon: Clock,
@@ -123,7 +123,7 @@ export function KpiCards({
       delta: formatDelta(avgTriageDays, previousPeriod?.avgTriageDays),
       trend: computeTrend(avgTriageDays, previousPeriod?.avgTriageDays),
       trendPositive: avgTriageDays <= (previousPeriod?.avgTriageDays ?? avgTriageDays),
-      accent: "text-amber-600",
+      accent: "text-amber-700",
     },
     {
       icon: Clock,
@@ -132,7 +132,7 @@ export function KpiCards({
       delta: formatDelta(avgResolutionDays, previousPeriod?.avgResolutionDays),
       trend: computeTrend(avgResolutionDays, previousPeriod?.avgResolutionDays),
       trendPositive: avgResolutionDays <= (previousPeriod?.avgResolutionDays ?? avgResolutionDays),
-      accent: "text-orange-600",
+      accent: "text-orange-700",
     },
     {
       icon: Gavel,
@@ -150,7 +150,7 @@ export function KpiCards({
       delta: formatDelta(overdueCases, previousPeriod?.overdueCases),
       trend: computeTrend(overdueCases, previousPeriod?.overdueCases),
       trendPositive: overdueCases <= (previousPeriod?.overdueCases ?? overdueCases),
-      accent: "text-red-600",
+      accent: "text-red-700",
     },
   ];
 
@@ -172,7 +172,7 @@ export function KpiCards({
                 <span
                   className={cn(
                     "flex items-center gap-0.5 text-xs font-medium",
-                    card.trendPositive ? "text-green-600" : "text-red-600"
+                    card.trendPositive ? "text-green-700" : "text-red-700"
                   )}
                 >
                   <TrendIcon trend={card.trend} />

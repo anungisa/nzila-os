@@ -2,15 +2,19 @@
 import { request, type APIRequestContext, type Page } from '@playwright/test'
 import { computeTotp } from '@nzila/platform-auth/mfa'
 import { UE_TEST_USERS, UE_TEST_USER_PASSWORD } from '../../tests/fixtures/test-users'
+import { CUSTOMER_TITLE_COUNTEREXAMPLES } from '../../tests/fixtures/title-only-users'
 
 /**
- * Fixture people holding a Nzila platform-tier title (platform_lead, compliance_manager) in a customer organization without
- * platform eligibility. Under V2 such a title never selects a customer organization: sign-in succeeds, selection is refused (403).
+ * Customer title counterexamples whose selection must be refused. Other titles
+ * can select their actual membership for compatibility; their case requests
+ * must still fail. Neither kind is a positive platform-authority journey.
  */
 export const PLATFORM_TITLE_WITHOUT_ELIGIBILITY: ReadonlySet<string> = new Set([
   UE_TEST_USERS.platformOperator.userId,
   UE_TEST_USERS.auditorReadOnly.userId,
+  ...CUSTOMER_TITLE_COUNTEREXAMPLES.filter(person => person.customerSelection === 'refused').map(person => person.userId),
 ])
+import { honouringRateLimits } from './rate-limit-client'
 import { CANONICAL_ORGANIZATION_AUTHORITY } from '../../lib/auth/organization-authority'
 import { readRuntimeFixtureAuth } from '../../scripts/runtime/fixture-auth'
 
@@ -30,7 +34,8 @@ const baseUrl = () => {
   return url.origin
 }
 
-export async function loginRuntimeRequest(ctx: APIRequestContext, userId: string): Promise<State> {
+export async function loginRuntimeRequest(client: APIRequestContext, userId: string): Promise<State> {
+  const ctx = honouringRateLimits(client)
   const base = baseUrl()
   const person = Object.values(UE_TEST_USERS).find((user) => user.userId === userId)
   if (!person) throw new Error('Known runtime fixture identity required')
@@ -107,9 +112,11 @@ async function authenticate(userId: string): Promise<State> {
   }
 }
 
-async function fixtureState(userId: string, organizationId: string, freshSignIn = false) {
-  const key = `${baseUrl()}:${userId}`
-  let pending = freshSignIn ? undefined : sessions.get(key)
+/** A person's browser signs in on its own: sharing the scripted client's session would also share its request allowance. */
+async function fixtureState(userId: string, organizationId: string, freshSignIn = false, device: 'client' | 'browser' = 'client') {
+  const key = `${baseUrl()}:${userId}:${device}`
+  if (freshSignIn) for (const each of ['client', 'browser']) sessions.delete(`${baseUrl()}:${userId}:${each}`)
+  let pending = sessions.get(key)
   if (!pending) {
     pending = authenticate(userId)
     sessions.set(key, pending)
@@ -138,6 +145,14 @@ export async function runtimeRequestAs(
   organizationId: string,
   headers: Record<string, string> = {},
 ): Promise<APIRequestContext> {
+  return honouringRateLimits(await unpacedRuntimeRequestAs(userId, organizationId, headers))
+}
+/** For specs about the limits themselves: every answer reaches the spec. */
+export async function unpacedRuntimeRequestAs(
+  userId: string,
+  organizationId: string,
+  headers: Record<string, string> = {},
+): Promise<APIRequestContext> {
   return request.newContext({
     baseURL: baseUrl(),
     storageState: await fixtureState(userId, organizationId),
@@ -148,15 +163,15 @@ export async function runtimeRequestAfterSignIn(
   userId: string,
   organizationId: string,
 ): Promise<APIRequestContext> {
-  return request.newContext({
+  return honouringRateLimits(await request.newContext({
     baseURL: baseUrl(),
     storageState: await fixtureState(userId, organizationId, true),
-  })
+  }))
 }
 export async function loginRuntimePage(
   page: Page,
   userId: string,
   organizationId: string,
 ): Promise<void> {
-  await page.context().addCookies((await fixtureState(userId, organizationId)).cookies)
+  await page.context().addCookies((await fixtureState(userId, organizationId, false, 'browser')).cookies)
 }

@@ -1,17 +1,13 @@
-import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/api-auth-guard';
 import { ContinuityIntelligenceCockpit } from '@/components/knowledge-transfer/continuity-intelligence-cockpit';
 import { RuntimeHydrationFooter } from '@/components/runtime-hydration';
 import { CONTINUITY_INTELLIGENCE_FOUNDATIONS_VERSION } from '@nzila/organizational-governance-graph';
+import { titled } from '@/lib/page-title';
+
+export const generateMetadata = titled('continuityIntelligence');
 
 export const dynamic = 'force-dynamic';
-
-export const metadata: Metadata = {
-  title: 'Continuity Intelligence',
-  description:
-    'Reviewer-assisted institutional continuity surface: continuity fragility signals, expertise continuity lineage, succession readiness, and chronology-aware continuity context. Assistive · human-reviewed · review-required.',
-};
 
 export default async function ContinuityIntelligencePage() {
   const user = await requireUser();

@@ -1,15 +1,13 @@
+import { currentSecurityProjection } from '../../../../tooling/scripts/lib/union-eyes-current-security-programs'
+import { qualifyRegisteredSecurityCompanions, matchesVerifiedSecurityCompanion } from '../../../../tooling/scripts/lib/union-eyes-security-companion-contract'
+import { currentEnterpriseWorkflowGuards } from '../../db/auth/enterprise-workflow-guards'
 import { membershipCatalogProjectionSql, type CanonicalPostgresMajor } from '../../../../packages/db/src/auth-storage-authority/membership-semantics'
-import { CASE_PRIMARY_DOMAIN_GUARDS, CASE_DOMAIN_SUPPORT_CATALOG_QUERY, CASE_DOMAIN_SUPPORT_FUNCTION_SIGNATURES, caseDomainSupportViolations } from '../../db/auth/case-primary-domain-guards'
+import { CASE_PRIMARY_DOMAIN_GUARDS } from '../../db/auth/case-primary-domain-guards'
 import { AUTHORITY_PHYSICAL_GUARDS } from '../../db/auth/authority-physical-guards'
 import { CASE_SCOPE_PHYSICAL_GUARDS } from '../../db/auth/case-scope-physical-guards'
 import { AUTHORITY_ISSUER_GUARDS } from '../../db/auth/authority-issuer-guards'
 import { REWARD_NOMINATION_GUARDS } from '../../db/auth/reward-nomination-guards'
 import { AUDIT_AUTHOR_GUARDS } from '../../db/auth/audit-author-guards'
-import {
-  QUEUED_CASE_MAIL_FUNCTION_CATALOG_QUERY,
-  QUEUED_CASE_MAIL_FUNCTION_SIGNATURES,
-  queuedCaseMailFunctionViolations,
-} from '../../db/auth/queued-case-mail'
 import { physicalGuardViolations, type PhysicalGuardContract } from '../../db/auth/physical-guard-catalog'
 import {
   inspectMessagingPhysicalCatalog,
@@ -28,11 +26,6 @@ import { inspectExternalRead, externalReadCatalogViolations } from '../../lib/ex
 import { CONTAINED_PARENT_POLICY_QUERY, containedParentPolicyInstallViolations } from './contained-parent-policies'
 import { EXTERNAL_AUTHORIZER_LIVE_FUNCTION } from '../../lib/external-resource-read/auth-bridge'
 import {
-  CASE_ASSIGNEE_PREDICATE,
-  CASE_ASSIGNEE_PREDICATE_OWNER,
-} from '../../db/auth/case-assignee-predicate'
-import { CONVERSATION_ASSIGNEE_PREDICATE } from '../../db/auth/conversation-assignee-predicate'
-import {
   BUSINESS_SESSION_POLICY,
   BUSINESS_SESSION_CATALOG_PREDICATE,
   BUSINESS_SESSION_POLICY_QUERY,
@@ -42,11 +35,6 @@ import {
   DEADLINE_SESSION_GUARD_QUERY,
   deadlineSessionGuardViolations,
 } from '../../db/auth/business-session-event-guard'
-
-const ASSIGNEE_COMPANION_SIGNATURES: string[] = [
-  CASE_ASSIGNEE_PREDICATE,
-  CONVERSATION_ASSIGNEE_PREDICATE,
-].map((name) => `${name.replace(/^public\./, '')}(text,uuid)`)
 
 export interface InstallerMembership {
   role: string
@@ -96,6 +84,8 @@ export async function qualifyNativePrivileges(client: pg.Client, plan: V2Plan, o
     if (!failures.length)
       for (const fn of contract.functions) verifiedInvokerFunctions.add(`${fn.name}:${fn.args}`)
   }
+  for (const contract of currentEnterpriseWorkflowGuards(plan.tables))
+    await qualifyPhysicalContract(contract)
   if (plan.authExecution) {
     mismatches.push(
       ...businessSessionPolicyViolations((await client.query(BUSINESS_SESSION_POLICY_QUERY)).rows),
@@ -122,13 +112,15 @@ export async function qualifyNativePrivileges(client: pg.Client, plan: V2Plan, o
       CASE_PRIMARY_DOMAIN_GUARDS,
     ])
       await qualifyPhysicalContract(contract)
-    mismatches.push(
-      ...queuedCaseMailFunctionViolations(
-        (await client.query(QUEUED_CASE_MAIL_FUNCTION_CATALOG_QUERY)).rows,
-      ),
-    )
   }
-  if (plan.authExecution) mismatches.push(...caseDomainSupportViolations((await client.query(CASE_DOMAIN_SUPPORT_CATALOG_QUERY)).rows))
+  const projection = plan.authExecution ? await currentSecurityProjection(plan, options) : undefined
+  // A view has no plan relation rule. Its only authority is the exact grant parsed from current source programmes.
+  const sourceViewGrant = (kind: string, relation: string, role: string, privilege: string) => kind === 'v' &&
+    Boolean(projection?.tableGrants.some(grant => grant.schema === 'public' && grant.table === relation && grant.role === role && grant.privileges.includes(privilege)))
+  const companionVerification = projection
+    ? await qualifyRegisteredSecurityCompanions(plan.tables, async sql => (await client.query(sql)).rows, undefined, projection)
+    : { failures: [], verifiedFunctions: new Map() }
+  mismatches.push(...companionVerification.failures)
   if (plan.authExecution && plan.tables.some(table => table.name === 'recognition_awards'))
     await qualifyPhysicalContract(REWARD_NOMINATION_GUARDS)
   if (plan.authExecution && plan.tables.some(table => table.name === 'audit_logs'))
@@ -171,12 +163,13 @@ export async function qualifyNativePrivileges(client: pg.Client, plan: V2Plan, o
   const tables = await client.query<{
     schema: string
     table: string
+    kind: string
     role: string
     privilege: string
     allowed: boolean
     columnAllowed: boolean
   }>(`
-    SELECT n.nspname AS schema,c.relname AS table,actor.role,permission.privilege,
+    SELECT n.nspname AS schema,c.relname AS table,c.relkind::text AS kind,actor.role,permission.privilege,
       has_table_privilege(actor.role,c.oid,permission.privilege) AS allowed,
       CASE WHEN permission.privilege IN ('SELECT','INSERT','UPDATE','REFERENCES')
         THEN has_any_column_privilege(actor.role,c.oid,permission.privilege) ELSE false END AS "columnAllowed"
@@ -193,12 +186,14 @@ export async function qualifyNativePrivileges(client: pg.Client, plan: V2Plan, o
           ? rule.runtimePrivileges
           : rule.systemPrivileges
         ).includes(entry.privilege)
-      : false
+      : entry.schema === 'public' && sourceViewGrant(entry.kind, entry.table, entry.role, entry.privilege)
     // Auth adapter grants have their own producer and independent auth-native qualification.
     if (entry.schema === 'user_management') continue
     const predicateColumns = Boolean(rule && (entry.role === 'union_eyes_runtime'
       ? rule.runtimeColumnPrivileges?.some(contract => contract.privilege === entry.privilege && contract.columns.length)
-      : entry.privilege === 'SELECT' && rule.systemSelectColumns?.length))
+      : (entry.privilege === 'SELECT' && rule.systemSelectColumns?.length) ||
+        (entry.privilege === 'INSERT' && rule.systemInsertColumns?.length) ||
+        (entry.privilege === 'UPDATE' && rule.systemUpdateColumns?.length)))
     if (
       entry.allowed !== Boolean(declared) ||
       (!declared && entry.columnAllowed !== Boolean(predicateColumns))
@@ -209,12 +204,13 @@ export async function qualifyNativePrivileges(client: pg.Client, plan: V2Plan, o
   }
   const columns = await client.query<{
     table: string
+    kind: string
     column: string
     role: string
     privilege: string
     allowed: boolean
   }>(`
-    SELECT c.relname AS table,a.attname AS column,actor.role,permission.privilege,
+    SELECT c.relname AS table,c.relkind::text AS kind,a.attname AS column,actor.role,permission.privilege,
       has_column_privilege(actor.role,c.oid,a.attnum,permission.privilege) AS allowed
     FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid
     CROSS JOIN (VALUES ('union_eyes_runtime'),('union_eyes_system')) actor(role)
@@ -225,13 +221,15 @@ export async function qualifyNativePrivileges(client: pg.Client, plan: V2Plan, o
   `)
   for (const entry of columns.rows) {
     const rule = rules.find((rule) => rule.table === entry.table)
-    const declared = Boolean(
+    const declared = sourceViewGrant(entry.kind, entry.table, entry.role, entry.privilege) || Boolean(
       rule &&
       ((entry.role === 'union_eyes_runtime'
         ? rule.runtimePrivileges
         : rule.systemPrivileges
       ).includes(entry.privilege) ||
         (entry.role === 'union_eyes_system' && entry.privilege === 'SELECT' && rule.systemSelectColumns?.includes(entry.column)) ||
+        (entry.role === 'union_eyes_system' && entry.privilege === 'INSERT' && rule.systemInsertColumns?.includes(entry.column)) ||
+        (entry.role === 'union_eyes_system' && entry.privilege === 'UPDATE' && rule.systemUpdateColumns?.includes(entry.column)) ||
         (entry.role === 'union_eyes_runtime' && rule.runtimeColumnPrivileges?.some(contract =>
           contract.privilege === entry.privilege && contract.columns.includes(entry.column)))),
     )
@@ -287,17 +285,9 @@ export async function qualifyNativePrivileges(client: pg.Client, plan: V2Plan, o
       )
     )
       continue
-    // Auth-owned companions installed after the security statements; their exact owner, body and ACL are verified separately by
-    // catalog admission (caseAssigneePredicateViolations / conversationAssigneePredicateViolations). Anything else stays undeclared.
-    if (
-      plan.authExecution &&
-      [...ASSIGNEE_COMPANION_SIGNATURES, ...QUEUED_CASE_MAIL_FUNCTION_SIGNATURES, ...CASE_DOMAIN_SUPPORT_FUNCTION_SIGNATURES].includes(entry.signature) &&
-      entry.owner === CASE_ASSIGNEE_PREDICATE_OWNER &&
-      entry.definer &&
-      entry.config?.length === 1 &&
-      entry.config[0] === 'search_path=pg_catalog'
-    )
-      continue
+    // A source-derived exact descriptor is usable only after its whole programme's
+    // function and private role/policy verifiers succeeded. No parallel name allowlist.
+    if (matchesVerifiedSecurityCompanion(entry, companionVerification.verifiedFunctions)) continue
     // Source-declared invoker guards are admitted only after their exact body,
     // ownership, argument, ACL and path catalog checks above. Overloads fail those checks.
     if (entry.schema === 'public' && verifiedInvokerFunctions.has(`${entry.name}:${entry.identityArgs}`) &&

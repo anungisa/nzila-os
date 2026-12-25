@@ -10,6 +10,7 @@ import { withRLSContext } from '@/lib/db/with-rls-context';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
 import { inAppNotifications } from '@/db/schema';
 import { and, eq, gte, sql } from 'drizzle-orm';
+import { bilingualLine, bilingualText } from '@/lib/services/bilingual-notification';
 
 export const dynamic = 'force-dynamic';
 
@@ -45,10 +46,13 @@ export const POST = withApi(
         .values({
           userId,
           organizationId,
-          title: 'Test Notification',
-          message: 'This confirms that in-app notifications are stored for your account. It does not test push, e-mail or SMS delivery.',
+          title: bilingualLine('Test Notification', 'Notification d’essai'),
+          message: bilingualText(
+            'This confirms that in-app notifications are stored for your account. It does not test push, e-mail or SMS delivery.',
+            'Ceci confirme que les notifications dans l’application sont enregistrées pour votre compte. L’essai ne porte pas sur les notifications poussées, les courriels ni les textos.',
+          ),
           type: 'info',
-          actionLabel: 'Dismiss',
+          actionLabel: bilingualLine('Dismiss', 'Fermer'),
           data: { kind: 'notification-test' },
           expiresAt: new Date(Date.now() + 60 * 60 * 1000),
         })

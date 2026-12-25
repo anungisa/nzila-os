@@ -14,8 +14,8 @@
 - **Hosting**: Azure Container Apps (Canada Central)
 - **Secrets**: Azure Key Vault — no secrets in source
 - **TLS**: Enforced on all endpoints
-- **Container scanning**: Trivy (weekly + on every PR)
-- **DAST**: OWASP ZAP (weekly + on PR)
+- **Vulnerability scanning**: Trivy scans third-party components on every PR and weekly, and the Union Eyes image before it is published
+- **DAST**: OWASP ZAP (weekly)
 - **Secret detection**: Gitleaks on every push
 - **SBOM**: Auto-generated on release (`pnpm exec tsx scripts/generate-sbom.ts`)
 
@@ -29,8 +29,8 @@
 ## Evidence & Compliance
 
 - **Tamper-evident audit trails**: Hash-chained evidence stored in Azure Blob
-- **SOC 2 Type II controls**: Automated via `compliance.yml` workflow (daily/weekly)
-- **ISO 27001 alignment**: Compliance drift detection on every PR
+- **SOC 2**: No audit has been done. `compliance.yml` runs internal control checks (daily/weekly)
+- **ISO 27001**: No audit has been done. Compliance drift detection runs on every PR
 - **Monthly evidence packs**: Generated and stored in `proof-artifacts/`
 - **200+ contract tests**: Enforcing security boundaries, policy compliance, and operating standards
 
@@ -43,7 +43,7 @@
 
 ## Security Governance
 
-- **Vulnerability disclosure**: [SECURITY.md](../../SECURITY.md)
+- **Vulnerability disclosure**: [SECURITY.md](../../../../SECURITY.md)
 - **Vendor risk register**: `docs/platform/THIRD_PARTY_RISK_REGISTER.md`
 - **Data residency policy**: `docs/platform/DATA_RESIDENCY_POLICY.md`
 - **Secure coding training**: `docs/governance/secure-coding-training.md`

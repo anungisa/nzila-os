@@ -1,5 +1,6 @@
 'use client';
 
+import { useTranslations } from 'next-intl';
 import * as Sentry from '@sentry/nextjs';
 import { useEffect } from 'react';
 import { Button } from '@/components/ui/button';
@@ -12,13 +13,14 @@ export default function RootError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const tx = useTranslations('screens.appError');
   useEffect(() => {
     // Log the error to Sentry
     Sentry.captureException(error);
   }, [error]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-4">
+    <main id="main-content" tabIndex={-1} className="flex min-h-screen items-center justify-center bg-background p-4">
           <div className="w-full max-w-md space-y-6 text-center">
             <div className="flex justify-center">
               <div className="rounded-full bg-yellow-100 p-3">
@@ -27,15 +29,10 @@ export default function RootError({
             </div>
             
             <div className="space-y-2">
-              <h1 className="text-3xl font-bold tracking-tight">
-                Application Error
-              </h1>
-              <p className="text-muted-foreground">
-                An unexpected error occurred. Our team has been notified.
-              </p>
+              <h1 className="text-3xl font-bold tracking-tight">{tx('applicationError')}</h1>
+              <p className="text-muted-foreground">{tx('anUnexpectedErrorOccurredOurTeam')}</p>
               {error.digest && (
-                <p className="text-xs text-muted-foreground">
-                  Error ID: {error.digest}
+                <p className="text-xs text-muted-foreground">{tx('errorIdDigest', { digest: error.digest })}
                 </p>
               )}
             </div>
@@ -44,22 +41,16 @@ export default function RootError({
               <Button
                 onClick={() => reset()}
                 variant="default"
-              >
-                Try again
-              </Button>
+              >{tx('tryAgain')}</Button>
               <Button
                 onClick={() => window.location.href = '/'}
                 variant="outline"
-              >
-                Go to home
-              </Button>
+              >{tx('goToHome')}</Button>
             </div>
 
             {process.env.NODE_ENV === 'development' && (
               <details className="mt-6 rounded-lg border bg-muted p-4 text-left text-sm">
-                <summary className="cursor-pointer font-semibold">
-                  Error details (development only)
-                </summary>
+                <summary className="cursor-pointer font-semibold">{tx('errorDetailsDevelopmentOnly')}</summary>
                 <pre className="mt-2 overflow-auto whitespace-pre-wrap break-words">
                   {error.message}
                 </pre>
@@ -71,6 +62,6 @@ export default function RootError({
               </details>
             )}
           </div>
-        </div>
+        </main>
   );
 }

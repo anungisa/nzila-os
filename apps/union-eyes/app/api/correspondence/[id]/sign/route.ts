@@ -9,6 +9,8 @@ import {
   getCorrespondenceById,
   signCorrespondence,
 } from "@/lib/services/correspondence-service";
+import { requireSignatureOnRecord } from "@/lib/correspondence/signer-identity";
+import { trustedClientAddress } from "@nzila/platform-auth/client-address";
 
 const signSchema = z.object({
   signatureId: z.guid(),
@@ -30,12 +32,14 @@ export const POST = withApi(
       throw ApiError.notFound("Correspondence");
     }
 
+    await requireSignatureOnRecord({ organizationId, userId: userId!, role: user?.role }, body.signatureId);
+
     const updated = await signCorrespondence(id, {
       signatureId: body.signatureId,
       actorUserId: userId!,
       actorName: user?.name ?? undefined,
       actorRole: user?.role ?? undefined,
-      ipAddress: request.headers.get("x-forwarded-for") ?? undefined,
+      ipAddress: trustedClientAddress(request.headers) ?? undefined,
       userAgent: request.headers.get("user-agent") ?? undefined,
     });
 

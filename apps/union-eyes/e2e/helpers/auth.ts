@@ -1,6 +1,6 @@
 import { loginRuntimePage, PLATFORM_TITLE_WITHOUT_ELIGIBILITY } from './runtime-auth'
 import { test } from '@playwright/test'
-import type { APIRequestContext, Page } from '@playwright/test'
+import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import { expect } from '@playwright/test'
 import {
   ensureServerReady,
@@ -15,23 +15,64 @@ import {
   type StakeholderRole,
 } from './role-fixtures'
 
+/** Seeded people can sign in on both lanes: with a seed session, or with a real password and MFA on the canonical runtime. */
+export const canSignIn = process.env.PLAYWRIGHT_TEST_AUTH === 'true' || process.env.UE_CANONICAL_BOOTSTRAP_V2 === '1'
+
 export async function bootstrapE2EAuth(request: APIRequestContext): Promise<void> {
   await ensureServerReady(request)
   await seedOrVerifyTestState(request)
 }
 
-export async function loginAsRole(page: Page, role: StakeholderRole): Promise<void> {
-  // Ordinary role journeys make an explicit optional-cookie rejection in the UI.
-  // Dedicated first-visit tests exercise all consent choices independently.
+// Register once even when a journey and its role helper both prepare the page.
+const consentHandlerPages = new WeakSet<Page>()
+
+export async function registerOptionalCookieRejection(page: Page): Promise<void> {
+  if (consentHandlerPages.has(page)) return
+  consentHandlerPages.add(page)
   await page.addLocatorHandler(
-    page
-      .getByRole('dialog')
+    page.getByRole('dialog')
       .filter({ has: page.getByRole('button', { name: /^(Reject All|Tout refuser)$/i }) })
       .first(),
     async (dialog) => {
       await dialog.getByRole('button', { name: /^(Reject All|Tout refuser)$/i }).click()
+      await expect(dialog, 'the explicit optional-cookie rejection must close the privacy dialog').toBeHidden({ timeout: 15_000 })
     },
   )
+}
+
+/** The notice opens when the page becomes interactive and then owns the keyboard. A locator handler answers it only
+ * while an action or assertion waits, so a bare keypress can land on it. Answer it before the first keypress. */
+export async function settleOptionalCookieNotice(page: Page): Promise<void> {
+  await registerOptionalCookieRejection(page)
+  await expect(async () => {
+    await expect(page.locator('body')).toBeVisible()
+    expect(await page.evaluate(() => localStorage.getItem('cookie_consent')), 'the optional-cookie choice is recorded').not.toBeNull()
+    expect(await page.getByRole('button', { name: /^(Reject All|Tout refuser)$/i }).count(), 'the notice has closed').toBe(0)
+  }).toPass({ timeout: 30_000 })
+}
+
+/** A keypress on a disabled control does nothing and `press` does not wait for one, so wait until a person could use it. */
+export async function pressWhenEnabled(control: Locator): Promise<void> {
+  await expect(control).toBeEnabled()
+  await control.press('Enter')
+}
+
+/** Press Enter on a focused control and require the request it causes, so a lost keypress names what held the focus. */
+export async function submitWithKeyboard(page: Page, control: Locator, pathname: string): Promise<void> {
+  await control.focus()
+  await expect(control).toBeFocused()
+  const sent = page.waitForRequest((request) => new URL(request.url()).pathname === pathname, { timeout: 10_000 }).catch(() => null)
+  await page.keyboard.press('Enter')
+  if (await sent) return
+  const held = await page.evaluate(() => {
+    const active = document.activeElement
+    return `${active?.tagName ?? 'nothing'} ${active?.id ?? ''} dialogs=${document.querySelectorAll('[role=dialog]').length} busy=${document.querySelectorAll('button[disabled]').length}`
+  })
+  throw new Error(`The keyboard submission sent no request to ${pathname}; focus held by ${held}`)
+}
+
+export async function loginAsRole(page: Page, role: StakeholderRole): Promise<void> {
+  await registerOptionalCookieRejection(page)
   const fixture = getFixture(role)
   const baseUrl = new URL(getBaseUrl())
   const cookieUrl = baseUrl.toString()

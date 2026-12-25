@@ -4,7 +4,7 @@ import { Providers } from "@/components/utilities/providers";
 import { RootLocalePresentation } from '@/components/utilities/root-locale-presentation';
 import LayoutWrapper from "@/components/layout-wrapper";
 import { AuthProvider } from '@nzila/platform-auth/entra/client';
-import { NzilaAppShell } from '@nzila/platform-shell';
+import { UnionEyesAppShell } from '@/components/dashboard/union-eyes-app-shell';
 import * as Sentry from '@sentry/nextjs';
 import type { Metadata, Viewport } from "next";
 import { OrganizationProvider } from "@/contexts/organization-context";
@@ -145,7 +145,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       'Organizational memory preservation across leadership transitions',
       'Explainable assistive intelligence with full audit trails',
       'Anti-surveillance posture — no individual worker monitoring',
-      'Canadian data residency — no cross-border egress',
+      'Data hosted and stored in Canada; optional AI features may process data in the United States',
       'Bilingual-by-architecture (English + French)',
     ],
     offers: {
@@ -180,11 +180,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         />
         <RootLocalePresentation initialLocale={locale} staging={site.isStaging} />
         <AuthProvider>
-          <NzilaAppShell moduleId="union-eyes">
+          <UnionEyesAppShell>
             <Providers>
             <OrganizationProvider>
               <LayoutWrapper>
-                <DemoModeOverlay />
+                <DemoModeOverlay messages={(messages.screens as unknown as { demoModeOverlay: { demoMode: string; seededPilotDataIsActive: string } }).demoModeOverlay} />
                 {children}
               </LayoutWrapper>
               <CookieConsentProvider messages={messages.experiencePrivacy as Record<string, string>} />
@@ -193,7 +193,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               <SonnerToaster richColors closeButton position="top-right" />
             </OrganizationProvider>
             </Providers>
-          </NzilaAppShell>
+          </UnionEyesAppShell>
         </AuthProvider>
       </body>
     </html>

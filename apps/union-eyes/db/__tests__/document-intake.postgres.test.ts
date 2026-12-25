@@ -136,7 +136,8 @@ describe.skipIf(!URL)('document intake, transcripts and signature acknowledgment
     await admin.query(`GRANT SELECT ON ue_audit_faults TO PUBLIC`)
     await admin.query(`CREATE OR REPLACE FUNCTION ue_audit_fault() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
         IF EXISTS (SELECT 1 FROM ue_audit_faults WHERE action = NEW.action) THEN RAISE EXCEPTION 'injected audit fault'; END IF; RETURN NEW; END $$`)
-    for (const table of ['audit_security.audit_logs', 'public.audit_logs']) {
+    expect((await admin.query("SELECT to_regclass('audit_security.audit_logs') AS relation")).rows[0].relation).toBeNull()
+    for (const table of ['public.audit_logs']) {
       await admin.query(`DROP TRIGGER IF EXISTS ue_audit_fault_trg ON ${table}`)
       await admin.query(`CREATE TRIGGER ue_audit_fault_trg BEFORE INSERT ON ${table} FOR EACH ROW EXECUTE FUNCTION ue_audit_fault()`)
     }
@@ -265,18 +266,20 @@ describe.skipIf(!URL)('document intake, transcripts and signature acknowledgment
   describe('reviewed transcription', () => {
     const DOC = randomUUID()
     const OTHER_DOC = randomUUID()
+    let viewedVersionId: string
     const extract = (user = USER_A) =>
       inRole('union_eyes_runtime', ORG_A, user, (tx) =>
         transcripts!.recordMachineExtraction(tx as never, { organizationId: ORG_A, userId: user, documentId: DOC, classification: 'team_confidential', text: 'machine text', engine: 'tesseract', engineVersion: '5', language: 'en', confidence: 0.9 }))
     const revise = (expected: number, text: string, review: boolean, user: string) =>
       inRole('union_eyes_runtime', ORG_A, user, (tx) =>
-        transcripts!.saveHumanRevision(tx as never, { organizationId: ORG_A, userId: user, documentId: DOC, classification: 'team_confidential', expectedRevisionNo: expected, text, review }))
+        transcripts!.saveHumanRevision(tx as never, { organizationId: ORG_A, userId: user, documentId: DOC, classification: 'team_confidential', expectedVersionId: viewedVersionId, expectedRevisionNo: expected, text, review }))
     const publish = (revisionNo: number) =>
       inRole('union_eyes_runtime', ORG_A, REVIEWER, (tx) =>
-        transcripts!.publishTranscriptAsEvidence(tx as never, { organizationId: ORG_A, userId: REVIEWER, documentId: DOC, linkedCaseId: randomUUID(), revisionNo, purpose: 'exhibit' }))
+        transcripts!.publishTranscriptAsEvidence(tx as never, { organizationId: ORG_A, userId: REVIEWER, documentId: DOC, linkedCaseId: randomUUID(), expectedVersionId: viewedVersionId, revisionNo, purpose: 'exhibit' }))
 
     beforeAll(async () => {
       await seedDocument(DOC, ORG_A, USER_A, 'transcript')
+      viewedVersionId = (await admin.query('SELECT id::text FROM document_versions WHERE document_id=$1 AND version_no=1', [DOC])).rows[0].id
       await seedDocument(OTHER_DOC, ORG_B, USER_B, 'other-tenant')
     })
 
@@ -332,7 +335,7 @@ describe.skipIf(!URL)('document intake, transcripts and signature acknowledgment
       const insert = (provider: string, envelope: string | null, ack: string | null) =>
         admin.query(
           `INSERT INTO signature_documents (id, organization_id, title, document_type, file_url, file_name, file_size_bytes, file_hash, provider, provider_envelope_id, status, sent_by, provider_acknowledged_at)
-           VALUES ($1, $2, 't', 'agreement', 'u', 'f', 1, $3, $4::signature_provider, $5, 'completed', $6, $7)`,
+           VALUES ($1, $2, 't', 'agreement', 'u', 'f', 1, $3, $4, $5, 'completed', $6, $7)`,
           [randomUUID(), ORG_A, 'a'.repeat(64), provider, envelope, USER_A, ack],
         )
       const dbError = async (work: Promise<unknown>) => (await work.then(() => null, (e: Error) => e))

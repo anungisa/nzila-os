@@ -13,6 +13,7 @@ import { platformCostLedgerEntries, type NewPlatformCostLedgerEntry } from '@/db
 import { eq, and, sql, desc } from 'drizzle-orm';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
 import type { RLSTx } from '@/lib/db/with-rls-context';
+import { requireContainedStorageAuthority } from '@/lib/reality/contained-storage';
 import { v4 as uuidv4 } from 'uuid';
 
 // ============================================================================
@@ -100,6 +101,7 @@ export async function appendLedgerEntry(
   input: LedgerEntryInput,
   callerTx?: unknown,
 ): Promise<string> {
+  requireContainedStorageAuthority('platform_cost_ledger_entries');
   const entryId = uuidv4();
   const auditReference = `DAPL-${Date.now()}-${entryId.slice(0, 8)}`;
 
@@ -120,6 +122,7 @@ export async function appendLedgerEntry(
 export async function appendLedgerEntries(
   entries: LedgerEntryInput[],
 ): Promise<string[]> {
+  requireContainedStorageAuthority('platform_cost_ledger_entries');
   const ids: string[] = [];
 
   await db.transaction(async (tx) => {
@@ -146,6 +149,7 @@ export async function reverseLedgerEntry(
   reason: string,
   createdBy?: string,
 ): Promise<string> {
+  requireContainedStorageAuthority('platform_cost_ledger_entries');
   const [original] = await db
     .select()
     .from(platformCostLedgerEntries)
@@ -191,6 +195,7 @@ export async function getLedgerEntries(params: {
   limit?: number;
   offset?: number;
 }) {
+  requireContainedStorageAuthority('platform_cost_ledger_entries');
   const conditions = [
     eq(platformCostLedgerEntries.organizationId, params.organizationId),
   ];
@@ -218,6 +223,7 @@ export async function getLedgerSummary(params: {
   organizationId: string;
   billingPeriodId?: string;
 }): Promise<LedgerSummary> {
+  requireContainedStorageAuthority('platform_cost_ledger_entries');
   const conditions = [
     eq(platformCostLedgerEntries.organizationId, params.organizationId),
   ];
@@ -260,6 +266,7 @@ export async function getLocalLedgerBalance(params: {
   localId: string;
   billingPeriodId?: string;
 }) {
+  requireContainedStorageAuthority('platform_cost_ledger_entries');
   const conditions = [
     eq(platformCostLedgerEntries.organizationId, params.organizationId),
     eq(platformCostLedgerEntries.localId, params.localId),

@@ -4,6 +4,7 @@ const m = vi.hoisted(() => ({
   returned: [] as unknown[],
   recipient: [] as unknown[],
   persistAtomicAudit: vi.fn(),
+  refuseWhileHeld: vi.fn(),
   ops: [] as string[],
 }));
 
@@ -53,6 +54,7 @@ const tx = {
 vi.mock('@/lib/db/with-rls-context', () => ({
   withRLSContext: vi.fn(async (_ctx: unknown, fn: (t: unknown) => Promise<unknown>) => fn(tx)),
 }));
+vi.mock('@/lib/retention/legal-holds', () => ({ refuseWhileHeld: m.refuseWhileHeld }));
 vi.mock('@/lib/audit/atomic-audit', () => ({ persistAtomicAudit: m.persistAtomicAudit }));
 
 const caller = { organizationId: 'org_1', userId: 'u1' };
@@ -158,6 +160,15 @@ describe('notifications routes — every write is audited on the same transactio
 
       await expect(PATCH({ ...caller, params: { id: 'n-other' }, body: { read: true } })).rejects.toMatchObject({ status: 404 });
       await expect(DELETE({ ...caller, params: { id: 'n-other' } })).rejects.toMatchObject({ status: 404 });
+      expect(m.persistAtomicAudit).not.toHaveBeenCalled();
+    });
+
+    it('keeps a notification a legal hold covers', async () => {
+      const { DELETE } = await import('../notifications/[id]/route');
+      m.refuseWhileHeld.mockRejectedValueOnce(Object.assign(new Error('held'), { status: 409 }));
+      await expect(DELETE({ ...caller, params: { id: 'n1' } } as never)).rejects.toMatchObject({ status: 409 });
+      expect(m.refuseWhileHeld).toHaveBeenCalledWith(expect.anything(), 'org_1', [{ dataClass: 'communication', resourceId: 'n1' }]);
+      expect(m.ops).toEqual([]);
       expect(m.persistAtomicAudit).not.toHaveBeenCalled();
     });
 

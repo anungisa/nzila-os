@@ -8,6 +8,7 @@
  * completed onboarding + performed the action.
  */
 
+import { useTranslations } from 'next-intl';
 import { useState, useEffect } from "react";
 import { ArrowUp } from "lucide-react";
 
@@ -35,6 +36,7 @@ function dismissHint(key: string): void {
 }
 
 export function ActionHint({ hintKey, text, className = "" }: ActionHintProps) {
+  const tx = useTranslations('screens.actionHint');
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -56,8 +58,8 @@ export function ActionHint({ hintKey, text, className = "" }: ActionHintProps) {
       <span>{text}</span>
       <button
         onClick={() => { dismissHint(hintKey); setVisible(false); }}
-        className="text-gray-400 hover:text-gray-600 ml-1 text-[10px]"
-        aria-label="Dismiss hint"
+        className="text-gray-500 hover:text-gray-600 ml-1 text-[10px]"
+        aria-label={tx('dismissHint')}
       >
         ✕
       </button>

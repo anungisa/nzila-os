@@ -18,6 +18,7 @@
 import { createHash } from 'node:crypto'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { compileAuthOrgBindingSql } from '@nzila/db/auth-storage-authority'
+import { RETENTION_PRIMARY_EXECUTOR } from '../auth/retention-primary-roles'
 import type { PGlite } from '@electric-sql/pglite'
 import { newUuid, ORG, ROLE, U } from './authority-kernel-harness'
 import { daysAhead, freshDb, kit, minutesAgo } from './authority-kernel-testkit'
@@ -296,6 +297,8 @@ describe('deployed v2 reader: real session predicates and the definer membership
       await db.exec(`
         DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nzila_auth_org_authority_reader') THEN
           CREATE ROLE nzila_auth_org_authority_reader NOLOGIN NOINHERIT; END IF; END $$;
+        DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${RETENTION_PRIMARY_EXECUTOR}') THEN
+          CREATE ROLE ${RETENTION_PRIMARY_EXECUTOR} NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS; END IF; END $$;
         CREATE TABLE user_management.user_sessions (user_id text, organization_id uuid, session_token_hash text, is_active boolean, expires_at timestamptz, session_id uuid DEFAULT gen_random_uuid(), device_info jsonb DEFAULT '{}'::jsonb);
         REVOKE ALL ON user_management.users, user_management.organization_users FROM union_eyes_runtime;
         ALTER TABLE user_management.users ENABLE ROW LEVEL SECURITY;
@@ -315,6 +318,9 @@ describe('deployed v2 reader: real session predicates and the definer membership
 
   it('the runtime role has no direct access to the identity relations (membership is only reachable through the definer function)', async () => {
     await expect(k.as(U.chief)((t) => t.query(`SELECT * FROM user_management.organization_users`))).rejects.toThrow(/permission denied/)
+    expect((await k.as(U.chief)((t) => t.query<{ member: boolean }>(
+      `SELECT pg_has_role(current_user,$1,'MEMBER') AS member`, [RETENTION_PRIMARY_EXECUTOR],
+    ))).rows[0].member).toBe(false)
   })
 
   it.each(PROBES)('positive control: $record confers authority with a live session', async (probe) => {

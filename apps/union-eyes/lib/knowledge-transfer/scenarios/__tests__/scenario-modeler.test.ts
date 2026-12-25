@@ -8,7 +8,7 @@ import { modelResilienceScenario, PRESET_SCENARIOS } from '../scenario-modeler';
 function result(impact: number, areas: string[]) {
   return {
     immediateImpactScore: impact,
-    exacerbatedWeaknesses: areas.map((affectedArea) => ({ affectedArea })),
+    exacerbatedWeaknesses: areas.map((affectedArea) => ({ affectedArea, mitigation: `Cover ${affectedArea}` })),
   };
 }
 
@@ -18,6 +18,10 @@ describe('lib/knowledge-transfer/scenarios/scenario-modeler', () => {
     expect(PRESET_SCENARIOS.rapid_turnover().length).toBe(2);
     expect(PRESET_SCENARIOS.governance_transition().length).toBe(1);
     expect(PRESET_SCENARIOS.vendor_disruption().length).toBe(1);
+    // Each names what it affects; one that named nothing was refused by the simulator every time.
+    for (const build of Object.values(PRESET_SCENARIOS)) {
+      for (const one of build()) expect([...one.affectedNodeIds, ...(one.affectedRoles ?? []), ...(one.affectedCategories ?? [])].length).toBeGreaterThan(0);
+    }
   });
 
   it('models a multi-scenario retirement wave with comparison', async () => {
@@ -30,7 +34,7 @@ describe('lib/knowledge-transfer/scenarios/scenario-modeler', () => {
     expect(model.comparison.bestCase).toBe('retirement');
     expect(model.comparison.worstCase).toBe('retirement');
     expect(model.comparison.commonVulnerabilities).toContain('governance');
-    expect(model.crossScenarioMitigations.length).toBeGreaterThan(0);
+    expect(model.crossScenarioMitigations).toEqual(['Cover governance', 'Cover documentation', 'Cover vendor']);
   });
 
   it('models a single-scenario governance transition', async () => {
@@ -39,5 +43,10 @@ describe('lib/knowledge-transfer/scenarios/scenario-modeler', () => {
     expect(model.results.length).toBe(1);
     expect(model.scenarioName).toBe('governance_transition');
     expect(model.comparison.averageImpact).toBe(45);
+  });
+
+  it('recommends nothing when the simulations found no weakness', async () => {
+    simulateContinuityImpact.mockResolvedValue(result(5, []));
+    expect((await modelResilienceScenario('org-3', 'vendor_disruption')).crossScenarioMitigations).toEqual([]);
   });
 });

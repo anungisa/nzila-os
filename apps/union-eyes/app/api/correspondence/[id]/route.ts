@@ -12,6 +12,7 @@ import {
   getCorrespondenceWithDetails,
   updateCorrespondence,
 } from "@/lib/services/correspondence-service";
+import { trustedClientAddress } from "@nzila/platform-auth/client-address";
 
 const updateSchema = z.object({
   subject: z.string().min(3).max(500).optional(),
@@ -68,7 +69,7 @@ export const PATCH = withApi(
       actorUserId: userId!,
       actorName: user?.name ?? undefined,
       actorRole: user?.role ?? undefined,
-      ipAddress: request.headers.get("x-forwarded-for") ?? undefined,
+      ipAddress: trustedClientAddress(request.headers) ?? undefined,
       userAgent: request.headers.get("user-agent") ?? undefined,
     });
 

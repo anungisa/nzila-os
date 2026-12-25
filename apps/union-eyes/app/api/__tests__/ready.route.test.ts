@@ -6,7 +6,10 @@ const m = vi.hoisted(() => ({
   containerExists: vi.fn(),
   catalogAdmission: vi.fn(),
   getNarSigningSecret: vi.fn(),
+  encryptionReadiness: vi.fn(),
 }));
+
+vi.mock('@/lib/encryption', () => ({ encryptionService: { readiness: m.encryptionReadiness } }));
 
 vi.mock('@nzila/nar', () => ({ getNarSigningSecret: m.getNarSigningSecret }));
 
@@ -44,6 +47,8 @@ describe('ready route', () => {
     delete process.env.READY_REQUIRE_CALENDAR_INTEGRATIONS;
     delete process.env.READY_REQUIRE_EMAIL_DELIVERY;
     delete process.env.READY_REQUIRE_CALENDAR_TOKEN_ENCRYPTION;
+    delete process.env.READY_REQUIRE_FIELD_ENCRYPTION;
+    m.encryptionReadiness.mockResolvedValue(true);
     process.env.NODE_ENV = 'test';
     m.dbExecute.mockResolvedValue(undefined);
     m.containerExists.mockResolvedValue(true);
@@ -85,22 +90,25 @@ describe('ready route', () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
       releaseProfile: 'union-eyes-v2-base',
-      checks: { runtimeProfile: true, storage: true, scanner: true, decisionProof: true, thirdParty: 'unknown' },
+      checks: { runtimeProfile: true, storage: true, scanner: true, decisionProof: true, fieldEncryption: true, thirdParty: 'unknown' },
     });
+    expect(m.encryptionReadiness).toHaveBeenCalledOnce();
     expect(m.containerExists).toHaveBeenCalledOnce();
     expect(m.getNarSigningSecret).toHaveBeenCalledOnce();
     expect(fetch).toHaveBeenCalledExactlyOnceWith('http://owned-scanner.internal/health', expect.objectContaining({ cache: 'no-store', signal: expect.any(AbortSignal) }));
   });
 
-  it.each(['storage', 'scanner', 'decisionProof'])('cannot disable required base %s with an older optional flag', async (dependency) => {
+  it.each(['storage', 'scanner', 'decisionProof', 'fieldEncryption'])('cannot disable required base %s with an older optional flag', async (dependency) => {
     process.env.UE_RELEASE_PROFILE = 'union-eyes-v2-base';
     process.env.READY_REQUIRE_STORAGE = 'false';
     process.env.READY_REQUIRE_SCANNER = 'false';
     process.env.READY_REQUIRE_DECISION_PROOF = 'false';
+    process.env.READY_REQUIRE_FIELD_ENCRYPTION = 'false';
     process.env.CLAMAV_URL = 'http://owned-scanner.internal';
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ status: 'ok', clamd: dependency !== 'scanner' }) })));
     if (dependency === 'storage') m.containerExists.mockResolvedValue(false);
     if (dependency === 'decisionProof') m.getNarSigningSecret.mockRejectedValue(new Error('unavailable'));
+    if (dependency === 'fieldEncryption') m.encryptionReadiness.mockResolvedValue(false);
     const { GET } = await loadRoute();
     const response = await GET();
     expect(response.status).toBe(503);

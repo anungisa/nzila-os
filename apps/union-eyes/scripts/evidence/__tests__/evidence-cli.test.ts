@@ -74,6 +74,41 @@ describe('actual Union Eyes evidence CLI integrity', () => {
     expect(f.run('verify').status).toBe(1)
   })
 
+  it('fails on an empty collection and leaves no sealable manifest', () => {
+    const f = fixture()
+    rmSync(join(f.directory, 'artifacts.json'))
+    const collected = f.run('collect')
+    expect(collected.status).toBe(1)
+    expect(collected.stderr).toContain('No evidence was collected')
+    expect(f.run('seal').status).toBe(1)
+  })
+
+  it('fails when a required artifact is absent and passes once every named artifact is present', () => {
+    const f = fixture()
+    const required = ['--require', 'pnpm-audit-high', '--require', 'cyclonedx-sbom']
+    writeFileSync(join(f.directory, 'audit-report-high.json'), '{"advisories":{}}')
+    const partial = f.run('collect', {}, required)
+    expect(partial.status).toBe(1)
+    expect(partial.stderr).toContain('cyclonedx-sbom')
+    expect(partial.stderr).not.toContain('pnpm-audit-high,')
+    writeFileSync(join(f.directory, 'sbom.json'), '{"bomFormat":"CycloneDX"}')
+    expect(f.run('collect', {}, required).status).toBe(0)
+    expect(f.run('seal').status).toBe(0)
+    expect(f.run('verify', {}, required).status).toBe(0)
+    const missing = f.run('verify', {}, [...required, '--require', 'ue-unit-tests'])
+    expect(missing.status).toBe(1)
+    expect(missing.stderr).toContain('ue-unit-tests')
+  })
+
+  it('refuses a correctly sealed pack that holds no artifacts', () => {
+    const f = fixture()
+    f.pack.artifacts = []
+    f.save()
+    const verified = f.run('verify')
+    expect(verified.status).toBe(1)
+    expect(verified.stderr).toContain('holds no artifacts')
+  })
+
   it('does not replace an existing manifest when an explicit proof is missing or is a directory', () => {
     const f = fixture()
     const before = readFileSync(join(f.directory, 'artifacts.json'), 'utf8')

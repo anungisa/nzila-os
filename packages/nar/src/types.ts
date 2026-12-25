@@ -74,6 +74,8 @@ export type NarVerificationResult = {
   computedHash?: string
   signatureValid?: boolean
   chainValid?: boolean
+  /** Resolution status, not proof of signature validity. Omitted for an explicit caller-supplied secret. */
+  keyStatus?: 'current_key' | 'historical_key' | 'unavailable'
 }
 
 export type NarRecordInput = {
@@ -101,6 +103,8 @@ export type NarProofAdapterOptions = {
   keyId?: string
   retentionYears?: number
   getPreviousHash: (organizationId: string) => Promise<string | undefined>
+  /** Recheck the caller's live admission immediately before the external write. This does not make provider and ledger writes atomic. */
+  beforePersistImmutableStorage?: () => Promise<void>
   persistImmutableStorage?: (record: NarRecord) => Promise<NarStorageRef>
   persistRecord: (record: NarRecord) => Promise<{ auditRecordId: string }>
   getSigningSecret?: () => Promise<string>

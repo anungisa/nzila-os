@@ -155,7 +155,7 @@ if (error instanceof z.ZodError) {
       error
     );
   }
-});
+}, { rlsOrgContext: false }); // The record of the disclosure commits before the question leaves.
 
 /**
  * Generate intelligent follow-up question suggestions

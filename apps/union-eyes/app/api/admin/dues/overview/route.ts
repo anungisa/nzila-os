@@ -10,6 +10,7 @@ import { db } from '@/db/db';
 import { memberDuesLedger, memberArrears } from '@/db/schema';
 import { eq, and, gte, lt, sql } from 'drizzle-orm';
 import { withRLSContext } from '@/lib/db/with-rls-context';
+import { requireContainedStorageAuthority } from '@/lib/reality/contained-storage';
 
 export const dynamic = 'force-dynamic';
 
@@ -21,6 +22,7 @@ export const GET = withApi(
   },
   async ({ organizationId }) => {
     if (!organizationId) throw ApiError.badRequest('Organization context required');
+    requireContainedStorageAuthority('member_dues_ledger');
 
   const now = new Date();
   const thisMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);

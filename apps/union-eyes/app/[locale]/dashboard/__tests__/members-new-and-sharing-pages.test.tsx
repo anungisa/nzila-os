@@ -13,6 +13,7 @@ vi.mock('next-intl', () => ({
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 
 import CreateMemberPage from '../members/new/page';
+import { DashboardRoleProvider } from '@/components/dashboard/dashboard-role';
 import SharingSettingsPage from '../settings/sharing/page';
 
 const realFetch = globalThis.fetch;
@@ -31,13 +32,18 @@ afterEach(() => {
 
 describe('members/new: direct member creation is not available', () => {
   it('says so, offers the invitation route that exists, and has no form to fill in', () => {
-    render(<CreateMemberPage />);
+    render(<DashboardRoleProvider role="admin"><CreateMemberPage /></DashboardRoleProvider>);
     expect(screen.getByRole('alert')).toHaveTextContent('UE-MEMBERS-DIRECT-CREATE');
     expect(screen.getByText(/Members cannot be created directly in this release/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Go to Member Management' })).toHaveAttribute('href', '/dashboard/admin/members');
+    expect(screen.getByRole('link', { name: 'Go to Member Management' })).toHaveAttribute('href', '/en-CA/dashboard/admin/members');
     expect(screen.queryAllByRole('textbox')).toHaveLength(0);
     expect(screen.queryByRole('button', { name: /create|save|submit/i })).toBeNull();
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('does not offer the invitation route to a viewer that page would send away', () => {
+    render(<DashboardRoleProvider role="steward"><CreateMemberPage /></DashboardRoleProvider>);
+    expect(screen.queryByRole('link', { name: 'Go to Member Management' })).toBeNull();
   });
 
   it('still lets the user go back', () => {
@@ -48,7 +54,7 @@ describe('members/new: direct member creation is not available', () => {
 
   it('is in French on a French locale', () => {
     intl.locale = 'fr-CA';
-    render(<CreateMemberPage />);
+    render(<DashboardRoleProvider role="admin"><CreateMemberPage /></DashboardRoleProvider>);
     expect(screen.getByRole('alert')).toHaveTextContent('Non disponible dans cette version');
     expect(screen.getByText(/Les membres ne peuvent pas être créés directement dans cette version/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Aller à la gestion des membres' })).toBeInTheDocument();

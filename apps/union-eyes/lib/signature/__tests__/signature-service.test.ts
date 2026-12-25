@@ -34,7 +34,8 @@ vi.mock('@/lib/db/with-rls-context', () => ({
 vi.mock('@/lib/audit/atomic-audit', () => ({ persistAtomicAudit: m.audit }));
 vi.mock('../providers', () => ({ default: { getProvider: () => ({ voidEnvelope: m.voidEnvelope }), getDefaultProvider: vi.fn() } }));
 vi.mock('@/db/schema-organizations', () => ({ organizationMembers: {} }));
-vi.mock('@/lib/services/notification-service', () => ({ NotificationService: {} }));
+const reminder = vi.hoisted(() => ({ send: vi.fn() }));
+vi.mock('@/lib/services/notification-service', () => ({ NotificationService: class { send = reminder.send; } }));
 vi.mock('@/lib/services/document-storage-service', () => ({ default: class {} }));
 vi.mock('../audit-chain-store', () => ({ nextChainLink: vi.fn(async () => ({ seq: 1, previousHash: null })), loadChainRows: vi.fn(async () => []) }));
 vi.mock('../file-integrity', () => ({ verifySignatureDocumentFile: vi.fn(async () => ({ status: 'verified', sha256: 'h' })) }));
@@ -199,8 +200,19 @@ describe('SignatureService authority and atomic audit', () => {
     });
 
     it('lets the sender remind a signer who has not signed an open document, and records the event on the tenant transaction', async () => {
+      reminder.send.mockResolvedValue({ id: 'n1', status: 'sent' });
       await SignatureService.sendReminder('sg1', 'sender', 'o1');
       expect(m.trail[0]).toMatchObject({ eventType: 'reminder_sent', actorUserId: 'sender', signerId: 'sg1', documentId: 'd1' });
+      const sent = reminder.send.mock.lastCall![0];
+      expect(sent.subject).toContain('Rappel : document en attente de votre signature');
+      expect(sent.body).toContain('un document attend votre signature');
+      expect(sent.htmlBody).toBeUndefined();
+    });
+
+    it.each(['failed', 'uncertain', 'pending'])('records no reminder when the transport reports %s', async (status) => {
+      reminder.send.mockResolvedValue({ id: 'n1', status });
+      await expect(SignatureService.sendReminder('sg1', 'sender', 'o1')).rejects.toThrow('SIGNATURE_REMINDER_NOT_SENT');
+      expect(m.trail).toEqual([]);
     });
   });
 

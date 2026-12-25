@@ -15,6 +15,8 @@
  * @module lib/notification-templates/dues-notifications
  */
 
+import { bilingualLine, bilingualText, escapeNotificationHtml, escapeNotificationRecord, notificationTextToHtml } from '@/lib/services/bilingual-notification';
+
 export interface DuesNotificationData {
   memberName: string;
   memberEmail: string;
@@ -37,10 +39,67 @@ export interface DuesNotificationData {
   attemptNumber?: number;
 }
 
-/**
- * Dues notification templates
- */
-export const DuesNotificationTemplates = {
+type Field = (data: DuesNotificationData) => string;
+interface DuesNotificationTemplate { id: string; subject: Field; title: Field; body: Field; htmlBody: Field }
+
+/** An amount such as 1,234.56 is written 1 234,56 $ in Canadian French. */
+const frenchAmount = (amount: string): string => `${amount.replace(/,/g, '\u00a0').replace('.', ',')}\u00a0$`;
+
+/** The recipient's language is not recorded on a dues transaction, so each notice carries both official languages. */
+function bilingual(english: DuesNotificationTemplate, french: Pick<DuesNotificationTemplate, 'subject' | 'title' | 'body'>): DuesNotificationTemplate {
+  return {
+    id: english.id,
+    subject: (data) => bilingualLine(english.subject(data), french.subject(data)),
+    title: (data) => bilingualLine(english.title(data), french.title(data)),
+    body: (data) => bilingualText(english.body(data), french.body(data)),
+    htmlBody: (data) => `${english.htmlBody(escapeNotificationRecord(data))}
+      <div lang="fr-CA" style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; border-top: 1px solid #dee2e6; padding-top: 20px;">
+        <h2>${escapeNotificationHtml(french.title(data))}</h2>
+        ${notificationTextToHtml(french.body(data))}
+      </div>`,
+  };
+}
+
+/** Product-owned French wording. Names, identifiers, addresses and the processor's own reason stay verbatim. */
+const FRENCH: Record<string, Pick<DuesNotificationTemplate, 'subject' | 'title' | 'body'>> = {
+  DUES_REMINDER_7_DAYS: {
+    subject: (data) => `Rappel : cotisations syndicales dues le ${data.dueDate}`,
+    title: () => 'Cotisations bientôt dues',
+    body: (data) => `Bonjour ${data.memberName},\n\nVos cotisations syndicales de ${frenchAmount(data.amount)} sont dues le ${data.dueDate}.\n\nPériode : du ${data.periodStart} au ${data.periodEnd}\n\nSi vos cotisations sont retenues sur votre paie, aucune action n’est requise : votre employeur les remettra automatiquement. Sinon, veuillez effectuer le paiement avant la date d’échéance.${data.paymentUrl ? `\n\nPaiement manuel : ${data.paymentUrl}` : ''}\n\nMerci de votre adhésion!\n\n${data.organizationName}`,
+  },
+  DUES_REMINDER_1_DAY: {
+    subject: () => 'Rappel : cotisations syndicales dues demain',
+    title: () => 'Cotisations dues demain',
+    body: (data) => `Bonjour ${data.memberName},\n\nRAPPEL : vos cotisations syndicales de ${frenchAmount(data.amount)} sont dues DEMAIN (${data.dueDate}).\n\nSi vos cotisations sont retenues sur votre paie, aucune action n’est requise. Sinon, veuillez effectuer le paiement aujourd’hui.${data.paymentUrl ? `\n\nPaiement manuel : ${data.paymentUrl}` : ''}\n\n${data.organizationName}`,
+  },
+  DUES_OVERDUE: {
+    subject: () => 'Action requise : cotisations syndicales en retard',
+    title: () => 'Cotisations en retard',
+    body: (data) => `Bonjour ${data.memberName},\n\nVos cotisations syndicales de ${frenchAmount(data.amount)} étaient dues le ${data.dueDate} et sont maintenant en retard.\n\nIl peut s’agir d’une retenue sur la paie qui n’a pas été effectuée. Veuillez vérifier vos derniers relevés de paie et communiquer avec votre syndicat si vous croyez que votre employeur a omis la retenue.\n\n${data.paymentUrl ? `Paiement manuel : ${data.paymentUrl}` : 'Pour effectuer un paiement manuel, consultez votre tableau de bord.'}\n\nEn cas de difficultés financières, communiquez avec nous pour discuter des options.\n\n${data.organizationName}`,
+  },
+  DUES_PAYMENT_CONFIRMATION: {
+    subject: () => 'Paiement reçu, merci!',
+    title: () => 'Paiement confirmé',
+    body: (data) => `Bonjour ${data.memberName},\n\nMerci! Nous avons reçu votre paiement de cotisations de ${frenchAmount(data.amount)}.\n\nPériode : du ${data.periodStart} au ${data.periodEnd}\nNuméro de transaction : ${data.transactionId}\n\nVotre reçu est disponible ici : ${data.receiptUrl || 'votre tableau de bord'}\n\nMerci de votre adhésion!\n\n${data.organizationName}`,
+  },
+  DUES_PAYMENT_FAILED: {
+    subject: () => 'Échec du paiement : action requise',
+    title: () => 'Échec du paiement',
+    body: (data) => `Bonjour ${data.memberName},\n\nVotre paiement de cotisations de ${frenchAmount(data.amount)} n’a pas pu être traité.\n\nMotif : ${data.failureReason || 'Paiement refusé'}${data.retryDate ? `\nProchaine tentative : ${data.retryDate}` : ''}\n\nVeuillez mettre à jour votre mode de paiement et réessayer.${data.paymentUrl ? `\n\n${data.paymentUrl}` : ''}\n\n${data.organizationName}`,
+  },
+  DUES_PAYMENT_RETRY_SCHEDULED: {
+    subject: () => 'Nouvelle tentative de paiement prévue',
+    title: () => 'Nouvelle tentative de paiement prévue',
+    body: (data) => `Bonjour ${data.memberName},\n\nVotre tentative de paiement de ${frenchAmount(data.amount)} a échoué (tentative ${data.attemptNumber || 1}). Nous réessaierons automatiquement le ${data.retryDate}.\n\nPour modifier votre mode de paiement avant cette date, consultez ${data.paymentUrl || 'votre tableau de bord'}.\n\n${data.organizationName}`,
+  },
+  DUES_ADMIN_INTERVENTION: {
+    subject: (data) => `Un membre a besoin d’aide : ${data.memberName}`,
+    title: () => 'Aide au paiement requise',
+    body: (data) => `Alerte administrative :\n\n${data.memberName} (${data.memberEmail}) a atteint le nombre maximal de tentatives de paiement pour des cotisations de ${frenchAmount(data.amount)}.\n\nNuméro de transaction : ${data.transactionId}\nTentatives : ${data.attemptNumber || 4}\n\nVeuillez communiquer avec cette personne pour régler le problème de paiement.\n\n${data.organizationName}`,
+  },
+};
+
+const ENGLISH = {
   /**
    * 7-day reminder: Deduction expected in 7 days (for non-payroll members or manual-pay scenarios)
    */
@@ -328,7 +387,7 @@ export const DuesNotificationTemplates = {
       `Payment Retry Scheduled`,
     
     body: (data: DuesNotificationData) => 
-      `Hi ${data.memberName},\n\nYour previous payment attempt of $${data.amount} failed. We&apos;ll automatically retry your payment on ${data.retryDate}.\n\nIf you&apos;d like to update your payment method before the retry, please visit your account dashboard.\n\n${data.organizationName}`,
+      `Hi ${data.memberName},\n\nYour previous payment attempt of $${data.amount} failed. We'll automatically retry your payment on ${data.retryDate}.\n\nIf you'd like to update your payment method before the retry, please visit your account dashboard.\n\n${data.organizationName}`,
     
     htmlBody: (data: DuesNotificationData) => `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
@@ -410,4 +469,17 @@ export const DuesNotificationTemplates = {
       </div>
     `,
   },
+};
+
+/**
+ * Dues notification templates, in English and French
+ */
+export const DuesNotificationTemplates = {
+  DUES_REMINDER_7_DAYS: bilingual(ENGLISH.DUES_REMINDER_7_DAYS, FRENCH.DUES_REMINDER_7_DAYS),
+  DUES_REMINDER_1_DAY: bilingual(ENGLISH.DUES_REMINDER_1_DAY, FRENCH.DUES_REMINDER_1_DAY),
+  DUES_OVERDUE: bilingual(ENGLISH.DUES_OVERDUE, FRENCH.DUES_OVERDUE),
+  DUES_PAYMENT_CONFIRMATION: bilingual(ENGLISH.DUES_PAYMENT_CONFIRMATION, FRENCH.DUES_PAYMENT_CONFIRMATION),
+  DUES_PAYMENT_FAILED: bilingual(ENGLISH.DUES_PAYMENT_FAILED, FRENCH.DUES_PAYMENT_FAILED),
+  DUES_PAYMENT_RETRY_SCHEDULED: bilingual(ENGLISH.DUES_PAYMENT_RETRY_SCHEDULED, FRENCH.DUES_PAYMENT_RETRY_SCHEDULED),
+  DUES_ADMIN_INTERVENTION: bilingual(ENGLISH.DUES_ADMIN_INTERVENTION, FRENCH.DUES_ADMIN_INTERVENTION),
 };

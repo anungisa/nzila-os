@@ -19,7 +19,7 @@
 import { auth as nextAuthBase } from './config'
 import { resolveIdentityFromEntra } from './adapter'
 import { resolveExternalAuthIdentity } from '../provider-identity'
-import { authDb, withAuthContext } from '../auth-db'
+import { resolveActorOnce } from '../actor-resolution'
 import type { AuthResult, AuthenticatedIdentity } from '../identity'
 import type { EntraSession } from './types'
 import {
@@ -145,6 +145,26 @@ export interface AuthSessionResult {
  */
 
 export async function auth(): Promise<AuthSessionResult> {
+  let credential: string
+  try {
+    const { cookies, headers } = await import('next/headers')
+    const cookieStore = await cookies()
+    const headerStore = await headers()
+    // Every credential resolveAuth reads: a different one in the same request is a different question. The raw header
+    // covers the provider's own (chunked) session cookies; the parsed values cover a cookie set during this request.
+    credential = JSON.stringify([
+      headerStore.get('cookie') ?? null,
+      headerStore.get(ACCEPTANCE_AUTH_HEADER) ?? null,
+      cookieStore.get(ACCEPTANCE_AUTH_COOKIE)?.value ?? null,
+      cookieStore.get(PG_SESSION_COOKIE)?.value ?? null,
+    ])
+  } catch {
+    return resolveAuth()
+  }
+  return resolveActorOnce(`auth:${credential}`, resolveAuth, (result) => result.userId !== null)
+}
+
+async function resolveAuth(): Promise<AuthSessionResult> {
   // ── 0. UnionEyes staging acceptance auth ────────────────────────────────
   // This establishes identity only. Downstream app authorization still runs
   // through requireUser(), organization context, RepresentationAuthority,
@@ -191,28 +211,8 @@ export async function auth(): Promise<AuthSessionResult> {
     if (pgToken) {
       const pgUser = await resolvePgSessionUser(pgToken)
       if (pgUser) {
-        // Resolve org role from DB
-        let orgRole: string | null = pgUser.e2eOrgRole ?? null
-        try {
-          const { authOrganizationUsers } = await import('@nzila/db/schema')
-          const { eq, and } = await import('drizzle-orm')
-          if (!pgUser.e2eSeedSession && pgUser.organizationId) {
-            const organizationId = pgUser.organizationId
-            const [membership] = await withAuthContext({ phase: 'identity', userId: pgUser.id }, () => authDb
-              .select({ role: authOrganizationUsers.role })
-              .from(authOrganizationUsers)
-              .where(
-                and(
-                  eq(authOrganizationUsers.userId, pgUser.id),
-                  eq(authOrganizationUsers.organizationId, organizationId),
-                ),
-              )
-              .limit(1))
-            orgRole = membership?.role ?? null
-          }
-        } catch {
-          // DB lookup failed — continue without role
-        }
+        // getAuthUser reads the membership role with the user it belongs to.
+        const orgRole: string | null = (pgUser.e2eSeedSession ? pgUser.e2eOrgRole : pgUser.organizationRole) ?? null
 
         return {
           userId: pgUser.id,

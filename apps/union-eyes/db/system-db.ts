@@ -36,6 +36,7 @@ const connectionOptions = {
   connection: {
     application_name: 'union-eyes-system',
     statement_timeout: parseInt(process.env.SYSTEM_DB_QUERY_TIMEOUT || '30000'),
+    jit: 'off', // as in db.ts
   },
 }
 

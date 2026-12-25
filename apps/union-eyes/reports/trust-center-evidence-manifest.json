@@ -321,7 +321,7 @@
     {
       "id": "security-auth-audit",
       "title": "Security and authentication audit evidence",
-      "summary": "UnionEyes includes documented authentication audit findings, secret management validation evidence, an incident drill report, and backup/restore validation. These provide a foundation for independent security review.",
+      "summary": "UnionEyes includes documented authentication audit findings, secret management validation evidence, an incident drill report, and a record of restore provisioning drills. These provide a foundation for independent security review.",
       "evidence": [
         {
           "path": "apps/union-eyes/docs/security/AUTH_REALITY_AUDIT.md",
@@ -344,7 +344,7 @@
         {
           "path": "apps/union-eyes/docs/security/BACKUP_RESTORE_VALIDATION.md",
           "type": "doc",
-          "description": "Disaster recovery validation evidence",
+          "description": "Backup configuration and restore provisioning drills",
           "status": "present"
         }
       ],

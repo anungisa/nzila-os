@@ -16,6 +16,7 @@ import { z } from 'zod';
 import { withApi, ApiError, zUUID } from '@/lib/api/framework';
 import { withRLSContext } from '@/lib/db/with-rls-context';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
+import { surveyResponseAudit } from '@/lib/communications/survey-response-audit';
 import { RESPONSE_CAPABILITY_HEADER, verifyResponseCapability } from '@/lib/communications/survey-response-capability';
 import { surveyResponses, surveyQuestionnaireVersions, surveyAnswers } from '@/db/schema';
 import { and, eq, ne } from 'drizzle-orm';
@@ -110,14 +111,10 @@ export const PATCH = withApi(
         .returning();
       if (!updated) throw ApiError.conflict('This response was already completed');
 
-      await persistAtomicAudit(tx, {
-        organizationId,
-        userId,
-        action: 'survey.response.completed',
-        resourceType: 'survey_responses',
-        resourceId: updated.id,
-        details: { surveyId: surveyId.data, timeSpentSeconds: body.timeSpentSeconds ?? null },
-      });
+      await persistAtomicAudit(tx, surveyResponseAudit({
+        organizationId, surveyId: surveyId.data, anonymous: response.userId === null, userId, action: 'survey.response.completed', resourceType: 'survey_responses', resourceId: updated.id,
+        details: { timeSpentSeconds: body.timeSpentSeconds ?? null },
+      }));
 
       return { id: updated.id, status: updated.status, completedAt: updated.completedAt };
     });

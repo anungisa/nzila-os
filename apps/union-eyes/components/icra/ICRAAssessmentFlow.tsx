@@ -13,7 +13,7 @@
 
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
-import { readApiError } from '@/lib/client/api-envelope';
+import { failureLanguage, readApiFailure, userFailureText } from '@/lib/client/api-envelope';
 import type { Answer, ConsentRecord, Question, SectionId } from '@/lib/icra/types';
 import type { MetadataQuestion } from '@/lib/icra/questions';
 import {
@@ -90,7 +90,12 @@ function emitTelemetry(
       headers: { 'Content-Type': 'application/json' },
       body: payload,
       keepalive: true,
-    });
+    })
+      // Read to the end: an unread body keeps the browser's request open and its connection occupied.
+      .then((response) => response.text())
+      .catch(() => {
+        // Telemetry is lost, never the assessment: the person's answers are saved by another request.
+      });
   } catch {
     // Telemetry must never break the flow.
   }
@@ -518,7 +523,7 @@ export function ICRAAssessmentFlow({ locale = 'en-CA' }: { locale?: string }) {
         });
 
         if (!res.ok) {
-          throw new Error(await readApiError(res, `Submission failed (${res.status})`));
+          throw await readApiFailure(res);
         }
 
         const data = (await res.json()) as { assessmentId: string };
@@ -530,7 +535,7 @@ export function ICRAAssessmentFlow({ locale = 'en-CA' }: { locale?: string }) {
         }
         router.push(`/${locale}/continuity-assessment/results/${data.assessmentId}`);
       } catch (err) {
-        setError(err instanceof Error ? err.message : copy.submissionFailed);
+        setError(userFailureText(err, copy.submissionFailed, failureLanguage(locale)));
         setSubmitting(false);
         setStep(8);
       }
@@ -591,7 +596,7 @@ export function ICRAAssessmentFlow({ locale = 'en-CA' }: { locale?: string }) {
   if (step === 9 || submitting) {
     return (
       <div className="mx-auto max-w-xl py-24 text-center space-y-4">
-        <div className="text-stone-400 text-4xl">⟳</div>
+        <div className="text-stone-500 text-4xl">⟳</div>
         <h2 className="text-2xl font-semibold tracking-tight text-stone-900">
           {copy.generatingTitle}
         </h2>
@@ -764,7 +769,7 @@ export function ICRAAssessmentFlow({ locale = 'en-CA' }: { locale?: string }) {
       </div>
 
       {!sectionComplete && (
-        <p className="text-center text-xs text-stone-400">
+        <p className="text-center text-xs text-stone-500">
           {currentQuestions.length - answeredInSection}{' '}
           {currentQuestions.length - answeredInSection === 1 ? copy.remainingSingular : copy.remainingPlural}
         </p>
@@ -806,12 +811,13 @@ function OrgContextForm({ questions, onSubmit, copy, locale }: OrgContextFormPro
           <div key={q.id} className="space-y-1.5" data-testid={`icra-org-question-${q.id}`}>
             <label className="block text-sm font-medium text-stone-900">
               {lq.prompt}
-              {q.required && <span className="ml-1 text-stone-400">*</span>}
+              {q.required && <span className="ml-1 text-stone-500">*</span>}
             </label>
             {lq.helpText && <p className="text-xs text-stone-500">{lq.helpText}</p>}
 
             {q.type === 'select' && q.options ? (
               <select
+                aria-label={lq.prompt}
                 value={values[q.id] ?? ''}
                 onChange={(e) => setValues((prev) => ({ ...prev, [q.id]: e.target.value }))}
                 className="w-full rounded-md border border-stone-200 bg-white px-3 py-2 text-sm text-stone-900 focus:border-stone-600 focus:outline-none focus:ring-1 focus:ring-stone-600"
@@ -855,7 +861,7 @@ function OrgContextForm({ questions, onSubmit, copy, locale }: OrgContextFormPro
               </select>
             ) : (
               <div className="space-y-1">
-                <textarea
+                <textarea aria-label={copy.optionalPlaceholder}
                   value={values[q.id] ?? ''}
                   onChange={(e) => {
                     const next = e.target.value.slice(0, CTX_PRIMARY_CHALLENGE_MAX_LENGTH);
@@ -866,7 +872,7 @@ function OrgContextForm({ questions, onSubmit, copy, locale }: OrgContextFormPro
                   placeholder={copy.optionalPlaceholder}
                   className="w-full rounded-md border border-stone-200 bg-white px-3 py-2 text-sm text-stone-900 focus:border-stone-600 focus:outline-none focus:ring-1 focus:ring-stone-600 resize-none"
                 />
-                <p className="text-right text-[11px] text-stone-400 tabular-nums">
+                <p className="text-right text-[11px] text-stone-500 tabular-nums">
                   {(values[q.id] ?? '').length} / {CTX_PRIMARY_CHALLENGE_MAX_LENGTH}
                 </p>
               </div>

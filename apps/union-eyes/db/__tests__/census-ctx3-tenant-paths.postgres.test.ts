@@ -260,7 +260,7 @@ describe.skipIf(!URL)('the promoted and corrected tenant paths, as the real runt
 
       const result = (await (attendance.PATCH as unknown as Handler)({ organizationId: ORG_A, userId: STEWARD, params: { id: session }, body: { registrationId: open.id, attended: true, attendanceHours: 3 } })) as { data: Row }
 
-      expect(result.data).toEqual({ id: open.id, attended: true })
+      expect(result.data).toEqual({ id: open.id, attended: true, passed: null })
       expect(await rows(`SELECT attended, attendance_hours::text AS hours FROM course_registrations WHERE id = $1`, [open.id])).toEqual([{ attended: true, hours: '3.00' }])
       await expect((attendance.PATCH as unknown as Handler)({ organizationId: ORG_B, userId: ADMIN_B, params: { id: session }, body: { registrationId: open.id, attended: false } })).rejects.toMatchObject({ message: expect.stringMatching(/not found/i) })
     })

@@ -53,7 +53,7 @@ export async function generateWorkbookPdf(tx: RLSTx, input: GenerateWorkbookPdfI
     status,
   });
 
-  const narrative = buildWorkbookNarrative(cartography);
+  const narrative = buildWorkbookNarrative(cartography, wb.locale === 'fr-CA' ? 'fr-CA' : 'en-CA');
 
   const data: WorkbookPdfData = {
     workbookId: input.workbookId,

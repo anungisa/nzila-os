@@ -1,5 +1,7 @@
 import { withApi, ApiError, z } from "@/lib/api/framework";
 import { listAgreements } from "@/lib/services/cba-intelligence/extraction-service";
+import { generateCSV } from "@/lib/csv-export";
+import { localizedExportColumns, exportLocale } from "@/lib/export-locale";
 import { NextResponse } from "next/server";
 import { canReadUnreviewed, reviewStatusFilter } from "@/lib/services/cba-intelligence/review-visibility";
 
@@ -11,6 +13,7 @@ const MAX_EXPORT_ROWS = 10000;
 // ---------------------------------------------------------------------------
 
 const exportQuerySchema = z.object({
+  locale: z.enum(["en-CA", "fr-CA"]).default("en-CA"),
   search: z.string().max(200).optional(),
   jurisdiction: z.string().optional(),
   sector: z.string().optional(),
@@ -35,15 +38,6 @@ const CSV_COLUMNS = [
   "created_at",
 ] as const;
 
-function escapeCsvField(value: string | number | null | undefined): string {
-  if (value === null || value === undefined) return "";
-  const str = String(value);
-  if (str.includes(",") || str.includes('"') || str.includes("\n")) {
-    return `"${str.replace(/"/g, '""')}"`;
-  }
-  return str;
-}
-
 export const GET = withApi(
   {
     auth: { minRole: "member" },
@@ -55,14 +49,18 @@ export const GET = withApi(
     },
   },
   async ({ query: requested, userId, organizationId }) => {
-    const query = { ...requested, reviewStatus: reviewStatusFilter(await canReadUnreviewed(userId, organizationId), requested.reviewStatus) };
+    const { locale: requestedLocale, ...filters } = requested;
+    const locale = exportLocale(requestedLocale ?? "en-CA");
+    const query = { ...filters, reviewStatus: reviewStatusFilter(await canReadUnreviewed(userId, organizationId), requested.reviewStatus) };
     // listAgreements serves at most 100 rows a page whatever limit is asked, so the export reads every page. When the
     // matching set is larger than the export bound the request is refused: a file that silently stops at the first page is not
     // the export that was asked for.
     const first = await listAgreements(query, { page: 1, limit: LIST_PAGE_SIZE });
     if (first.total > MAX_EXPORT_ROWS) {
       throw ApiError.badRequest(
-        `The export would contain ${first.total} agreements, over the limit of ${MAX_EXPORT_ROWS}. Narrow the filters and try again.`,
+        locale === "fr-CA"
+          ? `L’exportation contiendrait ${first.total} conventions, au-delà de la limite de ${MAX_EXPORT_ROWS}. Précisez les filtres et réessayez.`
+          : `The export would contain ${first.total} agreements, over the limit of ${MAX_EXPORT_ROWS}. Narrow the filters and try again.`,
       );
     }
     const rows = [...first.items];
@@ -72,33 +70,21 @@ export const GET = withApi(
       rows.push(...next.items);
     }
 
-    const header = CSV_COLUMNS.join(",");
-    const lines = rows.map((row) =>
-      [
-        escapeCsvField(row.id),
-        escapeCsvField(row.title),
-        escapeCsvField(row.employerNormalized),
-        escapeCsvField(row.unionNormalized),
-        escapeCsvField(row.localEntity),
-        escapeCsvField(row.jurisdiction),
-        escapeCsvField(row.sector),
-        escapeCsvField(row.effectiveDate?.toISOString() ?? null),
-        escapeCsvField(row.expiryDate?.toISOString() ?? null),
-        escapeCsvField(row.termMonths),
-        escapeCsvField(row.employeeCoverage),
-        escapeCsvField(row.reviewStatus),
-        escapeCsvField(row.overallConfidence),
-        escapeCsvField(row.sourceUrl),
-        escapeCsvField(row.createdAt?.toISOString() ?? null),
-      ].join(","),
-    );
-
-    const csv = [header, ...lines].join("\n");
+    const values = rows.map(row => [
+      row.id, row.title, row.employerNormalized, row.unionNormalized, row.localEntity,
+      row.jurisdiction, row.sector, row.effectiveDate?.toISOString() ?? null,
+      row.expiryDate?.toISOString() ?? null, row.termMonths, row.employeeCoverage,
+      row.reviewStatus, row.overallConfidence, row.sourceUrl, row.createdAt?.toISOString() ?? null,
+    ]);
+    const columns = CSV_COLUMNS.map((header, index) => ({ header, accessor: (row: (string | number | null)[]) => row[index] }));
+    const csv = generateCSV(values, localizedExportColumns(columns, locale));
 
     return new NextResponse(csv, {
       status: 200,
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
+        "Content-Language": locale,
+        "Cache-Control": "private, no-store",
         "Content-Disposition": `attachment; filename="cba-agreements-${new Date().toISOString().split("T")[0]}.csv"`,
       },
     });

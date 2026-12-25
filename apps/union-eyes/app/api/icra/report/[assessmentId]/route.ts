@@ -17,6 +17,8 @@
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+import { preferredLocale } from '@/lib/locales';
+import { exportLocale } from '@/lib/export-locale';
 import { NextResponse } from 'next/server';
 import { eq } from 'drizzle-orm';
 import { icraAssessments, icraMaturityProfiles } from '@/db/schema/icra-schema';
@@ -44,6 +46,9 @@ interface RouteContext {
 }
 
 export async function GET(request: Request, { params }: RouteContext) {
+  const requestedLocale = new URL(request.url).searchParams.get('locale');
+  if (requestedLocale && requestedLocale !== 'en-CA' && requestedLocale !== 'fr-CA') return NextResponse.json({ error: 'Unsupported report language' }, { status: 400 });
+  const locale = exportLocale(requestedLocale ?? preferredLocale(request.headers.get('cookie'), request.headers.get('accept-language')));
   // A capability read is bounded like the writes: a caller cannot probe assessment ids or render reports without limit.
   const intake = await guardPublicIntake(request, { bucket: 'capability', readBody: false })
   if (!intake.ok) return intake.response
@@ -131,7 +136,7 @@ export async function GET(request: Request, { params }: RouteContext) {
       );
     }
 
-    const reportData = mapToPdfReportData(profile, orgContext);
+    const reportData = mapToPdfReportData(profile, orgContext, undefined, { locale });
     const pdfBuffer = await generateExecutiveContinuityPdf(reportData);
 
     const date = reportData.generatedAt.toISOString().slice(0, 10);
@@ -141,6 +146,7 @@ export async function GET(request: Request, { params }: RouteContext) {
       status: 200,
       headers: {
         'Content-Type': 'application/pdf',
+        'Content-Language': locale,
         'Content-Disposition': `attachment; filename="${filename}"`,
         'Content-Length': String(pdfBuffer.length),
         'Cache-Control': 'private, no-store',

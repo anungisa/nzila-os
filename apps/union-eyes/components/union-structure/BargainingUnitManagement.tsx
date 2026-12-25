@@ -63,8 +63,9 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/components/ui/use-toast";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { fetchAllRows } from "@/lib/client/crud-lists";
+import { failureLanguage, readApiFailure, userFailureText } from "@/lib/client/api-envelope";
 import { formatDay } from "@/lib/client/day";
 
 const UNIT_TYPES = [
@@ -149,20 +150,9 @@ export function toUnitPayload(values: UnitFormValues) {
   };
 }
 
-/** The route's own explanation of a refusal (its error body carries a `message`), or the fallback when it sent none. */
-async function failureMessage(response: Response, fallback: string): Promise<string> {
-  try {
-    const body: unknown = await response.json();
-    const message = (body as { message?: unknown } | null)?.message;
-    return typeof message === "string" && message !== "" ? message : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
 /** A calendar date has no time zone: reading "2026-12-31" as UTC midnight would show 30 December west of Greenwich. */
-function formatDateOnly(value: string): string {
-  return formatDay(value, undefined, "numeric");
+function formatDateOnly(value: string, locale: string): string {
+  return formatDay(value, locale, "numeric");
 }
 
 export function BargainingUnitManagement({
@@ -170,6 +160,7 @@ export function BargainingUnitManagement({
   onUpdate,
 }: BargainingUnitManagementProps) {
   const t = useTranslations("unionStructure.bargainingUnits");
+  const locale = useLocale();
   const [units, setUnits] = useState<BargainingUnit[]>([]);
   const [employers, setEmployers] = useState<Employer[]>([]);
   const [worksites, setWorksites] = useState<Worksite[]>([]);
@@ -258,7 +249,7 @@ export function BargainingUnitManagement({
         method: "DELETE",
       });
 
-      if (!response.ok) throw new Error(await failureMessage(response, t("failedToDelete")));
+      if (!response.ok) throw await readApiFailure(response, t("failedToDelete"));
 
       toast({
         title: t("successTitle"),
@@ -271,7 +262,7 @@ export function BargainingUnitManagement({
       toast({
         title: t("errorTitle"),
         description:
-          error instanceof Error ? error.message : t("failedToDelete"),
+          userFailureText(error, t("failedToDelete"), failureLanguage(locale)),
         variant: "destructive",
       });
     }
@@ -290,7 +281,7 @@ export function BargainingUnitManagement({
         body: JSON.stringify(toUnitPayload(values)),
       });
 
-      if (!response.ok) throw new Error(await failureMessage(response, t("failedToSave")));
+      if (!response.ok) throw await readApiFailure(response, t("failedToSave"));
 
       toast({
         title: t("successTitle"),
@@ -304,7 +295,7 @@ export function BargainingUnitManagement({
       toast({
         title: t("errorTitle"),
         description:
-          error instanceof Error ? error.message : t("failedToSave"),
+          userFailureText(error, t("failedToSave"), failureLanguage(locale)),
         variant: "destructive",
       });
     }
@@ -327,27 +318,39 @@ export function BargainingUnitManagement({
 
   const getStatusColor = (status: string) => {
     const colors: Record<string, string> = {
-      active: "bg-green-500",
-      under_certification: "bg-yellow-500",
-      decertified: "bg-red-500",
-      merged: "bg-blue-500",
-      inactive: "bg-gray-500",
-      archived: "bg-gray-400",
+      active: "bg-green-700",
+      under_certification: "bg-yellow-700",
+      decertified: "bg-red-700",
+      merged: "bg-blue-700",
+      inactive: "bg-gray-600",
+      archived: "bg-gray-700",
     };
-    return colors[status] || "bg-gray-500";
+    return colors[status] || "bg-gray-600";
   };
 
   const getUnitTypeLabel = (type: string) => {
     const labels: Record<string, string> = {
-      full_time: "Full-Time",
-      part_time: "Part-Time",
-      casual: "Casual",
-      mixed: "Mixed",
-      craft: "Craft",
-      industrial: "Industrial",
-      professional: "Professional",
+      full_time: t("typeFullTime"),
+      part_time: t("typePartTime"),
+      casual: t("typeCasual"),
+      mixed: t("typeMixed"),
+      craft: t("typeCraft"),
+      industrial: t("typeIndustrial"),
+      professional: t("typeProfessional"),
     };
-    return labels[type] || type;
+    return labels[type] ?? "—";
+  };
+
+  const getStatusLabel = (status: string) => {
+    const labels: Record<string, string> = {
+      active: t("statusActive"),
+      under_certification: t("statusUnderCertification"),
+      decertified: t("statusDecertified"),
+      merged: t("statusMerged"),
+      inactive: t("statusInactive"),
+      archived: t("statusArchived"),
+    };
+    return labels[status] ?? "—";
   };
 
   // Filter worksites by selected employer
@@ -377,6 +380,7 @@ export function BargainingUnitManagement({
               <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
                 placeholder={t("searchPlaceholder")}
+                aria-label={t("searchPlaceholder")}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-8"
@@ -430,7 +434,7 @@ export function BargainingUnitManagement({
                     <TableCell>{unit.memberCount ?? "—"}</TableCell>
                     <TableCell>
                       {unit.contractExpiryDate
-                        ? formatDateOnly(unit.contractExpiryDate)
+                        ? formatDateOnly(unit.contractExpiryDate, locale)
                         : "—"}
                     </TableCell>
                     <TableCell>
@@ -438,13 +442,13 @@ export function BargainingUnitManagement({
                         variant="outline"
                         className={`${getStatusColor(unit.status)} text-white`}
                       >
-                        {unit.status.replace("_", " ")}
+                        {getStatusLabel(unit.status)}
                       </Badge>
                     </TableCell>
                     <TableCell>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon">
+                          <Button variant="ghost" size="icon" aria-label={`${t("headerActions")}: ${unit.name}`}>
                             <MoreHorizontal className="h-4 w-4" />
                           </Button>
                         </DropdownMenuTrigger>

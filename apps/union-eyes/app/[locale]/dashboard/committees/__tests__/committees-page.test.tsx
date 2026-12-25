@@ -26,6 +26,8 @@ vi.mock('@/components/union-structure/CommitteeManagement', () => ({
 
 import { CommitteesPage } from '../committees-page';
 
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl());
+
 const ok = (body: unknown): Answer => ({ status: 200, body });
 
 let profile: Answer;
@@ -125,7 +127,8 @@ describe('CommitteesPage: an organization the context lacks', () => {
     renderPage();
 
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('Your organization could not be loaded: Profile service is down');
+    expect(alert).toHaveTextContent('The service is temporarily unavailable. Try again shortly.');
+    expect(document.body).not.toHaveTextContent('Your organization could not be loaded: Profile service is down');
     expect(screen.queryByText(/Select an organization/)).toBeNull();
 
     profile = ok({ organization: { id: 'org-9', name: 'Local 9', slug: 'local-9', type: 'union' } });
@@ -140,14 +143,14 @@ describe('CommitteesPage: an organization the context lacks', () => {
     profile = { status: 401, body: { error: 'Unauthorized' } };
     renderPage();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Your organization could not be loaded: Unauthorized');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your organization could not be loaded: Your session has ended. Sign in again to continue.');
   });
 
   it('reports a request that never reached the server', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch'); }));
     renderPage();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Your organization could not be loaded: Failed to fetch');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your organization could not be loaded: Something went wrong. Try again.');
   });
 
   it.each([
@@ -160,7 +163,9 @@ describe('CommitteesPage: an organization the context lacks', () => {
     profile = ok(body);
     renderPage();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Something went wrong. Try again.');
+    expect(alert).not.toHaveTextContent(message);
     expect(screen.queryByText(/Select an organization/)).toBeNull();
     expect(screen.queryByTestId('committee-management')).toBeNull();
   });

@@ -42,6 +42,7 @@ const metrics: TrustMetrics = {
     verification: true,
     lastCheck: new Date('2026-05-24T00:00:00.000Z'),
     description: 'Immutable historical records verified.',
+    reading: { key: 'historyTables', values: { protected: 2, total: 2 } },
     triggersActive: true,
     tablesProtected: ['audit_logs', 'approval_records'],
     violationAttempts: null,
@@ -52,6 +53,7 @@ const metrics: TrustMetrics = {
     verification: false,
     lastCheck: new Date('2026-05-24T00:00:00.000Z'),
     description: '2 of 3 tables enforce row-level security.',
+    reading: { key: 'isolation', values: { protected: 2, total: 3 } },
     policiesActive: 6,
     orgIsolation: '66%',
     lastPolicyCheck: new Date('2026-05-24T00:00:00.000Z'),
@@ -62,6 +64,7 @@ const metrics: TrustMetrics = {
     verification: false,
     lastCheck: new Date('2026-05-24T00:00:00.000Z'),
     description: 'FSM metrics source not configured.',
+    reading: { key: 'transitionsNotMeasured' },
     invalidTransitionsBlocked: 0,
     complianceRate: 0,
     lastValidation: new Date('2026-05-24T00:00:00.000Z'),
@@ -71,6 +74,7 @@ const metrics: TrustMetrics = {
     verification: true,
     lastCheck: new Date('2026-05-24T00:00:00.000Z'),
     description: 'Golden share oversight is active.',
+    reading: { key: 'governance' },
     goldenShareActive: true,
     goldenShareHolder: 'Member Oversight Council',
     lastElectionDate: new Date('2026-01-01T00:00:00.000Z'),
@@ -82,6 +86,7 @@ const metrics: TrustMetrics = {
     verification: true,
     lastCheck: new Date('2026-05-24T00:00:00.000Z'),
     description: 'Audit trail is healthy.',
+    reading: { key: 'auditEvents' },
     eventsLogged: 1200,
     retentionPolicy: '7 years',
   },
@@ -289,7 +294,7 @@ describe('generateTrustSummary', () => {
 
     expect(summary).toContain('Violation Attempts: not measured');
     expect(summary).toContain('Org Isolation: 66%');
-    expect(summary).toContain('Events Logged (30 days): 1,200');
+    expect(summary).toContain('Audit events visible to you (30 days): 1,200');
   });
 });
 

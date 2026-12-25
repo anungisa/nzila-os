@@ -54,7 +54,7 @@ Nzila OS is a multi-tenant platform with strict tenant isolation:
 |----------|--------|----------|
 | POPIA | Designed for compliance | Data lifecycle, consent management |
 | GDPR | Designed for compliance | Data residency, right to erasure |
-| SOC 2 Type II | In progress | Proof packs cover Trust Service Criteria |
+| SOC 2 Type II | Not done | No audit date is set |
 | ISO 27001 | Roadmap | Controls mapped to Annex A |
 
 > Evidence artifact: **Compliance Controls Matrix** (Proof Pack → Governance).

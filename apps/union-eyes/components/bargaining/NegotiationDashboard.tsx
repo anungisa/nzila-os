@@ -16,8 +16,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Plus, Calendar, Users, FileText, AlertTriangle, CheckCircle2 } from "lucide-react";
 import Link from "next/link";
-import { format } from "date-fns";
+import { MayOpen, useMayOpen } from "@/components/dashboard/dashboard-role";
 import { recordedDay } from "@/lib/client/day";
+import { failureLanguage, userFailureText, ApiShapeError, readApiFailure } from "@/lib/client/api-envelope";
 
 interface Negotiation {
   id: string;
@@ -45,14 +46,14 @@ interface NegotiationsAnswer {
 const PAGE_SIZE = 50;
 
 const statusColors: Record<string, string> = {
-  scheduled: "bg-gray-500",
-  active: "bg-blue-500",
-  impasse: "bg-orange-500",
-  conciliation: "bg-yellow-500",
-  tentative: "bg-purple-500",
-  ratified: "bg-green-500",
-  rejected: "bg-red-500",
-  strike_lockout: "bg-red-700",
+  scheduled: "bg-gray-600",
+  active: "bg-blue-700",
+  impasse: "bg-orange-700",
+  conciliation: "bg-yellow-700",
+  tentative: "bg-purple-700",
+  ratified: "bg-emerald-700",
+  rejected: "bg-red-700",
+  strike_lockout: "bg-red-800",
   completed: "bg-green-700",
   abandoned: "bg-gray-700",
 };
@@ -74,27 +75,28 @@ export function NegotiationDashboard({ organizationId }: NegotiationDashboardPro
       setLoading(true);
       const response = await fetch(`/api/bargaining/negotiations?limit=${PAGE_SIZE}`);
       
-      if (!response.ok) {
-        throw new Error("Failed to fetch negotiations");
-      }
+      if (!response.ok) throw await readApiFailure(response);
       
       const answer = (await response.json()) as NegotiationsAnswer;
       const rows = answer.data?.data;
       if (!Array.isArray(rows)) {
-        throw new Error("Failed to fetch negotiations");
+        throw new ApiShapeError("no negotiation list");
       }
       setNegotiations(rows);
       setTotal(answer.data?.pagination?.total ?? rows.length);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Unknown error");
+      setError(userFailureText(err, t('loadFailed'), failureLanguage(locale)));
     } finally {
       setLoading(false);
     }
   };
 
+  const heading = <h1 className="text-3xl font-bold tracking-tight">{t("title")}</h1>;
+
   if (loading) {
     return (
       <div className="space-y-4">
+        {heading}
         <Skeleton className="h-32 w-full" />
         <Skeleton className="h-32 w-full" />
         <Skeleton className="h-32 w-full" />
@@ -104,10 +106,13 @@ export function NegotiationDashboard({ organizationId }: NegotiationDashboardPro
 
   if (error) {
     return (
-      <Alert variant="destructive">
-        <AlertTriangle className="h-4 w-4" />
-        <AlertDescription>{error}</AlertDescription>
-      </Alert>
+      <div className="space-y-4">
+        {heading}
+        <Alert variant="destructive">
+          <AlertTriangle className="h-4 w-4" />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      </div>
     );
   }
 
@@ -127,17 +132,19 @@ export function NegotiationDashboard({ organizationId }: NegotiationDashboardPro
       {/* Header with Create Button */}
       <div className="flex justify-between items-center">
         <div>
-          <h2 className="text-3xl font-bold tracking-tight">{t("title")}</h2>
+          {heading}
           <p className="text-muted-foreground">
             {t("subtitle")}
           </p>
         </div>
-        <Button asChild>
-          <Link href={`/${locale}/dashboard/bargaining/new`}>
-            <Plus className="mr-2 h-4 w-4" />
-            {t("newNegotiation")}
-          </Link>
-        </Button>
+        <MayOpen page="/dashboard/bargaining/new">
+          <Button asChild>
+            <Link href={`/${locale}/dashboard/bargaining/new`}>
+              <Plus className="mr-2 h-4 w-4" />
+              {t("newNegotiation")}
+            </Link>
+          </Button>
+        </MayOpen>
       </div>
 
       {/* Only the most recent negotiations are loaded: say so rather than let the counts pass for the whole */}
@@ -214,12 +221,7 @@ export function NegotiationDashboard({ organizationId }: NegotiationDashboardPro
                 >
                   <div className="space-y-1 flex-1">
                     <div className="flex items-center gap-2">
-                      <Link
-                        href={`/dashboard/bargaining/negotiations/${negotiation.id}`}
-                        className="font-semibold hover:underline"
-                      >
-                        {negotiation.title}
-                      </Link>
+                      <NegotiationTitle id={negotiation.id} title={negotiation.title} className="font-semibold" />
                       <Badge className={statusColors[negotiation.status]}>
                         {t(`statuses.${negotiation.status}`)}
                       </Badge>
@@ -232,17 +234,19 @@ export function NegotiationDashboard({ organizationId }: NegotiationDashboardPro
                       {negotiation.firstSessionDate && (
                         <span className="flex items-center gap-1">
                           <Calendar className="h-3 w-3" />
-                          {t("started", { date: format(recordedDay(negotiation.firstSessionDate), "MMM d, yyyy") })}
+                          {t("started", { date: new Date(recordedDay(negotiation.firstSessionDate)).toLocaleDateString(locale, { dateStyle: 'medium' }) })}
                         </span>
                       )}
                       <span>{t("round", { round: negotiation.currentRound, sessions: negotiation.totalSessions })}</span>
                     </div>
                   </div>
-                  <Button variant="outline" size="sm" asChild>
-                    <Link href={`/dashboard/bargaining/negotiations/${negotiation.id}`}>
-                      {t("viewDetails")}
-                    </Link>
-                  </Button>
+                  <MayOpen page={`/dashboard/bargaining/negotiations/${negotiation.id}`}>
+                    <Button variant="outline" size="sm" asChild>
+                      <Link href={`/${locale}/dashboard/bargaining/negotiations/${negotiation.id}`}>
+                        {t("viewDetails")}
+                      </Link>
+                    </Button>
+                  </MayOpen>
                 </div>
               ))}
             </div>
@@ -264,12 +268,14 @@ export function NegotiationDashboard({ organizationId }: NegotiationDashboardPro
               <p className="text-sm text-muted-foreground mt-2">
                 {t("allSection.emptyBody")}
               </p>
-              <Button className="mt-4" asChild>
-                <Link href={`/${locale}/dashboard/bargaining/new`}>
-                  <Plus className="mr-2 h-4 w-4" />
-                  {t("createNegotiation")}
-                </Link>
-              </Button>
+              <MayOpen page="/dashboard/bargaining/new">
+                <Button className="mt-4" asChild>
+                  <Link href={`/${locale}/dashboard/bargaining/new`}>
+                    <Plus className="mr-2 h-4 w-4" />
+                    {t("createNegotiation")}
+                  </Link>
+                </Button>
+              </MayOpen>
             </div>
           ) : (
             <div className="space-y-2">
@@ -279,12 +285,7 @@ export function NegotiationDashboard({ organizationId }: NegotiationDashboardPro
                   className="flex items-center justify-between p-3 border-b last:border-b-0 hover:bg-accent transition-colors"
                 >
                   <div>
-                    <Link
-                      href={`/dashboard/bargaining/negotiations/${negotiation.id}`}
-                      className="font-medium hover:underline"
-                    >
-                      {negotiation.title}
-                    </Link>
+                    <NegotiationTitle id={negotiation.id} title={negotiation.title} className="font-medium" />
                     <p className="text-sm text-muted-foreground">
                       {negotiation.unionName} • {negotiation.employerName}
                     </p>
@@ -295,7 +296,7 @@ export function NegotiationDashboard({ organizationId }: NegotiationDashboardPro
                     </Badge>
                     {negotiation.targetCompletionDate && (
                       <span className="text-sm text-muted-foreground">
-                        {t("target", { date: format(recordedDay(negotiation.targetCompletionDate), "MMM d, yyyy") })}
+                        {t("target", { date: new Date(recordedDay(negotiation.targetCompletionDate)).toLocaleDateString(locale, { dateStyle: 'medium' }) })}
                       </span>
                     )}
                   </div>
@@ -307,4 +308,13 @@ export function NegotiationDashboard({ organizationId }: NegotiationDashboardPro
       </Card>
     </div>
   );
+}
+
+/** The title leads to the negotiation for those who may open it; an administrator, who comes here for the rule sets, reads the title alone. */
+function NegotiationTitle({ id, title, className }: { id: string; title: string; className: string }) {
+  const locale = useLocale();
+  const mayOpen = useMayOpen();
+  return mayOpen(`/dashboard/bargaining/negotiations/${id}`)
+    ? <Link href={`/${locale}/dashboard/bargaining/negotiations/${id}`} className={`${className} hover:underline`}>{title}</Link>
+    : <span className={className}>{title}</span>;
 }

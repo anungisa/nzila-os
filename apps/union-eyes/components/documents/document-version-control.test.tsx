@@ -4,6 +4,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { DocumentVersionControl, type DocumentVersion } from './document-version-control';
 
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl());
+
 afterEach(cleanup);
 
 const document = { id: 'd1', name: 'Seniority list', currentVersion: 2, totalVersions: 2 };

@@ -6,7 +6,8 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,6 +37,7 @@ import {
 import { cn } from "@/lib/utils";
 import { logger } from "@/lib/logger";
 import { generateCSV, type CSVColumn } from "@/lib/csv-export";
+import { localizedExportColumns } from "@/lib/export-locale";
 
 /** A roster row exactly as the members route sends it. */
 interface Member {
@@ -99,7 +101,10 @@ const EXPORT_COLUMNS: CSVColumn<Member>[] = [
 ];
 
 export function OrganizationMembers({ organizationId, className }: OrganizationMembersProps) {
-  const copy = useLocale().toLowerCase().startsWith("fr") ? COPY.fr : COPY.en;
+  const tx = useTranslations('screens.organizationMembers');
+  const code = useCodeLabel();
+  const locale = useLocale();
+  const copy = locale.toLowerCase().startsWith("fr") ? COPY.fr : COPY.en;
   const [members, setMembers] = useState<Member[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -136,7 +141,7 @@ export function OrganizationMembers({ organizationId, className }: OrganizationM
   });
 
   const handleExport = () => {
-    const csv = generateCSV(filteredMembers, EXPORT_COLUMNS);
+    const csv = generateCSV(filteredMembers, localizedExportColumns(EXPORT_COLUMNS, locale));
     
     const blob = new Blob([csv], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
@@ -177,17 +182,14 @@ export function OrganizationMembers({ organizationId, className }: OrganizationM
         <div className="flex items-center justify-between">
           <div>
             <CardTitle className="flex items-center gap-2">
-              <Users className="w-5 h-5" />
-              Organization Members
-            </CardTitle>
+              <Users className="w-5 h-5" />{tx('organizationMembers')}</CardTitle>
             <CardDescription>
-              {members.length} total members
-            </CardDescription>
+              {tx('countTotalMembers', { count: members.length })}</CardDescription>
           </div>
           <div className="flex items-center gap-2">
             <Button variant="outline" size="sm" onClick={handleExport}>
               <Download className="w-4 h-4 mr-2" />
-              Export
+              {locale.toLowerCase().startsWith("fr") ? "Exporter" : "Export"}
             </Button>
           </div>
         </div>
@@ -197,22 +199,22 @@ export function OrganizationMembers({ organizationId, className }: OrganizationM
         <div className="flex items-center gap-4">
           <div className="flex-1 relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input
-              placeholder="Search members..."
+            <Input aria-label={tx('searchMembers')}
+              placeholder={tx('searchMembers')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="pl-9"
             />
           </div>
           <Select value={roleFilter} onValueChange={setRoleFilter}>
-            <SelectTrigger className="w-[180px]">
-              <SelectValue placeholder="Filter by role" />
+            <SelectTrigger aria-label={tx('filterByRole')} className="w-[180px]">
+              <SelectValue placeholder={tx('filterByRole')} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Roles</SelectItem>
-              <SelectItem value="admin">Admin</SelectItem>
-              <SelectItem value="steward">Steward</SelectItem>
-              <SelectItem value="member">Member</SelectItem>
+              <SelectItem value="all">{tx('allRoles')}</SelectItem>
+              <SelectItem value="admin">{tx('admin')}</SelectItem>
+              <SelectItem value="steward">{tx('steward')}</SelectItem>
+              <SelectItem value="member">{tx('member')}</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -221,16 +223,16 @@ export function OrganizationMembers({ organizationId, className }: OrganizationM
         {filteredMembers.length === 0 ? (
           <div className="text-center py-12">
             <AlertCircle className="w-8 h-8 mx-auto text-muted-foreground mb-2" />
-            <p className="text-sm text-muted-foreground">No members found</p>
+            <p className="text-sm text-muted-foreground">{tx('noMembersFound')}</p>
           </div>
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Member</TableHead>
-                <TableHead>Role</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Joined</TableHead>
+                <TableHead>{tx('member')}</TableHead>
+                <TableHead>{tx('role')}</TableHead>
+                <TableHead>{tx('status')}</TableHead>
+                <TableHead>{tx('joined')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -248,7 +250,7 @@ export function OrganizationMembers({ organizationId, className }: OrganizationM
                     </TableCell>
                     <TableCell>
                       <Badge variant={member.role === "admin" ? "default" : "secondary"}>
-                        {member.role}
+                        {code('role', member.role)}
                       </Badge>
                     </TableCell>
                     <TableCell>
@@ -259,11 +261,11 @@ export function OrganizationMembers({ organizationId, className }: OrganizationM
                           member.status === "inactive" && "border-gray-500 text-gray-700"
                         )}
                       >
-                        {member.status}
+                        {code('memberStatus', member.status)}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
-                      {joined ? new Date(joined).toLocaleDateString() : "—"}
+                      {joined ? new Date(joined).toLocaleDateString(locale) : "—"}
                     </TableCell>
                   </TableRow>
                 );

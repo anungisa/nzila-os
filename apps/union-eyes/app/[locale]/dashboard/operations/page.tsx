@@ -18,8 +18,14 @@ import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { requireUser, hasMinRole } from '@/lib/api-auth-guard';
 import { getLocale, getTranslations } from 'next-intl/server';
+import { codeLabel } from '@/lib/client/code-labels';
 import { logger } from '@/lib/logger';
+import { operationsCopy } from '@/components/operations/operations-copy';
+import { MayOpen } from '@/components/dashboard/dashboard-role';
 import { loadPlatformServices, type ServiceOverview } from '@/lib/operations/platform-services';
+import { titled } from '@/lib/page-title';
+
+export const generateMetadata = titled('operations');
 
 function serviceStatusIcon(status: string) {
   if (status === 'healthy') return '🟢';
@@ -32,9 +38,11 @@ export default async function OperationsDashboard(props: {
   params: Promise<{ locale: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  const tx = await getTranslations('screens.operationsPage');
   const { locale: routeLocale } = await props.params;
   const locale = await getLocale();
   const t = await getTranslations('operationsPage');
+  const codes = await getTranslations('codeLabels');
   await requireUser();
   const hasAccess = await hasMinRole('platform_lead');
   if (!hasAccess) redirect(`/${routeLocale}/dashboard`);
@@ -70,6 +78,9 @@ export default async function OperationsDashboard(props: {
       <div>
         <h1 className="text-3xl font-bold tracking-tight">{t('title')}</h1>
         <p className="text-muted-foreground mt-1">{t('subtitle')}</p>
+        <MayOpen page="/dashboard/operations/controls">
+          <Link className="inline-block min-h-11 underline py-2" href={`/${routeLocale}/dashboard/operations/controls`}>{locale.startsWith('fr') ? operationsCopy.fr.title : operationsCopy.en.title}</Link>
+        </MayOpen>
       </div>
 
       <div className="flex gap-2 border-b pb-2">
@@ -124,10 +135,10 @@ export default async function OperationsDashboard(props: {
                 <CardTitle className="text-sm font-medium">{t('tableStatus')}</CardTitle>
               </CardHeader>
               <CardContent className="text-sm text-muted-foreground">
-                <p>healthy {overview.healthyServices}</p>
-                <p>degraded {overview.degradedServices}</p>
-                <p>down {overview.downServices}</p>
-                <p>other {overview.otherServices}</p>
+                <p>{tx('healthyHealthyservices', { healthyServices: overview.healthyServices })}</p>
+                <p>{tx('degradedDegradedservices', { degradedServices: overview.degradedServices })}</p>
+                <p>{tx('downDownservices', { downServices: overview.downServices })}</p>
+                <p>{tx('otherOtherservices', { otherServices: overview.otherServices })}</p>
               </CardContent>
             </Card>
           </div>
@@ -147,7 +158,7 @@ export default async function OperationsDashboard(props: {
                       <span className="text-sm">{service.serviceName}</span>
                     </div>
                     <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                      <span>{service.status}</span>
+                      <span>{codeLabel(codes, 'serviceStatus', service.status)}</span>
                       <span>
                         {service.updatedAt
                           ? new Date(service.updatedAt).toLocaleString(locale)

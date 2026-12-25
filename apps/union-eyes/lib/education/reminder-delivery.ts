@@ -6,6 +6,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { inAppNotifications } from '@/db/schema/domains/communications/notifications';
+import { bilingualLine, bilingualText } from '@/lib/services/bilingual-notification';
 
 export interface EducationReminderIdentity {
   organizationId: string;
@@ -33,10 +34,12 @@ export async function claimEducationReminder(identity: EducationReminderIdentity
   const inserted = await db.insert(inAppNotifications).values({
     organizationId: identity.organizationId,
     userId: identity.userId,
-    title: identity.kind === 'session' ? 'Upcoming training session' : 'Certification expiry reminder',
+    title: identity.kind === 'session'
+      ? bilingualLine('Upcoming training session', 'Séance de formation à venir')
+      : bilingualLine('Certification expiry reminder', 'Rappel d’échéance d’une certification'),
     message: identity.kind === 'session'
-      ? `A registered training session is ${identity.leadDays} day(s) away.`
-      : `A certification expires in ${identity.leadDays} days.`,
+      ? bilingualText(`A registered training session is ${identity.leadDays} day(s) away.`, `Jours avant une séance de formation à laquelle vous êtes inscrit : ${identity.leadDays}.`)
+      : bilingualText(`A certification expires in ${identity.leadDays} days.`, `Une certification arrive à échéance dans ${identity.leadDays} jours.`),
     type: 'info',
     data: { dedupeKey, kind: 'education_reminder', reminderType: identity.kind, leadDays: identity.leadDays },
   }).onConflictDoNothing().returning({ id: inAppNotifications.id });

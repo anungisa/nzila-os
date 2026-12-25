@@ -1,5 +1,8 @@
 import { AuthPolicyForm } from '@/components/admin/auth-policy-form';
 import { getTranslations } from 'next-intl/server';
+import { titled } from '@/lib/page-title';
+
+export const generateMetadata = titled('authPolicy');
 
 export const dynamic = 'force-dynamic';
 

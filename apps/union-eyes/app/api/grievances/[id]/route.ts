@@ -7,10 +7,10 @@
 import { db } from "@/db/db";
 import { grievances } from "@/db/schema/domains/claims/grievances";
 import { grievanceEvents } from "@/db/schema/domains/claims/grievance-lifecycle";
-import { documents, documentAccessGrants, documentLinks } from "@/db/schema/documents-schema";
+import { documents, documentLinks } from "@/db/schema/documents-schema";
 import { withApi, ApiError, zUUID } from '@/lib/api/framework';
 import { getEffectiveCaseAccess, listCaseCollaborators } from "@/lib/services/case-access-service";
-import { isDocumentVisibleByPolicy, toGovernanceLabel } from "@/lib/services/document-governance-service";
+import { caseDocumentReadDecisionsIn } from '@/lib/documents/case-document-read';
 import { trackPilotEvent } from '@/lib/services/pilot-tracking';
 import {
   ErrorCode,
@@ -22,6 +22,7 @@ import { withRLSContext } from '@/lib/db/with-rls-context';
 import { getCaseActor, requireKernelCaseAction } from '@/lib/cases/case-authorization';
 import { allowedGrievanceStatuses } from '@/lib/workflow/grievance-transition-policy';
 import { memberGrievanceView, memberGrievanceEvents } from '@/lib/cases/member-grievance-view';
+import { readImportedHistory } from '@/lib/cases/imported-history';
 
 export const GET = withApi(
   {
@@ -80,7 +81,6 @@ export const GET = withApi(
         title: documents.title,
         name: documents.name,
         filename: documents.filename,
-        fileUrl: documents.fileUrl,
         documentType: documents.documentType,
         privacyLabel: documents.privacyLabel,
         uploadedBy: documents.uploadedBy,
@@ -93,40 +93,19 @@ export const GET = withApi(
         and(
           eq(documents.organizationId, organizationId),
           eq(documentLinks.organizationId, organizationId),
+          sql`${documentLinks.linkedEntityType} IN ('case','grievance')`,
           sql`${documentLinks.linkedEntityId} = ${grievanceId}::uuid`,
           sql`${documents.deletedAt} IS NULL`,
         ),
       )
       .orderBy(desc(documents.createdAt));
 
-    const explicitGrantIds = new Set(
-      (
-        await db
-          .select({ documentId: documentAccessGrants.documentId })
-          .from(documentAccessGrants)
-          .where(
-            and(
-              eq(documentAccessGrants.organizationId, organizationId),
-              eq(documentAccessGrants.userId, userId),
-              eq(documentAccessGrants.canView, true),
-              sql`${documentAccessGrants.revokedAt} IS NULL`,
-              sql`(${documentAccessGrants.expiresAt} IS NULL OR ${documentAccessGrants.expiresAt} > NOW())`,
-            ),
-          )
-      ).map((g) => g.documentId),
-    );
-
-    const governedDocuments = linkedDocuments.filter((doc) => {
-      const label = toGovernanceLabel({ privacyLabel: doc.privacyLabel ?? undefined });
-      if (!internal && label !== 'public_internal') return false;
-      return isDocumentVisibleByPolicy(label, {
-        isOrgMember: true,
-        isPrimaryOwner: effectiveAccess.isPrimaryOwner,
-        hasCaseAccess: internal || label === 'public_internal',
-        canViewPrivateDocuments: effectiveAccess.canViewPrivateDocuments,
-        hasExplicitDocumentGrant: explicitGrantIds.has(doc.id),
-      });
-    });
+    const documentDecisions = await withRLSContext({ organizationId }, tx =>
+      caseDocumentReadDecisionsIn(tx, { organizationId, userId }, linkedDocuments.map(doc => doc.id)));
+    const governedDocuments = linkedDocuments
+      .filter(doc => documentDecisions.get(doc.id)?.effect === 'allow')
+      .map(({ uploadedBy, ...doc }) => ({ ...doc, fileUrl: `/api/documents/${doc.id}/download`,
+        ...(internal ? { uploadedBy } : {}) }));
 
     if (governedDocuments.length > 0) {
       await trackPilotEvent({
@@ -158,6 +137,8 @@ export const GET = withApi(
     return standardSuccessResponse({
       ...(internal ? grievance : memberGrievanceView(grievance)),
       events: internal ? events : memberGrievanceEvents(events),
+      // The source's own history, kept beside the case by an import: internal case file, like the notes of the events.
+      importedHistory: internal ? await withRLSContext({ organizationId }, (tx) => readImportedHistory(tx, organizationId, grievanceId)) : [],
       documents: governedDocuments,
       governedDocuments,
       primaryLroId,

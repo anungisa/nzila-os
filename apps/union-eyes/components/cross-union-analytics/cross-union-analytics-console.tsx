@@ -1,6 +1,6 @@
 "use client";
 
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { CapabilityUnavailable } from "@/components/system/capability-unavailable";
 
 /**
@@ -11,11 +11,12 @@ import { CapabilityUnavailable } from "@/components/system/capability-unavailabl
  * StatCard read zero. The governed queries for these figures exist in lib/clc/data-products.ts but no route serves them.
  */
 export default function CrossUnionAnalyticsConsole() {
+  const tx = useTranslations('screens.crossUnionAnalyticsConsole');
   const locale = useLocale();
 
   return (
     <div className="container mx-auto p-6 space-y-6">
-      <h1 className="text-3xl font-bold">Cross-Union Analytics</h1>
+      <h1 className="text-3xl font-bold">{tx('crossUnionAnalytics')}</h1>
       <CapabilityUnavailable locale={locale} capability="UE-CROSS-UNION-ANALYTICS" />
     </div>
   );

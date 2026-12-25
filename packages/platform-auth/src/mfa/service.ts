@@ -22,6 +22,7 @@
  * Disable: admin (for other users) or self — erases the row and marks the
  * `two_factor_enabled` flag on authUsers.
  */
+import { withoutActorResolution } from '../actor-resolution'
 import { randomBytes, createHash } from 'crypto'
 import { authDb as db, withAuthContext, withAuthenticatedAuthContext } from '../auth-db'
 import {
@@ -263,7 +264,7 @@ export async function disableMfa(
   if (userId === actorUserId)
     return withAuthenticatedAuthContext(userId, () => disableMfaWithContext(userId, actorUserId, reason))
   const { auth } = await import('../entra/server')
-  if ((await auth()).userId !== actorUserId) throw new Error('Authenticated MFA administrator required')
+  if ((await withoutActorResolution(auth)).userId !== actorUserId) throw new Error('Authenticated MFA administrator required')
   return withAuthContext({ phase: 'mfa-admin', actorUserId, targetUserId: userId, reason: reason ?? 'Explicit administrator MFA disable' },
     () => disableMfaWithContext(userId, actorUserId, reason))
 }

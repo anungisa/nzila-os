@@ -251,7 +251,7 @@ describe('analytics dashboard: what it shows', () => {
     stubFetch(standardRouter())
     const { unmount } = renderDashboard()
     await user.click(await screen.findByRole('tab', { name: 'Trends' }))
-    expect(screen.getByText('increasing')).toBeInTheDocument()
+    expect(screen.getByText('Increasing')).toBeInTheDocument()
     expect(screen.getByText('(75.0% confidence)')).toBeInTheDocument()
     expect(screen.getByText('2 anomalies detected')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'View Details' })).not.toBeInTheDocument()
@@ -285,7 +285,8 @@ describe('analytics dashboard: failures', () => {
     })
     const user = userEvent.setup()
     renderDashboard()
-    expect(await screen.findByText('The insight store is down')).toBeInTheDocument()
+    expect(await screen.findByText('The service is temporarily unavailable. Try again shortly.')).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent('The insight store is down');
     expect(within(card('Active Insights')).getByText('—')).toBeInTheDocument()
     // The figures that were read are still shown.
     expect(within(card('Claims This Month')).getByText('42')).toBeInTheDocument()
@@ -325,7 +326,7 @@ describe('analytics dashboard: failures', () => {
     toasts.toast.mockReset()
     failInsights = true
     await user.click(screen.getByRole('button', { name: /Refresh/ }))
-    expect(await screen.findByText('down')).toBeInTheDocument()
+    expect(await screen.findByText('The service is temporarily unavailable. Try again shortly.')).toBeInTheDocument()
     expect(toasts.toast).not.toHaveBeenCalled()
   })
 })

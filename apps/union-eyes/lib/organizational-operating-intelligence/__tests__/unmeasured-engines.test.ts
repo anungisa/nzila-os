@@ -7,6 +7,8 @@ import { evaluateGovernanceCoherence } from '../../organizational-dynamics/gover
 import { modelCoordinationBehavior } from '../../organizational-dynamics/operational-coordination/coordination-engine'
 import { analyzeInstitutionalRhythms } from '../../organizational-dynamics/rhythms/rhythms-engine'
 import { analyzeSystemsDynamics } from '../../organizational-dynamics/systems-dynamics/systems-engine'
+import { trackResilienceHabits } from '../../knowledge-transfer/resilience-habits/habit-tracker'
+import { analyzeGovernanceCulture } from '../../knowledge-transfer/governance-culture/culture-engine'
 
 /** These engines previously converted entry counts into invented institutional measurements. */
 describe('unmeasured institutional cognition engines', () => {
@@ -19,10 +21,12 @@ describe('unmeasured institutional cognition engines', () => {
     ['legacy operational coordination', modelCoordinationBehavior],
     ['legacy operating rhythms', analyzeInstitutionalRhythms],
     ['legacy systems dynamics', analyzeSystemsDynamics],
+    ['resilience habits', trackResilienceHabits],
+    ['governance culture', analyzeGovernanceCulture],
   ])('%s refuses to manufacture an analysis from memory-entry counts', async (_label, engine) => {
     await expect(engine('00000000-0000-4000-8000-000000000001')).rejects.toMatchObject({
       code: ErrorCode.NOT_IMPLEMENTED,
-      message: expect.stringMatching(/not computed from the organization|measured response and recovery evidence|measured governance outcomes|observed coordination records|recorded governance cycles|measured subsystem coupling/),
+      message: expect.stringMatching(/not computed from the organization|measured response and recovery evidence|measured governance outcomes|observed coordination records|recorded governance cycles|measured subsystem coupling|observed continuity practice|evidence of governance practice/),
     })
   })
 })

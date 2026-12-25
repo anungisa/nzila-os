@@ -3,7 +3,7 @@ import type { PhysicalGuardContract } from './physical-guard-catalog'
 import { ACTIVE_RECUSAL_SQL } from '../../lib/authority/common'
 
 // Data-only immutable validation: no authority lookup or institutional entitlement is conferred.
-const MANDATE_SCOPE_VALID_BODY = `
+export const MANDATE_SCOPE_VALID_BODY = `
   SELECT CASE WHEN scope IS NULL OR jsonb_typeof(scope)<>'object' THEN false ELSE
     (scope-ARRAY['unitIds','territoryIds','resourceIds','accountIds','classificationCeiling'])='{}'::jsonb
     AND (NOT(scope ? 'classificationCeiling') OR scope->'classificationCeiling' IN ('"standard"'::jsonb,'"confidential"'::jsonb))
@@ -676,7 +676,7 @@ export const AUTHORITY_PHYSICAL_GUARDS = {
       name: 'ue_authority_deleg_nondelegable_chk',
       type: 'c',
       definition:
-        "CHECK ((NOT (actions && ARRAY['finance:view'::text, 'finance:prepare'::text, 'finance:approve'::text, 'finance:execute'::text, 'finance:reconcile'::text, 'finance:audit'::text, 'case:read_privileged'::text, 'case:disclose_to_member'::text, 'case:export_sealed_evidence'::text, 'case:close'::text, 'review:monitor'::text, 'review:access_evidence'::text, 'review:issue_finding'::text, 'review:request_corrective_action'::text, 'review:enforce'::text, 'review:verify_remediation'::text, 'workaid:refer'::text, 'workaid:receive_disclosure'::text, 'workaid:read_counsel_material'::text, 'message:place_legal_hold'::text, 'message:release_legal_hold'::text, 'message:adopt_retention'::text, 'message:read_retention_policy'::text, 'governance:supersede_certified_result'::text])))",
+        "CHECK ((NOT (actions && ARRAY['finance:view'::text, 'finance:prepare'::text, 'finance:approve'::text, 'finance:execute'::text, 'finance:reconcile'::text, 'finance:audit'::text, 'case:read_privileged'::text, 'case:disclose_to_member'::text, 'case:export_sealed_evidence'::text, 'case:close'::text, 'review:monitor'::text, 'review:access_evidence'::text, 'review:issue_finding'::text, 'review:request_corrective_action'::text, 'review:enforce'::text, 'review:verify_remediation'::text, 'workaid:refer'::text, 'workaid:receive_disclosure'::text, 'workaid:read_counsel_material'::text, 'message:place_legal_hold'::text, 'message:release_legal_hold'::text, 'message:adopt_retention'::text, 'message:read_retention_policy'::text, 'governance:supersede_certified_result'::text, 'proof:inspect'::text, 'proof:recover'::text])))",
     },
     {
       table_name: 'ue_authority_delegations',
@@ -984,7 +984,7 @@ export const AUTHORITY_PHYSICAL_GUARDS = {
       name: 'ue_authority_recusal_resource_chk',
       type: 'c',
       definition:
-        "CHECK ((resource_type = ANY (ARRAY['case'::text, 'financial_transaction'::text, 'member_financial_record'::text, 'approval_request'::text, 'governance_review'::text, 'workaid_matter'::text, 'message_thread'::text, 'message_retention'::text, 'council_election'::text])))",
+        "CHECK ((resource_type = ANY (ARRAY['case'::text, 'financial_transaction'::text, 'member_financial_record'::text, 'approval_request'::text, 'governance_review'::text, 'workaid_matter'::text, 'message_thread'::text, 'message_retention'::text, 'council_election'::text, 'proof_obligation'::text])))",
     },
     {
       table_name: 'ue_authority_resource_relationships',

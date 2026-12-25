@@ -7,7 +7,7 @@ import '@testing-library/jest-dom/vitest';
 vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
 
 const intl = vi.hoisted(() => ({ locale: 'en-CA' }));
-vi.mock('next-intl', () => ({ useLocale: () => intl.locale }));
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl(() => intl.locale));
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
 
 import { OrganizationMembers } from '../organization-members';
@@ -69,10 +69,10 @@ describe('OrganizationMembers', () => {
     render(<OrganizationMembers organizationId="org-1" />);
     expect(await screen.findByText('Amara Singh')).toBeInTheDocument();
     expect(screen.getByText('amara@example.org')).toBeInTheDocument();
-    expect(screen.getByText(new Date('2025-02-01T12:00:00.000Z').toLocaleDateString())).toBeInTheDocument();
+    expect(screen.getByText(new Date('2025-02-01T12:00:00.000Z').toLocaleDateString('en-CA'))).toBeInTheDocument();
     // No name: the email stands in, and the date falls back to when the row was created.
     expect(screen.getByText('lee@example.org')).toBeInTheDocument();
-    expect(screen.getByText(new Date('2025-03-05T12:00:00.000Z').toLocaleDateString())).toBeInTheDocument();
+    expect(screen.getByText(new Date('2025-03-05T12:00:00.000Z').toLocaleDateString('en-CA'))).toBeInTheDocument();
     // No name and no email: the user id, and no date rather than an invalid one.
     expect(screen.getByText('user-3')).toBeInTheDocument();
     expect(screen.getByText('—')).toBeInTheDocument();
@@ -141,7 +141,8 @@ describe('OrganizationMembers', () => {
     expect(screen.getByRole('button', { name: 'Réessayer' })).toBeInTheDocument();
   });
 
-  it('exports the rows shown as CSV with the real columns', async () => {
+  it.each(['en-CA', 'fr-CA'])('exports the rows shown as CSV in %s with the real columns', async locale => {
+    intl.locale = locale;
     answer(() => ({ status: 200, body: { data: [row({}), row({ id: 'm-2', user_id: 'user-2', name: '=SUM(A1)', email: 'x@example.org' })] } }));
     const blobs: Blob[] = [];
     const createObjectURL = vi.fn((blob: Blob) => { blobs.push(blob); return 'blob:members'; });
@@ -154,8 +155,8 @@ describe('OrganizationMembers', () => {
     await waitFor(() => expect(click).toHaveBeenCalledTimes(1));
     const csv = await blobs[0].text();
     const [header, first, second] = csv.split('\n');
-    expect(header).toBe('Name,Email,Role,Status,Department,Membership Number,Joined Date');
-    expect(first).toBe('Amara Singh,amara@example.org,steward,active,Maintenance,M-100,2025-02-01T12:00:00.000Z');
+    expect(header).toBe(locale === 'fr-CA' ? 'Nom,Courriel,Rôle,Statut,Service,Numéro de membre,Date d’adhésion' : 'Name,Email,Role,Status,Department,Membership Number,Joined Date');
+    expect(first).toBe(locale === 'fr-CA' ? 'Amara Singh,amara@example.org,Délégué syndical,Actif,Maintenance,M-100,2025-02-01T12:00:00.000Z' : 'Amara Singh,amara@example.org,steward,active,Maintenance,M-100,2025-02-01T12:00:00.000Z');
     // A spreadsheet formula in a name is neutralised.
     expect(second.startsWith("'=SUM(A1),")).toBe(true);
     click.mockRestore();

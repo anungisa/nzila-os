@@ -26,8 +26,12 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => searchParams.current,
   useRouter: () => ({ push: vi.fn(), back: vi.fn() }),
 }));
+vi.mock('@/i18n/navigation', () => ({ Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 vi.mock('@/lib/hooks/use-organization', () => ({ useOrganizationId: () => 'org-1' }));
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
+// The incidents page takes its two parts from their own files, so that a phone does not load every safety screen.
+vi.mock('@/components/health-safety/IncidentListTable', async () => import('@/components/health-safety'));
+vi.mock('@/components/health-safety/IncidentTrendChart', async () => import('@/components/health-safety'));
 vi.mock('@/components/health-safety', () => {
   const HazardsList = (props: Record<string, unknown>) => {
     seen.hazardsList.push(props);
@@ -182,7 +186,8 @@ describe('hazards page', () => {
     render(<HazardsPage />);
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('The statistics could not be loaded');
-    expect(alert).toHaveTextContent('Failed to load hazard statistics');
+    expect(alert).toHaveTextContent('The service is temporarily unavailable. Try again shortly.');
+    expect(document.body).not.toHaveTextContent('Failed to load hazard statistics');
     expect(screen.getAllByText('—')).toHaveLength(4);
     expect(screen.queryByText('0')).toBeNull();
 
@@ -289,7 +294,7 @@ describe('hazards page', () => {
 });
 
 describe('incidents page', () => {
-  const stats = { total: 9, reported: 3, investigating: 2, resolved: 0, closed: 4, avgResolutionTime: 6.5 };
+  const stats = { scope: 'current_restricted_case_authority', total: 9, reported: 3, investigating: 2, resolved: 0, closed: 4, avgResolutionTime: 6.5 };
 
   it('shows the figures the stats route sends for the period, not zeros, and asks for the 30-day period by default', async () => {
     routes.set(INCIDENT_STATS, () => ok(stats));
@@ -299,6 +304,14 @@ describe('incidents page', () => {
     expect(screen.getByText('4')).toBeInTheDocument();
     expect(screen.getByText('totalIncidents')).toBeInTheDocument();
     expect(requestedUrls()).toEqual(['/api/health-safety/incidents/stats?period=30d']);
+  });
+
+  it('refuses incident figures without the current restricted-case scope instead of displaying them', async () => {
+    routes.set(INCIDENT_STATS, () => ok({ ...stats, scope: undefined }));
+    render(<IncidentsPage />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('The statistics could not be loaded');
+    expect(screen.getAllByText('—')).toHaveLength(4);
+    expect(screen.queryByText('6.5')).toBeNull();
   });
 
   it('counts closed incidents, because no route resolves one: there is no Resolved figure', async () => {
@@ -320,7 +333,8 @@ describe('incidents page', () => {
     const user = userEvent.setup();
     routes.set(INCIDENT_STATS, () => refused(500, 'Failed to load incident statistics'));
     render(<IncidentsPage />);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load incident statistics');
+    expect(await screen.findByRole('alert')).toHaveTextContent('The service is temporarily unavailable. Try again shortly.');
+    expect(document.body).not.toHaveTextContent('Failed to load incident statistics');
     expect(screen.getAllByText('—')).toHaveLength(4);
     expect(screen.queryByText('0')).toBeNull();
 
@@ -343,14 +357,14 @@ describe('incidents page', () => {
     await waitFor(() => expect(seen.trendPeriods).toContain('7d'));
   });
 
-  it('has one selector, the period that really applies, and no search or filters that filter nothing, and no way to open an incident', async () => {
+  it('has one selector, the period that really applies, and no search or filters that filter nothing, and opens each incident on its own page', async () => {
     routes.set(INCIDENT_STATS, () => ok(stats));
     render(<IncidentsPage />);
     expect(await screen.findByTestId('incident-list-table')).toBeInTheDocument();
     expect(screen.getAllByRole('combobox')).toHaveLength(1);
     expect(screen.queryByPlaceholderText('searchPlaceholder')).toBeNull();
     expect(screen.queryByRole('button', { name: /exportButton/ })).toBeNull();
-    for (const props of seen.incidentList) expect(props.onViewDetails).toBeUndefined();
+    for (const props of seen.incidentList) expect((props.recordHref as (id: string) => string)('inc-1')).toBe('/dashboard/health-safety/incidents/inc-1');
   });
 
   it('keeps incident reporting', async () => {
@@ -403,7 +417,8 @@ describe('inspections page', () => {
   it('shows failed statistics as dashes with an alert, never as zeros', async () => {
     answerAll({ stats: refused(500, 'Failed to load inspection statistics') });
     render(<InspectionsPage />);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load inspection statistics');
+    expect(await screen.findByRole('alert')).toHaveTextContent('The service is temporarily unavailable. Try again shortly.');
+    expect(document.body).not.toHaveTextContent('Failed to load inspection statistics');
     expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(4);
     expect(screen.queryByText('0')).toBeNull();
   });
@@ -443,7 +458,8 @@ describe('inspections page', () => {
     render(<InspectionsPage />);
     await user.click(await screen.findByRole('tab', { name: /findingsTab/ }));
     const alert = await screen.findByText('The findings could not be loaded.');
-    expect(alert.closest('[role="alert"]')).toHaveTextContent('Failed to load findings');
+    expect(alert.closest('[role="alert"]')).toHaveTextContent('The service is temporarily unavailable. Try again shortly.');
+    expect(document.body).not.toHaveTextContent('Failed to load findings');
     expect(screen.queryByText('noFindingsMessage')).toBeNull();
 
     routes.set(INSPECTION_FINDINGS, () => ok({ findings: [finding] }));

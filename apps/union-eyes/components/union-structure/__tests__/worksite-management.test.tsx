@@ -20,6 +20,8 @@ vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: 
 
 import { WorksiteManagement, toWorksitePayload } from '../WorksiteManagement';
 
+vi.mock("next-intl", async () => (await import("@/tests/support/catalog-next-intl")).catalogNextIntl());
+
 const acme = employerRow({});
 const globex = employerRow({ id: 'emp-2', name: 'Globex' });
 const oldEmployer = employerRow({ id: 'emp-3', name: 'Old Employer', status: 'archived' });
@@ -120,13 +122,15 @@ describe('WorksiteManagement: reading', () => {
     respond = ({ url, method }) =>
       method === 'GET' && url.startsWith('/api/worksites') ? { status: 200, body: { success: true, data: [plantA] } } : undefined;
     render(<WorksiteManagement organizationId="org-1" />);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Unexpected API response');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong. Try again.');
   });
 
   it('refuses a worksite row without the employer it belongs to', async () => {
     worksiteRows = [{ ...plantA, employerId: null }];
     render(<WorksiteManagement organizationId="org-1" />);
-    expect(await screen.findByRole('alert')).toHaveTextContent('employerId is missing');
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Something went wrong. Try again.');
+    expect(alert).not.toHaveTextContent('employerId is missing');
   });
 
   it('says so when there are no worksites, and only then', async () => {

@@ -18,6 +18,7 @@ import {
   type RiskTier,
 } from '@nzila/ue-cognition';
 import { getTranslations } from 'next-intl/server';
+import { visibleCaseIds } from '@/lib/cognition/case-visibility';
 import {
   scoreOrgRecentCases,
   scoreStewardWorkloads,
@@ -50,6 +51,7 @@ export async function generateMetadata({ params }: PageProps) {
 }
 
 export default async function CognitionPage({ params }: PageProps) {
+  const tx = await getTranslations('screens.cognitionPage');
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: 'cognitionPage' });
   const getRiskTierLabel = (tier: RiskTier) => {
@@ -100,11 +102,14 @@ export default async function CognitionPage({ params }: PageProps) {
   const fairness = stewards.length > 0
     ? computeWorkloadFairness(stewardSubject(orgId, 'org'), stewards)
     : null;
-  const summary = buildExecutiveSummary(subject);
+  const urgent = recentCases.filter((risk) => risk.riskTier === 'high' || risk.riskTier === 'critical').map((risk) => risk.caseId);
+  const readable = await visibleCaseIds(orgId, session.userId, urgent);
+  const summary = buildExecutiveSummary(subject, { caseRisks: recentCases, stewards, mayName: (caseId) => readable.has(caseId) });
   // No member-engagement table: nothing computes engagement snapshots (no scheduled, organization-scoped scorer exists), so the
   // disengaged-member tile below reads null ("no source data") rather than a list or a count from an empty store.
 
   const kpis = computeKpiSnapshot({
+    evidence: { caseRisks: recentCases, stewards },
     subject,
     windowDays: 30,
     baseline: { avgCycleTimeDays: null, utilizationFairness: null, disengagedMemberCount: null },
@@ -124,11 +129,7 @@ export default async function CognitionPage({ params }: PageProps) {
         <p className="mt-1 text-sm text-muted-foreground">
           {t('header.description')}
         </p>
-        <p className="mt-2 text-xs text-amber-700">
-          Assistive reasoning · Human-reviewed · Review-required — governance
-          support tooling. Outputs on this surface inform human decision-making
-          and never act autonomously.
-        </p>
+        <p className="mt-2 text-xs text-amber-700">{tx('assistiveReasoningHumanReviewedReviewRequired')}</p>
       </header>
 
       {/* KPI Tiles */}
@@ -140,7 +141,7 @@ export default async function CognitionPage({ params }: PageProps) {
           <KpiTile label={t('kpis.tiles.disengagedMembers')} value={kpis.disengagedMembersEnd} format="int" noSourceDataText={t('kpis.noSourceData')} />
           <KpiTile label={t('kpis.tiles.avgCycleTimeDays')} value={kpis.avgCycleTimeDays} format="num" noSourceDataText={t('kpis.noSourceData')} />
           <KpiTile label={t('kpis.tiles.adminHoursSaved')} value={kpis.estimatedAdminHoursSaved} format="num" noSourceDataText={t('kpis.noSourceData')} />
-          <KpiTile label={t('kpis.tiles.estimatedRoiCad')} value={kpis.estimatedRoiCad} format="cad" noSourceDataText={t('kpis.noSourceData')} />
+          <KpiTile label={t('kpis.tiles.estimatedRoiCad')} value={kpis.estimatedRoiCad} format="cad" locale={locale} noSourceDataText={t('kpis.noSourceData')} />
         </div>
         <details className="mt-4 text-xs text-muted-foreground">
           <summary className="cursor-pointer">{t('kpis.assumptionsSummary')}</summary>
@@ -236,7 +237,7 @@ export default async function CognitionPage({ params }: PageProps) {
         })}
       </footer>
       <RuntimeHydrationFooter
-        surface="Cognition Dashboard"
+        surface={tx('cognitionDashboard')}
         provenance={{
           sourceAdapter: '@nzila/ue-cognition + institutional-governance-graph',
           substrateVersion: CONTINUITY_COGNITION_VERSION,
@@ -246,7 +247,7 @@ export default async function CognitionPage({ params }: PageProps) {
         cognition={{}}
         explainability={{
           visibilityRationale:
-            'Substrate-presence footer for the Wave 3 continuity cognition layer. The engine tiles above are KPI projections; the panels below disclose the underlying continuity, chronology, and topology substrate references so reviewers can audit the source of every number without invoking any predictive surface.',
+            tx('substratePresenceFooterForThe'),
           reviewPosture: 'assistive · human-reviewed · review-required',
         }}
       />
@@ -254,14 +255,14 @@ export default async function CognitionPage({ params }: PageProps) {
   );
 }
 
-function KpiTile({ label, value, format, noSourceDataText }: { label: string; value: number | null; format: 'prob' | 'int' | 'num' | 'cad'; noSourceDataText: string }) {
+function KpiTile({ label, value, format, noSourceDataText, locale = 'en-CA' }: { label: string; value: number | null; format: 'prob' | 'int' | 'num' | 'cad'; noSourceDataText: string; locale?: string }) {
   const isNull = value === null || Number.isNaN(value);
   let text = '—';
   if (!isNull) {
     if (format === 'prob') text = `${(value! * 100).toFixed(0)}%`;
     else if (format === 'int') text = String(Math.round(value!));
     else if (format === 'num') text = value!.toFixed(1);
-    else text = `$${value!.toLocaleString()}`;
+    else text = value!.toLocaleString(locale, { style: 'currency', currency: 'CAD', maximumFractionDigits: 0 });
   }
   return (
     <div className="rounded-lg border p-4">

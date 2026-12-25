@@ -14,11 +14,13 @@ import {
   nextResourceProfile,
   nextDiskAdmission,
   nextOutputSanitizer,
+  nextRawOutputInspector,
   verifyNextEngineeringComponents,
   verifyNextEngineeringArtifacts,
 } from './next-acceptance'
 import { BROWSER_PROFILES, REQUIRED_BROWSER_CHECKS } from './browser-acceptance'
 import { AUTHENTICATED_CASEWORK_PROFILE, assessStage } from './authenticated-casework-load'
+import { correspondenceEmailKey } from '../../lib/correspondence/email-intent'
 
 const ownedDatabaseUrls = (url: string) => ({
   runtimeUrl: url,
@@ -56,7 +58,14 @@ function engineeringFixture() {
     boundarySourceDigest: expectation.boundarySourceDigest, sourceSnapshotDigest: '4'.repeat(64), buildArtifactDigest: '5'.repeat(64),
     sourceCommitmentsVerified: true, trackedSourceChangesAtStart: [] as string[], trackedSourceChangesAtEnd: [] as string[],
     requestFlags: { browserAcceptance: true, authenticatedCaseworkLoad: true },
-    legacyPredevInvoked: false, mandatorySecurityBypasses: [] as string[], rawSyntheticSecretsPersisted: 0,
+    legacyPredevInvoked: false, mandatorySecurityBypasses: [] as string[], rawSyntheticSecretsPersisted: 0,serverOutputPublication:'WITHHELD_RAW_TEXT_COUNTS_AND_DIGESTS_ONLY',
+    rawOutputInspection: { version: 'UE_RAW_OUTPUT_INSPECTION/1', scope: 'OWNED_NEXT_CHILD_STDOUT_STDERR_BEFORE_REDACTION',
+      status: 'PASS', transformedBeforeInspection: false, allObservedBytesScanned: true,
+      phases: ['BUILD', 'SERVER'].map(phase => ({ phase, pid: 1234, closed: true, cancellationFailed: false,
+        overflow: false, allHistoricalBytesRetained: true, dynamicCredentialValues: 3, configuredValues: { credentials: 8, confidentialPayloads: 2 }, matches: { credentials: 0, confidentialPayloads: 0 },
+        matchCountMeaning: 'DISTINCT_CONFIGURED_VALUES_IN_RAW_PIPES_OR_MERGED_ARRIVAL_ORDER',
+        mergedArrivalOrder: { bytes: 48, chunks: 2, sha256: digest('synthetic merged parser fixture') },
+        channels: ['stdout', 'stderr'].map(channel => ({ channel, bytes: 24, chunks: 1, sha256: digest('synthetic parser fixture') })) })) },
     nextBuild: 'PASS', buildExitCode: 0, nextRuntimeReady: 'PASS', initialHttpProbe: { path: '/api/version', status: 200 },
     serverRuntimeSmoke: 'PASS', buildDiskWatchdog: { status: 'BUILD_EXITED', cancellationReason: null as string | null,
       minimumObservedAvailableBytes: 2 * 1024 ** 3 },
@@ -312,6 +321,29 @@ describe('isolated actual Next acceptance boundary', () => {
     }
   })
 
+  it('provides an owned deadline signing key and redacts it from captured output', () => {
+    vi.stubEnv('EVIDENCE_SEAL_KEY', 'parent-signing-key-must-not-propagate')
+    try {
+      const urls = ownedDatabaseUrls('postgresql://synthetic:synthetic@127.0.0.1:54321/local_fixture')
+      const env = syntheticNextEnvironment(urls, 43210, 'boundary.cjs')
+      const second = syntheticNextEnvironment(urls, 43210, 'boundary.cjs')
+      expect(env.EVIDENCE_SEAL_KEY).toMatch(/^[a-f0-9]{96}$/)
+      expect(env.EVIDENCE_SEAL_KEY).not.toBe('parent-signing-key-must-not-propagate')
+      expect(env.EVIDENCE_SEAL_KEY).not.toBe(second.EVIDENCE_SEAL_KEY)
+      expect(env.EVIDENCE_SEAL_KEY).not.toBe(env.AUTH_SECRET)
+      expect(env.EVIDENCE_SEAL_KEY).not.toBe(env.NAR_SIGNING_SECRET)
+      vi.stubEnv('EVIDENCE_SEAL_KEY', env.EVIDENCE_SEAL_KEY!)
+      expect(correspondenceEmailKey()).toBe(env.EVIDENCE_SEAL_KEY)
+      const sanitizer = nextOutputSanitizer(urls, [env.EVIDENCE_SEAL_KEY!])
+      expect(sanitizer.countPersistedSecrets(env.EVIDENCE_SEAL_KEY!)).toBe(1)
+      expect(sanitizer.redact(env.EVIDENCE_SEAL_KEY!)).toBe('[REDACTED]')
+      vi.stubEnv('EVIDENCE_SEAL_KEY', '')
+      expect(() => correspondenceEmailKey()).toThrow('signing is not configured')
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('uses separate ordinary and system authentication credentials in the actual child environment', () => {
     const urls = ownedDatabaseUrls('postgresql://synthetic:synthetic@127.0.0.1:54321/local_fixture')
     const env = syntheticNextEnvironment(urls, 43210, 'boundary.cjs')
@@ -330,6 +362,86 @@ describe('isolated actual Next acceptance boundary', () => {
     for (const secret of ['owned-auth-system%21secret', 'owned-auth-system!secret', 'ordinary-password', 'owned-extra-secret'])
       expect(safe).not.toContain(secret)
     expect(sanitizer.countPersistedSecrets(safe)).toBe(0)
+  })
+
+  it('finds pre-redaction credentials and confidential values split across writes without persisting them', () => {
+    const credential = 'synthetic-private-credential-for-stream-test'
+    const content = 'synthetic-confidential-case-for-stream-test'
+    const document = 'synthetic-confidential-document-for-stream-test'
+    const inspector = nextRawOutputInspector([credential], [content, document])
+    const first = Buffer.from(`safe prefix ${credential.slice(0, 13)}`)
+    const second = Buffer.from(`${credential.slice(13)} safe middle ${content.slice(0, 8)}`)
+    const third = Buffer.from(`${content.slice(8)} safe suffix`)
+    inspector.observe('stdout', first)
+    inspector.observe('stdout', second)
+    inspector.observe('stdout', third)
+    inspector.observe('stderr', Buffer.from(document))
+    const proof = inspector.evidence()
+    expect(inspector.hasMatches()).toBe(true)
+    expect(proof.matches).toEqual({ credentials: 1, confidentialPayloads: 2 })
+    expect(proof.channels[0]).toMatchObject({ channel: 'stdout', bytes: first.length + second.length + third.length,
+      chunks: 3, sha256: createHash('sha256').update(Buffer.concat([first, second, third])).digest('hex') })
+    for (const value of [credential, content, document]) expect(JSON.stringify(proof)).not.toContain(value)
+    const sanitizer = nextOutputSanitizer(ownedDatabaseUrls('postgresql://127.0.0.1:54321/local_fixture'), [credential], [content, document])
+    const sanitized = sanitizer.redact(`${credential} ${content} ${document}`)
+    expect(sanitizer.countPersistedSecrets(sanitized)).toBe(0)
+    // A safe persisted copy does not clear the already-observed raw leak.
+    expect(inspector.evidence().matches).toEqual({ credentials: 1, confidentialPayloads: 2 })
+  })
+
+  it('scans actual child stdout and stderr before redaction', async () => {
+    const values = ['child-secret-one-for-owned-test', 'child-private-case-for-owned-test', 'child-private-document-for-owned-test']
+    const inspector = nextRawOutputInspector([values[0]], values.slice(1))
+    const child = spawn(process.execPath, ['-e', 'process.stdout.write(process.argv[1]);process.stderr.write(process.argv[2])', values[0], values[1]], { stdio: ['ignore', 'pipe', 'pipe'] })
+    child.stdout.on('data', (bytes: Buffer) => inspector.observe('stdout', bytes))
+    child.stderr.on('data', (bytes: Buffer) => inspector.observe('stderr', bytes))
+    await new Promise<void>((resolve, reject) => { child.once('error', reject); child.once('close', code => code === 0 ? resolve() : reject(new Error('Owned log fixture child failed'))) })
+    expect(inspector.evidence().matches).toEqual({ credentials: 1, confidentialPayloads: 1 })
+    for (const value of values) expect(JSON.stringify(inspector.evidence())).not.toContain(value)
+  })
+
+  it('detects a complete secret assembled by the merged arrival order of different pipes', () => {
+    const credential = 'synthetic-cross-channel-secret-for-owned-test'
+    const inspector = nextRawOutputInspector([credential], ['private-case-marker-for-owned-test', 'private-document-marker-for-owned-test'])
+    inspector.observe('stdout', Buffer.from(credential.slice(0, 17)))
+    inspector.observe('stderr', Buffer.from(credential.slice(17)))
+    expect(inspector.evidence().matches.credentials).toBe(1)
+    expect(inspector.evidence().mergedArrivalOrder).toMatchObject({ bytes: Buffer.byteLength(credential), chunks: 2, sha256: digest(credential) })
+    expect(JSON.stringify(inspector.evidence())).not.toContain(credential)
+  })
+
+  it('requires actual nonempty pre-redaction inspection even when persisted evidence was sanitized', () => {
+    const mutations = [
+      (f: ReturnType<typeof engineeringFixture>) => { f.rawOutputInspection.phases[1].matches.credentials = 1 },
+      (f: ReturnType<typeof engineeringFixture>) => { f.rawOutputInspection.phases[1].matches.confidentialPayloads = 1 },
+      (f: ReturnType<typeof engineeringFixture>) => { f.rawOutputInspection.transformedBeforeInspection = true },
+      (f: ReturnType<typeof engineeringFixture>) => { f.rawOutputInspection.allObservedBytesScanned = false },
+      (f: ReturnType<typeof engineeringFixture>) => { f.rawOutputInspection.phases[1].closed = false },
+      (f: ReturnType<typeof engineeringFixture>) => { f.rawOutputInspection.phases[1].pid = 9876 },
+      (f: ReturnType<typeof engineeringFixture>) => { f.rawOutputInspection.phases[1].configuredValues.confidentialPayloads = 0 },
+      (f: ReturnType<typeof engineeringFixture>) => { f.rawOutputInspection.phases[1].channels.forEach(channel => { channel.bytes = 0 }) },
+      (f: ReturnType<typeof engineeringFixture>) => { f.rawOutputInspection.phases[1].mergedArrivalOrder.bytes = 0 },
+    ]
+    for (const mutate of mutations) {
+      const fixture = engineeringFixture(); mutate(fixture)
+      expect(fixture.rawSyntheticSecretsPersisted).toBe(0)
+      expect(() => verifyNextEngineeringComponents(fixture, rawExit(), expectation)).toThrow()
+    }
+    const missing = engineeringFixture() as Record<string, unknown>
+    delete missing.rawOutputInspection
+    expect(() => verifyNextEngineeringComponents(missing, rawExit(), expectation)).toThrow()
+  })
+
+  it('checks actual retained file bytes and refuses known fixture credentials before preserving a build', () => {
+    const directory = mkdtempSync(path.join(tmpdir(), 'ue-retained-secret-unit-'))
+    try {
+      const sanitizer = nextOutputSanitizer(ownedDatabaseUrls('postgresql://synthetic:ordinary-password@127.0.0.1:54321/local_fixture'), ['owned-extra-secret'])
+      const file = path.join(directory, 'compiled-unit.bin')
+      writeFileSync(file, Buffer.from([0, 1, 2, 3]))
+      expect(sanitizer.assertRetainedTreeSecretFree(directory)).toMatchObject({ filesChecked: 1, knownSyntheticSecretMatches: 0 })
+      writeFileSync(file, Buffer.concat([Buffer.from([0, 1]), Buffer.from('owned-extra-secret'), Buffer.from([2, 3])]))
+      expect(() => sanitizer.assertRetainedTreeSecretFree(directory)).toThrow('known synthetic secret bytes')
+    } finally { rmSync(directory, { recursive: true, force: true }) }
   })
 
   it.each(['missing', 'ordinary', 'changed-password', 'external', 'other-port', 'other-database', 'encoded-alias'] as const)(
@@ -459,4 +571,29 @@ describe('isolated actual Next acceptance boundary', () => {
       await new Promise<void>((resolve) => server.close(() => resolve()))
     }
   }, 15000)
+})
+
+
+it('registers an issued credential after earlier split raw writes and redacts every final persistence view', () => {
+ const sanitizer=nextOutputSanitizer({runtimeUrl:'postgresql://user:fixture-password@127.0.0.1/test',systemUrl:'postgresql://user:fixture-password@127.0.0.1/test'},['initial-fixture-secret'],['private-case-description','private-case-note'])
+ const raw=sanitizer.rawInspector(),issued='actual-issued-challenge-opaque-canary'
+ raw.observe('stdout',Buffer.from(issued.slice(0,13)));raw.observe('stderr',Buffer.from(issued.slice(13)))
+ const before=raw.evidence().mergedArrivalOrder
+ expect(raw.hasMatches()).toBe(false)
+ sanitizer.registerCredential(issued)
+ expect(raw.hasMatches()).toBe(true);expect(raw.evidence().matches.credentials).toBe(1)
+ expect(raw.evidence().dynamicCredentialValues).toBe(1);expect(raw.evidence().mergedArrivalOrder).toEqual(before)
+ expect(sanitizer.redact(issued)).toBe('[REDACTED]');expect(sanitizer.countPersistedSecrets(issued)).toBe(1)
+ expect(JSON.stringify(raw.evidence())).not.toContain(issued)
+})
+
+
+it('withholds malformed or token-bearing audit-marker errors and drops arbitrary extra marker fields',()=>{
+ const canary='undiscovered-issued-bearer-must-never-reach-public-errors'
+ for(const raw of ['{"target":"'+canary+'" invalid',JSON.stringify({pid:2,transport:'TCP',targetDigest:canary,targetClass:'LOOPBACK',port:3002,allowed:true})]){
+  try{observedNetworkEvents('UE_V2_NETWORK_AUDIT:'+raw+'\n');throw Error('EXPECTED_REFUSAL')}
+  catch(error){expect((error as Error).message).toBe('NETWORK_OBSERVATION_DECODE_OR_VALIDATION_FAILED');expect(String(error)).not.toContain(canary)}
+ }
+ const rows=observedNetworkEvents('UE_V2_NETWORK_AUDIT:'+JSON.stringify({pid:2,transport:'TCP',targetDigest:'b'.repeat(64),targetClass:'LOOPBACK',port:3002,allowed:true,rawCredential:canary})+'\n')
+ expect(JSON.stringify(rows)).not.toContain(canary);expect(rows).toHaveLength(1)
 })

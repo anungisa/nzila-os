@@ -3,13 +3,16 @@
 
 export const dynamic = 'force-dynamic';
 import React from 'react';
+import { useCodeLabel } from '@/lib/client/code-labels';
+import { reportedCount } from '@/lib/organizations/reported-count';
+import Link from 'next/link';
 /**
  * Organization Detail Page
  * View detailed information about a specific organization
  */
 
 import { useParams, useRouter } from "next/navigation";
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import useSWR from "swr";
 import {
   Building2,
@@ -51,21 +54,21 @@ const fetcher = (url: string) => {
 };
 
 // Organization type configurations
-const typeConfig: Record<OrganizationType, { label: string; icon: React.ReactElement; color: string }> = {
-  congress: { label: "Congress", icon: <Globe className="w-4 h-4" />, color: "text-blue-700 bg-blue-100 border-blue-200" },
-  federation: { label: "Federation", icon: <Network className="w-4 h-4" />, color: "text-purple-700 bg-purple-100 border-purple-200" },
-  union: { label: "Union", icon: <Building2 className="w-4 h-4" />, color: "text-green-700 bg-green-100 border-green-200" },
-  local: { label: "Local", icon: <Users className="w-4 h-4" />, color: "text-orange-700 bg-orange-100 border-orange-200" },
-  region: { label: "Region", icon: <MapPin className="w-4 h-4" />, color: "text-teal-700 bg-teal-100 border-teal-200" },
-  district: { label: "District", icon: <Network className="w-4 h-4" />, color: "text-indigo-700 bg-indigo-100 border-indigo-200" },
-  platform: { label: "Platform", icon: <Settings className="w-4 h-4" />, color: "text-purple-700 bg-purple-100 border-purple-200" }
+const typeConfig: Record<OrganizationType, { icon: React.ReactElement; color: string }> = {
+  congress: { icon: <Globe className="w-4 h-4" />, color: "text-blue-700 bg-blue-100 border-blue-200" },
+  federation: { icon: <Network className="w-4 h-4" />, color: "text-purple-700 bg-purple-100 border-purple-200" },
+  union: { icon: <Building2 className="w-4 h-4" />, color: "text-green-800 bg-green-100 border-green-200" },
+  local: { icon: <Users className="w-4 h-4" />, color: "text-orange-700 bg-orange-100 border-orange-200" },
+  region: { icon: <MapPin className="w-4 h-4" />, color: "text-teal-700 bg-teal-100 border-teal-200" },
+  district: { icon: <Network className="w-4 h-4" />, color: "text-indigo-700 bg-indigo-100 border-indigo-200" },
+  platform: { icon: <Settings className="w-4 h-4" />, color: "text-purple-700 bg-purple-100 border-purple-200" }
 };
 
-const statusConfig: Record<OrganizationStatus, { label: string; color: string; dotColor: string }> = {
-  active: { label: "Active", color: "text-green-700 bg-green-100 border-green-200", dotColor: "bg-green-500" },
-  inactive: { label: "Inactive", color: "text-gray-700 bg-gray-100 border-gray-200", dotColor: "bg-gray-500" },
-  suspended: { label: "Suspended", color: "text-red-700 bg-red-100 border-red-200", dotColor: "bg-red-500" },
-  archived: { label: "Archived", color: "text-slate-700 bg-slate-100 border-slate-200", dotColor: "bg-slate-500" }
+const statusConfig: Record<OrganizationStatus, { color: string; dotColor: string }> = {
+  active: { color: "text-green-800 bg-green-100 border-green-200", dotColor: "bg-green-500" },
+  inactive: { color: "text-gray-700 bg-gray-100 border-gray-200", dotColor: "bg-gray-500" },
+  suspended: { color: "text-red-700 bg-red-100 border-red-200", dotColor: "bg-red-500" },
+  archived: { color: "text-slate-700 bg-slate-100 border-slate-200", dotColor: "bg-slate-500" }
 };
 
 interface OrganizationWithDetails extends Organization {
@@ -121,6 +124,8 @@ export default function OrganizationDetailPage() {
   const params = useParams();
   const router = useRouter();
   const t = useTranslations('adminOrganizationsDetailPage');
+  const code = useCodeLabel();
+  const uiLocale = useLocale();
   const organizationId = params.id as string;
 
   // Fetch organization details
@@ -194,8 +199,8 @@ export default function OrganizationDetailPage() {
         parentId: node.parent_id ?? node.parentId ?? null,
         hierarchyPath: node.hierarchy_path ?? [],
         hierarchyLevel: node.hierarchy_level ?? 0,
-        memberCount: node.member_count ?? 0,
-        activeMemberCount: node.active_member_count ?? 0,
+        memberCount: node.member_count,
+        activeMemberCount: node.active_member_count,
         status: node.status ?? 'active',
         clcAffiliated: node.clc_affiliated ?? false,
         jurisdiction: null,
@@ -217,7 +222,7 @@ export default function OrganizationDetailPage() {
       
       router.push("/dashboard/admin/organizations");
     } catch (_error) {
-alert("Failed to archive organization");
+alert(t('archiveFailed'));
     }
   };
 
@@ -262,6 +267,7 @@ alert("Failed to archive organization");
             <Button
               variant="ghost"
               size="icon"
+              aria-label={t("backToOrganizations")}
               onClick={() => router.push("/dashboard/admin/organizations")}
             >
               <ArrowLeft className="w-4 h-4" />
@@ -275,11 +281,11 @@ alert("Failed to archive organization");
               </div>
               <div className="flex items-center gap-2">
                 <Badge variant="outline" className={typeInfo.color}>
-                  {typeInfo.label}
+                  {code('organizationType', organization.organization_type)}
                 </Badge>
                 <Badge variant="outline" className={statusInfo.color}>
                   <span className={`w-2 h-2 rounded-full mr-1.5 ${statusInfo.dotColor}`} />
-                  {statusInfo.label}
+                  {code('organizationStatus', organization.status)}
                 </Badge>
                 {organization.slug && (
                   <span className="text-sm text-muted-foreground">@{organization.slug}</span>
@@ -314,7 +320,7 @@ alert("Failed to archive organization");
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">{t('totalMembersLabel')}</p>
-                <p className="text-2xl font-bold">{organization.memberCount || 0}</p>
+                <p className="text-2xl font-bold">{reportedCount(organization.memberCount)}</p>
               </div>
               <Users className="w-8 h-8 text-blue-600" />
             </div>
@@ -326,7 +332,7 @@ alert("Failed to archive organization");
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">{t('activeClaimsLabel')}</p>
-                <p className="text-2xl font-bold text-orange-600">{organization.activeClaims || 0}</p>
+                <p className="text-2xl font-bold text-orange-600">{reportedCount(organization.activeClaims)}</p>
               </div>
               <FileText className="w-8 h-8 text-orange-600" />
             </div>
@@ -338,7 +344,7 @@ alert("Failed to archive organization");
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">{t('subOrganizationsLabel')}</p>
-                <p className="text-2xl font-bold text-green-600">{organization.childCount || 0}</p>
+                <p className="text-2xl font-bold text-green-600">{reportedCount(organization.childCount)}</p>
               </div>
               <Network className="w-8 h-8 text-green-600" />
             </div>
@@ -350,7 +356,7 @@ alert("Failed to archive organization");
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">{t('totalClaimsLabel')}</p>
-                <p className="text-2xl font-bold">{organization.totalClaims || 0}</p>
+                <p className="text-2xl font-bold">{reportedCount(organization.totalClaims)}</p>
               </div>
               <TrendingUp className="w-8 h-8 text-purple-600" />
             </div>
@@ -363,7 +369,7 @@ alert("Failed to archive organization");
         <TabsList>
           <TabsTrigger value="overview">{t('overviewTab')}</TabsTrigger>
           <TabsTrigger value="analytics">{t('analyticsTab')}</TabsTrigger>
-          <TabsTrigger value="members">{t('membersTab')} ({organization.memberCount ?? 0})</TabsTrigger>
+          <TabsTrigger value="members">{t('membersTab')} ({reportedCount(organization.memberCount)})</TabsTrigger>
           <TabsTrigger value="hierarchy">{t('hierarchyTab')} ({children.length})</TabsTrigger>
           <TabsTrigger value="settings">{t('settingsTab')}</TabsTrigger>
         </TabsList>
@@ -397,7 +403,7 @@ alert("Failed to archive organization");
                   <h3 className="text-sm font-medium text-muted-foreground mb-1">{t('createdLabel')}</h3>
                   <p className="text-sm">
                     {organization.created_at 
-                      ? new Date(organization.created_at).toLocaleDateString()
+                      ? new Date(organization.created_at).toLocaleDateString(uiLocale)
                       : "—"}
                   </p>
                 </div>
@@ -406,8 +412,8 @@ alert("Failed to archive organization");
                   <h3 className="text-sm font-medium text-muted-foreground mb-1">{t('lastUpdatedLabel')}</h3>
                   <p className="text-sm">
                     {organization.updated_at 
-                      ? new Date(organization.updated_at).toLocaleDateString()
-                      : "â€”"}
+                      ? new Date(organization.updated_at).toLocaleDateString(uiLocale)
+                      : "—"}
                   </p>
                 </div>
               </div>
@@ -512,7 +518,7 @@ alert("Failed to archive organization");
                         <div>
                           <h3 className="text-sm font-medium text-muted-foreground mb-1">{t('affiliationDateLabel')}</h3>
                         <p className="text-sm">
-                          {new Date(organization.affiliation_date).toLocaleDateString()}
+                          {new Date(organization.affiliation_date).toLocaleDateString(uiLocale)}
                         </p>
                       </div>
                     )}
@@ -639,18 +645,18 @@ alert("Failed to archive organization");
                               {childTypeInfo.icon}
                             </div>
                             <div>
-                              <div className="font-medium">{child.name}</div>
+                              <Link href={`/dashboard/admin/organizations/${child.id}`} className="font-medium hover:underline" onClick={(event) => event.stopPropagation()}>{child.name}</Link>
                               <div className="text-xs text-muted-foreground">{child.slug}</div>
                             </div>
                           </div>
                           <div className="flex items-center gap-4">
                             <div className="text-right text-sm">
-                              <div className="font-medium">{child.memberCount || 0}</div>
+                              <div className="font-medium">{reportedCount(child.memberCount)}</div>
                               <div className="text-muted-foreground">{t('membersLabel')}</div>
                             </div>
                             <Badge variant="outline" className={childStatusInfo.color}>
                               <span className={`w-2 h-2 rounded-full mr-1.5 ${childStatusInfo.dotColor}`} />
-                              {childStatusInfo.label}
+                              {code('organizationStatus', child.status ?? 'active')}
                             </Badge>
                           </div>
                         </div>
@@ -675,7 +681,7 @@ alert("Failed to archive organization");
                 <h3 className="text-sm font-medium mb-2">{t('currentStatusLabel')}</h3>
                 <Badge variant="outline" className={statusInfo.color}>
                   <span className={`w-2 h-2 rounded-full mr-1.5 ${statusInfo.dotColor}`} />
-                  {statusInfo.label}
+                  {code('organizationStatus', organization.status)}
                 </Badge>
               </div>
 

@@ -13,6 +13,7 @@ import { withApi, ApiError, z, RATE_LIMITS } from '@/lib/api/framework';
 import { generateInvoice } from '@/services/platform-economics';
 import { withRLSContext } from '@/lib/db/with-rls-context';
 import { requireLiveFinancialMandate } from '@/lib/finance/require-live-financial-mandate';
+import { requireContainedStorageAuthority } from '@/lib/reality/contained-storage';
 import { orgSubscriptions, billingPeriods } from '@/db/schema';
 import { eq, and } from 'drizzle-orm';
 
@@ -38,6 +39,7 @@ export const POST = withApi(
   },
   async ({ body, userId, organizationId }) => {
     if (!organizationId || !userId) throw ApiError.forbidden('Authenticated organization and principal required');
+    requireContainedStorageAuthority('platform_cost_ledger_entries');
 
     const subscriptionCount = await withRLSContext({ organizationId, userId }, async (tx) => {
       // No billing data is read and no invoice is created until authority is proven.

@@ -88,7 +88,8 @@ export const PATCH = withApi(
       return row;
     });
 
-    buildUnionEvidencePack({
+    // The election is already committed on the system connection; a lost pack must not report it as failed.
+    await buildUnionEvidencePack({
       actionType: 'ELECTION_UPDATED',
       orgId: organizationId!,
       actorId: userId!,

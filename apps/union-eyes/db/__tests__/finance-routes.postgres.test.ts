@@ -5,7 +5,7 @@
  */
 import { randomUUID } from 'node:crypto'
 import type pg from 'pg'
-import { NextRequest } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { canonicalMembershipRole } from '@/lib/auth/canonical-membership-role'
 import {
@@ -707,6 +707,29 @@ describe.skipIf(!URL)('deferred finance HTTP source on actual native canonical s
       })
     }
     expect(await history()).toEqual(before)
+  })
+
+  it('has the automatic record of a completed evidence-required action on file when the response returns, and none for a refused one', async () => {
+    const { withApi } = await import('@/lib/api/framework')
+    const probe = (status: number, path: string) =>
+      asActor('admin', () =>
+        (withApi(
+          { registry: { audience: 'officer', productionStatus: 'active', evidenceRequired: true, orgScoping: 'caller-org' } },
+          async () => (status === 200 ? { done: true } : NextResponse.json({ success: false }, { status })),
+        ) as unknown as Handler)(new NextRequest(`http://localhost${path}`, { method: 'POST' }), { params: Promise.resolve({}) }),
+      )
+    const records = async (path: string) =>
+      (
+        await operator.query(
+          `SELECT user_id::text AS "user", organization_id::text AS org, action, details->>'outcome' AS outcome FROM public.audit_logs WHERE resource_type = $1`,
+          [path],
+        )
+      ).rows
+    const [completed, refused] = [`/api/evidence-probe/${randomUUID()}`, `/api/evidence-probe/${randomUUID()}`]
+    expect((await probe(200, completed)).status).toBe(200)
+    expect(await records(completed)).toEqual([{ user: users.admin, org, action: 'post', outcome: 'success' }])
+    expect((await probe(501, refused)).status).toBe(501)
+    expect(await records(refused)).toEqual([])
   })
 
   it('refuses a genuinely revoked bearer before any route callback can execute', async () => {

@@ -1,6 +1,9 @@
 import { redirect } from 'next/navigation'
 import { CapabilityUnavailable } from '@/components/system/capability-unavailable'
 import { requireUser, hasMinRole, isCongressOrg } from '@/lib/api-auth-guard'
+import { titled } from '@/lib/page-title'
+
+export const generateMetadata = titled('finance')
 
 /**
  * Finance routes layout — blocks congress-type organizations.
@@ -27,10 +30,5 @@ export default async function FinanceLayout({
     redirect('/dashboard')
   }
   const locale = (await params)?.locale
-  return (
-    <CapabilityUnavailable
-      locale={locale}
-      capability={locale?.startsWith('fr') ? 'Finances et cotisations' : 'Finance and dues'}
-    />
-  )
+  return <CapabilityUnavailable locale={locale} pageTitle={locale?.startsWith('fr') ? 'Finances et cotisations' : 'Finance and dues'} />
 }

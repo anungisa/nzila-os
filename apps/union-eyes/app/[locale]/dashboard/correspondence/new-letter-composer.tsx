@@ -30,7 +30,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useLocale, useTranslations } from "next-intl";
-import { readApiError } from "@/lib/client/api-envelope";
+import { failureLanguage, readApiFailure, userFailureText } from "@/lib/client/api-envelope";
+import { ScrollRegion } from "@/components/ui/scroll-region";
 
 // ── Template Definitions ───────────────────────────────────────────────────
 
@@ -138,7 +139,7 @@ export function NewLetterComposer({ onCreated, onCancel, userId, canSign = false
       });
 
       if (!res.ok) {
-        throw new Error(await readApiError(res, t("composer.aiUnavailable")));
+        throw await readApiFailure(res);
       }
 
       const json = await res.json();
@@ -184,11 +185,11 @@ export function NewLetterComposer({ onCreated, onCancel, userId, canSign = false
           ...(signMyself && canSign && userId ? { assignedSignerId: userId } : {}),
         }),
       });
-      if (!res.ok) throw new Error(await readApiError(res, t("composer.createFailed")));
+      if (!res.ok) throw await readApiFailure(res);
       toast.success(t("composer.created"));
       onCreated();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : t("composer.createFailed"));
+      toast.error(userFailureText(e, t("composer.createFailed"), failureLanguage(locale)));
     } finally {
       setSubmitting(false);
     }
@@ -206,7 +207,7 @@ export function NewLetterComposer({ onCreated, onCancel, userId, canSign = false
           </p>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 max-h-[55vh] overflow-y-auto pr-1">
+        <ScrollRegion className="grid gap-3 sm:grid-cols-2 max-h-[55vh] overflow-y-auto pr-1">
           {templates.map((tpl) => (
             <button
               key={tpl.id}
@@ -226,7 +227,7 @@ export function NewLetterComposer({ onCreated, onCancel, userId, canSign = false
               </span>
             </button>
           ))}
-        </div>
+        </ScrollRegion>
 
         <div className="flex justify-end pt-2">
           <Button variant="ghost" onClick={onCancel}>

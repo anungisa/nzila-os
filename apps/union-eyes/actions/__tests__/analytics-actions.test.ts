@@ -26,6 +26,9 @@ const mocks = vi.hoisted(() => {
     loggerError: vi.fn(),
     getOrganizationIdForUser: vi.fn(),
     audit: vi.fn(),
+    hasRole: vi.fn(),
+    execute: vi.fn(),
+    insertValues: vi.fn(),
   }
   const q = (resultFn: () => unknown) => (opts: { where?: unknown; orderBy?: unknown }) => {
     if (opts && typeof opts.where === 'function')
@@ -35,6 +38,7 @@ const mocks = vi.hoisted(() => {
     return resultFn()
   }
   const fakeDb = {
+    execute: m.execute,
     query: {
       claims: { findMany: q(() => m.claimsFindMany()), findFirst: q(() => m.claimsFindMany()) },
       organizationMembers: {
@@ -46,7 +50,7 @@ const mocks = vi.hoisted(() => {
         findFirst: q(() => m.metricsFindFirst()),
       },
     },
-    insert: () => ({ values: () => ({ returning: () => m.insertReturning() }) }),
+    insert: () => ({ values: (value:unknown) => { m.insertValues(value); return { returning: () => m.insertReturning() } } }),
   }
   return { ...m, fakeDb }
 })
@@ -69,6 +73,7 @@ vi.mock('@/lib/ml/predictive-analytics', () => ({
 vi.mock('@nzila/platform-auth/entra/server', () => ({ auth: mocks.auth }))
 vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath }))
 vi.mock('@/lib/logger', () => ({ logger: { error: mocks.loggerError } }))
+vi.mock('@/lib/api-auth-guard', () => ({ hasRole: mocks.hasRole }))
 
 import {
   calculateMetrics as actualcalculateMetrics,
@@ -120,6 +125,8 @@ describe('analytics-actions', () => {
     mocks.metricsFindFirst.mockReturnValue(undefined)
     mocks.insertReturning.mockReturnValue([{ id: 'row-1' }])
     mocks.audit.mockResolvedValue(undefined)
+    mocks.hasRole.mockResolvedValue(true)
+    mocks.execute.mockResolvedValue([{resolved_count:0,avg_days:null}])
   })
 
   describe('atomic audit', () => {
@@ -202,22 +209,32 @@ describe('analytics-actions', () => {
       expect(result.success).toBe(true)
     })
 
-    it('handles resolution_time with no resolved claims', async () => {
-      mocks.claimsFindMany.mockReturnValue([])
+    it('refuses to store an unmeasured resolution time as zero', async () => {
       const result = await calculateMetrics({ ...params, metricType: 'resolution_time' })
-      expect(result.success).toBe(true)
+      expect(result).toMatchObject({success:false,error:expect.stringContaining('not measured')})
+      expect(mocks.insertReturning).not.toHaveBeenCalled()
     })
 
-    it('handles resolution_time with resolved claims (incl null createdAt)', async () => {
-      mocks.claimsFindMany.mockReturnValue([
-        {
-          resolvedAt: new Date('2024-02-10T00:00:00Z'),
-          createdAt: new Date('2024-02-01T00:00:00Z'),
-        },
-        { resolvedAt: new Date('2024-02-10T00:00:00Z'), createdAt: null },
-      ])
-      const result = await calculateMetrics({ ...params, metricType: 'resolution_time' })
+    it('uses the actual final-closure aggregate for primary-origin matters', async () => {
+      mocks.execute.mockResolvedValue([{resolved_count:2,avg_days:9}])
+      const result = await calculateMetrics({ ...params, metricType:'resolution_time' })
       expect(result.success).toBe(true)
+      expect(mocks.execute).toHaveBeenCalledOnce()
+      expect(mocks.claimsFindMany).not.toHaveBeenCalled()
+    })
+
+    it('does not label a new closure basis stable against an old raw referral calculation', async () => {
+      mocks.execute.mockResolvedValue([{resolved_count:2,avg_days:9}])
+      mocks.metricsFindFirst.mockReturnValue({metricValue:'9',metadata:{}})
+      expect((await calculateMetrics({...params,metricType:'resolution_time'})).success).toBe(true)
+      expect(mocks.insertValues).toHaveBeenCalledWith(expect.objectContaining({comparisonValue:undefined,trend:null,metadata:{claimsResolved:2,caseMatterVersion:'ue-case-matter-v1',closureBasis:'actual_governed_matter_closure'}}))
+    })
+
+    it('compares actual closure metrics only when their calculation bases match', async () => {
+      mocks.execute.mockResolvedValue([{resolved_count:2,avg_days:9}])
+      mocks.metricsFindFirst.mockReturnValue({metricValue:'9',metadata:{caseMatterVersion:'ue-case-matter-v1',closureBasis:'actual_governed_matter_closure'}})
+      expect((await calculateMetrics({...params,metricType:'resolution_time'})).success).toBe(true)
+      expect(mocks.insertValues).toHaveBeenCalledWith(expect.objectContaining({comparisonValue:'9',trend:'stable'}))
     })
 
     it('handles member_growth metrics', async () => {
@@ -371,6 +388,14 @@ describe('analytics-actions', () => {
       expect(result.success).toBe(true)
     })
 
+    it('refuses a role below steward and stores nothing', async () => {
+      mocks.hasRole.mockResolvedValue(false)
+      const result = await createKPI(params)
+      expect(result).toMatchObject({ success: false, error: 'Insufficient permissions' })
+      expect(mocks.hasRole).toHaveBeenCalledWith('steward')
+      expect(mocks.insertValues).not.toHaveBeenCalled()
+    })
+
     it('creates a KPI with defaults applied', async () => {
       const result = await createKPI(params)
       expect(result.success).toBe(true)
@@ -456,6 +481,7 @@ describe('analytics direct-action authority boundary', () => {
     mocks.auth.mockResolvedValue({ userId: 'user-1', orgId: ACTION_ORG })
   })
   it('denies every direct analytics mutation for an ordinary member before queries or model calls', async () => {
+    mocks.hasRole.mockResolvedValue(false)
     const results = await Promise.all([
       calculateMetrics({
         metricType: 'claims_volume',

@@ -29,6 +29,8 @@ import { db } from '@/db/db';
 import { featureFlags, type FeatureFlag } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import { logger } from '@/lib/logger';
+import { getActiveTenantDb } from '@/db/tenant-context-storage';
+import { currentStateContextEnabled } from '@/lib/auth/canonical-bootstrap';
 import { LRO_FEATURES as _LRO, AI_FEATURES as _AI } from './feature-flags.constants';
 
 /**
@@ -121,6 +123,16 @@ export async function getFeatureConfig(
 }
 
 /**
+ * The canonical source lets only the runtime role read a flag, and that role exists only inside an organization's transaction. A page, or a
+ * route that holds no transaction open while it calls a provider, would otherwise be refused the read and see every feature as off.
+ */
+async function inFlagScope<T>(context: FeatureFlagContext, read: () => Promise<T>): Promise<T> {
+  if (!currentStateContextEnabled() || getActiveTenantDb() || !context.organizationId) return read();
+  const { withRLSContext } = await import('@/lib/db/with-rls-context');
+  return withRLSContext({ organizationId: context.organizationId }, () => read());
+}
+
+/**
  * Evaluate a feature flag with full context
  * 
  * Returns detailed result including reason for debugging.
@@ -131,9 +143,9 @@ export async function evaluateFeature(
 ): Promise<FeatureFlagResult> {
   try {
     // Fetch feature flag from database
-    const flag = await db.query.featureFlags.findFirst({
+    const flag = await inFlagScope(context, () => db.query.featureFlags.findFirst({
       where: eq(featureFlags.name, featureName),
-    });
+    }));
     
     // Feature doesn&apos;t exist → disabled by default
     if (!flag) {
@@ -321,9 +333,9 @@ export async function evaluateFeatures(
   featureNames: string[],
   context: FeatureFlagContext = {}
 ): Promise<Record<string, boolean>> {
-  const results = await Promise.all(
+  const results = await inFlagScope(context, () => Promise.all(
     featureNames.map(name => evaluateFeature(name, context))
-  );
+  ));
   
   return featureNames.reduce((acc, name, index) => {
     acc[name] = results[index].enabled;
@@ -339,17 +351,19 @@ export async function evaluateFeatures(
 export async function getEnabledFeatures(
   context: FeatureFlagContext = {}
 ): Promise<string[]> {
-  const allFlags = await db.query.featureFlags.findMany({
-    where: eq(featureFlags.enabled, true),
+  return inFlagScope(context, async () => {
+    const allFlags = await db.query.featureFlags.findMany({
+      where: eq(featureFlags.enabled, true),
+    });
+
+    const evaluations = await Promise.all(
+      allFlags.map(flag => evaluateFeature(flag.name, context))
+    );
+
+    return allFlags
+      .filter((_, index) => evaluations[index].enabled)
+      .map(flag => flag.name);
   });
-  
-  const evaluations = await Promise.all(
-    allFlags.map(flag => evaluateFeature(flag.name, context))
-  );
-  
-  return allFlags
-    .filter((_, index) => evaluations[index].enabled)
-    .map(flag => flag.name);
 }
 
 /**

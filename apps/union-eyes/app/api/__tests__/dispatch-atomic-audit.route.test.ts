@@ -17,6 +17,7 @@ vi.mock('@/lib/audit/atomic-audit', () => ({ persistAtomicAudit: m.persistAtomic
 vi.mock('@/lib/services/dispatch-engine', () => ({
   assignWorkersToDispatch: m.assignWorkersToDispatch,
   createDispatchRequest: m.createDispatchRequest,
+  DispatchRequestError: class DispatchRequestError extends Error {},
   DispatchAssignmentError: class DispatchAssignmentError extends Error {
     constructor(readonly reason: string, message: string) {
       super(message);

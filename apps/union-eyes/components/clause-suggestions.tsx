@@ -117,13 +117,13 @@ export function ClauseSuggestions({
         </div>
 
         {error && (
-          <p role="alert" className="mb-3 text-sm text-red-600">
+          <p role="alert" className="mb-3 text-sm text-red-700">
             {error}
           </p>
         )}
 
         {!searched && !loading && (
-          <p className="text-sm text-gray-400">{t("intro")}</p>
+          <p className="text-sm text-gray-500">{t("intro")}</p>
         )}
 
         {searched && clauses.length === 0 && !loading && (

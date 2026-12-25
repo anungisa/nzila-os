@@ -21,8 +21,9 @@
 
 import { db } from '@/db';
 import { logger } from './logger';
-import { withRLSContext } from './db/with-rls-context';
+import { withRLSContext, type RLSTx } from './db/with-rls-context';
 import { currentStateContextEnabled } from './auth/canonical-bootstrap';
+import { trustedClientAddress } from '@nzila/platform-auth/client-address';
 
 /**
  * Standard audit event types
@@ -171,8 +172,8 @@ export async function auditLog(entry: AuditLogEntry): Promise<void> {
     });
     const organizationId = entry.organizationId;
     const { appendCanonicalAuditLog } = await import('./audit/canonical-audit-chain');
-    await withRLSContext({ organizationId }, async (tx) =>
-      appendCanonicalAuditLog(tx, {
+    const append = async (tx: RLSTx) => {
+      await appendCanonicalAuditLog(tx, {
         organizationId,
         action: entry.action || entry.eventType,
         resourceType: entry.resource || 'unknown',
@@ -189,8 +190,13 @@ export async function auditLog(entry: AuditLogEntry): Promise<void> {
           details: entry.details,
           timestamp: timestamp.toISOString(),
         },
-      }),
-    );
+      });
+    };
+    // A refusal usually rolls the request back, so its record must not be part of the request's transaction.
+    if (entry.outcome === 'failure' || entry.outcome === 'error') {
+      const { recordRefusal } = await import('./audit/independent-audit');
+      await recordRefusal({ organizationId }, append, entry.action || entry.eventType);
+    } else await withRLSContext({ organizationId }, append);
     return;
   }
   
@@ -279,6 +285,8 @@ export async function auditDataMutation(params: {
   previousState?: Record<string, unknown>;
   newState?: Record<string, unknown>;
   ipAddress?: string;
+  /** `failure` for a change that was asked for and refused. */
+  outcome?: 'success' | 'failure';
 }): Promise<void> {
   const eventTypeMap = {
     create: AuditEventType.DATA_CREATE,
@@ -300,7 +308,7 @@ export async function auditDataMutation(params: {
       newState: params.newState,
     },
     ipAddress: params.ipAddress,
-    outcome: 'success',
+    outcome: params.outcome ?? 'success',
   });
 }
 
@@ -442,12 +450,7 @@ export async function auditAdminAction(params: {
  * Helper to extract IP address from Next.js request
  */
 export function getClientIp(request: Request): string | undefined {
-  const headers = new Headers(request.headers);
-  return (
-    headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    headers.get('x-real-ip') ||
-    undefined
-  );
+  return trustedClientAddress(new Headers(request.headers)) ?? undefined;
 }
 
 /**

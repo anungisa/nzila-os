@@ -75,11 +75,21 @@ interface PageRule {
   minRole: string
   /** Explicit local-role boundary, when a numeric rank cannot describe access. */
   roles?: readonly string[]
+  /** Actual live authority is checked by the named source guard, never inferred from numeric role rank. */
+  authorityGuard?: 'member-administration' | 'operational-administration' | 'institution-exit-shell' | 'recipient-sharing-shell' | 'tenant-exit-shell'
   /** Human description */
   description: string
 }
 
 const PAGE_ACCESS_MATRIX: PageRule[] = [
+  // Source-bound guards: minRole names only the authenticated entry floor.
+  // These pages have separate named-authority checks below; title/rank simulation cannot grant access.
+  { path: 'admin/member-identity-reviews/page.tsx', minRole: 'member', authorityGuard: 'member-administration', description: 'Actual current local organization membership administrator; no case-content authority' },
+  { path: 'operations/controls/page.tsx', minRole: 'member', authorityGuard: 'operational-administration', description: 'Current local admin/president or platform-organization executive membership' },
+  { path: 'settings/health-safety-intake/page.tsx', minRole: 'member', authorityGuard: 'operational-administration', description: 'Operational-administrator intake queue; live membership and current transaction actor required' },
+  { path: 'settings/institution-exit/page.tsx', minRole: 'member', authorityGuard: 'institution-exit-shell', description: 'Authenticated local shell; platform context separately requires platform.organization.manage and API actions retain their authority' },
+  { path: 'settings/representation/page.tsx', minRole: 'member', authorityGuard: 'recipient-sharing-shell', description: 'Canonical selected-organization identity-sharing shell; own actor identity, with every sharing and inbox API deciding authority again' },
+  { path: 'settings/tenant-exit/page.tsx', minRole: 'member', authorityGuard: 'tenant-exit-shell', description: 'Canonical local case-actor shell; recognized case-policy role and selected organization, with every exit action separately authorized' },
   // ── Base pages (any authenticated user) ────────────────────────────────
   { path: 'page.tsx',                                    minRole: 'member',               description: 'Main dashboard' },
   { path: 'workspace/page.tsx',                          minRole: 'member',               description: 'Unified workspace shell (any authenticated member)' },
@@ -95,6 +105,8 @@ const PAGE_ACCESS_MATRIX: PageRule[] = [
   { path: 'messages/staff/page.tsx',                     minRole: 'steward',              description: 'Staff conversation workspace (case-policy staff guard; every API call decides again from live membership, designation and assignment)' },
   { path: 'preferences/page.tsx',                        minRole: 'member',               description: 'Personal preferences' },
   { path: 'privacy/page.tsx',                            minRole: 'member',               description: 'Personal privacy and information rights' },
+  { path: 'privacy/equity/page.tsx',                      minRole: 'member',               description: 'A person\'s own voluntary equity answers' },
+  { path: 'privacy/equity/monitoring/page.tsx',           minRole: 'officer',              description: 'Equity totals; the route decides again on a grant and suppresses small groups' },
   { path: 'union/page.tsx',                              minRole: 'member',               description: 'Union destination (member experience; API gates by authority)' },
 
   // ── Dues & receipts (any authenticated member) ─────────────────────────
@@ -141,6 +153,10 @@ const PAGE_ACCESS_MATRIX: PageRule[] = [
   { path: 'pilot/onboarding/page.tsx',                   minRole: 'officer',              description: 'Pilot onboarding console' },
 
   // ── Admin dues (any authenticated, API gates admin-level) ──────────────
+  { path: 'admin/knowledge-sources/page.tsx',             minRole: 'admin',                description: 'Sources the assistant may use, and their withdrawal' },
+  { path: 'admin/contact-messages/page.tsx',             minRole: 'platform_lead',        description: 'Messages of the public contact form; the API asks for platform staff authority itself' },
+  { path: 'admin/representation-protocol/page.tsx',       minRole: 'admin',                description: 'Representation protocol: draft, approval and history' },
+  { path: 'admin/triage/page.tsx',                        minRole: 'admin',                description: 'Records waiting for an administrator, among them undelivered mandatory notices' },
   { path: 'admin/dues/page.tsx',                         minRole: 'member',               description: 'Admin dues overview' },
   { path: 'admin/dues/payments/page.tsx',                minRole: 'member',               description: 'Admin payments list' },
   { path: 'admin/dues/payments/[id]/page.tsx',           minRole: 'member',               description: 'Admin payment detail' },
@@ -182,6 +198,7 @@ const PAGE_ACCESS_MATRIX: PageRule[] = [
   { path: 'work/page.tsx',                               minRole: 'member',               description: 'Wave 3 casework alias — auth by layout, renders WorkbenchConsole or InboxConsole by role' },
 
   { path: 'claims/page.tsx',                             minRole: 'member',               description: 'Claims list (active/historical)' },
+  { path: 'matters/page.tsx',                             minRole: 'member',               description: 'Governed matters: each person\'s own, and those their office decides' },
   { path: 'claims/new/page.tsx',                         minRole: 'member',               description: 'File new claim' },
   { path: 'claims/[id]/page.tsx',                        minRole: 'member',               description: 'Claim detail view' },
   { path: 'compliance/page.tsx',                         minRole: 'member',               description: 'Compliance dashboard (client-side)' },
@@ -199,6 +216,8 @@ const PAGE_ACCESS_MATRIX: PageRule[] = [
   { path: 'claims/workaid/page.tsx',                     minRole: 'member',               description: 'Member WorkAid journey (requireUser; referral, consent and disclosure are decided by the API)' },
   { path: 'union/reviews/page.tsx',                      minRole: 'member',               description: 'Member review intake (requireMemberPage; a member follows only their own review)' },
   { path: 'governance/reviews/page.tsx',                 minRole: 'steward',              description: 'Oversight review intake (governance layout floor; the list is a kernel decision on a live monitor mandate)' },
+  { path: 'governance/authority/page.tsx',               minRole: 'steward',              description: 'Governance authority console (governance layout floor; every read and write is a kernel decision through /api/governance/**)' },
+  { path: 'governance/matters/page.tsx',                 minRole: 'steward',              description: 'Governed matters (governance layout floor; every read and write is decided by /api/governed-matters/**, its storage guards and the kernel)' },
   { path: 'workbench/workaid/page.tsx',                  minRole: 'steward',              description: 'Staff WorkAid journey (hasMinRole steward; counsel-side activation is separate)' },
   { path: 'finance/allocation/page.tsx',                 minRole: 'member',               description: 'Finance allocation (client-side)' },
   { path: 'finance/billing/page.tsx',                    minRole: 'member',               description: 'Finance billing (client-side)' },
@@ -230,6 +249,7 @@ const PAGE_ACCESS_MATRIX: PageRule[] = [
   { path: 'strike-fund/[fundId]/page.tsx',               minRole: 'secretary_treasurer',  description: 'Strike fund detail (layout-guarded)' },
   { path: 'targets/page.tsx',                            minRole: 'member',               description: 'Targets console' },
   { path: 'voting/page.tsx',                             minRole: 'member',               description: 'Voting & elections (client-side)' },
+  { path: 'voting/administration/page.tsx',               minRole: 'officer',              description: 'Votes held outside the system: rule, voter list and certified result' },
   { path: 'organizer/impact/page.tsx',                   minRole: 'member',               description: 'Organizer impact dashboard (client-side)' },
   { path: 'ai-assistant/page.tsx',                       minRole: 'member',               description: 'AI Assistant chatbot (client-side)' },
   // deadlines/, insights/, messages/ pages do not exist on disk under app/[locale]/dashboard/
@@ -239,6 +259,7 @@ const PAGE_ACCESS_MATRIX: PageRule[] = [
   { path: 'health-safety/page.tsx',                      minRole: 'member',               description: 'H&S dashboard overview (client-side)' },
   { path: 'health-safety/hazards/page.tsx',              minRole: 'member',               description: 'Hazard reports (client-side)' },
   { path: 'health-safety/incidents/page.tsx',            minRole: 'member',               description: 'Incident management (client-side)' },
+  { path: 'health-safety/incidents/[id]/page.tsx',        minRole: 'member',               description: 'One incident, for the handlers of its case; the route decides again on the case' },
   { path: 'health-safety/incidents/new/page.tsx',        minRole: 'member',               description: 'Report new incident (client-side)' },
   { path: 'health-safety/inspections/page.tsx',          minRole: 'member',               description: 'Inspection tracking (client-side)' },
   { path: 'health-safety/training/page.tsx',             minRole: 'member',               description: 'Safety training compliance (client-side)' },
@@ -333,6 +354,10 @@ const PAGE_ACCESS_MATRIX: PageRule[] = [
   { path: 'organizational-observability/page.tsx',       minRole: 'member',               description: 'Organizational observability — chronology, lineage, continuity pathways, provenance' },
   { path: 'organizational-topology/page.tsx',            minRole: 'member',               description: 'Organizational topology — hierarchy, affiliation, delegation, lineage, continuity-aware structures' },
 ]
+
+// Named live-authority pages are assessed by their actual source guards below.
+// Existing numeric persona simulations do not establish a session, membership or institutional authority.
+const ROLE_FLOOR_PAGE_RULES = PAGE_ACCESS_MATRIX.filter(rule => !rule.authorityGuard)
 
 // ── API routes backing dashboard pages ──────────────────────────────────────
 
@@ -446,8 +471,8 @@ describe('PERSONA_ACCESS_001 — Dashboard pages exist and are mapped', () => {
 describe('PERSONA_ACCESS_001 — Persona access matrix correctness', () => {
   for (const persona of PERSONAS) {
     describe(`Persona: ${persona.name} (${persona.role}, level ${persona.level})`, () => {
-      const allowedPages = PAGE_ACCESS_MATRIX.filter(r => personaCanAccess(persona, r.minRole, r.roles))
-      const deniedPages = PAGE_ACCESS_MATRIX.filter(r => !personaCanAccess(persona, r.minRole, r.roles))
+      const allowedPages = ROLE_FLOOR_PAGE_RULES.filter(r => personaCanAccess(persona, r.minRole, r.roles))
+      const deniedPages = ROLE_FLOOR_PAGE_RULES.filter(r => !personaCanAccess(persona, r.minRole, r.roles))
 
       it(`can access ${allowedPages.length} pages`, () => {
         // Every page at or below this persona's level should be accessible
@@ -485,6 +510,61 @@ describe('PERSONA_ACCESS_001 — Server-side page auth guards match matrix', () 
     if (!existsSync(fullPath)) continue
 
     const content = readFileSync(fullPath, 'utf-8')
+    if (rule.authorityGuard) {
+      it(`${rule.path} — retains its named live authority boundary without numeric title inference`, () => {
+        if (rule.authorityGuard === 'recipient-sharing-shell') {
+          expect(content).toMatch(/withCanonicalApiContext\(async\(\)=>\{/)
+          expect(content).toMatch(/const user=await requireUser\(\);if\(!user.organizationId\)redirect\('\/dashboard'\)/)
+          expect(content).toContain('<RecipientSharingCodeConsole organizationId={user.organizationId} actorUserId={user.userId}')
+          expect(content).toContain('<ExternalPacketInbox organizationId={user.organizationId} actorUserId={user.userId}')
+          return
+        }
+        if (rule.authorityGuard === 'tenant-exit-shell') {
+          expect(content).toContain("import { getCaseActor } from '@/lib/cases/case-authorization'")
+          expect(content).toMatch(/const actor = await getCaseActor\(\)/)
+          expect(content).toContain('const identity = { organizationId: actor.organizationId, userId: actor.userId }')
+          expect(content).toContain('<TenantExitPanel identity={identity} locale={language} />')
+          expect(content).toContain("{canReviewProgramme && <ProgrammeReviewPanel identity={identity} locale={language} />}")
+          expect(content).toContain("const canReviewProgramme = await hasMinRole('admin')")
+          expect(content).toContain('return withCanonicalApiContext(() => tenantExitPageInCanonicalScope(...args))')
+          const source = readFileSync(join(UE_DIR, 'lib/cases/case-authorization.ts'), 'utf8')
+          expect(source).toContain('canonicalMembershipRole(principal.role, principal.isSystemAdmin === true)')
+          expect(source).toContain('const role = casePolicyRole(resolvedRole)')
+          expect(source).toContain('if (!role) throw ApiError.forbidden()')
+          expect(source).toContain('if (!organizationId) throw ApiError.forbidden()')
+          const policy = readFileSync(join(UE_DIR, 'lib/cases/case-permissions.ts'), 'utf8')
+          expect(policy).toContain('return Object.hasOwn(aliases, role) ? aliases[role]! : null')
+          return
+        }
+        expect(content).toMatch(/(?:requireUser|getCurrentUser)\(\)/)
+        if (rule.authorityGuard === 'member-administration') {
+          expect(content).toMatch(/withRLSContext\(/)
+          expect(content).toMatch(/organizationMemberAdminIn\(tx,/)
+          const source = readFileSync(join(UE_DIR, 'lib/membership/lifecycle/service.ts'), 'utf8')
+          expect(source).toMatch(/bindSessionActor\(exec, actor\.actorUserId\)/)
+          expect(source).toContain("auth_business_org_authorized($1::uuid,ARRAY['admin']::text[])")
+          expect(content).toContain('MemberLifecycleError')
+        } else if (rule.authorityGuard === 'operational-administration') {
+          expect(content).toMatch(/withRLSContext\(/)
+          expect(content).toMatch(/requireOperationalAdministrator\(tx,/)
+          const source = readFileSync(join(UE_DIR, 'lib/operations/control-authority.ts'), 'utf8')
+          expect(source).toContain("current_setting('app.current_user_id',true)")
+          expect(source).toContain('row?.actor !== actor.userId')
+          expect(source).toContain('liveMembershipRoleIn(tx, actor.organizationId, actor.userId)')
+          expect(source).toContain('actor.organizationId === PLATFORM_ORGANIZATION_ID')
+          expect(source).toContain("role === 'executive'")
+          expect(source).toContain("['admin', 'president'].includes(role)")
+          expect(content).toContain('OperationalControlError')
+        } else {
+          expect(content).toMatch(/withCanonicalApiContext\(/)
+          expect(content).toContain('if (!user?.id || !user.organizationId) throw ApiError.unauthorized()')
+          expect(content).toContain('user.organizationId === PLATFORM_ORGANIZATION_ID')
+          expect(content).toMatch(/if \(platformMetadata\)[\s\S]*requirePlatformStaffAuthority\(identity, 'platform.organization.manage'\)/)
+          expect(content).toContain('<InstitutionExitPanel')
+        }
+      })
+      continue
+    }
     if (rule.roles) {
       it(`${rule.path} — applies the declared explicit local staff policy`, () => {
         expect(content).toMatch(/user\.roles\.some\(isCorrespondenceStaffRole\)/)
@@ -697,7 +777,7 @@ describe('PERSONA_ACCESS_001 — Persona access boundary tests', () => {
 
   it('admin CAN access all org-level pages', () => {
     const admin = PERSONAS.find(p => p.role === 'admin')!
-    for (const page of PAGE_ACCESS_MATRIX) {
+    for (const page of ROLE_FLOOR_PAGE_RULES) {
       const requiredLevel = ROLE_HIERARCHY[page.minRole] ?? 0
       if (requiredLevel <= 95) { // org-level
         expect(

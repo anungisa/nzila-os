@@ -12,23 +12,23 @@
 
 | Pillar | What we ship today | Evidence |
 |---|---|---|
-| **Hosting** | Microsoft Azure Canada Central. No member data leaves Canada. | [data-flow-summary.md](../vendor-risk-pack/data-flow-summary.md) |
+| **Hosting** | Stored in Microsoft Azure Canada Central. Optional AI prompts (Azure OpenAI) and transactional email (Resend) are processed outside Canada. | [data-flow-summary.md](../vendor-risk-pack/data-flow-summary.md) |
 | **Encryption** | TLS 1.2+ in transit; AES-256 at rest (Azure Storage, PostgreSQL, Key Vault). | [trust-center/01](../trust-center/01-security-overview.md) |
 | **Identity** | Email/password (Argon2id), passwordless magic-link, optional Microsoft Entra SSO. Per-org admin policy. | [trust-center/11](../trust-center/11-identity-and-access-management.md) |
-| **Multi-factor auth** | TOTP (RFC 6238) self-enrolment with AES-256-GCM secret encryption + Argon2id recovery codes. Enforceable by role. | [packages/platform-auth/mfa](../../../packages/platform-auth/src/mfa/) |
+| **Multi-factor auth** | TOTP (RFC 6238) self-enrolment with AES-256-GCM secret encryption + Argon2id recovery codes. Enforceable by role. | [packages/platform-auth/mfa](../../../../../packages/platform-auth/src/mfa/) |
 | **Single sign-on** | Microsoft Entra ID (Azure AD). Per-org `requireSso` switch. SAML/Okta on roadmap. | [trust-center/04](../trust-center/04-access-control-model.md) |
 | **Lifecycle controls** | Invite → active → suspended → deprovisioned. Session revocation on suspend. | [trust-center/04](../trust-center/04-access-control-model.md) |
 | **Audit log** | Append-only `auth_audit_log` with 25+ event types. Org-scoped queryable. | [trust-center/11](../trust-center/11-identity-and-access-management.md) |
-| **Risk monitoring** | Velocity, geolocation-stub, soft-lockout after 5 failed attempts (15-min). Step-up on elevated risk. | [packages/platform-auth/risk](../../../packages/platform-auth/src/risk/) |
+| **Risk monitoring** | Velocity, geolocation-stub, soft-lockout after 5 failed attempts (15-min). Step-up on elevated risk. | [packages/platform-auth/risk](../../../../../packages/platform-auth/src/risk/) |
 | **Data isolation** | Org-scoped at the type-system level. Cross-org reads raise runtime errors. | [trust-center/04](../trust-center/04-access-control-model.md) |
-| **Backups & restore** | Daily PITR (Azure PG flexible server, 7-day window). Quarterly restore drills documented. | [backup-restore-summary.md](../vendor-risk-pack/backup-restore-summary.md) |
-| **Incident response** | 24×7 monitoring; severity matrix Critical 1h ack / 24h resolve. | [trust-center/09](../trust-center/09-contact-and-sla.md) |
+| **Backups & restore** | Managed point-in-time recovery is configured. No restore of a current backup has been measured with its data reconciled; no RTO or RPO is contractual. | [backup-restore-summary.md](../vendor-risk-pack/backup-restore-summary.md) |
+| **Incident response** | Severity matrix and process. Response times are internal targets that have not been approved or measured. | [trust-center/09](../trust-center/09-contact-and-sla.md) |
 | **Subprocessors** | Microsoft Azure (Canada), Resend (transactional email, US/EU). Updates 30 days in advance. | [subprocessor-list.md](../vendor-risk-pack/subprocessor-list.md) |
 | **AI governance** | Advisory only. Every recommendation requires human override. Org-scoped precedents. | [`UNION_EYES_COGNITION_ROI.md`](../UNION_EYES_COGNITION_ROI.md) |
 
 ### What we do **not** claim today
 
-- ❌ SOC 2 — engaged, audit not yet scheduled
+- ❌ SOC 2 — not done, no audit scheduled
 - ❌ ISO 27001 — post-SOC 2
 - ❌ Independent penetration test — planned
 - ❌ Public SCIM endpoints — foundation columns shipped, public API deferred
@@ -74,24 +74,24 @@
 
 **Bullets:**
 
-- Member data: Canada Central only. Backups: Canada Central + Canada East PITR.
+- Member data: stored in Canada Central; backups in Canada Central and Canada East. Optional AI prompts are processed in the United States.
 - Encryption: TLS 1.2+, AES-256.
 - Subprocessors: Azure (CA), Resend (email; PII = email address only).
-- Retention: configurable per org. Hard delete on contract end + 90-day archive.
+- Retention: configurable per org. Deletion after the contract follows the signed agreement; it is not automatic.
 - Access: role-based, org-scoped, audit-logged.
 
 **Speaker notes:** Hand the buyer the [DPA template](../vendor-risk-pack/dpa.md) on this slide.
 
 ### Slide T4 — Operational Security
 
-**Title:** Backups, monitoring, incident response — published SLAs.
+**Title:** Backups, monitoring, incident response — what is configured and what is not proven.
 
 **Bullets:**
 
-- Backups: daily PITR (7-day window), quarterly restore drill.
-- Monitoring: 24×7 automated + business-hours human on-call.
-- Incident severity: Critical 1h ack / 24h resolve · High 4h / 5d · Medium 1bd / 30d · Low 5bd / best-effort.
-- Notification: customer security contact within 24h of any confirmed breach.
+- Backups: managed point-in-time recovery is configured. No measured restore with reconciled data is on file.
+- Monitoring: automated alerts; human on-call hours are not yet approved.
+- Incident severity: four levels. No response time is promised until the [proposed targets](../../../../union-eyes/step2/UE_PROPOSED_SERVICE_TARGETS.md) are approved.
+- Notification: the customer security contact is told once a breach is confirmed; the period is pending approval.
 
 **Speaker notes:** Pair with [`incident-response-summary.md`](../vendor-risk-pack/incident-response-summary.md).
 
@@ -140,11 +140,11 @@
 
 ### "How secure is this?"
 
-> Union Eyes runs on Microsoft Azure Canada Central. All member data is encrypted in transit (TLS 1.2+) and at rest (AES-256). Authentication supports password (Argon2id), passwordless magic-link, and Microsoft Entra SSO, with per-organisation admin controls and TOTP MFA enforceable by role. Every authentication event is written to an append-only audit log with 25+ event types. Backups run daily with point-in-time recovery; we publish severity-based incident SLAs (Critical 1h ack / 24h resolve). We are pre-SOC 2; the controls themselves are documented and review-ready in the trust center.
+> Union Eyes runs on Microsoft Azure Canada Central. All member data is encrypted in transit (TLS 1.2+) and at rest (AES-256). Authentication supports password (Argon2id), passwordless magic-link, and Microsoft Entra SSO, with per-organisation admin controls and TOTP MFA enforceable by role. Every authentication event is written to an append-only audit log with 25+ event types. Managed point-in-time recovery is configured; no measured restore is on file and no response time is promised yet. We are pre-SOC 2; the controls themselves are documented and review-ready in the trust center.
 
 ### "Can our IT approve this?"
 
-> Yes — and the procurement evidence is pre-packaged. We provide a DPA, subprocessor list, data-flow diagram, backup/restore summary, incident-response summary, access-control model, and identity-and-access-management deep-dive. SSO is Microsoft Entra (your existing tenant); no separate identity store required. The DPA has been used by Canadian unions and accommodates standard CCQ and CUPE legal language. Average IT review cycle on the pilot tier: 5–10 business days.
+> Yes — and the procurement evidence is pre-packaged. We provide a DPA, subprocessor list, data-flow diagram, backup/restore summary, incident-response summary, access-control model, and identity-and-access-management deep-dive. SSO is Microsoft Entra (your existing tenant); no separate identity store required. The DPA is an unsigned template that counsel has not reviewed yet.
 
 ### "How do you offboard users?"
 

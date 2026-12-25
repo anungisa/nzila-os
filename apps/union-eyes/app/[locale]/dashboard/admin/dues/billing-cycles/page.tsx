@@ -41,10 +41,9 @@ import {
 } from '@/components/ui/dialog';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { PlayCircle, Eye, CheckCircle, AlertCircle } from 'lucide-react';
-import { format } from 'date-fns';
 import { logger } from '@/lib/logger';
 import { CapabilityUnavailable } from '@/components/system/capability-unavailable';
-import { ApiShapeError, envelopeData, isRecord, readApiError } from '@/lib/client/api-envelope';
+import { ApiShapeError, envelopeData, isRecord, failureLanguage, readApiFailure, userFailureText } from '@/lib/client/api-envelope';
 import { recordedDay } from '@/lib/client/day';
 
 // =============================================================================
@@ -93,8 +92,8 @@ function readCycle(body: unknown): BillingCycleResult {
 // UTILITY FUNCTIONS
 // =============================================================================
 
-function formatDate(date: string): string {
-  return format(recordedDay(date), 'MMM dd, yyyy');
+function formatDate(date: string, locale: string): string {
+  return recordedDay(date).toLocaleDateString(locale, { dateStyle: 'medium' });
 }
 
 // =============================================================================
@@ -108,6 +107,8 @@ function GenerateBillingCycleDialog({
   t: (key: string, values?: Record<string, string | number | Date>) => string;
   onGenerated: (result: BillingCycleResult) => void;
 }) {
+  const tx = useTranslations('screens.billingCyclesPage');
+  const uiLocale = useLocale();
   const { orgId } = useAuth();
   const [open, setOpen] = useState(false);
   const [frequency, setFrequency] = useState<string>('monthly');
@@ -123,7 +124,7 @@ function GenerateBillingCycleDialog({
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
-    if (!response.ok) throw new Error(await readApiError(response, fallback));
+    if (!response.ok) throw await readApiFailure(response, fallback);
     return readCycle(await response.json());
   };
 
@@ -136,7 +137,7 @@ function GenerateBillingCycleDialog({
     } catch (error) {
       logger.error('Error previewing billing cycle', { error });
       setPreviewResult(null);
-      setFailure(error instanceof Error ? error.message : t('failedToPreviewBillingCycle'));
+      setFailure(userFailureText(error, t('failedToPreviewBillingCycle'), failureLanguage(uiLocale)));
     } finally {
       setPreviewing(false);
     }
@@ -153,7 +154,7 @@ function GenerateBillingCycleDialog({
       onGenerated(result);
     } catch (error) {
       logger.error('Error generating billing cycle', { error });
-      setFailure(error instanceof Error ? error.message : t('failedToGenerateBillingCycle'));
+      setFailure(userFailureText(error, t('failedToGenerateBillingCycle'), failureLanguage(uiLocale)));
     } finally {
       setGenerating(false);
     }
@@ -179,7 +180,7 @@ function GenerateBillingCycleDialog({
           {!orgId && (
             <Alert variant="destructive">
               <AlertCircle className="h-4 w-4" />
-              <AlertDescription>No organization is selected, so a billing cycle cannot be previewed or generated.</AlertDescription>
+              <AlertDescription>{tx('noOrganizationIsSelectedSoA')}</AlertDescription>
             </Alert>
           )}
 
@@ -192,7 +193,7 @@ function GenerateBillingCycleDialog({
 
           {/* Frequency Selection */}
           <div className="space-y-2">
-            <label className="text-sm font-medium">{t('billingFrequencyLabel')}</label>
+            <label htmlFor="billingcycles-frequency" className="text-sm font-medium">{t('billingFrequencyLabel')}</label>
             <Select
               value={frequency}
               onValueChange={(value) => {
@@ -200,7 +201,7 @@ function GenerateBillingCycleDialog({
                 setPreviewResult(null);
               }}
             >
-              <SelectTrigger>
+              <SelectTrigger id="billingcycles-frequency">
                 <SelectValue placeholder={t('selectFrequencyPlaceholder')} />
               </SelectTrigger>
               <SelectContent>
@@ -227,7 +228,7 @@ function GenerateBillingCycleDialog({
                   <div>
                     <div className="text-muted-foreground">{t('periodLabel')}</div>
                     <div className="font-medium">
-                      {formatDate(previewResult.periodStart)} - {formatDate(previewResult.periodEnd)}
+                      {formatDate(previewResult.periodStart, uiLocale)} - {formatDate(previewResult.periodEnd, uiLocale)}
                     </div>
                   </div>
                   <div>
@@ -240,7 +241,7 @@ function GenerateBillingCycleDialog({
                   </div>
                   <div>
                     <div className="text-muted-foreground">{t('totalAmountLabel')}</div>
-                    <div className="font-bold text-green-600">{formatCurrency(previewResult.totalAmount)}</div>
+                    <div className="font-bold text-green-700">{formatCurrency(previewResult.totalAmount)}</div>
                   </div>
                   <div>
                     <div className="text-muted-foreground">{t('membersProcessedLabel')}</div>

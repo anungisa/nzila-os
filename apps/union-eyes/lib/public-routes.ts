@@ -23,6 +23,7 @@ export const SIGNED_CALLBACK_ROUTES: ReadonlySet<string> = new Set([
   '/api/payments/webhooks/paypal',      // PayPal capture events (verified through PayPal's signature-verification call)
   '/api/communications/webhooks/resend', // Resend delivery events (verified via the Svix signature)
   '/api/integrations/shopify/webhooks', // Shopify order events (verified via HMAC)
+  '/api/integrations/inbound/webhooks', // Inbound case deliveries from an authorized source (verified via HMAC with a registered credential)
 ]);
 
 /**
@@ -160,6 +161,18 @@ export function isPublicRoute(pathname: string): boolean {
   }
   
   return false;
+}
+
+/**
+ * Addresses that accept a write from somebody who is not signed in, besides the public list: the public forms and the paid
+ * self-assessments, which carry their own checks (a bot challenge, a capability token, a limit of their own). Kept whole against the
+ * route manifest by lib/rate-limit/proxy-api-guard.test.ts.
+ */
+const STRANGER_WRITE_PREFIXES = ['/api/contact', '/api/icra/', '/api/oci/', '/api/ocra/', '/api/workbook/', '/api/staging-proof/', '/api/auth/'] as const;
+
+/** Whether a write to this address can come from a stranger, so that a credential presented with it proves nothing about the caller. */
+export function servesStrangers(pathname: string): boolean {
+  return isPublicRoute(pathname) || SIGNED_CALLBACK_ROUTES.has(pathname) || STRANGER_WRITE_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(prefix.endsWith('/') ? prefix : `${prefix}/`));
 }
 
 /**

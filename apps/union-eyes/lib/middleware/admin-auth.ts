@@ -17,6 +17,7 @@ import { eq, and } from 'drizzle-orm';
 import { logger } from '@/lib/logger';
 import * as React from 'react';
 import { GovernanceService } from '@/services/governance-service';
+import { trustedClientAddress } from '@nzila/platform-auth/client-address';
 
 /**
  * Check if user has admin role
@@ -86,7 +87,7 @@ export async function requireAdmin(
     if (!userId) {
       logger.warn('Unauthenticated admin access attempt', {
         url: request.url,
-        ip: request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || 'unknown',
+        ip: trustedClientAddress(request.headers) ?? 'unknown',
       });
 
       return {
@@ -105,7 +106,7 @@ export async function requireAdmin(
       logger.warn('Unauthorized admin access attempt', {
         userId,
         url: request.url,
-        ip: request.headers.get('x-forwarded-for') || request.headers.get('x-real-ip') || 'unknown',
+        ip: trustedClientAddress(request.headers) ?? 'unknown',
       });
 
       return {

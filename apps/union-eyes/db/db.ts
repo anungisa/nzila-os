@@ -13,6 +13,7 @@ import { resolve } from 'path';
 
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
+import { planReuseEnabled, reusePlans } from "@nzila/db/plan-reuse";
 import * as schema from "./schema";
 import { getDatabase as getUnifiedDatabase, checkDatabaseHealth } from "@/lib/database/multi-db-client";
 import { logger } from "@/lib/logger";
@@ -46,7 +47,9 @@ function getClient() {
     // Test environments: 1 connection (single-threaded)
     // Development: 20 connections (default)
     // Production: 50-100 connections (configurable via DB_POOL_MAX)
-    const maxConnections = (process.env.CI || process.env.PLAYWRIGHT_TEST_AUTH)
+    // Both flags are strings: 'false' means off, not "set".
+    const automatedTest = [process.env.CI, process.env.PLAYWRIGHT_TEST_AUTH].some((flag) => ['1', 'true'].includes((flag ?? '').toLowerCase()));
+    const maxConnections = automatedTest
       ? 5
       : (process.env.NODE_ENV === "test" || process.env.VITEST)
       ? 1
@@ -54,7 +57,7 @@ function getClient() {
 
     // Configure timeouts based on environment
     // CI/E2E: shorter idle timeout to release connections faster
-    const idleTimeout = (process.env.CI || process.env.PLAYWRIGHT_TEST_AUTH)
+    const idleTimeout = automatedTest
       ? 5  // 5 second idle timeout in CI to aggressively release connections
       : parseInt(process.env.DB_IDLE_TIMEOUT || '30');
     const connectTimeout = parseInt(process.env.DB_CONNECTION_TIMEOUT || '10');
@@ -64,15 +67,18 @@ function getClient() {
       max: maxConnections,         // Connection pool size (configurable)
       idle_timeout: idleTimeout,   // Idle timeout in seconds (default: 30s)
       connect_timeout: connectTimeout, // Connect timeout in seconds (default: 10s)
-      prepare: false,              // Disable prepared statements
+      prepare: planReuseEnabled(), // Hot statements keep their plan (@nzila/db/plan-reuse)
       keepalive: true,             // Keep connections alive
       debug: false,                // Disable debug logging in production
       connection: {
         application_name: "union-claims-app", // Identify app in database logs
         statement_timeout: queryTimeout,       // Query timeout in milliseconds (default: 30s)
+        // Row security makes PostgreSQL overestimate short reads, so it compiled them to machine code first: one to two
+        // seconds of processor time for a read of one millisecond. Compiling never changes a result.
+        jit: 'off',
       }
     };
-    _client = postgres(databaseUrl, connectionOptions);
+    _client = reusePlans(postgres(databaseUrl, connectionOptions));
   }
   return _client;
 }

@@ -33,7 +33,7 @@ Every objection has a real meaning underneath it. The surface objection is rarel
 - Security and governance pack (`docs/buyers/SECURITY_SUMMARY.md`) — show this is production-hardened infrastructure, not a startup prototype
 
 **Repositioning angle:**
-> "Early-stage doesn't mean unproven infrastructure. The platform is running on Azure Container Apps with full DR, SOC2-aligned controls, and nightly security scans. What's 'early' is the number of reference customers — and a design-partner pilot is how you become one of the first, with a discount built in."
+> "Early-stage doesn't mean unproven infrastructure. The platform is running on Azure Container Apps with weekly security scans; no SOC 2 audit has been done. What's 'early' is the number of reference customers — and a design-partner pilot is how you become one of the first, with a discount built in."
 
 **When to walk away:**
 > If they need 3+ named enterprise references before they'll consider it and won't accept any other form of proof. This is not a fit for Year 1.
@@ -118,7 +118,7 @@ Every objection has a real meaning underneath it. The surface objection is rarel
 
 **Evidence to show (immediately):**
 
-- Security summary (`docs/buyers/SECURITY_SUMMARY.md`) — Argon2id, Trivy, OWASP ZAP, Gitleaks, SBOM, SOC2-aligned controls
+- Security summary (`docs/buyers/SECURITY_SUMMARY.md`) — Argon2id, Trivy, OWASP ZAP, Gitleaks, SBOM
 - Deployment model (`docs/buyers/deployment-models.md`) — Azure Canada Central, org isolation, no cross-tenant data, automated backups
 - SLA + support model (`docs/buyers/sla-support-model.md`) — DR, RTO/RPO commitments
 

@@ -21,8 +21,9 @@ import { useTranslations, useLocale } from "next-intl";
 import { useOrganization } from "@/lib/hooks/use-organization";
 import { buildMembersFetchUrl } from "@/lib/members/build-members-fetch-url";
 import { generateCSV, type CSVColumn } from "@/lib/csv-export";
-import { ApiShapeError, envelopeData, readApiError } from "@/lib/client/api-envelope";
-import { asRecord, countOrNull, humanize, optionalString, requiredString } from "@/lib/client/row-fields";
+import { localizedExportColumns } from "@/lib/export-locale";
+import { ApiShapeError, envelopeData, failureDetail, failureLanguage, readApiFailure } from "@/lib/client/api-envelope";
+import { asRecord, countOrNull, optionalString, requiredString } from "@/lib/client/row-fields";
 import {
   Users,
   Search,
@@ -43,6 +44,7 @@ import {
 } from "lucide-react";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { useCodeLabel } from '@/lib/client/code-labels';
 
 /** How many members one request asks for: the most the route gives. */
 const PAGE_LIMIT = 200;
@@ -119,7 +121,7 @@ function toMember(value: unknown): DirectoryMember {
 async function loadDirectory(organizationId: string): Promise<Directory> {
   const base = buildMembersFetchUrl(organizationId);
   const response = await fetch(`${base}${base.includes("?") ? "&" : "?"}limit=${PAGE_LIMIT}`);
-  if (!response.ok) throw new Error(await readApiError(response, `The directory could not be loaded (HTTP ${response.status}).`));
+  if (!response.ok) throw await readApiFailure(response);
   const payload = envelopeData(await response.json());
   if (!Array.isArray(payload.members)) throw new ApiShapeError("no members");
   const members = payload.members.map(toMember);
@@ -128,7 +130,6 @@ async function loadDirectory(organizationId: string): Promise<Directory> {
   return { members, total, mayHaveMore: total > members.length };
 }
 
-const titleCase = (words: string) => words.replace(/\b\w/g, (letter) => letter.toUpperCase());
 
 /** A calendar date from a stored timestamp, in UTC: dates of employment are days, and a local time zone must not move them. */
 function formatDate(value: string, locale: string): string {
@@ -177,7 +178,7 @@ const ROLE_STYLE: Record<string, { color: string; icon: ReactElement }> = {
 const UNKNOWN_ROLE_STYLE = { color: "text-gray-700 bg-gray-100 border-gray-200", icon: <Users className="w-3 h-3" /> };
 
 const STATUS_STYLE: Record<string, { color: string; dotColor: string }> = {
-  active: { color: "text-green-700 bg-green-100 border-green-200", dotColor: "bg-green-500" },
+  active: { color: "text-green-800 bg-green-100 border-green-200", dotColor: "bg-green-500" },
   inactive: { color: "text-gray-700 bg-gray-100 border-gray-200", dotColor: "bg-gray-500" },
   "on-leave": { color: "text-yellow-700 bg-yellow-100 border-yellow-200", dotColor: "bg-yellow-500" },
 };
@@ -185,6 +186,7 @@ const UNKNOWN_STATUS_STYLE = { color: "text-gray-700 bg-gray-100 border-gray-200
 
 export default function MembersConsole({ organizationId: orgIdProp }: { organizationId?: string } = {}) {
   const t = useTranslations();
+  const code = useCodeLabel();
   const { organizationId, userOrganizations, isLoading: orgLoading } = useOrganization();
   const effectiveOrganizationId = orgIdProp ?? organizationId ?? userOrganizations[0]?.id ?? null;
   const locale = useLocale();
@@ -196,7 +198,7 @@ export default function MembersConsole({ organizationId: orgIdProp }: { organiza
       case "steward": return t("members.roleSteward");
       case "officer": return t("members.roleOfficer");
       case "admin": return t("members.roleAdmin");
-      default: return titleCase(humanize(role));
+      default: return code('role', role);
     }
   };
 
@@ -205,7 +207,7 @@ export default function MembersConsole({ organizationId: orgIdProp }: { organiza
       case "active": return t("members.statusActive");
       case "inactive": return t("members.statusInactive");
       case "on-leave": return t("members.statusOnLeave");
-      default: return titleCase(humanize(status));
+      default: return code('memberStatus', status);
     }
   };
 
@@ -253,7 +255,7 @@ export default function MembersConsole({ organizationId: orgIdProp }: { organiza
         <div className="text-center max-w-md">
           <AlertCircle className="w-12 h-12 text-red-600 mx-auto mb-4" />
           <h2 className="text-2xl font-bold text-gray-900 mb-2">{t('members.errorLoadingMembers')}</h2>
-          <p className="text-gray-600 mb-4">{error instanceof Error ? error.message : ""}</p>
+          <p className="text-gray-600 mb-4">{failureDetail(error, failureLanguage(locale)) ?? ""}</p>
           <button
             type="button"
             onClick={() => { void mutate(); }}
@@ -305,7 +307,7 @@ export default function MembersConsole({ organizationId: orgIdProp }: { organiza
 
   const exportDirectory = () => {
     const day = new Date().toISOString().slice(0, 10);
-    downloadCsv(generateCSV(filteredMembers, EXPORT_COLUMNS), `members-directory-${day}.csv`);
+    downloadCsv(generateCSV(filteredMembers, localizedExportColumns(EXPORT_COLUMNS, locale)), `members-directory-${day}.csv`);
   };
 
   return (
@@ -411,7 +413,7 @@ export default function MembersConsole({ organizationId: orgIdProp }: { organiza
               {/* Search Bar */}
               <div className="relative mb-6">
                 <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
-                <input
+                <input aria-label={t('members.searchPlaceholder')}
                   type="text"
                   placeholder={t('members.searchPlaceholder')}
                   value={searchQuery}
@@ -486,7 +488,7 @@ export default function MembersConsole({ organizationId: orgIdProp }: { organiza
                   type="button"
                   onClick={exportDirectory}
                   disabled={filteredMembers.length === 0}
-                  className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex items-center gap-2 px-4 py-2 bg-green-700 text-white rounded-lg hover:bg-green-800 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Download className="w-4 h-4" />
                   {copy.exportMembers(filteredMembers.length)}
@@ -680,7 +682,7 @@ export default function MembersConsole({ organizationId: orgIdProp }: { organiza
                                 {member.phone !== null && (
                                   <a
                                     href={`tel:${member.phone}`}
-                                    className="flex items-center gap-2 px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
+                                    className="flex items-center gap-2 px-6 py-3 bg-green-700 text-white rounded-lg hover:bg-green-800 transition-colors"
                                   >
                                     <Phone className="w-5 h-5" />
                                     {copy.call}

@@ -93,7 +93,7 @@ describe('who reads and changes a case is decided by the kernel alone', () => {
 
 describe('collaborator grants are governed case assignments', () => {
   const grant = (issuer: string, grantee: string, over: Record<string, unknown> = {}) =>
-    as(issuer, () => grantCaseAccessGuarded({ organizationId: ORG, grievanceId: CASE, userId: grantee, grantedBy: issuer, accessRole: 'reviewer', expiresAt: daysAhead(5), ...over }))
+    as(issuer, () => grantCaseAccessGuarded({ organizationId: ORG, grievanceId: CASE, userId: grantee, grantedBy: issuer, accessRole: 'reviewer', purpose: 'case_review', expiresAt: daysAhead(5), ...over }))
 
   it('seniority and primary ownership alone cannot grant: the issuer needs case:assign authority', async () => {
     const before = await live()
@@ -109,8 +109,14 @@ describe('collaborator grants are governed case assignments', () => {
     expect(await grant(U.officer, U.steward)).toMatchObject({ ok: false, code: 'PRIMARY_OWNER_GRANT_FORBIDDEN' })
   })
 
+  it('shares nothing without a stated purpose, even for an authorized issuer', async () => {
+    const before = await live()
+    expect(await grant(U.officer, 'user_steward_c', { purpose: undefined })).toMatchObject({ ok: false, status: 400, code: 'GRANT_PURPOSE_REQUIRED' })
+    expect(await live()).toBe(before)
+  })
+
   it('refuses a case outside the organization and unbounded terms', async () => {
-    expect(await as(U.officer, () => grantCaseAccessGuarded({ organizationId: ORG, grievanceId: newUuid(), userId: 'user_steward_c', grantedBy: U.officer, accessRole: 'reviewer', expiresAt: daysAhead(5) }))).toMatchObject({ ok: false, status: 404, code: 'CASE_NOT_FOUND' })
+    expect(await as(U.officer, () => grantCaseAccessGuarded({ organizationId: ORG, grievanceId: newUuid(), userId: 'user_steward_c', grantedBy: U.officer, accessRole: 'reviewer', purpose: 'joint_representation', expiresAt: daysAhead(5) }))).toMatchObject({ ok: false, status: 404, code: 'CASE_NOT_FOUND' })
     expect(await grant(U.officer, 'user_steward_c', { expiresAt: null })).toMatchObject({ ok: false, code: 'EXPIRY_REQUIRED' })
   })
 
@@ -118,6 +124,10 @@ describe('collaborator grants are governed case assignments', () => {
     const granted = await grant(U.officer, 'user_steward_c')
     expect(granted).toMatchObject({ ok: true })
     if (!granted.ok) throw new Error('unreachable')
+    const audited = await k.asAdmin(() => pg.query<{ n: string }>(
+      `SELECT count(*)::text n FROM public.audit_logs WHERE details::text LIKE '%"purpose"%case_review%'`,
+    ))
+    expect(audited.rows[0].n).toBe('1')
     const a = await access('user_steward_c')
     expect(a).toMatchObject({ canViewCase: true, isPrimaryOwner: false, isSecondaryCollaborator: true, accessRole: 'reviewer' })
     expect(a.ownerOnly.canExportSealedEvidence).toBe(false)
@@ -145,7 +155,7 @@ describe('capabilities are separate: no permission implies another', () => {
       return (await decideCase(tx as never, { userId: user, organizationId: ORG, caseId: id, action: action as never })).effect
     })))
   const grantTo = (grantee: string, over: Record<string, unknown>) =>
-    as(U.officer, () => grantCaseAccessGuarded({ organizationId: ORG, grievanceId: GCASE, userId: grantee, grantedBy: U.officer, accessRole: 'secondary_lro', expiresAt: daysAhead(5), ...over }))
+    as(U.officer, () => grantCaseAccessGuarded({ organizationId: ORG, grievanceId: GCASE, userId: grantee, grantedBy: U.officer, accessRole: 'secondary_lro', purpose: 'joint_representation', expiresAt: daysAhead(5), ...over }))
   const UPLOADER = 'user_uploader_only'
   const EDITOR = 'user_all_editing'
 
@@ -228,18 +238,18 @@ describe('the primary representative is assigned through the kernel', () => {
   })
 
   it('a first assignment makes the assignee the primary representative', async () => {
-    expect(await assignAs(U.chief, U.steward)).toEqual({ previousUserId: null })
+    expect(await assignAs(U.chief, U.steward)).toMatchObject({ previousUserId: null,convergenceTaskId:expect.any(String) })
     expect(await access(U.steward, NEW_CASE)).toMatchObject({ canViewCase: true, isPrimaryOwner: true })
   })
 
   it('assigning the same person again changes nothing', async () => {
     const before = await live()
-    expect(await assignAs(U.chief, U.steward)).toEqual({ previousUserId: U.steward })
+    expect(await assignAs(U.chief, U.steward)).toMatchObject({ previousUserId: U.steward })
     expect(await live()).toBe(before)
   })
 
   it('a reassignment ends the outgoing representative and starts the incoming one in one step', async () => {
-    expect(await assignAs(U.chief, 'user_steward_c')).toEqual({ previousUserId: U.steward })
+    expect(await assignAs(U.chief, 'user_steward_c')).toMatchObject({ previousUserId: U.steward })
     expect((await access(U.steward, NEW_CASE)).canViewCase).toBe(false)
     expect(await access('user_steward_c', NEW_CASE)).toMatchObject({ canViewCase: true, isPrimaryOwner: true })
   })

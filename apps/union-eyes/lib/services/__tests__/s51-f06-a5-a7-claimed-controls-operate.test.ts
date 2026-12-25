@@ -42,8 +42,8 @@ describe('F06 batch 5 (A5 + A7): controls that were claimed are the controls tha
 
   it('voice transcription applies the entitlement before it reads or sends the recording', () => {
     const route = src('app/api/voice/transcribe/route.ts')
-    expect(route).toContain("checkEntitlement(organizationId, 'ai_search')")
-    expect(route.indexOf("checkEntitlement(organizationId, 'ai_search')")).toBeLessThan(route.indexOf('request.formData()'))
+    expect(route).toContain("checkEntitlement(organizationId, 'voice_transcription')")
+    expect(route.indexOf("checkEntitlement(organizationId, 'voice_transcription')")).toBeLessThan(route.indexOf('readFormBody(request)'))
   })
 
   it('a missed memory-holder write on a claimed workbook is recorded as an attempt', () => {

@@ -3,7 +3,7 @@ export const dynamic = 'force-dynamic';
 import { Metadata } from 'next';
 import { requireUser } from '@/lib/api-auth-guard';
 import { redirect } from 'next/navigation';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -119,7 +119,7 @@ const getComplianceBadge = (status: string) => {
   );
 };
 
-function AffiliatesTable({ affiliates, t }: { affiliates: AffiliateData[]; t: Translate }) {
+function AffiliatesTable({ affiliates, t, locale }: { affiliates: AffiliateData[]; t: Translate; locale: string }) {
   return (
     <Card>
       <Table>
@@ -162,7 +162,7 @@ function AffiliatesTable({ affiliates, t }: { affiliates: AffiliateData[]; t: Tr
                     {affiliate.province || 'N/A'}
                   </div>
                 </TableCell>
-                <TableCell className="text-right">{affiliate.memberCount === null ? 'N/A' : affiliate.memberCount.toLocaleString()}</TableCell>
+                <TableCell className="text-right">{affiliate.memberCount === null ? 'N/A' : affiliate.memberCount.toLocaleString(locale)}</TableCell>
                 <TableCell>{getStatusBadge(affiliate.remittanceStatus)}</TableCell>
                 <TableCell>{getComplianceBadge(affiliate.complianceStatus)}</TableCell>
                 <TableCell className="text-right">
@@ -194,6 +194,7 @@ export default async function CLCAffiliatesPage() {
   }
 
   const t = await getTranslations('clc.affiliates');
+  const uiLocale = await getLocale();
   const data = await getAffiliateData(userId, orgId);
   const unions = data.affiliates.filter((a) => a.organizationType === 'union');
   const federations = data.affiliates.filter((a) => a.organizationType === 'federation');
@@ -311,11 +312,11 @@ export default async function CLCAffiliatesPage() {
         </TabsList>
 
         <TabsContent value="all" className="space-y-4">
-          <AffiliatesTable affiliates={data.affiliates} t={t} />
+          <AffiliatesTable locale={uiLocale} affiliates={data.affiliates} t={t} />
         </TabsContent>
 
         <TabsContent value="unions" className="space-y-4">
-          <AffiliatesTable affiliates={unions} t={t} />
+          <AffiliatesTable locale={uiLocale} affiliates={unions} t={t} />
         </TabsContent>
 
         <TabsContent value="federations">
@@ -343,7 +344,7 @@ export default async function CLCAffiliatesPage() {
                         {federation.memberCount !== null && (
                           <>
                             <Users className="h-3 w-3" />
-                            {federation.memberCount.toLocaleString()} members
+                            {federation.memberCount.toLocaleString(uiLocale)} members
                           </>
                         )}
                       </div>
@@ -359,7 +360,7 @@ export default async function CLCAffiliatesPage() {
         </TabsContent>
 
         <TabsContent value="locals" className="space-y-4">
-          <AffiliatesTable affiliates={locals} t={t} />
+          <AffiliatesTable locale={uiLocale} affiliates={locals} t={t} />
         </TabsContent>
       </Tabs>
     </div>

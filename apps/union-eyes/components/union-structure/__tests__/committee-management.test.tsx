@@ -18,8 +18,10 @@ const toast = vi.hoisted(() => vi.fn());
 const push = vi.hoisted(() => vi.fn());
 vi.mock('@/components/ui/use-toast', () => ({ useToast: () => ({ toast }) }));
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
-vi.mock('next-intl', () => ({ useLocale: () => 'en-CA' }));
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl());
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
+const viewer = vi.hoisted(() => ({ mayOpen: true }));
+vi.mock('@/components/dashboard/dashboard-role', () => ({ useMayOpen: () => () => viewer.mayOpen }));
 
 import { CommitteeManagement, toCommitteePayload } from '../CommitteeManagement';
 
@@ -127,7 +129,8 @@ describe('CommitteeManagement: reading', () => {
     const user = userEvent.setup();
     render(<CommitteeManagement organizationId="org-1" />);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load committees: Database unavailable');
+    expect(await screen.findByRole('alert')).toHaveTextContent('The service is temporarily unavailable. Try again shortly.');
+    expect(document.body).not.toHaveTextContent('Failed to load committees: Database unavailable');
     expect(screen.queryByText('No committees yet')).toBeNull();
     expect(screen.queryByText('Bargaining Committee')).toBeNull();
 
@@ -141,19 +144,34 @@ describe('CommitteeManagement: reading', () => {
     respond = ({ url, method }) =>
       method === 'GET' && url.startsWith('/api/committees') ? { status: 200, body: { success: true, data: [bargaining] } } : undefined;
     render(<CommitteeManagement organizationId="org-1" />);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Unexpected API response');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong. Try again.');
   });
 
   it('refuses a committee row without a type', async () => {
     committeeRows = [{ ...bargaining, committeeType: null }];
     render(<CommitteeManagement organizationId="org-1" />);
-    expect(await screen.findByRole('alert')).toHaveTextContent('committeeType is missing');
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Something went wrong. Try again.');
+    expect(alert).not.toHaveTextContent('committeeType');
   });
 
   it('says so when there are no committees, and only then', async () => {
     committeeRows = [];
     render(<CommitteeManagement organizationId="org-1" />);
     expect(await screen.findByText('No committees yet')).toBeInTheDocument();
+  });
+
+  it('offers no way into a workspace the viewer would be sent away from', async () => {
+    viewer.mayOpen = false;
+    const user = userEvent.setup();
+    try {
+      render(<CommitteeManagement organizationId="org-1" />);
+      await user.click(await screen.findByText('Executive Board'));
+      expect(push).not.toHaveBeenCalled();
+      expect(screen.queryByRole('button', { name: 'Executive Board' })).toBeNull();
+    } finally {
+      viewer.mayOpen = true;
+    }
   });
 
   it('opens the committee workspace from a row and from the menu', async () => {

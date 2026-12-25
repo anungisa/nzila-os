@@ -17,6 +17,8 @@ vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: 
 
 import { OrganizationBreadcrumb } from '../organization-breadcrumb';
 
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl());
+
 /** What GET /api/users/me/profile answers: plain JSON, not withApi's envelope. */
 const profile = (organization: unknown): Answer => ({ status: 200, body: { user: { id: 'user-1' }, profile: null, organization, role: 'member' } });
 const home = { id: 'org-9', name: 'Local 1000', slug: 'local-1000', type: 'local' };
@@ -98,7 +100,7 @@ describe('OrganizationBreadcrumb: a path the context lacks', () => {
 
     const status = await screen.findByRole('status');
     expect(status).toHaveTextContent('Organization path unavailable');
-    expect(screen.getByTitle('Profile service is down')).toBeInTheDocument();
+    expect(screen.getByTitle('The service is temporarily unavailable. Try again shortly.')).toBeInTheDocument();
 
     profileAnswer = profile(home);
     await user.click(screen.getByRole('button', { name: 'Retry' }));
@@ -112,7 +114,7 @@ describe('OrganizationBreadcrumb: a path the context lacks', () => {
     const { container } = render(<OrganizationBreadcrumb />);
 
     expect(await screen.findByRole('status')).toHaveTextContent('Organization path unavailable');
-    expect(screen.getByTitle('Not found')).toBeInTheDocument();
+    expect(screen.getByTitle('This item is no longer available.')).toBeInTheDocument();
     expect(container.querySelector('nav')).toBeNull();
   });
 
@@ -129,6 +131,7 @@ describe('OrganizationBreadcrumb: a path the context lacks', () => {
     render(<OrganizationBreadcrumb />);
 
     expect(await screen.findByRole('status')).toHaveTextContent('Organization path unavailable');
-    expect(screen.getByTitle(message)).toBeInTheDocument();
+    expect(screen.getByTitle('Something went wrong. Try again.')).toBeInTheDocument();
+    expect(screen.queryByTitle(message)).toBeNull();
   });
 });

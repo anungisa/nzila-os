@@ -5,6 +5,8 @@
  * Advanced search interface with filters for shared clauses
  */
 
+import { useTranslations } from 'next-intl';
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { useState, useEffect } from "react";
 import { useDebounce } from "@/lib/hooks/use-debounce";
 import { Search, Filter, X } from "lucide-react";
@@ -23,42 +25,6 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { CLAUSE_TYPES } from "@/components/clause-library/clause-types";
 
-const SECTORS = [
-  { value: "public", label: "Public Sector" },
-  { value: "private", label: "Private Sector" },
-  { value: "education", label: "Education" },
-  { value: "healthcare", label: "Healthcare" },
-  { value: "construction", label: "Construction" },
-  { value: "manufacturing", label: "Manufacturing" },
-  { value: "retail", label: "Retail" },
-  { value: "transportation", label: "Transportation" },
-  { value: "hospitality", label: "Hospitality" },
-  { value: "other", label: "Other" },
-];
-
-const PROVINCES = [
-  { value: "ON", label: "Ontario" },
-  { value: "QC", label: "Quebec" },
-  { value: "BC", label: "British Columbia" },
-  { value: "AB", label: "Alberta" },
-  { value: "MB", label: "Manitoba" },
-  { value: "SK", label: "Saskatchewan" },
-  { value: "NS", label: "Nova Scotia" },
-  { value: "NB", label: "New Brunswick" },
-  { value: "PE", label: "Prince Edward Island" },
-  { value: "NL", label: "Newfoundland and Labrador" },
-  { value: "YT", label: "Yukon" },
-  { value: "NT", label: "Northwest Territories" },
-  { value: "NU", label: "Nunavut" },
-];
-
-const SHARING_LEVELS = [
-  { value: "private", label: "Private" },
-  { value: "federation", label: "Federation" },
-  { value: "congress", label: "Congress" },
-  { value: "public", label: "Public" },
-];
-
 interface SearchFilters {
   query: string;
   clauseTypes: string[];
@@ -75,6 +41,41 @@ interface ClauseLibrarySearchProps {
 }
 
 export function ClauseLibrarySearch({ onSearch, isLoading, initialQuery = "" }: ClauseLibrarySearchProps) {
+  const tx = useTranslations('screens.clauseLibrarySearch');
+  const code = useCodeLabel();
+  const sectorOptions = [
+    { value: "public", label: tx('publicSector') },
+    { value: "private", label: tx('privateSector') },
+    { value: "education", label: tx('education') },
+    { value: "healthcare", label: tx('healthcare') },
+    { value: "construction", label: tx('construction') },
+    { value: "manufacturing", label: tx('manufacturing') },
+    { value: "retail", label: tx('retail') },
+    { value: "transportation", label: tx('transportation') },
+    { value: "hospitality", label: tx('hospitality') },
+    { value: "other", label: tx('other') },
+  ];
+  const provinceOptions = [
+    { value: "ON", label: tx('ontario') },
+    { value: "QC", label: tx('quebec') },
+    { value: "BC", label: tx('britishColumbia') },
+    { value: "AB", label: tx('alberta') },
+    { value: "MB", label: tx('manitoba') },
+    { value: "SK", label: tx('saskatchewan') },
+    { value: "NS", label: tx('novaScotia') },
+    { value: "NB", label: tx('newBrunswick') },
+    { value: "PE", label: tx('princeEdwardIsland') },
+    { value: "NL", label: tx('newfoundlandAndLabrador') },
+    { value: "YT", label: tx('yukon') },
+    { value: "NT", label: tx('northwestTerritories') },
+    { value: "NU", label: tx('nunavut') },
+  ];
+  const sharingLevelOptions = [
+    { value: "private", label: tx('private') },
+    { value: "federation", label: tx('federation') },
+    { value: "congress", label: tx('congress') },
+    { value: "public", label: tx('public') },
+  ];
   const [query, setQuery] = useState(initialQuery);
   const [selectedClauseTypes, setSelectedClauseTypes] = useState<string[]>([]);
   const [selectedSectors, setSelectedSectors] = useState<string[]>([]);
@@ -151,8 +152,8 @@ export function ClauseLibrarySearch({ onSearch, isLoading, initialQuery = "" }: 
       <div className="flex gap-2">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            placeholder="Search clauses by title, text, or number..."
+          <Input aria-label={tx('searchClausesByTitleTextOr')}
+            placeholder={tx('searchClausesByTitleTextOr')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="pl-10"
@@ -163,9 +164,7 @@ export function ClauseLibrarySearch({ onSearch, isLoading, initialQuery = "" }: 
         <Sheet open={isFilterOpen} onOpenChange={setIsFilterOpen}>
           <SheetTrigger asChild>
             <Button variant="outline" className="relative">
-              <Filter className="mr-2 h-4 w-4" />
-              Filters
-              {activeFilterCount > 0 && (
+              <Filter className="mr-2 h-4 w-4" />{tx('filters')}{activeFilterCount > 0 && (
                 <Badge variant="secondary" className="ml-2">
                   {activeFilterCount}
                 </Badge>
@@ -174,29 +173,27 @@ export function ClauseLibrarySearch({ onSearch, isLoading, initialQuery = "" }: 
           </SheetTrigger>
           <SheetContent className="w-100 sm:w-135 overflow-y-auto">
             <SheetHeader>
-              <SheetTitle>Search Filters</SheetTitle>
-              <SheetDescription>
-                Refine your search with advanced filters
-              </SheetDescription>
+              <SheetTitle>{tx('searchFilters')}</SheetTitle>
+              <SheetDescription>{tx('refineYourSearchWithAdvancedFilters')}</SheetDescription>
             </SheetHeader>
 
             <div className="mt-6 space-y-6">
               {/* Clause Types */}
               <div className="space-y-3">
-                <Label className="text-base font-semibold">Clause Types</Label>
+                <Label className="text-base font-semibold">{tx('clauseTypes')}</Label>
                 <div className="space-y-2">
                   {CLAUSE_TYPES.map((type) => (
-                    <div key={type.value} className="flex items-center space-x-2">
+                    <div key={type} className="flex items-center space-x-2">
                       <Checkbox
-                        id={`type-${type.value}`}
-                        checked={selectedClauseTypes.includes(type.value)}
-                        onCheckedChange={() => toggleClauseType(type.value)}
+                        id={`type-${type}`}
+                        checked={selectedClauseTypes.includes(type)}
+                        onCheckedChange={() => toggleClauseType(type)}
                       />
                       <label
-                        htmlFor={`type-${type.value}`}
+                        htmlFor={`type-${type}`}
                         className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
                       >
-                        {type.label}
+                        {code('clauseType', type)}
                       </label>
                     </div>
                   ))}
@@ -205,9 +202,9 @@ export function ClauseLibrarySearch({ onSearch, isLoading, initialQuery = "" }: 
 
               {/* Sectors */}
               <div className="space-y-3">
-                <Label className="text-base font-semibold">Sectors</Label>
+                <Label className="text-base font-semibold">{tx('sectors')}</Label>
                 <div className="space-y-2">
-                  {SECTORS.map((sector) => (
+                  {sectorOptions.map((sector) => (
                     <div key={sector.value} className="flex items-center space-x-2">
                       <Checkbox
                         id={`sector-${sector.value}`}
@@ -227,9 +224,9 @@ export function ClauseLibrarySearch({ onSearch, isLoading, initialQuery = "" }: 
 
               {/* Provinces */}
               <div className="space-y-3">
-                <Label className="text-base font-semibold">Provinces/Territories</Label>
+                <Label className="text-base font-semibold">{tx('provincesTerritories')}</Label>
                 <div className="grid grid-cols-2 gap-2">
-                  {PROVINCES.map((province) => (
+                  {provinceOptions.map((province) => (
                     <div key={province.value} className="flex items-center space-x-2">
                       <Checkbox
                         id={`province-${province.value}`}
@@ -249,9 +246,9 @@ export function ClauseLibrarySearch({ onSearch, isLoading, initialQuery = "" }: 
 
               {/* Sharing Levels */}
               <div className="space-y-3">
-                <Label className="text-base font-semibold">Sharing Level</Label>
+                <Label className="text-base font-semibold">{tx('sharingLevel')}</Label>
                 <div className="space-y-2">
-                  {SHARING_LEVELS.map((level) => (
+                  {sharingLevelOptions.map((level) => (
                     <div key={level.value} className="flex items-center space-x-2">
                       <Checkbox
                         id={`level-${level.value}`}
@@ -279,9 +276,7 @@ export function ClauseLibrarySearch({ onSearch, isLoading, initialQuery = "" }: 
                 <label
                   htmlFor="include-expired"
                   className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70 cursor-pointer"
-                >
-                  Include expired clauses
-                </label>
+                >{tx('includeExpiredClauses')}</label>
               </div>
 
               {/* Actions */}
@@ -290,15 +285,11 @@ export function ClauseLibrarySearch({ onSearch, isLoading, initialQuery = "" }: 
                   variant="outline"
                   onClick={clearAllFilters}
                   className="flex-1"
-                >
-                  Clear All
-                </Button>
+                >{tx('clearAll')}</Button>
                 <Button
                   onClick={() => setIsFilterOpen(false)}
                   className="flex-1"
-                >
-                  Apply Filters
-                </Button>
+                >{tx('applyFilters')}</Button>
               </div>
             </div>
           </SheetContent>
@@ -309,7 +300,7 @@ export function ClauseLibrarySearch({ onSearch, isLoading, initialQuery = "" }: 
             variant="ghost"
             size="icon"
             onClick={clearAllFilters}
-            title="Clear all filters"
+            title={tx('clearAllFilters')}
           >
             <X className="h-4 w-4" />
           </Button>
@@ -321,7 +312,7 @@ export function ClauseLibrarySearch({ onSearch, isLoading, initialQuery = "" }: 
         <div className="flex flex-wrap gap-2">
           {selectedClauseTypes.map((type) => (
             <Badge key={type} variant="secondary" className="gap-1">
-              {CLAUSE_TYPES.find((t) => t.value === type)?.label}
+              {code('clauseType', type)}
               <X
                 className="h-3 w-3 cursor-pointer"
                 onClick={() => toggleClauseType(type)}
@@ -330,7 +321,7 @@ export function ClauseLibrarySearch({ onSearch, isLoading, initialQuery = "" }: 
           ))}
           {selectedSectors.map((sector) => (
             <Badge key={sector} variant="secondary" className="gap-1">
-              {SECTORS.find((s) => s.value === sector)?.label}
+              {sectorOptions.find((s) => s.value === sector)?.label}
               <X
                 className="h-3 w-3 cursor-pointer"
                 onClick={() => toggleSector(sector)}
@@ -339,7 +330,7 @@ export function ClauseLibrarySearch({ onSearch, isLoading, initialQuery = "" }: 
           ))}
           {selectedProvinces.map((province) => (
             <Badge key={province} variant="secondary" className="gap-1">
-              {PROVINCES.find((p) => p.value === province)?.label}
+              {provinceOptions.find((p) => p.value === province)?.label}
               <X
                 className="h-3 w-3 cursor-pointer"
                 onClick={() => toggleProvince(province)}
@@ -348,7 +339,7 @@ export function ClauseLibrarySearch({ onSearch, isLoading, initialQuery = "" }: 
           ))}
           {selectedSharingLevels.map((level) => (
             <Badge key={level} variant="secondary" className="gap-1">
-              {SHARING_LEVELS.find((l) => l.value === level)?.label}
+              {sharingLevelOptions.find((l) => l.value === level)?.label}
               <X
                 className="h-3 w-3 cursor-pointer"
                 onClick={() => toggleSharingLevel(level)}
@@ -356,9 +347,7 @@ export function ClauseLibrarySearch({ onSearch, isLoading, initialQuery = "" }: 
             </Badge>
           ))}
           {includeExpired && (
-            <Badge variant="secondary" className="gap-1">
-              Include Expired
-              <X
+            <Badge variant="secondary" className="gap-1">{tx('includeExpired')}<X
                 className="h-3 w-3 cursor-pointer"
                 onClick={() => setIncludeExpired(false)}
               />

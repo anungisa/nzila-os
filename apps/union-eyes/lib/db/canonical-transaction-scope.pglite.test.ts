@@ -174,4 +174,22 @@ describe('verified nested tenant transaction lifetime', () => {
       await f.pg.close()
     }
   })
+
+  it('refuses to reuse a binding whose session authority expired while the outer transaction was held', async () => {
+    const f = await fixture()
+    try {
+      await f.pg.exec('BEGIN')
+      await f.context('outer')
+      const expired = { ...f.binding, expiresAt: new Date(Date.now() - 1) }
+      let entered = false
+      await withCanonicalTenantScope(f.tx, expired, async () => {
+        await expect(nestedCanonicalTenantScope('steward', f.org, async () => { entered = true }))
+          .rejects.toMatchObject({ code: 'SESSION_AUTHORITY_REQUIRED' })
+      })
+      expect(entered).toBe(false)
+      await f.pg.exec('ROLLBACK;RESET ROLE')
+    } finally {
+      await f.pg.close()
+    }
+  })
 })

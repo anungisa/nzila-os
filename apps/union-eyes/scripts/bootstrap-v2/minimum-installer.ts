@@ -1,3 +1,8 @@
+import { BRANCH_REPORTING_CUSTODIAN } from '../../db/auth/branch-reporting-roles'
+import { DOCUMENT_COPY_CUSTODIAN } from '../../db/auth/document-copy-roles'
+import { RETENTION_PRIMARY_EXECUTOR } from '../../db/auth/retention-primary-roles'
+import { SCHEDULED_INBOUND_OWNER } from '../../db/auth/scheduled-inbound-expiry-routine'
+import { EXIT_CATALOGUE_READER, EXIT_CLOSURE_EXECUTOR } from '../../db/auth/institution-exit-roles'
 import {
   membershipCatalogProjectionSql,
   compileCanonicalMembershipGrant,
@@ -5,10 +10,12 @@ import {
 } from '../../../../packages/db/src/auth-storage-authority/membership-semantics'
 import pg from 'pg'
 import { AUTH_EXECUTION_ROLES, AUTH_ROLE_MEMBERSHIP_EXPECTATIONS } from './auth-sql'
+import { SSO_SESSION_CUSTODIAN } from '../../db/auth/sso-session-roles'
 import { CANONICAL_BOOTSTRAP_ROLES, INSTALLER_FUNCTION_OWNER_ROLES } from './execution-roles'
 import { FRAMEWORK_MEMBERSHIPS, FRAMEWORK_ROLES } from './framework-contract'
 import { quote, type V2Plan } from './source'
 import { compileRolePrerequisiteAssertions } from '../../../../packages/db/src/auth-storage-authority/role-prerequisites'
+import {EXTERNAL_PACKET_OWNER} from '../../lib/representation-workflows/external-packet-owner'
 import { EXTERNAL_READ_OWNER } from '../../lib/external-resource-read/source'
 
 export { INSTALLER_FUNCTION_OWNER_ROLES } from './execution-roles'
@@ -28,6 +35,14 @@ export function compileMinimumRoleProvisioningSql(
     ...Object.values(AUTH_EXECUTION_ROLES),
     ...Object.values(FRAMEWORK_ROLES),
     EXTERNAL_READ_OWNER,
+    EXTERNAL_PACKET_OWNER,
+    EXIT_CATALOGUE_READER,
+    EXIT_CLOSURE_EXECUTOR,
+  RETENTION_PRIMARY_EXECUTOR,
+  DOCUMENT_COPY_CUSTODIAN,
+  BRANCH_REPORTING_CUSTODIAN,
+  SSO_SESSION_CUSTODIAN,
+  SCHEDULED_INBOUND_OWNER,
   ]
   return [
     ...CANONICAL_BOOTSTRAP_ROLES.map(
@@ -119,7 +134,7 @@ export async function assertMinimumInstaller(
       RAISE EXCEPTION 'UE_V2_UNDECLARED_VECTOR_PREINSTALL_DENIED';
     END IF;
   END $minimum_installer$`)
-  await client.query(compileRolePrerequisiteAssertions([EXTERNAL_READ_OWNER], {}, options))
+  await client.query(compileRolePrerequisiteAssertions([EXTERNAL_READ_OWNER,EXTERNAL_PACKET_OWNER], {}, options))
 }
 
 export async function inspectVectorObjectIds(client: pg.Client): Promise<Set<string>> {

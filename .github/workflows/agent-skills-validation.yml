@@ -10,6 +10,45 @@ on:
       - '.codex/skills/**'
       - '.github/skills/**'
       - 'tooling/scripts/check-agent-skills.mjs'
+      - 'tooling/scripts/context-inventory*.mjs'
+      - 'tooling/scripts/context-plan*.mjs'
+      - 'tooling/scripts/context-drift*.mjs'
+      - 'tooling/scripts/context-contracts*.mjs'
+      - 'tooling/scripts/context-assurance*.mjs'
+      - 'tooling/scripts/context-retrieve*.mjs'
+      - 'tooling/scripts/context-structure*.mjs'
+      - 'tooling/scripts/context-knowledge*.mjs'
+      - 'tooling/scripts/context-handoff*.mjs'
+      - 'tooling/scripts/context-qualification*.mjs'
+      - '.cursor/**'
+      - '.cursorrules'
+      - '.augment/**'
+      - '.augmentignore'
+      - '.kilo/**'
+      - '.kilocoderules'
+      - '.github/copilot-instructions.md'
+      - '.claude/**'
+      - '.codex/**'
+      - '.github/instructions/**'
+      - '**/AGENTS.md'
+      - '**/AGENTS.override.md'
+      - '**/CLAUDE.md'
+      - 'pnpm-lock.yaml'
+      - 'package.json'
+      - 'platform/registry/*.json'
+      - 'platform/products/_index.json'
+      - 'migrations/migration-manifest.json'
+      - 'infrastructure/gitops/environments/**'
+      - 'packages/platform-contracts/src/registry.ts'
+      - 'docs/context-architecture/**'
+      - 'AGENTS.md'
+      - 'CLAUDE.md'
+      - 'governance/portfolio/product-catalog.json'
+      - 'pnpm-workspace.yaml'
+      - 'apps/**/package.json'
+      - 'packages/*/package.json'
+      - 'services/*/package.json'
+      - 'tooling/*/package.json'
       - '.github/workflows/agent-skills-validation.yml'
   push:
     paths:
@@ -20,6 +59,45 @@ on:
       - '.codex/skills/**'
       - '.github/skills/**'
       - 'tooling/scripts/check-agent-skills.mjs'
+      - 'tooling/scripts/context-inventory*.mjs'
+      - 'tooling/scripts/context-plan*.mjs'
+      - 'tooling/scripts/context-drift*.mjs'
+      - 'tooling/scripts/context-contracts*.mjs'
+      - 'tooling/scripts/context-assurance*.mjs'
+      - 'tooling/scripts/context-retrieve*.mjs'
+      - 'tooling/scripts/context-structure*.mjs'
+      - 'tooling/scripts/context-knowledge*.mjs'
+      - 'tooling/scripts/context-handoff*.mjs'
+      - 'tooling/scripts/context-qualification*.mjs'
+      - '.cursor/**'
+      - '.cursorrules'
+      - '.augment/**'
+      - '.augmentignore'
+      - '.kilo/**'
+      - '.kilocoderules'
+      - '.github/copilot-instructions.md'
+      - '.claude/**'
+      - '.codex/**'
+      - '.github/instructions/**'
+      - '**/AGENTS.md'
+      - '**/AGENTS.override.md'
+      - '**/CLAUDE.md'
+      - 'pnpm-lock.yaml'
+      - 'package.json'
+      - 'platform/registry/*.json'
+      - 'platform/products/_index.json'
+      - 'migrations/migration-manifest.json'
+      - 'infrastructure/gitops/environments/**'
+      - 'packages/platform-contracts/src/registry.ts'
+      - 'docs/context-architecture/**'
+      - 'AGENTS.md'
+      - 'CLAUDE.md'
+      - 'governance/portfolio/product-catalog.json'
+      - 'pnpm-workspace.yaml'
+      - 'apps/**/package.json'
+      - 'packages/*/package.json'
+      - 'services/*/package.json'
+      - 'tooling/*/package.json'
       - '.github/workflows/agent-skills-validation.yml'
 
 permissions:
@@ -35,4 +113,17 @@ jobs:
         run: node --version
       - name: Validate agent skill structure and metadata
         run: node tooling/scripts/check-agent-skills.mjs
+      - name: Validate context inventory regression tests
+        run: node --test tooling/scripts/context-inventory.test.mjs tooling/scripts/context-plan.test.mjs tooling/scripts/context-drift.test.mjs tooling/scripts/context-contracts.test.mjs tooling/scripts/context-assurance.test.mjs tooling/scripts/context-retrieve.test.mjs tooling/scripts/context-structure.test.mjs tooling/scripts/context-knowledge.test.mjs tooling/scripts/context-handoff.test.mjs tooling/scripts/context-qualification.test.mjs
+      - name: Consolidated structural context assurance
+        run: |
+          node tooling/scripts/context-assurance.mjs HEAD > "$RUNNER_TEMP/nzila-context-assurance.json"
+          node --input-type=module -e 'import fs from "node:fs"; const p=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+"/nzila-context-assurance.json","utf8")); console.log(JSON.stringify({commit:p.commit,structural:p.structural,counts:p.counts,debt:p.debt,rootPolicyParity:p.rootPolicyParity,qualification:p.qualification}))'
 
+      - name: Repository structural crosswalk
+        run: |
+          node tooling/scripts/context-structure.mjs HEAD > "$RUNNER_TEMP/nzila-context-structure.json"
+          node --input-type=module -e 'import fs from "node:fs"; const p=JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+"/nzila-context-structure.json","utf8")); console.log(JSON.stringify({commit:p.commit,tracked:Object.values(p.classification).reduce((a,b)=>a+b,0),unclassified:p.unclassified.length,workspaces:p.graph.nodes.length,edges:p.graph.edges.length,lockLinks:p.graph.lock.links.length,unresolved:p.graph.unresolved.length,layerBlocked:p.graph.architecture.blocked.length,layerReview:p.graph.architecture.outsideAllowlist.length,layerUnmapped:p.graph.architecture.unmapped.length,qualification:p.qualification}))'
+
+      - name: Institutional context metadata validation
+        run: node tooling/scripts/context-knowledge.mjs HEAD

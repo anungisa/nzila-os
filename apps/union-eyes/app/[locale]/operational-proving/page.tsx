@@ -7,16 +7,21 @@
  *   docs/nzila-operational-proving/master-operational-proving-index.md
  *   docs/nzila-operational-proving/live-pilot-operations-proving.md
  */
+import { getTranslations } from 'next-intl/server';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { loadPilotLedger } from '@/lib/rollout-governance';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata = {
-  title: 'Operational Proving — UnionEyes',
-  description: 'Pilot-focused operational proving summary.',
-};
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  const tx = await getTranslations({ locale, namespace: 'screens.operationalProvingPage' });
+  return {
+    title: tx('metaTitle'),
+    description: tx('metaDescription'),
+  };
+}
 
 interface ProvingManifest {
   release_under_proving?: string;
@@ -71,6 +76,7 @@ function fmt(iso: string | null | undefined): string {
 }
 
 export default async function OperationalProvingPage() {
+  const tx = await getTranslations('screens.operationalProvingPage');
   const [manifest, ledger] = await Promise.all([
     readManifest(),
     loadPilotLedger(3),
@@ -87,70 +93,45 @@ export default async function OperationalProvingPage() {
   return (
     <div className="mx-auto max-w-3xl px-6 py-10">
       <header className="mb-8">
-        <h1 className="text-2xl font-semibold text-gray-900">
-          Operational Proving — Pilot
-        </h1>
-        <p className="mt-1 text-sm text-gray-500">
-          Pilot-focused proving summary. Calm. Authority-linked.
-        </p>
+        <h1 className="text-2xl font-semibold text-gray-900">{tx('operationalProvingPilot')}</h1>
+        <p className="mt-1 text-sm text-gray-500">{tx('pilotFocusedProvingSummaryCalmAuthority')}</p>
       </header>
 
       <section className="rounded-lg border border-gray-200 bg-white p-6">
-        <h2 className="text-base font-medium text-gray-900">Pilot tier posture</h2>
-        <p className="mt-3 text-sm text-gray-700">
-          Release under proving:{' '}
+        <h2 className="text-base font-medium text-gray-900">{tx('pilotTierPosture')}</h2>
+        <p className="mt-3 text-sm text-gray-700">{tx('releaseUnderProving')}{' '}
           <span className="font-mono text-xs">
             {manifest?.release_under_proving ?? '—'}
-          </span>
-          . Pilot promotion attestation:{' '}
+          </span>{tx('pilotPromotionAttestation')}{' '}
           <span className="font-mono text-xs">
             {pilotPromotion?.attestation_id?.slice(0, 8) ?? '—'}
-          </span>
-          . Last pilot promotion at {fmt(lastPilotPromotion?.timestamp ?? null)}.
-        </p>
+          </span>{tx('lastPilotPromotionAtFmt', { fmt: fmt(lastPilotPromotion?.timestamp ?? null) })}</p>
       </section>
 
       <section className="mt-6 rounded-lg border border-gray-200 bg-white p-6">
-        <h2 className="text-base font-medium text-gray-900">
-          Rollback &amp; Restoration
-        </h2>
-        <p className="mt-3 text-sm text-gray-700">
-          Rollback:{' '}
+        <h2 className="text-base font-medium text-gray-900">{tx('rollbackRestoration')}</h2>
+        <p className="mt-3 text-sm text-gray-700">{tx('rollback')}{' '}
           <span className="font-mono text-xs">
             {rollback?.attestation_id?.slice(0, 8) ?? '—'}
-          </span>{' '}
-          on tier {rollback?.tier ?? '—'}. Restoration:{' '}
+          </span>{' '}{tx('onTierTierRestoration', { tier: rollback?.tier ?? '—' })}{' '}
           <span className="font-mono text-xs">
             {restoration?.attestation_id?.slice(0, 8) ?? '—'}
-          </span>{' '}
-          on tier {restoration?.tier ?? '—'}.
-        </p>
+          </span>{' '}{tx('onTierTier', { tier: restoration?.tier ?? '—' })}</p>
       </section>
 
       <section className="mt-6 rounded-lg border border-gray-200 bg-white p-6">
-        <h2 className="text-base font-medium text-gray-900">
-          Refusal posture
-        </h2>
+        <h2 className="text-base font-medium text-gray-900">{tx('refusalPosture')}</h2>
         <p className="mt-3 text-sm text-gray-700">
-          {refusedCount} of {refusals.length} expected refusal scenarios were
-          correctly refused. The continuity-window refusal at the pilot tier
-          held.
-        </p>
+          {tx('refusedcountOfCountExpectedRefusalScenarios', { refusedCount, count: refusals.length })}</p>
       </section>
 
       <section className="mt-6 rounded-lg border border-gray-200 bg-white p-6">
-        <h2 className="text-base font-medium text-gray-900">
-          Pilot ledger window
-        </h2>
+        <h2 className="text-base font-medium text-gray-900">{tx('pilotLedgerWindow')}</h2>
         <p className="mt-3 text-sm text-gray-700">
-          {ledger.promotions.length} pilot promotion attestation(s) in window;{' '}
-          {ledger.rollbacks.length} pilot rollback attestation(s).
-        </p>
+          {tx('countPilotPromotionAttestationSIn', { count: ledger.promotions.length, count2: ledger.rollbacks.length })}</p>
       </section>
 
-      <p className="mt-10 text-xs text-gray-500">
-        Authority: docs/nzila-operational-proving/master-operational-proving-index.md
-      </p>
+      <p className="mt-10 text-xs text-gray-500">{tx('authorityDocsNzilaOperationalProvingMaster')}</p>
     </div>
   );
 }

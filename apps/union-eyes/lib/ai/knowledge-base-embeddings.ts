@@ -1,4 +1,5 @@
 import { and, eq, inArray, sql, type SQL } from 'drizzle-orm';
+import { governedSourceCondition } from './knowledge-source-governance'
 import type { db } from '@/db/db';
 import { knowledgeBase } from '@/db/schema';
 import { KNOWLEDGE_BASE_EMBEDDING, requireVectorColumn, vectorColumnReady } from '@/lib/ai/vector-readiness';
@@ -90,7 +91,10 @@ export interface KnowledgeBaseMatch {
   tags: string[] | null;
   keywords: string[] | null;
   language: string;
+  organizationId: string;
   sourceType: string;
+  /** The record this row was made from (a case, document, interview or ingested file), interpreted by sourceType. */
+  sourceId: string | null;
   sourceUrl: string | null;
   viewCount: number;
   citationCount: number;
@@ -129,18 +133,23 @@ export async function searchKnowledgeBaseByEmbedding(executor: SelectExecutor, q
       tags: knowledgeBase.tags,
       keywords: knowledgeBase.keywords,
       language: knowledgeBase.language,
+      organizationId: knowledgeBase.organizationId,
       sourceType: knowledgeBase.sourceType,
+      sourceId: knowledgeBase.sourceId,
       sourceUrl: knowledgeBase.sourceUrl,
       viewCount: knowledgeBase.viewCount,
       citationCount: knowledgeBase.citationCount,
       effectiveDate: knowledgeBase.effectiveDate,
       expiryDate: knowledgeBase.expiryDate,
+      licence: knowledgeBase.licence,
+      attribution: knowledgeBase.attribution,
     })
     .from(knowledgeBase)
     .where(
       and(
         eq(knowledgeBase.organizationId, query.organizationId),
         eq(knowledgeBase.isActive, true),
+        governedSourceCondition(),
         sql`${EMBEDDING_COLUMN} IS NOT NULL`,
         // expiry_date is a timestamp without time zone holding UTC; a document past it is no longer current.
         sql`(${knowledgeBase.expiryDate} IS NULL OR ${knowledgeBase.expiryDate} > (now() AT TIME ZONE 'UTC'))`,

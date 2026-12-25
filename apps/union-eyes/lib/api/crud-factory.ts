@@ -34,6 +34,8 @@ import { parseCrudPagination } from './pagination';
 import { db } from '@/db/db';
 import { withRLSContext, type RLSTx } from '@/lib/db/with-rls-context';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
+import { dataClassOfTable, refuseWhileHeld } from '@/lib/retention/legal-holds';
+import { isUuid } from '@/lib/authority/store/executor';
 import { eq, and, or, ilike, asc, desc, count, sql, inArray, getTableName as drizzleTableName, type SQL } from 'drizzle-orm';
 import type { PgTable, PgColumn } from 'drizzle-orm/pg-core';
 import type { NextRequest } from 'next/server';
@@ -171,6 +173,12 @@ export interface CrudOptions {
    * tenancy, lifecycle or unknown column can be mass-assigned.
    */
   preprocessCreateBody?: (body: unknown) => unknown;
+  /** Runs inside the actual audited INSERT transaction; failures roll back both the business write and audit. */
+  lockedCreateCheck?: (
+    values: Readonly<Record<string, unknown>>,
+    ctx: { organizationId?: string | null; userId?: string | null },
+    tx: RLSTx,
+  ) => Promise<void>;
   beforeCreate?: (
     values: Record<string, unknown>,
     ctx: { organizationId?: string | null; userId?: string | null },
@@ -212,7 +220,7 @@ export interface CrudOptions {
    */
   beforeUpdate?: (
     updates: Record<string, unknown>,
-    ctx: { id: string; organizationId?: string | null; userId?: string | null; existing: Record<string, unknown> },
+    ctx: { id: string; organizationId?: string | null; userId?: string | null; existing: Record<string, unknown>; tx: RLSTx },
   ) => Record<string, unknown> | Promise<Record<string, unknown>>;
   /**
    * JSONB column names whose PATCH value should be MERGED into the
@@ -304,6 +312,15 @@ function findPrimaryKeyColumn(table: PgTable): { name: string; col: PgColumn } |
     }
   }
   return undefined;
+}
+
+/** A row of a classified table is not deleted while a live legal hold covers it (lib/retention/legal-holds.ts). */
+async function refuseHeldRow(tx: RLSTx, table: PgTable, organizationId: string | null, id: string): Promise<void> {
+  const dataClass = dataClassOfTable(drizzleTableName(table));
+  if (!dataClass) return;
+  // Without an organization no hold can be read, so none can be ruled out.
+  if (!organizationId) throw ApiError.forbidden('An organization is required to delete this record');
+  await refuseWhileHeld(tx, organizationId, [{ dataClass, resourceId: isUuid(id) ? id : null }]);
 }
 
 function getTableName(table: PgTable): string {
@@ -835,6 +852,7 @@ export function crudRoutes(opts: CrudOptions): CollectionHandlers | ItemHandlers
         const writeValues = normalizeWriteValues(finalValues, table);
 
         const createAudited = () => audited(organizationId, anonymous ? ANONYMOUS_ACTOR : userId, 'create', Object.keys(finalValues), async (tx) => {
+          await opts.lockedCreateCheck?.(Object.freeze({ ...writeValues }), { organizationId, userId }, tx);
           if (parentColumn && parentKeyColumn && parentOrgColumn && opts.parentScope) {
             // An indirect reference is checked like a direct one: the named parent must belong to the caller's organization.
             const parentId = finalValues[opts.parentScope.column];
@@ -992,6 +1010,7 @@ export function crudRoutes(opts: CrudOptions): CollectionHandlers | ItemHandlers
                 organizationId,
                 userId,
                 existing: existingRow as Record<string, unknown>,
+                tx,
               });
               // A normalizer must not reintroduce a primary key, owner, parent or other
               // server-managed field after the first sanitization step.
@@ -1099,6 +1118,7 @@ export function crudRoutes(opts: CrudOptions): CollectionHandlers | ItemHandlers
             if (!authResult.ok) {
               throw authResult.status === 401 ? ApiError.unauthorized() : ApiError.forbidden();
             }
+            if (!statusCol) await refuseHeldRow(tx, table, organizationId, id);
             return statusCol
               ? (await tx.update(table).set({ status: 'archived', updatedAt: new Date() } as Record<string, unknown>).where(and(...conditions)).returning())[0] as Record<string, unknown> | undefined
               : (await tx.delete(table).where(and(...conditions)).returning())[0] as Record<string, unknown> | undefined;
@@ -1119,9 +1139,12 @@ export function crudRoutes(opts: CrudOptions): CollectionHandlers | ItemHandlers
 
         // Hard delete for tables without a status column
         const removedColumns = opts.hardDeleteAuditColumns ?? [];
-        const deleted = await audited(organizationId, userId, 'delete', removedColumns, async (tx) => (await tx.delete(table)
-          .where(and(...conditions))
-          .returning())[0] as Record<string, unknown> | undefined,
+        const deleted = await audited(organizationId, userId, 'delete', removedColumns, async (tx) => {
+          await refuseHeldRow(tx, table, organizationId, id);
+          return (await tx.delete(table)
+            .where(and(...conditions))
+            .returning())[0] as Record<string, unknown> | undefined;
+        },
         removedColumns.length > 0 ? (row) => Object.fromEntries(removedColumns.map((name) => [name, row[name] ?? null])) : undefined);
         if (!deleted) throw ApiError.notFound(`${resourceName} not found`);
         return { data: await shapeForCaller(deleted, userId, organizationId) };

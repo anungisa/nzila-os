@@ -21,6 +21,7 @@
  */
 export const dynamic = 'force-dynamic';
 
+import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import {
   ClipboardList,
@@ -34,10 +35,10 @@ import { buildLocaleAlternates } from '@/lib/marketing-seo';
 
 export async function generateMetadata({params}: {params: Promise<{locale: string}>}) {
   const {locale} = await params;
+  const tx = await getTranslations({ locale, namespace: 'screens.memberPortalPage' });
   return {
-    title: 'Member Intake & Follow-up | UnionEyes',
-    description:
-      'Member-facing intake submission and lightweight case follow-up, while union representatives manage the full UnionEyes workflow.',
+    title: tx('metaTitle'),
+    description: tx('metaDescription'),
     alternates: buildLocaleAlternates(locale, '/features/member-portal'),
   };
 }
@@ -114,6 +115,7 @@ export default async function LocaleMemberPortalPage({
 }: {
   params: Promise<{ locale: string }>;
 }) {
+  const tx = await getTranslations('screens.memberPortalPage');
   const { locale } = await params;
   const briefingCta = locale === 'fr-CA' ? 'Faire le bilan' : 'Start a review';
   const featuresArr = features[locale as keyof typeof features] ?? features['en-CA'];
@@ -148,7 +150,7 @@ export default async function LocaleMemberPortalPage({
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 mb-20">
           {featuresArr.map((feature) => (
             <div
@@ -168,32 +170,28 @@ export default async function LocaleMemberPortalPage({
 
         <section className="mb-20 grid grid-cols-1 md:grid-cols-2 gap-8">
           <div className="bg-blue-50 rounded-xl p-8">
-            <h3 className="text-lg font-semibold text-slate-900 mb-3">For members</h3>
+            <h3 className="text-lg font-semibold text-slate-900 mb-3">{tx('forMembers')}</h3>
             <ul className="space-y-2 text-slate-700 text-sm">
-              <li>• Submit a new issue without navigating the full admin workflow.</li>
-              <li>• Upload supporting documents from any device.</li>
-              <li>• See current status and recent requests for information.</li>
-              <li>• Receive simple updates when the union team needs follow-up.</li>
+              <li>{tx('submitANewIssueWithoutNavigating')}</li>
+              <li>{tx('uploadSupportingDocumentsFromAnyDevice')}</li>
+              <li>{tx('seeCurrentStatusAndRecentRequests')}</li>
+              <li>{tx('receiveSimpleUpdatesWhenTheUnion')}</li>
             </ul>
           </div>
           <div className="bg-violet-50 rounded-xl p-8">
-            <h3 className="text-lg font-semibold text-slate-900 mb-3">For union representatives</h3>
+            <h3 className="text-lg font-semibold text-slate-900 mb-3">{tx('forUnionRepresentatives')}</h3>
             <ul className="space-y-2 text-slate-700 text-sm">
-              <li>• Triage intake from Inbox without exposing the rest of the app to members.</li>
-              <li>• Request missing information without falling back to email chaos.</li>
-              <li>• Convert qualified intake into governed casework inside Work.</li>
-              <li>• Keep member follow-up narrow, auditable, and easy to understand.</li>
+              <li>{tx('triageIntakeFromInboxWithoutExposing')}</li>
+              <li>{tx('requestMissingInformationWithoutFallingBack')}</li>
+              <li>{tx('convertQualifiedIntakeIntoGovernedCasework')}</li>
+              <li>{tx('keepMemberFollowUpNarrowAuditable')}</li>
             </ul>
           </div>
         </section>
 
         <section className="text-center bg-slate-50 rounded-2xl border border-slate-200 p-10">
-          <h2 className="text-2xl font-bold text-slate-900 mb-3">
-            See how member intake feeds the workflow
-          </h2>
-          <p className="text-slate-600 mb-6 max-w-lg mx-auto">
-            The member-facing flow stays narrow by design. Inbox and Work pick it up from there.
-          </p>
+          <h2 className="text-2xl font-bold text-slate-900 mb-3">{tx('seeHowMemberIntakeFeedsThe')}</h2>
+          <p className="text-slate-600 mb-6 max-w-lg mx-auto">{tx('theMemberFacingFlowStaysNarrow')}</p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <Link
               href={`/${locale}/organizational-continuity-risk`}
@@ -204,12 +202,10 @@ export default async function LocaleMemberPortalPage({
             <Link
               href={`/${locale}/features/inbox`}
               className="inline-flex items-center justify-center px-6 py-3 bg-white text-slate-700 font-semibold rounded-xl border border-slate-200 hover:bg-slate-50 transition-colors text-sm"
-            >
-              See Inbox
-            </Link>
+            >{tx('seeInbox')}</Link>
           </div>
         </section>
-      </main>
+      </div>
     </div>
   );
 }

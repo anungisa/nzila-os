@@ -84,12 +84,12 @@ const PAGE_COPY = {
     maturityHeading: 'Operational maturity model',
     operationalMaturityPathway,
     maturityDimensionsHeading: 'Governance maturity dimensions',
-    governanceMaturityDimensions,
+    governanceMaturityDimensions: governanceMaturityDimensions['en-CA'],
     pacingHeading: 'Phased pacing for confidence',
     pacingBody:
       'Reviewers can see how deployment is staged over time, where governance stays engaged, and how continuity is protected during adoption.',
-    deploymentTimelines,
-    executiveScenarioModels,
+    deploymentTimelines: deploymentTimelines['en-CA'],
+    executiveScenarioModels: executiveScenarioModels['en-CA'],
     dueDiligenceHeading: 'Due diligence content as evidence provenance, not procurement theatre',
     dueDiligenceBody:
       'Procurement teams receive evidence organized for reviewability, trust, and deployment decisions under operational stewardship.',
@@ -105,7 +105,7 @@ const PAGE_COPY = {
     badge: 'Solutions · Parties prenantes à l’approvisionnement',
     heading: 'Clarté d’approvisionnement pour un déploiement organisationnel.',
     description:
-      'UnionEyes donne aux équipes d approvisionnement une voie de déploiement claire : portée définie, contrôles simples, opérations conscientes des fédérations et preuves à revoir.',
+      'UnionEyes donne aux équipes d’approvisionnement une voie de déploiement claire : portée définie, contrôles simples, opérations conscientes des fédérations et preuves à revoir.',
     primaryCta: 'Faire le bilan',
     secondaryCta: 'Examiner le centre de confiance',
     challengeHeading: 'Le défi d’approvisionnement',
@@ -125,15 +125,15 @@ const PAGE_COPY = {
     ],
     confidenceHeading: 'Bâtir la confiance avec un déploiement sûr',
     confidenceBody:
-      'Les équipes d approvisionnement peuvent évaluer la sécurité du déploiement avec des limites claires, des garde-fous de continuité, un rythme adapté et des opérations conscientes des fédérations.',
+      'Les équipes d’approvisionnement peuvent évaluer la sécurité du déploiement avec des limites claires, des garde-fous de continuité, un rythme adapté et des opérations conscientes des fédérations.',
     confidenceCards: [
       { title: 'Limites de mise en œuvre', body: 'Portée claire des modules pilotes, de la gouvernance et des besoins de continuité.' },
-      { title: 'Voies de revue', body: 'Surveillance documentée, explicabilité et voies de décision prêtes pour l audit.' },
+      { title: 'Voies de revue', body: 'Surveillance documentée, explicabilité et voies de décision prêtes pour l’audit.' },
       { title: 'Adoption par phases', body: 'Points de contrôle séquencés qui adaptent la vitesse de déploiement à la capacité de changement.' },
     ],
     rolloutHeading: 'Séquence de déploiement pour la planification',
     rolloutBody:
-      'Ce parcours aide les équipes d approvisionnement et de direction à valider la déployabilité, le risque et le réalisme avant l engagement.',
+      'Ce parcours aide les équipes d’approvisionnement et de direction à valider la déployabilité, le risque et le réalisme avant l’engagement.',
     phaseLabel: 'Phase',
     rolloutPathway: [
       'Évaluation',
@@ -155,13 +155,7 @@ const PAGE_COPY = {
     maturityHeading: 'Modèle de maturité opérationnelle',
     operationalMaturityPathway: ['Réactif', 'Coordonné', 'Explicable', 'Conscient de la continuité', 'Résilient organisationnellement'],
     maturityDimensionsHeading: 'Dimensions de maturité de gouvernance',
-    governanceMaturityDimensions: [
-      { key: 'continuity', label: 'Continuité', focus: 'Résilience organisationnelle' },
-      { key: 'governance', label: 'Gouvernance', focus: 'Explicabilité et surveillance' },
-      { key: 'operations', label: 'Opérations', focus: 'Coordination et cohérence' },
-      { key: 'memory', label: 'Mémoire organisationnelle', focus: 'Préservation et transfert' },
-      { key: 'trust', label: 'Confiance', focus: 'Révisabilité et transparence' },
-    ],
+    governanceMaturityDimensions: governanceMaturityDimensions['fr-CA'],
     pacingHeading: 'Rythme par phases pour la confiance',
     pacingBody:
       'Les évaluateurs peuvent voir comment le déploiement est séquencé, où la gouvernance reste engagée et comment la continuité est protégée.',
@@ -182,7 +176,7 @@ const PAGE_COPY = {
     ],
     dueDiligenceHeading: 'La diligence raisonnable comme preuve',
     dueDiligenceBody:
-      'Les équipes d approvisionnement reçoivent des preuves organisées pour la revue, la confiance et les décisions de déploiement sûres pour la gouvernance.',
+      'Les équipes d’approvisionnement reçoivent des preuves organisées pour la revue, la confiance et les décisions de déploiement sûres pour la gouvernance.',
     procurementEvidenceBinder: [
       'Garde-fous de mise en œuvre',
       'Structures de surveillance de gouvernance',
@@ -210,7 +204,7 @@ const PAGE_COPY = {
       'Validation opérationnelle',
     ],
     relatedHeading: 'Explorer les solutions connexes',
-    finalHeading: 'Menez un processus d approvisionnement fondé sur les preuves',
+    finalHeading: 'Menez un processus d’approvisionnement fondé sur les preuves',
     finalBody: 'Obtenez une démonstration guidée et un breffage de mise en œuvre pour votre équipe.',
   },
 };
@@ -244,7 +238,7 @@ export default async function ProcurementPage({ params }: { params: Promise<{ lo
             <Link href={`/${locale}/organizational-continuity-risk`} className="inline-flex items-center justify-center px-7 py-3.5 bg-electric text-white font-bold rounded-xl hover:bg-blue-700 transition-all shadow-lg shadow-electric/30">
               {copy.primaryCta}
             </Link>
-            <Link href="../trust" className="inline-flex items-center justify-center px-7 py-3.5 bg-white/15 text-navy font-semibold rounded-xl border border-white/30 hover:bg-white/25 transition-all">
+            <Link href={`/${locale}/trust`} className="inline-flex items-center justify-center px-7 py-3.5 bg-white/15 text-navy font-semibold rounded-xl border border-white/30 hover:bg-white/25 transition-all">
               {copy.secondaryCta}
             </Link>
           </div>
@@ -309,7 +303,7 @@ export default async function ProcurementPage({ params }: { params: Promise<{ lo
           <div className="grid sm:grid-cols-2 lg:grid-cols-7 gap-3 text-sm">
             {rolloutPathway.map((stage, index) => (
               <article key={stage} className="p-3 rounded-lg bg-gray-50 border border-gray-100 text-center">
-                <p className="text-[11px] uppercase tracking-widest text-gray-400 mb-2">{copy.phaseLabel} {index + 1}</p>
+                <p className="text-[11px] uppercase tracking-widest text-gray-500 mb-2">{copy.phaseLabel} {index + 1}</p>
                   <p className="font-semibold text-navy text-center">{stage}</p>
               </article>
             ))}
@@ -363,7 +357,7 @@ export default async function ProcurementPage({ params }: { params: Promise<{ lo
             {copy.deploymentTimelines.map((timeline) => (
               <article key={timeline.title} className="p-4 rounded-xl bg-gray-50 border border-gray-100">
                 <h3 className="text-sm font-bold text-navy mb-1">{timeline.title}</h3>
-                <p className="text-[11px] uppercase tracking-widest text-gray-400 mb-2">{timeline.purpose}</p>
+                <p className="text-[11px] uppercase tracking-widest text-gray-500 mb-2">{timeline.purpose}</p>
                 <p className="text-xs text-gray-600 leading-relaxed">{timeline.detail}</p>
               </article>
             ))}
@@ -394,7 +388,7 @@ export default async function ProcurementPage({ params }: { params: Promise<{ lo
           <div className="grid md:grid-cols-2 gap-4">
             {copy.governanceOperationalWalkthroughs.map((walkthrough) => (
               <article key={walkthrough.type} className="p-5 rounded-xl bg-white border border-gray-100">
-                <p className="text-[11px] uppercase tracking-widest text-gray-400 mb-1">{walkthrough.focus}</p>
+                <p className="text-[11px] uppercase tracking-widest text-gray-500 mb-1">{walkthrough.focus}</p>
                 <h3 className="text-sm font-bold text-navy mb-2">{walkthrough.type}</h3>
                 <p className="text-sm text-gray-600 leading-relaxed">{walkthrough.narrative}</p>
               </article>

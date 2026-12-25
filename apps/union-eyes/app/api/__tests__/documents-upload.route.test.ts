@@ -64,7 +64,8 @@ describe('documents/upload route', () => {
 
     expect(config?.auth).toEqual({ minRole: 'member' });
     expect(config?.requireOrg).toBeUndefined();
-    expect(config?.rlsOrgContext).toBeUndefined();
+    // Undefined is not "none": the canonical wrapper then opens one transaction for the whole handler.
+    expect(config?.rlsOrgContext).toBe(false);
   });
 
   it('returns 400 when the file is missing, and stores nothing', async () => {

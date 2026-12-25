@@ -17,9 +17,11 @@
  * `accountSource` is an audit trail of where the user came from originally;
  * it never changes, even if the user later uses a different auth method.
  */
+import { withoutActorResolution } from '../actor-resolution'
 import { authDb as db, withAuthContext, withAuthenticatedAuthContext, withAuthSavepoint } from '../auth-db'
 import { authUsers, authAuditLog, authUserSessions } from '@nzila/db/schema'
 import { eq, and } from 'drizzle-orm'
+import { lockSessionPrincipal } from '../session-principal-lock'
 
 export type LifecycleState = 'active' | 'suspended' | 'deprovisioned'
 export type AccountSource = 'local' | 'sso' | 'invite' | 'scim'
@@ -54,7 +56,7 @@ export async function suspendUser(
 
 async function validateActor(actorUserId: string): Promise<void> {
   const { auth } = await import('../entra/server')
-  if ((await auth()).userId !== actorUserId) throw new Error('Authenticated lifecycle administrator required')
+  if ((await withoutActorResolution(auth)).userId !== actorUserId) throw new Error('Authenticated lifecycle administrator required')
 }
 
 async function suspendWithContext(userId: string, actorUserId: string, reason?: string): Promise<{ success: boolean }> {
@@ -114,6 +116,7 @@ export async function deprovisionUser(
 }
 
 async function deprovisionWithContext(userId: string, actorUserId: string, reason?: string): Promise<{ success: boolean; sessionsRevoked: number }> {
+  await lockSessionPrincipal(db, userId)
   const changed = await db
     .update(authUsers)
     .set({

@@ -116,7 +116,7 @@ export const POST = withApi(
     logger.info('Employer remittance created', { remittanceId: remittance.id, organizationId })
 
     // Evidence: fiduciary audit trail for remittance
-    buildUnionEvidencePack({
+    await buildUnionEvidencePack({
       actionType: 'REMITTANCE_CREATED',
       orgId: organizationId,
       actorId: userId ?? 'unknown',

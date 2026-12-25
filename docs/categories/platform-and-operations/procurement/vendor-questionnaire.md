@@ -4,14 +4,14 @@
 **Version**: 1.0 | 2026-04-22  
 **Respondent**: Nzila OS Inc. — Platform Security
 
-> This document provides standard answers for union IT / privacy officer security questionnaires. All claims are cross-referenced to [docs/commercial/claims-ledger.md](../commercial/claims-ledger.md).
+> This document provides standard answers for union IT / privacy officer security questionnaires. All claims are cross-referenced to [claims-ledger.md](../../stakeholders/commercial/claims-ledger.md).
 
 ---
 
 ## Section 1: Data Residency & Sovereignty
 
 **Q1. Where is our data stored?**  
-All member data is stored exclusively in **Microsoft Azure Canada Central (Toronto)**. No data is stored in or transmitted to U.S. infrastructure.
+All member data is stored exclusively in **Microsoft Azure Canada Central (Toronto)**. No data is stored in U.S. infrastructure. AI inference, where enabled, is processed in the United States (see Q2).
 
 **Q2. Is data processed outside Canada?**  
 AI inference uses Azure OpenAI (East US). This is covered by Microsoft's contractual no-training commitment — member data is never used to train public models. If your organization requires strict in-Canada AI processing, this can be discussed.
@@ -114,4 +114,4 @@ We run on Azure Container Apps in Canada Central with Azure's built-in redundanc
 ---
 
 *For follow-up questions, contact: <security@nzila.ca>*  
-*Claims cross-reference: [docs/commercial/claims-ledger.md](../commercial/claims-ledger.md)*
+*Claims cross-reference: [claims-ledger.md](../../stakeholders/commercial/claims-ledger.md)*

@@ -5,6 +5,7 @@ import { requireRewardsInstitutionalAuthority } from '@/lib/rewards/credit-autho
  */
 
 import { getFromEmail, sendResendEmail } from '@/lib/email-service'
+import { escapeNotificationRecord } from '@/lib/services/bilingual-notification'
 import { logger } from '@/lib/logger'
 
 interface _EmailRecipient {
@@ -64,7 +65,7 @@ export async function sendAwardReceivedEmail(data: AwardNotificationData) {
         from: getFromEmail(`${data.orgName} Rewards`),
         to: data.recipientEmail,
         subject: `🎉 You've been recognized by ${data.issuerName}!`,
-        html: generateAwardReceivedHTML(data),
+        html: generateAwardReceivedHTML(escapeNotificationRecord(data)),
       },
       {
         feature: 'rewards_email',
@@ -103,7 +104,7 @@ export async function sendApprovalRequestEmail(data: ApprovalNotificationData) {
         from: getFromEmail(`${data.orgName} Rewards`),
         to: data.adminEmail,
         subject: `⚡ Award Pending Approval: ${data.awardTypeName}`,
-        html: generateApprovalRequestHTML(data),
+        html: generateApprovalRequestHTML(escapeNotificationRecord(data)),
       },
       {
         feature: 'rewards_email',
@@ -142,7 +143,7 @@ export async function sendCreditExpirationEmail(data: ExpirationNotificationData
         from: getFromEmail(`${data.orgName} Rewards`),
         to: data.recipientEmail,
         subject: `⚠️ Your credits are expiring soon!`,
-        html: generateExpirationWarningHTML(data),
+        html: generateExpirationWarningHTML(escapeNotificationRecord(data)),
       },
       {
         feature: 'rewards_email',
@@ -179,7 +180,7 @@ export async function sendRedemptionConfirmationEmail(data: RedemptionNotificati
         from: getFromEmail(`${data.orgName} Rewards`),
         to: data.recipientEmail,
         subject: `✅ Redemption Confirmed: ${data.creditsRedeemed} credits`,
-        html: generateRedemptionConfirmationHTML(data),
+        html: generateRedemptionConfirmationHTML(escapeNotificationRecord(data)),
       },
       {
         feature: 'rewards_email',

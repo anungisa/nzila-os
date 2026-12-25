@@ -12,6 +12,7 @@ import {
   standardErrorResponse,
   standardSuccessResponse,
 } from '@/lib/api/standardized-responses';
+import { trustedClientAddress } from "@nzila/platform-auth/client-address";
 /**
  * Location Tracking Consent API
  * POST: Request location tracking consent
@@ -71,7 +72,7 @@ export const POST = withApiAuth(async (req: NextRequest) => {
     const { purpose, purposeDescription, consentText } = notice;
 
     // Get IP and User-Agent for audit
-    const ipAddress = req.headers.get("x-forwarded-for") || req.headers.get("x-real-ip") || "unknown";
+    const ipAddress = trustedClientAddress(req.headers) ?? "unknown";
     const userAgent = req.headers.get("user-agent") || "unknown";
 
     const consent = await withRLSContext({ organizationId }, async (tx) => {

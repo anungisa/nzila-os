@@ -1,14 +1,11 @@
 import { PageHeading } from '@/components/dashboard/page-heading';
 import { getLocale, getTranslations } from 'next-intl/server';
-import type { Metadata } from "next";
 import Link from 'next/link';
 import { requireUser, hasMinRole } from "@/lib/api-auth-guard";
 import { redirect } from "next/navigation";
+import { titled } from '@/lib/page-title';
 
-export const metadata: Metadata = {
-  title: "Governance Continuity | UnionEyes",
-  description: "Governance continuity workspace for stewardship, oversight, and review workflows.",
-};
+export const generateMetadata = titled('governance');
 
 export default async function GovernanceOverviewPage({ params }: { params: Promise<{ locale: string }> }) {
   try {
@@ -38,6 +35,16 @@ export default async function GovernanceOverviewPage({ params }: { params: Promi
       <p>
         <Link href={`/${locale}/dashboard/governance/reviews`} className="text-sm font-medium underline">
           {t('openOversight')}
+        </Link>
+      </p>
+      <p>
+        <Link href={`/${locale}/dashboard/governance/authority`} className="text-sm font-medium underline">
+          {french ? 'Ouvrir les pouvoirs de gouvernance' : 'Open governance authority'}
+        </Link>
+      </p>
+      <p>
+        <Link href={`/${locale}/dashboard/matters`} className="text-sm font-medium underline">
+          {french ? 'Ouvrir les dossiers régis' : 'Open governed matters'}
         </Link>
       </p>
     </div>

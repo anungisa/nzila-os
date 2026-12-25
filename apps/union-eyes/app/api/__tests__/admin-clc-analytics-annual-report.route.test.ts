@@ -19,7 +19,7 @@ vi.mock('@/lib/rate-limiter', () => ({
 vi.mock('@/services/clc/compliance-reports', () => ({ generateAnnualComplianceReport: m.generateAnnualComplianceReport }));
 vi.mock('@/lib/middleware/api-security', () => ({ logApiAuditEvent: m.logApiAuditEvent }));
 vi.mock('@/lib/api/standardized-responses', () => ({
-  ErrorCode: { VALIDATION_ERROR: 'VALIDATION_ERROR', INTERNAL_ERROR: 'INTERNAL_ERROR', AUTH_REQUIRED: 'AUTH_REQUIRED', FORBIDDEN: 'FORBIDDEN' },
+  ErrorCode: { NOT_IMPLEMENTED: 'NOT_IMPLEMENTED', VALIDATION_ERROR: 'VALIDATION_ERROR', INTERNAL_ERROR: 'INTERNAL_ERROR', AUTH_REQUIRED: 'AUTH_REQUIRED', FORBIDDEN: 'FORBIDDEN' },
   standardErrorResponse: m.standardErrorResponse,
 }));
 
@@ -45,6 +45,21 @@ describe('admin/clc/analytics/annual-report route', () => {
       rlsOrgContext: true,
       registry: { audience: 'admin', evidenceRequired: true },
     });
+  });
+
+  it('refuses the canonical report before report, rate-limit or success-audit I/O', async () => {
+    vi.stubEnv('UE_CANONICAL_BOOTSTRAP_V2', '1');
+    try {
+      const { GET } = await loadRoute();
+      const response = await GET(new NextRequest('http://localhost/api/admin/clc/analytics/annual-report?year=2026'), authorized);
+      expect(response.status).toBe(501);
+      expect(await response.json()).toMatchObject({ code: 'NOT_IMPLEMENTED' });
+      expect(m.generateAnnualComplianceReport).not.toHaveBeenCalled();
+      expect(m.checkRateLimit).not.toHaveBeenCalled();
+      expect(m.logApiAuditEvent).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('returns 429 when rate limit is exceeded', async () => {

@@ -69,7 +69,6 @@ function toPlatformSettingsData({ settings, featuresEnabled, apiKeys, services }
     integrations: services?.map((service) => ({
       label: service.serviceName,
       status: service.status as "healthy" | "degraded" | "down",
-      detail: service.status,
     })) ?? null,
     featuresEnabled,
   };

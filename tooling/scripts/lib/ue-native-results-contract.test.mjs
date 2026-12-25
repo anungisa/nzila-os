@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { describe, it } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import { parse as parseYaml } from 'yaml'
 import {
   MINIMUM_NATIVE_FILES,
   NATIVE_TEST_SUFFIXES,
@@ -48,6 +49,16 @@ describe('native results contract', () => {
   it('matches results to files on any path separator', () => {
     const suites = allPassing().map((s) => ({ ...s, name: s.name.replaceAll('/', '\\') }))
     assert.deepEqual(evaluate(resultsFor(suites)).problems, [])
+  })
+
+  it('refuses duplicate, undiscovered and foreign-directory suites even if claimed aggregate totals look valid', () => {
+    const duplicate = resultsFor([...allPassing(), suite(discovered[0])], { numTotalTests: discovered.length })
+    assert.ok(evaluate(duplicate).problems.some(problem => problem.includes('appears more than once')))
+    const unexpected = resultsFor([...allPassing(), suite('extra.postgres.test.ts')], { numTotalTests: discovered.length })
+    assert.ok(evaluate(unexpected).problems.some(problem => problem.includes('undiscovered native test file')))
+    const foreign = allPassing()
+    foreign[0] = { ...foreign[0], name: '/tmp/component/' + discovered[0] }
+    assert.ok(evaluate(resultsFor(foreign)).problems.some(problem => problem.includes('source-owned native test directory')))
   })
 
   it('fails on a failed test, a failed file, a file that collected nothing, and an unsuccessful run', () => {
@@ -116,6 +127,40 @@ describe('native results contract', () => {
 
 describe('native results contract against the repository', () => {
   const files = discoverNativeTestFiles(root)
+  const kernelWrappers = [
+    'branch-reporting.native.test.ts',
+    'institution-exit-capture.native.test.ts',
+    'institution-exit-lifecycle.native.test.ts',
+    'instrument-current-approval.native.test.ts',
+    'nar-signing-identity.native.test.ts',
+    'privacy-notice-audit-authority.native.test.ts',
+    'privacy-notice-delivery-retention.native.test.ts',
+    'private-author-transition.native.test.ts',
+    'private-governance-authority.native.test.ts',
+    'sso-provider-current.native.test.ts',
+  ]
+  const { skippedTests } = JSON.parse(readFileSync(join(here, 'ue-native-expected-skips.json'), 'utf8'))
+  const predecessorFiles = new Set(skippedTests.map(({ file }) => file))
+  const gatedFiles = files.flatMap(file => {
+    if (!file.endsWith('.native.test.ts') || predecessorFiles.has(file)) return []
+    const source = readFileSync(join(root, 'apps/union-eyes/db/__tests__', file), 'utf8')
+    // Current native wrappers opt in through an if or describe/describe.skip
+    // selector. Read those source gates rather than maintaining a second flag list.
+    return [...source.matchAll(/process\.env\.([A-Z][A-Z0-9_]+)\s*===\s*['"]1['"]/g)]
+      .map(([, flag]) => ({ file, flag }))
+  })
+  const missingNativeGates = environment => gatedFiles
+    .filter(({ flag }) => environment[flag] !== '1')
+    .map(({ file, flag }) => `${file} requires ${flag}=1`)
+
+  const nativeWorkflow = parseYaml(readFileSync(join(root, '.github/workflows/ue-native-postgres.yml'), 'utf8'))
+  const nativeJob = nativeWorkflow.jobs['combined-schema']
+  const allNativeSteps = nativeJob.steps.filter(step => typeof step.run === 'string'
+    && step.run.includes('vitest run --config vitest.native.config.ts'))
+  const allNativeEnvironment = () => {
+    assert.equal(allNativeSteps.length, 1, 'Exactly one complete native-project invocation is required')
+    return { ...nativeWorkflow.env, ...nativeJob.env, ...allNativeSteps[0].env }
+  }
 
   it('discovers exactly what the native Vitest project includes', () => {
     const config = readFileSync(join(root, 'apps/union-eyes/vitest.native.config.ts'), 'utf8')
@@ -123,6 +168,15 @@ describe('native results contract against the repository', () => {
     assert.deepEqual(include, [...NATIVE_TEST_SUFFIXES].sort())
     assert.ok(files.length >= MINIMUM_NATIVE_FILES)
     assert.ok(files.includes('precedent-library.postgres.test.ts'))
+  })
+
+  it('keeps the prepared native cohorts outside the default heavy project without removing their native gate', () => {
+    const config = readFileSync(join(root, 'apps/union-eyes/vitest.heavy.config.ts'), 'utf8')
+    const exclude = config.match(/exclude:\s*\[([\s\S]*?)\]/)?.[1]
+    assert.ok(exclude, 'Explicit heavy-project exclusions are required')
+    const suffixes = [...exclude.matchAll(/'db\/__tests__\/\*([^']+)'/g)].map((match) => match[1]).sort()
+    assert.deepEqual(suffixes, [...NATIVE_TEST_SUFFIXES].sort())
+    assert.ok(files.includes('external-resource-read.postgres.test.ts'))
   })
 
   it('names only real files with a reason in the committed expected skips', () => {
@@ -135,7 +189,24 @@ describe('native results contract against the repository', () => {
     }
   })
 
-  it('runs end to end from files and exits non-zero on a violation', () => {
+  it('enables every current native source opt-in in the actual all-native workflow lane', () => {
+    assert.deepEqual(missingNativeGates(allNativeEnvironment()), [])
+    assert.deepEqual(gatedFiles.filter(({ flag }) => flag === 'UE_AUTHORITY_KERNEL_NATIVE')
+      .map(({ file }) => file).sort(), kernelWrappers)
+    assert.ok(kernelWrappers.every(file => files.includes(file) && !predecessorFiles.has(file)),
+      'Mandatory current wrappers cannot disappear or become predecessor skips')
+    assert.equal(allNativeSteps[0].if, "matrix.pg == '16'", 'The native lane retains its existing PG16 admission')
+  })
+
+  it('detects the omitted kernel opt-in that would silently skip all ten current wrappers', () => {
+    const environment = allNativeEnvironment()
+    delete environment.UE_AUTHORITY_KERNEL_NATIVE
+    assert.deepEqual(missingNativeGates(environment), kernelWrappers.map(file => `${file} requires UE_AUTHORITY_KERNEL_NATIVE=1`))
+    environment.UE_AUTHORITY_KERNEL_NATIVE = '0'
+    assert.equal(missingNativeGates(environment).length, kernelWrappers.length)
+  })
+
+  it('refuses a successful synthetic result set without measured admission and exits non-zero on a result violation', () => {
     const dir = mkdtempSync(join(tmpdir(), 'ue-native-contract-'))
     try {
       const resultsFile = join(dir, 'results.json')
@@ -145,15 +216,17 @@ describe('native results contract against the repository', () => {
       const write = (path, value) => writeFileSync(path, JSON.stringify(value))
       write(resultsFile, resultsFor(suites))
       write(skipsFile, { skippedTests: [] })
-      const argv = ['--results', resultsFile, '--expected-skips', skipsFile, '--receipt', receiptFile]
+      const withoutAdmission = ['--results', resultsFile, '--expected-skips', skipsFile, '--receipt', receiptFile]
+      const argv = [...withoutAdmission, '--admission-before', join(dir, 'missing-before.json'), '--admission-after', join(dir, 'missing-after.json')]
       const quiet = console.log
       console.log = () => {}
       try {
-        assert.equal(run(argv, { SOURCE_SHA: 's', PG_VERSION: '15' }, root), 0)
+        assert.throws(() => run(withoutAdmission, { SOURCE_SHA: 's', PG_VERSION: '15' }, root), /--admission-before/)
+        assert.throws(() => run(argv, { SOURCE_SHA: 'a'.repeat(40), PG_VERSION: '16' }, root), /ENOENT/)
       } finally {
         console.log = quiet
       }
-      assert.equal(JSON.parse(readFileSync(receiptFile, 'utf8')).files, files.length)
+      assert.equal(existsSync(receiptFile), false, 'Synthetic passed rows cannot mint a native receipt')
       write(resultsFile, resultsFor(suites.slice(1)))
       const noise = console.error
       console.error = () => {}

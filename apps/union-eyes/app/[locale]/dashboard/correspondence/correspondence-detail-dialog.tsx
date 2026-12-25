@@ -10,6 +10,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -17,7 +18,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { ApiShapeError, readApiError } from "@/lib/client/api-envelope";
+import { ApiShapeError, failureDetail, failureLanguage, readApiFailure, readUserFailure } from "@/lib/client/api-envelope";
+import { readSignerOnRecord, type SignerOnRecord } from "@/lib/correspondence/signer-view";
 import { renderTypedSignature } from "@/lib/correspondence/typed-signature";
 import {readCorrespondenceEmailStatus} from '@/lib/correspondence/email-status-client';
 import {
@@ -65,6 +67,7 @@ export function CorrespondenceDetailDialog({ letterId, viewer, onClose, onChange
 
 function LetterView({ letterId, viewer, onChanged, onClose }: { letterId: string; viewer: Viewer; onChanged: () => void; onClose: () => void }) {
   const t = useTranslations("correspondencePage");
+  const code = useCodeLabel();
   const locale = useLocale();
   const [state, setState] = useState<LoadState>({ status: "loading" });
   const [working, setWorking] = useState(false);
@@ -81,7 +84,7 @@ function LetterView({ letterId, viewer, onChanged, onClose }: { letterId: string
     try {
       const response = await fetch(`/api/correspondence/${encodeURIComponent(letterId)}`, { cache: "no-store" });
       if (!response.ok) {
-        const message = await readApiError(response, "");
+        const message = failureDetail(await readApiFailure(response), failureLanguage(locale)) ?? "";
         setState(message ? { status: "failed", reason: "server", message } : { status: "failed", reason: "generic" });
         return;
       }
@@ -89,7 +92,7 @@ function LetterView({ letterId, viewer, onChanged, onClose }: { letterId: string
     } catch (failure) {
       setState({ status: "failed", reason: failure instanceof ApiShapeError ? "unexpected" : "generic" });
     }
-  }, [letterId]);
+  }, [letterId, locale]);
 
   useEffect(() => {
     void load();
@@ -128,7 +131,7 @@ function LetterView({ letterId, viewer, onChanged, onClose }: { letterId: string
         body: payload === undefined ? undefined : JSON.stringify(payload),
       });
       if (!response.ok) {
-        setError(await readApiError(response, t("actions.failed")));
+        setError(await readUserFailure(response, t("actions.failed"), failureLanguage(locale)));
         return false;
       }
       if (response.status === 202 && path === '/dispatch') {
@@ -255,7 +258,7 @@ function LetterView({ letterId, viewer, onChanged, onClose }: { letterId: string
             {letter.history.map((entry) => (
               <li key={entry.id}>
                 <span className="text-muted-foreground">{when(entry.at)}</span> {eventLabel(t, entry.event)}
-                {entry.actorName ? ` — ${entry.actorName}${entry.actorRole ? ` (${entry.actorRole})` : ""}` : ""}
+                {entry.actorName ? ` — ${entry.actorName}${entry.actorRole ? ` (${code('role', entry.actorRole)})` : ""}` : ""}
                 {reasonOf(entry) ? `: ${reasonOf(entry)}` : ""}
               </li>
             ))}
@@ -507,10 +510,11 @@ function NextStep({ letter, actions, viewer, working, send, onSignatureSaved }: 
 /** The signer's step: sign with a saved signature, or make one from a typed name first. */
 function SignStep({ letterWorking, send, onSignatureSaved }: { letterWorking: boolean; send: NextStepProps["send"]; onSignatureSaved: () => void }) {
   const t = useTranslations("correspondencePage");
+  const locale = useLocale();
   const [signatures, setSignatures] = useState<SavedSignature[] | null>(null);
   const [failure, setFailure] = useState<{ reason: "server"; message: string } | { reason: "unexpected" | "generic" } | null>(null);
   const [chosen, setChosen] = useState("");
-  const [name, setName] = useState("");
+  const [signer, setSigner] = useState<SignerOnRecord | null>(null);
   const [title, setTitle] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -519,38 +523,40 @@ function SignStep({ letterWorking, send, onSignatureSaved }: { letterWorking: bo
     try {
       const response = await fetch("/api/correspondence/signatures", { cache: "no-store" });
       if (!response.ok) {
-        const message = await readApiError(response, "");
+        const message = failureDetail(await readApiFailure(response), failureLanguage(locale)) ?? "";
         setFailure(message ? { reason: "server", message } : { reason: "generic" });
         return;
       }
-      const list = readSignatures(await response.json());
+      const body: unknown = await response.json();
+      const list = readSignatures(body);
+      setSigner(readSignerOnRecord(body));
       setSignatures(list);
       setChosen((current) => (list.some((item) => item.id === current) ? current : (list.find((item) => item.isDefault) ?? list[0])?.id ?? ""));
     } catch (error) {
       setFailure({ reason: error instanceof ApiShapeError ? "unexpected" : "generic" });
     }
-  }, []);
+  }, [locale]);
 
   useEffect(() => {
     void loadSignatures();
   }, [loadSignatures]);
 
   const saveSignature = async () => {
+    if (!signer) return;
     setSaving(true);
     setFailure(null);
     try {
-      const image = await renderTypedSignature(name);
+      const image = await renderTypedSignature(signer.name);
       const response = await fetch("/api/correspondence/signatures", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ displayName: name.trim(), displayTitle: title.trim() || undefined, source: "typed", ...image }),
+        body: JSON.stringify({ displayName: signer.name, displayTitle: title || undefined, source: "typed", ...image }),
       });
       if (!response.ok) {
-        const message = await readApiError(response, "");
+        const message = failureDetail(await readApiFailure(response), failureLanguage(locale)) ?? "";
         setFailure(message ? { reason: "server", message } : { reason: "generic" });
         return;
       }
-      setName("");
       setTitle("");
       onSignatureSaved();
       await loadSignatures();
@@ -575,18 +581,25 @@ function SignStep({ letterWorking, send, onSignatureSaved }: { letterWorking: bo
   if (signatures.length === 0) {
     return (
       <div className="space-y-3">
-        <p className="text-sm text-muted-foreground">{t("actions.noSignature")}</p>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1">
-            <Label htmlFor="signature-name">{t("actions.signatureName")}</Label>
-            <Input id="signature-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={255} />
+        <p className="text-sm text-muted-foreground">{signer ? t("actions.noSignature") : t("actions.noNameOnRecord")}</p>
+        {signer && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <dl className="space-y-1 text-sm">
+              <dt className="font-medium">{t("actions.signatureName")}</dt>
+              <dd>{signer.name}</dd>
+            </dl>
+            <div className="space-y-1">
+              <Label htmlFor="signature-title">{t("actions.signatureTitle")}</Label>
+              <select id="signature-title" value={title} onChange={(e) => setTitle(e.target.value)} className={FIELD}>
+                <option value="">{t("actions.noSignatureTitle")}</option>
+                {signer.titles.map((known) => (
+                  <option key={known} value={known}>{known}</option>
+                ))}
+              </select>
+            </div>
           </div>
-          <div className="space-y-1">
-            <Label htmlFor="signature-title">{t("actions.signatureTitle")}</Label>
-            <Input id="signature-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={255} />
-          </div>
-        </div>
-        <Button type="button" onClick={saveSignature} disabled={saving || name.trim() === ""}>
+        )}
+        <Button type="button" onClick={saveSignature} disabled={saving || !signer}>
           {saving ? t("actions.working") : t("actions.saveSignature")}
         </Button>
       </div>

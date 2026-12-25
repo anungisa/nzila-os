@@ -1,13 +1,10 @@
 export const dynamic = 'force-dynamic';
 
 import { Suspense } from 'react';
-import type { Metadata } from 'next';
 import { InboxConsole } from '@/components/inbox/inbox-console';
+import { titled } from '@/lib/page-title';
 
-export const metadata: Metadata = {
-  title: 'Inbox | UnionEyes',
-  description: 'Unified signal feed — messages, cases, and notifications.',
-};
+export const generateMetadata = titled('inbox');
 
 export default function InboxPage() {
   // Auth is enforced by the dashboard layout; InboxConsole's API calls also gate access.

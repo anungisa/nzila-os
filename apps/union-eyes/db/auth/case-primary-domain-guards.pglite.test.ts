@@ -143,6 +143,22 @@ describe('case persistence boundary on canonical auth and forced RLS',()=>{
   await expect(f.tenant(f.actor,tx=>tx.query("UPDATE public.claim_updates SET message='relabelled' WHERE claim_id=$1",[f.internalId]))).rejects.toThrow('CASE_HISTORY_IMMUTABLE')
  })
 
+ it('retains both historical proof sources, including invalid references, while allowing unrelated metadata changes',async()=>{
+  const proofMetadata={decision_proof:{system:'platform-nar',decisionId:randomUUID()},escalationDecisionProof:null}
+  await f.tenant(f.actor,tx=>tx.query('UPDATE public.claims SET metadata=$2::jsonb WHERE claim_id=$1',[f.caseId,JSON.stringify(proofMetadata)]))
+  await f.tenant(f.actor,tx=>tx.query(`UPDATE public.claims SET metadata=metadata||'{"note":"unrelated change"}'::jsonb WHERE claim_id=$1`,[f.caseId]))
+  for(const key of Object.keys(proofMetadata)){
+   await expect(f.tenant(f.actor,tx=>tx.query(`UPDATE public.claims SET metadata=metadata-$2::text WHERE claim_id=$1`,[f.caseId,key])))
+    .rejects.toThrow('CASE_DECISION_PROOF_SOURCE_RETAINED')
+   await expect(f.db.query(`UPDATE public.claims SET metadata=jsonb_set(metadata,ARRAY[$2::text],'{"replaced":true}') WHERE claim_id=$1`,[f.caseId,key]))
+    .rejects.toThrow('CASE_DECISION_PROOF_SOURCE_RETAINED')
+  }
+  await expect(f.db.query('DELETE FROM public.claims WHERE claim_id=$1',[f.caseId])).rejects.toThrow('CASE_DECISION_PROOF_SOURCE_RETAINED')
+  expect((await f.db.query('SELECT metadata FROM public.claims WHERE claim_id=$1',[f.caseId])).rows).toEqual([
+   {metadata:{...proofMetadata,note:'unrelated change'}},
+  ])
+ })
+
  it('requires primary authority for formal-grievance closure aliases and atomic status history/audit for ordinary changes',async()=>{
   const id=randomUUID(),rule=(await f.db.query<{id:string}>("SELECT id FROM public.ue_authority_issuance_rules WHERE domain='case_assignment' LIMIT 1")).rows[0].id
   await f.seed(async()=>{

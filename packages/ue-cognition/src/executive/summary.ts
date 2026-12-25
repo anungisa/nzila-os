@@ -76,9 +76,9 @@ function tieredBacklog(snapshots: readonly CaseRiskSnapshot[]): Record<RiskTier,
   return acc
 }
 
-function latestRiskPerCase(orgId: string): CaseRiskSnapshot[] {
+function latestRiskPerCase(orgId: string, snapshots: readonly CaseRiskSnapshot[]): CaseRiskSnapshot[] {
   const byCase = new Map<string, CaseRiskSnapshot>()
-  for (const s of listCaseRiskSnapshots()) {
+  for (const s of snapshots) {
     if (s.subject.orgId !== orgId) continue
     const cur = byCase.get(s.caseId)
     if (!cur || s.snapshotAt > cur.snapshotAt) byCase.set(s.caseId, s)
@@ -144,9 +144,18 @@ function buildInterventions(
   return out
 }
 
-export function buildExecutiveSummary(subject: CognitionSubject): ExecutiveSummary {
-  const cases = latestRiskPerCase(subject.orgId)
-  const stewards = latestWorkloadByOrg(subject.orgId)
+/** The scores just computed from the organization's own rows, for a caller that keeps no store. */
+export interface ExecutiveEvidence {
+  readonly caseRisks: readonly CaseRiskSnapshot[]
+  readonly stewards: readonly StewardWorkloadSnapshot[]
+  /** Whether the reader may be shown this case by name. Every case is counted; only these are listed. */
+  readonly mayName: (caseId: string) => boolean
+}
+
+export function buildExecutiveSummary(subject: CognitionSubject, evidence?: ExecutiveEvidence): ExecutiveSummary {
+  const cases = latestRiskPerCase(subject.orgId, evidence?.caseRisks ?? listCaseRiskSnapshots())
+  const named = evidence ? cases.filter((c) => evidence.mayName(c.caseId)) : cases
+  const stewards = evidence?.stewards ?? latestWorkloadByOrg(subject.orgId)
   const fairness = stewards.length > 0 ? computeWorkloadFairness(subject, stewards) : null
   const overloaded = stewards
     .filter((s) => s.status === 'overloaded' || s.status === 'busy')
@@ -159,7 +168,7 @@ export function buildExecutiveSummary(subject: CognitionSubject): ExecutiveSumma
     .filter((s) => s.status === 'idle')
     .map((s) => ({ stewardId: s.stewardId, utilizationRatio: s.utilizationRatio }))
 
-  const topAtRisk = [...cases]
+  const topAtRisk = [...named]
     .filter((c) => c.riskTier === 'high' || c.riskTier === 'critical')
     .sort((a, b) => b.riskProbability - a.riskProbability)
     .slice(0, 10)
@@ -192,7 +201,7 @@ export function buildExecutiveSummary(subject: CognitionSubject): ExecutiveSumma
       disengagedMemberCount: disengaged,
       atRiskMemberCount: atRiskMemberCount(subject.orgId),
     },
-    recommendedInterventions: buildInterventions(cases, stewards, disengaged),
+    recommendedInterventions: buildInterventions(named, stewards, disengaged),
   }
 }
 

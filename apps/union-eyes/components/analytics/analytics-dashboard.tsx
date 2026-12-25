@@ -10,13 +10,14 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { TrendingUp, TrendingDown, AlertCircle, RefreshCw } from 'lucide-react';
 import { CapabilityUnavailable } from '@/components/system/capability-unavailable';
 import { useToast } from '@/components/ui/use-toast';
-import { ApiShapeError, envelopeData, isRecord, readApiError } from '@/lib/client/api-envelope';
+import { ApiShapeError, envelopeData, isRecord, failureLanguage, readApiFailure, userFailureText } from '@/lib/client/api-envelope';
 import { formatDay } from '@/lib/client/day';
 import { requiredCount } from '@/lib/client/row-fields';
 import { MetricCard } from './metric-card';
@@ -52,14 +53,12 @@ interface InsightList {
 }
 
 /** A failure the server explained: its words are shown as they came. */
-class ServerMessage extends Error {}
-
 const SERIES_LIMIT = 30;
 const DASH = '—';
 
 async function getJson(url: string, fallback: string): Promise<unknown> {
   const response = await fetch(url);
-  if (!response.ok) throw new ServerMessage(await readApiError(response, fallback));
+  if (!response.ok) throw await readApiFailure(response, fallback);
   return response.json();
 }
 
@@ -103,8 +102,8 @@ async function fetchTrends(fallback: string): Promise<TrendAnalysis[]> {
   return payload.data.map(readTrendAnalysis);
 }
 
-function failure(error: unknown, fallback: string): Section<never> {
-  return { state: 'failed', message: error instanceof ServerMessage ? error.message : fallback };
+function failure(error: unknown, fallback: string, locale: string): Section<never> {
+  return { state: 'failed', message: userFailureText(error, fallback, failureLanguage(locale)) };
 }
 
 const formatNumber = (value: number) => new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value);
@@ -132,6 +131,7 @@ function SectionError({ message, onRetry }: { message: string; onRetry: () => vo
 
 export function AnalyticsDashboard(_props: AnalyticsDashboardProps) {
   const t = useTranslations('analyticsDashboard');
+  const code = useCodeLabel();
   const locale = useLocale();
   const { toast } = useToast();
   const [metrics, setMetrics] = useState<Section<CardMetrics>>({ state: 'loading' });
@@ -147,33 +147,33 @@ export function AnalyticsDashboard(_props: AnalyticsDashboardProps) {
     () =>
       fetchCardMetrics(fallback).then(
         (value) => (setMetrics({ state: 'ready', value }), true),
-        (error) => (setMetrics(failure(error, fallback)), false),
+        (error) => (setMetrics(failure(error, fallback, locale)), false),
       ),
-    [fallback],
+    [fallback, locale],
   );
   const loadKpis = useCallback(
     () =>
       fetchKpis(fallback).then(
         (value) => (setKpis({ state: 'ready', value }), true),
-        (error) => (setKpis(failure(error, fallback)), false),
+        (error) => (setKpis(failure(error, fallback, locale)), false),
       ),
-    [fallback],
+    [fallback, locale],
   );
   const loadInsights = useCallback(
     () =>
       fetchInsights(fallback).then(
         (value) => (setInsights({ state: 'ready', value }), true),
-        (error) => (setInsights(failure(error, fallback)), false),
+        (error) => (setInsights(failure(error, fallback, locale)), false),
       ),
-    [fallback],
+    [fallback, locale],
   );
   const loadTrends = useCallback(
     () =>
       fetchTrends(fallback).then(
         (value) => (setTrends({ state: 'ready', value }), true),
-        (error) => (setTrends(failure(error, fallback)), false),
+        (error) => (setTrends(failure(error, fallback, locale)), false),
       ),
-    [fallback],
+    [fallback, locale],
   );
   const loadAll = useCallback(
     () => Promise.all([loadMetrics(), loadKpis(), loadInsights(), loadTrends()]),
@@ -333,7 +333,7 @@ export function AnalyticsDashboard(_props: AnalyticsDashboardProps) {
                   {trends.value.map((trend) => (
                     <div key={trend.id} className="p-4 border rounded-lg space-y-1">
                       <div className="flex items-center gap-2">
-                        <span className="font-semibold capitalize">{trend.detectedTrend ?? trend.analysisType}</span>
+                        <span className="font-semibold capitalize">{trend.detectedTrend ? code('detectedTrend', trend.detectedTrend) : code('trendAnalysisType', trend.analysisType)}</span>
                         {trend.confidence !== null && (
                           <span className="text-sm text-muted-foreground">
                             ({(trend.confidence * 100).toFixed(1)}% {t('confidence')})
@@ -342,7 +342,7 @@ export function AnalyticsDashboard(_props: AnalyticsDashboardProps) {
                       </div>
                       {trend.insights !== null && <p className="text-sm text-muted-foreground">{trend.insights}</p>}
                       {trend.anomalyCount !== null && trend.anomalyCount > 0 && (
-                        <p className="text-sm text-orange-600">{t('anomaliesDetected', { count: trend.anomalyCount })}</p>
+                        <p className="text-sm text-orange-700">{t('anomaliesDetected', { count: trend.anomalyCount })}</p>
                       )}
                     </div>
                   ))}

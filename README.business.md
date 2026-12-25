@@ -14,8 +14,8 @@ Nzila OS is **not a SaaS product we sell**. It is the internal operating fabric 
 | **17 production apps** | Customer-facing products + internal control surfaces |
 | **215 shared packages** | Platform, domain, and infrastructure libraries across the monorepo |
 | **8,000+ contract tests** | Architectural invariants enforced on every commit |
-| **72 CI/CD workflows** | Governance, security, deployment, compliance |
-| **5 governance gates** | Dependency audit, secret scan, CodeQL, Trivy, AI red-team |
+| **79 CI/CD workflows** | Governance, security, deployment, compliance |
+| **Security checks** | Dependency audit, secret scan, CodeQL, Trivy, AI red-team (each is a workflow in `.github/workflows/`) |
 | **One auth authority** | `@nzila/platform-auth` (Argon2id passwords + optional Entra SSO) |
 | **One audit substrate** | Hash-chained, evidence-sealed, residency-scoped |
 
@@ -236,7 +236,7 @@ Recommendations are **ranked, deduped, and tracked**. Each recommendation has a 
 | Area | How it works |
 |------|---|
 | **Corporate governance** | Strategy and policy as source-controlled markdown in `governance/` — versioned, reviewed via PR |
-| **Security pipeline** | Dependency audit, secret scan, CodeQL static analysis, Trivy container scan, weekly AI red-team |
+| **Security pipeline** | Dependency audit, secret scan, CodeQL static analysis, Trivy scan of third-party components and of the Union Eyes image before it is published, weekly AI red-team |
 | **Incident response** | Documented playbooks with severity classification and escalation paths |
 | **Business continuity** | DR plans + RTO/RPO targets per app, maintained alongside code |
 | **Change management** | Change requests, approval workflows, governance-approved gate on PRs touching sensitive paths |

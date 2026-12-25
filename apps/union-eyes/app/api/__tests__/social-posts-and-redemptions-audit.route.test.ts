@@ -98,7 +98,8 @@ describe('social-media/posts — external effects are audited around the operati
     expect(draft?.auth).toEqual({ minRole: 'officer' });
     expect(draft?.rlsOrgContext).toBe(true);
     expect(removal?.auth).toEqual({ minRole: 'steward' });
-    expect(removal?.rlsOrgContext).toBeUndefined();
+    // Undefined is not "none": the canonical wrapper then opens one transaction for the whole handler.
+    expect(removal?.rlsOrgContext).toBe(false);
   });
 
   // DEF-0B11-SOC-POST-PUBLISHES-AT-ONCE-TO-EVERY-ACTIVE-ACCOUNT-OF-THE-SELECTED-PLATFORMS-AT-STEWARD-FLOOR-WITH-NO-APPROVAL-OR-CLASSIFICATION-CHECK

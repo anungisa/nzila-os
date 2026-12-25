@@ -1,10 +1,8 @@
 /**
- * Knowledge-Transfer analytics — habit-tracker, effectiveness-tracker, culture-engine.
+ * Knowledge-Transfer analytics — effectiveness-tracker.
  *
- * All three modules read organizational history from loadCognitionMemory and
- * listReasoningSessions. We mock both and drive each single async entrypoint
- * with rich data (covering every inline scorer/closure) plus an empty-history
- * call (covering early-return branches).
+ * It reads organizational history from loadCognitionMemory and listReasoningSessions. Both are mocked, and the entrypoint is driven with
+ * rich data and with an empty history. The habit and culture engines are not computed (lib/organizational-operating-intelligence/__tests__/unmeasured-engines.test.ts).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
@@ -20,9 +18,7 @@ vi.mock('@/lib/knowledge-transfer/reasoning-sessions/session-manager', () => ({
   listReasoningSessions: vi.fn(async () => mocks.sessions),
 }));
 
-import { trackResilienceHabits } from '@/lib/knowledge-transfer/resilience-habits/habit-tracker';
 import { trackMitigationEffectiveness } from '@/lib/knowledge-transfer/mitigation-effectiveness/effectiveness-tracker';
-import { analyzeGovernanceCulture } from '@/lib/knowledge-transfer/governance-culture/culture-engine';
 
 function richStore() {
   return {
@@ -71,41 +67,6 @@ describe('knowledge-transfer analytics', () => {
     vi.clearAllMocks();
   });
 
-  // ── habit-tracker ─────────────────────────────────────────────────────
-  it('trackResilienceHabits produces a full profile from rich history', async () => {
-    setRich();
-    const profile = await trackResilienceHabits('org1');
-    expect(profile.organizationId).toBe('org1');
-    expect(profile.dimensions).toHaveLength(6);
-    expect(profile.overallHabitScore).toBeGreaterThan(0);
-    expect(profile.consistencyScore).toBeGreaterThanOrEqual(0);
-    expect(['strong', 'developing', 'emerging', 'absent']).toContain(profile.overallTier);
-  });
-
-  it('trackResilienceHabits handles empty history (early-return branches)', async () => {
-    const profile = await trackResilienceHabits('org-empty');
-    expect(profile.entriesAnalyzed).toBe(0);
-    expect(profile.overallTier).toBe('absent');
-    expect(profile.strongestHabit).toBeNull();
-  });
-
-  it('trackResilienceHabits handles volatile/declining timeline', async () => {
-    mocks.store = {
-      entries: [
-        { id: 'a', title: 'A', createdAt: '2026-01-01T00:00:00Z', memoryType: 'continuity_assessment', resilienceScoreAtCapture: 80, tags: [] },
-        { id: 'b', title: 'B', createdAt: '2026-01-02T00:00:00Z', memoryType: 'resilience_baseline', resilienceScoreAtCapture: 20, tags: [] },
-      ],
-      resilienceTimeline: [
-        { resilienceScore: 80, changeFromPrevious: null, capturedAt: '2026-01-01T00:00:00Z' },
-        { resilienceScore: 20, changeFromPrevious: -60, capturedAt: '2026-01-02T00:00:00Z' },
-        { resilienceScore: 70, changeFromPrevious: 50, capturedAt: '2026-01-03T00:00:00Z' },
-      ],
-    } as never;
-    mocks.sessions = [];
-    const profile = await trackResilienceHabits('org-volatile');
-    expect(profile.dimensions).toHaveLength(6);
-  });
-
   // ── effectiveness-tracker ─────────────────────────────────────────────
   it('trackMitigationEffectiveness measures verified + unverified interventions', async () => {
     setRich();
@@ -125,41 +86,5 @@ describe('knowledge-transfer analytics', () => {
     expect(report.outcomes).toHaveLength(0);
     expect(report.overallEffectivenessRating).toBe('unverified');
     expect(report.mostEffectiveIntervention).toBeNull();
-  });
-
-  // ── culture-engine ─────────────────────────────────────────────────────
-  it('analyzeGovernanceCulture builds a culture profile from rich history', async () => {
-    setRich();
-    const profile = await analyzeGovernanceCulture('org1');
-    expect(profile.organizationId).toBe('org1');
-    expect(profile.indicators.length).toBeGreaterThan(0);
-    expect(profile.evolutionPhases.length).toBeGreaterThan(0);
-    expect(profile.cultureScore).toBeGreaterThan(0);
-    expect(profile.disciplineProfile.totalInteractions).toBeGreaterThan(0);
-  });
-
-  it('analyzeGovernanceCulture handles empty history (nascent + insufficient)', async () => {
-    const profile = await analyzeGovernanceCulture('org-empty');
-    expect(profile.dominantPosture).toBe('nascent_governance');
-    expect(profile.cultureHealth).toBe('insufficient_history');
-    expect(profile.evolutionPhases).toHaveLength(0);
-  });
-
-  it('analyzeGovernanceCulture handles declining timeline (weakening signal)', async () => {
-    mocks.store = {
-      entries: [
-        { id: 'a', title: 'A', createdAt: '2026-01-01T00:00:00Z', memoryType: 'continuity_assessment', resilienceScoreAtCapture: 80, tags: [] },
-        { id: 'b', title: 'B', createdAt: '2026-03-01T00:00:00Z', memoryType: 'resilience_baseline', resilienceScoreAtCapture: 50, tags: [] },
-        { id: 'c', title: 'C', createdAt: '2026-05-01T00:00:00Z', memoryType: 'resilience_baseline', resilienceScoreAtCapture: 40, tags: [] },
-      ],
-      resilienceTimeline: [
-        { resilienceScore: 80, changeFromPrevious: null, capturedAt: '2026-01-01T00:00:00Z' },
-        { resilienceScore: 74, changeFromPrevious: -6, capturedAt: '2026-03-01T00:00:00Z' },
-        { resilienceScore: 68, changeFromPrevious: -6, capturedAt: '2026-05-01T00:00:00Z' },
-      ],
-    } as never;
-    mocks.sessions = [];
-    const profile = await analyzeGovernanceCulture('org-declining');
-    expect(profile.cultureHealth).toBe('weakening');
   });
 });

@@ -1,3 +1,4 @@
+import { votingSessionTitleSchema } from '@/lib/voting/session-input';
 /**
  * Single voting session route
  * GET   /api/voting/sessions/[id] — get session with options
@@ -12,10 +13,13 @@ import {
   deleteVotingSession,
 } from '@/lib/services/voting-service';
 import { buildUnionEvidencePack } from '@/lib/evidence';
+import { settleUnionEvidencePack } from '@/lib/evidence-settlement';
 import { logger } from '@/lib/logger';
 import { withRLSContext } from '@/lib/db/with-rls-context';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
-import { checkSessionDeletion, checkSessionUpdate } from '@/lib/voting/session-lifecycle';
+import { requireSessionChange } from '@/lib/voting/session-change';
+import { checkSessionDeletion } from '@/lib/voting/session-lifecycle';
+import { sessionView } from '@/lib/voting/session-view';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,7 +45,7 @@ export const GET = withApi(
   },
   async ({ params, organizationId }) => {
     const session = await getOwnedSession(params.id, organizationId, true);
-    return { ...session };
+    return sessionView(session);
   }
 );
 
@@ -49,8 +53,8 @@ export const PATCH = withApi(
   {
     auth: { required: true, minRole: 'steward' },
     body: z.object({
-      title: z.string().optional(),
-      description: z.string().optional(),
+      title: votingSessionTitleSchema.optional(),
+      description: z.string().max(5000).optional(),
       status: z.enum(['draft', 'active', 'paused', 'closed', 'cancelled']).optional(),
       startTime: z.string().datetime().optional(),
       endTime: z.string().datetime().optional(),
@@ -64,8 +68,7 @@ export const PATCH = withApi(
   async ({ params, body, organizationId, userId }) => {
     const updated = await withRLSContext({ organizationId: organizationId! }, async (tx) => {
       const session = await getOwnedSession(params.id, organizationId);
-      const decision = checkSessionUpdate(session.status, body);
-      if (!decision.ok) throw ApiError.conflict(decision.message, { code: decision.code });
+      await requireSessionChange(tx, session, body);
       const row = await updateVotingSession(params.id, organizationId!, {
         ...body,
         startTime: body.startTime ? new Date(body.startTime) : undefined,
@@ -83,14 +86,14 @@ export const PATCH = withApi(
       return row;
     });
 
-    buildUnionEvidencePack({
+    await settleUnionEvidencePack(buildUnionEvidencePack({
       actionType: 'VOTING_SESSION_UPDATED',
       orgId: organizationId!,
       actorId: userId!,
       artifacts: [{ type: 'voting_session', data: { sessionId: params.id, changes: body } }],
-    }).catch((err) => logger.warn('Evidence pack failed', { error: String(err), actionType: 'VOTING_SESSION_UPDATED' }));
+    }), 'VOTING_SESSION_UPDATED');
 
-    return updated;
+    return sessionView(updated);
   }
 );
 
@@ -119,12 +122,12 @@ export const DELETE = withApi(
       });
     });
 
-    buildUnionEvidencePack({
+    await settleUnionEvidencePack(buildUnionEvidencePack({
       actionType: 'VOTING_SESSION_DELETED',
       orgId: organizationId!,
       actorId: userId!,
       artifacts: [{ type: 'voting_session', data: { sessionId: params.id } }],
-    }).catch((err) => logger.warn('Evidence pack failed', { error: String(err), actionType: 'VOTING_SESSION_DELETED' }));
+    }), 'VOTING_SESSION_DELETED');
 
     return { deleted: true };
   }

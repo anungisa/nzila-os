@@ -3,7 +3,7 @@
  *
  * The frontend-to-API census proves that what a screen fetches is served; this proves that where a screen sends the user is a page. A link to a path no page
  * serves is a button that ends in a 404, and nothing but a person clicking it can tell (see lib/frontend-census/page-links.ts for what counts as a link and
- * how a path is judged). Read-only: it reads source files and file names, and needs no database.
+ * how a path is judged). A relative link is a finding too: it leads somewhere else from every page that draws it. Read-only: it reads source files and file names, and needs no database.
  *
  * Usage (from apps/union-eyes):
  *   npx tsx scripts/runtime/page-link-census.ts [--write=<json>] [--markdown=<md>] [--strict] [--quiet]
@@ -22,6 +22,7 @@ export interface PageLinkSite {
 export interface PageLinkFinding {
   /** The path as written, with unknown parts shown as `{}` and the locale as `{locale}`. */
   target: string
+  problem: 'PAGE_MISSING' | 'RELATIVE'
   sites: PageLinkSite[]
 }
 
@@ -75,8 +76,8 @@ export function runCensus(root: string = APP_ROOT, pages: PageRoute[] = pageRout
       targets.add(target)
       const verdict = judgeLink(link.path, pages, locales)
       if (verdict === 'UNANALYZED') unanalyzed += 1
-      if (verdict !== 'PAGE_MISSING') continue
-      const finding = grouped.get(target) ?? { target: show(target), sites: [] }
+      if (verdict !== 'PAGE_MISSING' && verdict !== 'RELATIVE') continue
+      const finding = grouped.get(target) ?? { target: show(target), problem: verdict, sites: [] }
       finding.sites.push({ file, line: link.line, via: link.via })
       grouped.set(target, finding)
     }
@@ -91,11 +92,11 @@ export function toMarkdown(report: PageLinkReport): string {
     '',
     `${report.files} frontend files, ${report.links} links (${report.distinctTargets} distinct paths) judged against ${report.pages} pages; ${report.unanalyzed} made only of unknown parts could not be judged.`,
     '',
-    `${report.findings.length} paths no page serves.`,
+    `${report.findings.length} links that are relative or that no page serves.`,
     '',
   ]
   for (const finding of report.findings) {
-    lines.push(`- \`${finding.target}\``)
+    lines.push(`- \`${finding.target}\`${finding.problem === 'RELATIVE' ? ' (relative)' : ''}`)
     for (const site of finding.sites.slice(0, 6)) lines.push(`  - ${site.file}:${site.line} (${site.via})`)
     if (finding.sites.length > 6) lines.push(`  - … ${finding.sites.length - 6} more`)
   }
@@ -112,8 +113,8 @@ function main(): void {
   if (markdown) writeFileSync(markdown, toMarkdown(report))
   if (!args.includes('--quiet')) {
     console.log(`${report.files} files, ${report.links} links (${report.distinctTargets} distinct), ${report.pages} pages, ${report.unanalyzed} not judged`)
-    console.log(`${report.findings.length} paths no page serves`)
-    for (const finding of report.findings) console.log(`  ${finding.target}  ${finding.sites[0].file}:${finding.sites[0].line}${finding.sites.length > 1 ? ` (+${finding.sites.length - 1})` : ''}`)
+    console.log(`${report.findings.length} links that are relative or that no page serves`)
+    for (const finding of report.findings) console.log(`  ${finding.problem.padEnd(12)} ${finding.target}  ${finding.sites[0].file}:${finding.sites[0].line}${finding.sites.length > 1 ? ` (+${finding.sites.length - 1})` : ''}`)
   }
   if (args.includes('--strict') && report.findings.length > 0) process.exit(1)
 }

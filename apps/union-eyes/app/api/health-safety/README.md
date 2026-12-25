@@ -1,5 +1,10 @@
 # Health & Safety API Routes - Implementation Summary
 
+> **Status note (2026-12-24).** This page is a dated record. Its verdicts are not the current position of Union Eyes. The gate
+> `UE_SAAS_OPERATIONAL_READINESS` reads `NO_GO`: see [the programme page](../../../../../docs/union-eyes/README.md). Do not quote a GO, READY or production
+> verdict from this page as current.
+
+
 ## Overview
 
 Complete backend API implementation for the Health & Safety module with 8+ production-ready Next.js API routes. All endpoints follow existing UnionEyes patterns with authentication, RLS enforcement, rate limiting, validation, and comprehensive error handling.

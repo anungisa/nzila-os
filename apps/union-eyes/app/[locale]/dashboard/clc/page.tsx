@@ -3,7 +3,7 @@ export const dynamic = 'force-dynamic';
 import { Metadata } from 'next';
 import { requireUser } from '@/lib/api-auth-guard';
 import { redirect } from 'next/navigation';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import {
@@ -25,7 +25,7 @@ import { listAffiliates } from '@/lib/organizations/affiliates';
 import { loadRemittanceMetrics } from '@/lib/organizations/per-capita-standing';
 
 export const metadata: Metadata = {
-  title: 'CLC Continuity Coordination | UnionEyes',
+  title: 'CLC Continuity Coordination',
   description: 'Canadian Labour Congress continuity coordination and federation-safe institutional visibility',
 };
 
@@ -69,6 +69,7 @@ export default async function CLCDashboardPage() {
   }
 
   const t = await getTranslations('clc');
+  const uiLocale = await getLocale();
   const metrics = await getCLCMetrics(userId, orgId);
 
   return (
@@ -127,7 +128,7 @@ export default async function CLCDashboardPage() {
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{metrics.totalMembers.toLocaleString()}</div>
+            <div className="text-2xl font-bold">{metrics.totalMembers.toLocaleString(uiLocale)}</div>
             <p className="text-xs text-muted-foreground">
               {t('metrics.acrossAllAffiliates', { defaultValue: 'Across all affiliates' })}
             </p>

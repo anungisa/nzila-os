@@ -1,3 +1,4 @@
+import { reportLabel } from './report-labels';
 /**
  * ARTIFACT TYPE: PDF Visual Components
  * DOCTRINE_VERSION: 1.0.0
@@ -163,17 +164,18 @@ const spectrumStyles = StyleSheet.create({
 });
 
 interface DimensionSpectrumRowProps {
+  locale?: string;
   dimension: DimensionScore;
 }
 
-export function DimensionSpectrumRow({ dimension }: DimensionSpectrumRowProps) {
+export function DimensionSpectrumRow({ dimension, locale }: DimensionSpectrumRowProps) {
   const label = DIMENSION_LABELS[dimension.dimension] ?? dimension.dimension;
   const fillColor = dimensionBarColor(dimension.score);
   const fillWidth = `${dimension.score}%`;
 
   return (
     <View style={spectrumStyles.row}>
-      <Text style={spectrumStyles.label}>{label}</Text>
+      <Text style={spectrumStyles.label}>{reportLabel(label, locale)}</Text>
       <View style={spectrumStyles.track}>
         <View style={[spectrumStyles.fill, { width: fillWidth, backgroundColor: fillColor }]} />
       </View>
@@ -205,10 +207,11 @@ const gridStyles = StyleSheet.create({
 });
 
 interface DimensionGridProps {
+  locale?: string;
   dimensions: DimensionScore[];
 }
 
-export function DimensionGrid({ dimensions }: DimensionGridProps) {
+export function DimensionGrid({ dimensions, locale }: DimensionGridProps) {
   return (
     <View style={gridStyles.container}>
       <View style={gridStyles.legend}>
@@ -219,7 +222,7 @@ export function DimensionGrid({ dimensions }: DimensionGridProps) {
         <Text style={gridStyles.legendLabel}>100</Text>
       </View>
       {dimensions.map((dim) => (
-        <DimensionSpectrumRow key={dim.dimension} dimension={dim} />
+        <DimensionSpectrumRow key={dim.dimension} dimension={dim} locale={locale} />
       ))}
     </View>
   );
@@ -313,6 +316,7 @@ const burdenStyles = StyleSheet.create({
 });
 
 interface BurdenIndexBlockProps {
+  locale?: string;
   score: number;
   interpretation: string;
   humanCompensationIndicators: string[];
@@ -324,6 +328,7 @@ export function BurdenIndexBlock({
   interpretation,
   humanCompensationIndicators,
   showIndicators = true,
+  locale,
 }: BurdenIndexBlockProps) {
   const color = burdenColor(score);
   const level = burdenLabel(score);
@@ -332,8 +337,8 @@ export function BurdenIndexBlock({
     <View style={burdenStyles.container}>
       <View style={burdenStyles.header}>
         <View style={burdenStyles.titleBlock}>
-          <Text style={burdenStyles.title}>Continuity Burden Index™</Text>
-          <Text style={[burdenStyles.levelLabel, { color }]}>{level}</Text>
+          <Text style={burdenStyles.title}>{reportLabel('Continuity Burden Index™', locale)}</Text>
+          <Text style={[burdenStyles.levelLabel, { color }]}>{reportLabel(level, locale)}</Text>
         </View>
         <Text style={burdenStyles.scoreText}>{score}</Text>
       </View>
@@ -406,10 +411,11 @@ const SEVERITY_COLORS: Record<StewardshipSignal['severity'], string> = {
 };
 
 interface StewardshipSignalListProps {
+  locale?: string;
   signals: StewardshipSignal[];
 }
 
-export function StewardshipSignalList({ signals }: StewardshipSignalListProps) {
+export function StewardshipSignalList({ signals, locale }: StewardshipSignalListProps) {
   if (signals.length === 0) return null;
 
   return (
@@ -424,7 +430,7 @@ export function StewardshipSignalList({ signals }: StewardshipSignalListProps) {
           />
           <Text style={signalStyles.signalText}>{signal.label}</Text>
           <Text style={[signalStyles.severityText, { color: SEVERITY_COLORS[signal.severity] }]}>
-            {signal.severity}
+            {reportLabel(signal.severity, locale)}
           </Text>
         </View>
       ))}
@@ -526,16 +532,17 @@ const HORIZON_COLORS: Record<string, string> = {
 };
 
 interface RecommendationBlockProps {
+  locale?: string;
   title: string;
   body: string;
   horizon: 'immediate' | 'structural' | 'transformational';
 }
 
-export function RecommendationBlock({ title, body, horizon }: RecommendationBlockProps) {
+export function RecommendationBlock({ title, body, horizon, locale }: RecommendationBlockProps) {
   return (
     <View style={[recStyles.container, { borderLeftColor: HORIZON_COLORS[horizon] }]}>
       <Text style={[recStyles.horizon, { color: HORIZON_COLORS[horizon] }]}>
-        {HORIZON_LABELS[horizon]}
+        {reportLabel(HORIZON_LABELS[horizon], locale)}
       </Text>
       <Text style={recStyles.title}>{title}</Text>
       <Text style={recStyles.body}>{body}</Text>

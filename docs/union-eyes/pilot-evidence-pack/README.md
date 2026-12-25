@@ -43,7 +43,7 @@ This directory contains the complete evidence package for the Union Eyes v0.1 co
 |---|---|
 | Is Union Eyes pilot-safe? | **Yes** — controlled pilot, 1 org, signed DPA required |
 | Any CISO-level blockers? | **No** — EXC-001 resolved, RLS fail-closed, 0 raw-db imports, strict TS, live Azure verified |
-| What's pending for broad production? | DPA counter-signature + SOC 2 / pen-test scheduling (commercial/process — live Azure inventory verified 2026-05-21; **live PITR restore drill executed and verified 2026-05-21** — see `reports/runtime/live-captures/2026-05-20/restore-drill/`) |
+| What's pending for broad production? | DPA counter-signature + SOC 2 / pen-test scheduling (commercial/process — live Azure inventory verified 2026-05-21; a PITR restore was executed on 2026-05-21, of the earlier deployment, database only: restored data was not reconciled with the source and recovery time and point were not measured to a standard; see the [restore readiness summary](../../categories/stakeholders/public/restore-readiness-summary.md) — see `reports/runtime/live-captures/2026-05-20/restore-drill/`) |
 | Data residency compliant? | **Yes** — Azure Canada Central verified live 2026-05-21 |
 | Can buyers review today? | **Yes** — direct them to BUYER_REVIEW_INDEX.md |
 
@@ -55,7 +55,7 @@ This directory contains the complete evidence package for the Union Eyes v0.1 co
 |-------|-------|--------|
 | Code/config posture | ✅ HEALTHY | `reports/runtime/platform-runtime-truth-latest.json` |
 | Live operational proof | ✅ VERIFIED 2026-05-21 | `reports/runtime/live-captures/2026-05-20/live-evidence-manifest.2026-05-20.json` |
-| Production expansion | ✅ GO 2026-05-21 | Live PITR restore drill verified (RESTORE-DRILL-2026-05-20-001); remaining items are commercial — see `restore-drill/restore-drill-manifest.json` |
+| Production expansion | ✅ GO 2026-05-21 | Superseded by the current gate. The PITR restore of 2026-05-21 (RESTORE-DRILL-2026-05-20-001) did not reconcile data or measure recovery time — see `restore-drill/restore-drill-manifest.json` |
 
 ---
 

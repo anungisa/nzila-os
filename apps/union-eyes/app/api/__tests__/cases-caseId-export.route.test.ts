@@ -15,6 +15,7 @@ const m = vi.hoisted(() => ({
   recordUnionEyesEvidenceExport: vi.fn(),
   db: { select: vi.fn(), execute: vi.fn() },
   findReadableCase: vi.fn(),
+  decideCase: vi.fn(),
 }));
 
 const mockQuery = {
@@ -49,6 +50,11 @@ vi.mock('drizzle-orm', async (importOriginal) => {
 });
 
 
+vi.mock('@/lib/authority/store/route-adapter', async (original) => ({
+  ...(await original<typeof import('@/lib/authority/store/route-adapter')>()),
+  decideCase: m.decideCase,
+}));
+
 vi.mock('@/lib/cases/case-authorization', async (original) => ({
   ...(await original<typeof import('@/lib/cases/case-authorization')>()),
   findReadableCase: m.findReadableCase,
@@ -78,13 +84,14 @@ describe('cases/[caseId]/export route', () => {
     m.auditCaseExport.mockResolvedValue(undefined);
     m.recordUnionEyesEvidenceExport.mockReturnValue(Promise.resolve(undefined));
     m.db.select.mockReturnValue(mockQuery);
+    m.decideCase.mockResolvedValue({ effect: 'allow' });
   });
 
   it('returns 401 when the user is not authenticated', async () => {
     const { GET } = await loadRoute();
     m.auth.mockResolvedValueOnce({ userId: '' });
 
-    const response = await GET(new Request('http://localhost/api/cases/case-1/export'), { params: Promise.resolve({ caseId: 'case-1' }) });
+    const response = await GET(new Request('http://localhost/api/cases/case-1/export?purpose=representation'), { params: Promise.resolve({ caseId: 'case-1' }) });
 
     expect(response.status).toBe(401);
   });
@@ -100,15 +107,25 @@ describe('cases/[caseId]/export route', () => {
     };
     m.db.select.mockReturnValueOnce(emptyQuery);
 
-    const response = await GET(new Request('http://localhost/api/cases/case-1/export'), { params: Promise.resolve({ caseId: 'case-1' }) });
+    const response = await GET(new Request('http://localhost/api/cases/case-1/export?purpose=representation'), { params: Promise.resolve({ caseId: 'case-1' }) });
 
     expect(response.status).toBe(404);
+  });
+
+  it.each(['', '?purpose=', '?purpose=curiosity', '?purpose=Representation', '?purpose=toString'])('refuses an export without a stated purpose (%s) before reading any record', async (query) => {
+    const { GET } = await loadRoute();
+    const response = await GET(new Request(`http://localhost/api/cases/case-1/export${query}`), { params: Promise.resolve({ caseId: 'case-1' }) });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: 'EXPORT_PURPOSE_REQUIRED' });
+    expect(m.withRLSContext).not.toHaveBeenCalled();
+    expect(m.findReadableCase).not.toHaveBeenCalled();
+    expect(m.auditCaseExport).not.toHaveBeenCalled();
   });
 
   it('returns 400 for an unsupported format', async () => {
     const { GET } = await loadRoute();
 
-    const response = await GET(new Request('http://localhost/api/cases/case-1/export?format=csv'), { params: Promise.resolve({ caseId: 'case-1' }) });
+    const response = await GET(new Request('http://localhost/api/cases/case-1/export?purpose=representation&format=csv'), { params: Promise.resolve({ caseId: 'case-1' }) });
 
     expect(response.status).toBe(400);
   });
@@ -116,19 +133,19 @@ describe('cases/[caseId]/export route', () => {
   it('returns the evidence envelope when requested', async () => {
     const { GET } = await loadRoute();
 
-    const response = await GET(new Request('http://localhost/api/cases/case-1/export?envelope=true'), { params: Promise.resolve({ caseId: 'case-1' }) });
+    const response = await GET(new Request('http://localhost/api/cases/case-1/export?purpose=representation&envelope=true'), { params: Promise.resolve({ caseId: 'case-1' }) });
     const payload = await response.json();
 
     expect(response.status).toBe(200);
     expect(response.headers.get('Cache-Control')).toBe('private, no-store');
     expect(payload).toMatchObject({ manifest: { version: 1 }, pack: { caseId: 'case-1' }, verification: { hash: 'abc' } });
-    expect(m.auditCaseExport).toHaveBeenCalledWith(expect.objectContaining({ format: 'json' }));
+    expect(m.auditCaseExport).toHaveBeenCalledWith(expect.objectContaining({ format: 'json', purpose: 'representation' }));
   });
 
   it('returns zip exports when requested', async () => {
     const { GET } = await loadRoute();
 
-    const response = await GET(new Request('http://localhost/api/cases/case-1/export?format=zip'), { params: Promise.resolve({ caseId: 'case-1' }) });
+    const response = await GET(new Request('http://localhost/api/cases/case-1/export?purpose=representation&format=zip'), { params: Promise.resolve({ caseId: 'case-1' }) });
 
     expect(response.status).toBe(200);
     expect(response.headers.get('Content-Type')).toBe('application/zip');
@@ -138,7 +155,7 @@ describe('cases/[caseId]/export route', () => {
   it('withholds the prepared pack when its mandatory export audit fails', async () => {
     const { GET } = await loadRoute();
     m.auditCaseExport.mockRejectedValueOnce(new Error('Synthetic audit failure'));
-    const response = await GET(new Request('http://localhost/api/cases/case-1/export?envelope=true'), { params: Promise.resolve({ caseId: 'case-1' }) });
+    const response = await GET(new Request('http://localhost/api/cases/case-1/export?purpose=representation&envelope=true'), { params: Promise.resolve({ caseId: 'case-1' }) });
     expect(response.status).toBe(500);
     expect(response.headers.has('Content-Disposition')).toBe(false);
     expect(await response.json()).not.toHaveProperty('pack');
@@ -148,7 +165,7 @@ describe('cases/[caseId]/export route', () => {
     const bytes = Buffer.from('%PDF-1.7\nSynthetic PDF fixture\n%%EOF');
     m.buildEvidencePackage.mockReturnValueOnce({ pack: { caseId: 'case-1', seal: 'b'.repeat(64) }, verification: { sealValid: true }, manifest: {} });
     m.buildEvidencePdf.mockResolvedValueOnce(bytes);
-    const response = await GET(new Request('http://localhost/api/cases/case-1/export?format=pdf&locale=fr-CA'), { params: Promise.resolve({ caseId: 'case-1' }) });
+    const response = await GET(new Request('http://localhost/api/cases/case-1/export?purpose=representation&format=pdf&locale=fr-CA'), { params: Promise.resolve({ caseId: 'case-1' }) });
     expect(response.status).toBe(200);
     expect(response.headers.get('Content-Type')).toBe('application/pdf');
     expect(response.headers.get('Cache-Control')).toBe('private, no-store');
@@ -160,14 +177,14 @@ describe('cases/[caseId]/export route', () => {
   });
   it('does not record a successful export preparation when PDF generation fails', async () => {
     const { GET } = await loadRoute(); m.buildEvidencePdf.mockRejectedValueOnce(new Error('Synthetic renderer failure'));
-    const response = await GET(new Request('http://localhost/api/cases/case-1/export?format=pdf'), { params: Promise.resolve({ caseId: 'case-1' }) });
+    const response = await GET(new Request('http://localhost/api/cases/case-1/export?purpose=representation&format=pdf'), { params: Promise.resolve({ caseId: 'case-1' }) });
     expect(response.status).toBe(500); expect(m.auditCaseExport).not.toHaveBeenCalled(); expect(response.headers.has('Content-Disposition')).toBe(false);
   });
   it('denies member export on the kernel decision before reading any case or audit data', async () => {
     const { GET } = await loadRoute();
     const { ApiError } = await import('@/lib/api/errors');
     m.findReadableCase.mockRejectedValueOnce(ApiError.forbidden('This action is not permitted for this case.'));
-    const response = await GET(new Request('http://localhost/api/cases/case-1/export'), { params: Promise.resolve({caseId:'case-1'}) });
+    const response = await GET(new Request('http://localhost/api/cases/case-1/export?purpose=representation'), { params: Promise.resolve({caseId:'case-1'}) });
     expect(response.status).toBe(403);
     expect(m.findReadableCase).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ userId: 'user-1' }), 'case-1', false, 'case:export_sealed_evidence');
     expect(m.db.select).not.toHaveBeenCalled();
@@ -179,11 +196,50 @@ describe('cases/[caseId]/export route', () => {
     m.canonical = true;
     const canonicalRecord = {auditId:'proof',contentHash:'hash',previousHash:'predecessor',details:{narRecord:{id:'nar'}}};
     m.db.execute.mockResolvedValueOnce([canonicalRecord]);
-    const response = await GET(new Request('http://localhost/api/cases/case-1/export'), {params:Promise.resolve({caseId:'case-1'})});
+    const response = await GET(new Request('http://localhost/api/cases/case-1/export?purpose=representation'), {params:Promise.resolve({caseId:'case-1'})});
     expect(response.status).toBe(200);
     expect(m.db.select).toHaveBeenCalledTimes(3);
     expect(m.db.execute).toHaveBeenCalledTimes(1);
     expect(m.buildEvidencePackage).toHaveBeenCalledWith(expect.objectContaining({auditTrail:[canonicalRecord],organizationId:'org-1',caseId:'case-1'}));
   });
 
+  describe('classified case documents', () => {
+    const restricted = '66666666-6666-4666-8666-666666666666';
+    const working = '77777777-7777-4777-8777-777777777777';
+    const restrictedAttachment = { documentId: restricted, fileName: 'Restricted medical evaluation.pdf', url: `/api/documents/${restricted}/download` };
+    const workingAttachment = { documentId: working, fileName: 'Working file.pdf', url: `/api/documents/${working}/download` };
+    const legacyAttachment = { fileName: 'legacy-scan.pdf', url: 'https://blob.example/legacy-scan.pdf' };
+    async function exportWith(deniedAction: string | null) {
+      m.findReadableCase.mockResolvedValueOnce({ claimId: 'case-1', visibility: 'internal' });
+      mockQuery.limit.mockResolvedValueOnce([{ claimId: 'case-1', attachments: [restrictedAttachment, workingAttachment, legacyAttachment] }] as any);
+      m.db.execute.mockResolvedValueOnce([
+        { id: restricted, uploaded_by: 'member-9', privacy_label: 'team_confidential', contains_legal_privilege: false, third_party_sensitive: true },
+        { id: working, uploaded_by: 'staff-2', privacy_label: 'team_confidential', contains_legal_privilege: false, third_party_sensitive: false },
+      ]);
+      m.decideCase.mockImplementation(async (_tx: unknown, input: { action: string }) => ({ effect: input.action === deniedAction ? 'deny' : 'allow' }));
+      const { GET } = await loadRoute();
+      const response = await GET(new Request('http://localhost/api/cases/case-1/export?purpose=representation&envelope=true'), { params: Promise.resolve({ caseId: 'case-1' }) });
+      expect(response.status).toBe(200);
+      return m.buildEvidencePackage.mock.calls[0][0];
+    }
+
+    it('withholds a medical-flagged document from an exporter without class authority and records it by id, class and reason only', async () => {
+      const input = await exportWith('case:read_third_party_restricted');
+      expect(m.decideCase).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ caseId: 'case-1', userId: 'user-1', action: 'case:read_third_party_restricted' }));
+      expect(input.caseRecord.attachments).toEqual([workingAttachment, legacyAttachment]);
+      expect(input.classWithholding).toEqual({
+        documentClassPolicy: { version: 'ue-document-class/provisional-1', approvedBy: null },
+        included: [{ documentId: working, class: 'union_working' }, { documentId: 'legacy-attachment:2', class: 'union_working' }],
+        withheld: [{ documentId: restricted, class: 'third_party_restricted', reason: 'recipient_lacks_class_authority', requiredAuthority: 'case:read_third_party_restricted' }],
+      });
+      expect(JSON.stringify(input)).not.toContain('Restricted medical evaluation');
+    });
+
+    it('includes the same document for an exporter who holds the class authority', async () => {
+      const input = await exportWith(null);
+      expect(input.caseRecord.attachments).toEqual([restrictedAttachment, workingAttachment, legacyAttachment]);
+      expect(input.classWithholding.withheld).toEqual([]);
+      expect(input.classWithholding.included).toContainEqual({ documentId: restricted, class: 'third_party_restricted' });
+    });
+  });
 });

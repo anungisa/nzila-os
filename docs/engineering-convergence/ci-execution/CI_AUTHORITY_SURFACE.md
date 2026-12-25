@@ -136,8 +136,12 @@ Still unresolved, and not silently closed:
 
 ## Ruleset
 
-This change does not activate a ruleset, does not enable required status checks, does not add a bypass actor, and does not modify branch protection or Reliability Guard. `default` stays disabled.
+The change that added the 13 canonical contexts did not activate a ruleset. It has since been activated: on 2026-12-24 ruleset `28898867` was active on the default branch and required 16 contexts, the 13 canonical ones and the 3 secret ones, with a branch up to date with `main` and no approving review.
+
+None of the 16 is a Union Eyes acceptance workflow, so a pull request could merge with the native, HTTP, browser or regression workflow red. Those workflows start only for some paths and cannot be required one by one: a pull request that starts none of them would wait for ever. `Union Eyes Acceptance` (`.github/workflows/ue-acceptance-authority.yml`) runs on every pull request, reads the results of the twelve workflows of the Step 2 list at the head commit, and passes only when each passed.
+
+`UNION_EYES_ACCEPTANCE_REQUIRED = NO`. Until the repository owner adds the context `Union Eyes Acceptance` to the required checks of that ruleset, it reports and does not block.
 
 `RULESET_SURFACE_READY = YES`
 
-That is a structural assessment for Command. It is not ruleset activation. The 13 canonical contexts fail closed, the 3 secret contexts stay authoritative, IaC and Ops applicability are per invariant, a CI skip cannot waive either, and unknown classifications do not pass. `ML_TOOLING_AUTHORITY` and `AI_EVAL_AUTHORITY` remain accepted non-blocking residuals.
+That is a structural assessment for Command. The 13 canonical contexts fail closed, the 3 secret contexts stay authoritative, IaC and Ops applicability are per invariant, a CI skip cannot waive either, and unknown classifications do not pass. `ML_TOOLING_AUTHORITY` and `AI_EVAL_AUTHORITY` remain accepted non-blocking residuals.

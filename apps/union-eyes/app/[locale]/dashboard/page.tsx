@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import { auth } from "@nzila/platform-auth/entra/server";
 // NOTE (Wave 0 §3 — semantic demo isolation): The prior implementation
 // dynamically imported a demo operations dashboard from `@/components/demo/*`
@@ -17,6 +16,9 @@ import {
 import { MemberHome } from "@/components/member/member-home";
 import { logger } from "@/lib/logger";
 import { getOrganizationIdForUser, DEFAULT_ORGANIZATION_ID } from "@/lib/organization-utils";
+import { titled } from "@/lib/page-title";
+
+export const generateMetadata = titled("home");
 
 export const dynamic = "force-dynamic";
 
@@ -25,13 +27,6 @@ type DashboardRootPageProps = {
     locale: string;
   }>;
 };
-
-export async function generateMetadata(): Promise<Metadata> {
-  return {
-    title: "Dashboard | UnionEyes",
-    description: "Union operations dashboard.",
-  };
-}
 
 export default async function DashboardRootPage({ params }: DashboardRootPageProps) {
   const { locale } = await params;

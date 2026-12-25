@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('next-intl/server', () => ({
+  getLocale: async () => 'en-CA',
   getTranslations: async () => (key: string, values?: Record<string, unknown>) => (values ? `${key} ${JSON.stringify(values)}` : key),
 }));
 vi.mock('next/navigation', () => ({

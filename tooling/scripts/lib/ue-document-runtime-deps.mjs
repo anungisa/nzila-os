@@ -59,7 +59,7 @@ export function copyDocumentRuntimeDependencies({ root, standaloneDirectory }) {
     for (const name of Object.keys(pkg.metadata.optionalDependencies ?? {}).sort()) visit(locate(pkg.directory, name, true))
   }
 
-  for (const name of ['pdf-parse', 'tesseract.js', 'pdfkit']) visit(locate(join(root, 'apps/union-eyes'), name))
+  for (const name of ['pdf-parse', 'tesseract.js', 'pdfkit', '@tesseract.js-data/eng', '@tesseract.js-data/fra']) visit(locate(join(root, 'apps/union-eyes'), name))
   const report = { schema: 'ue-document-runtime-dependencies/v1', packages: [...visited.values()].sort((a, b) => a.path.localeCompare(b.path)) }
   writeFileSync(join(standaloneDirectory, 'ue-document-runtime-dependencies.json'), JSON.stringify(report, null, 2) + '\n')
   return report
@@ -72,6 +72,11 @@ export function verifyDocumentRuntimeDependencies(standaloneDirectory, report) {
   const pdfRequire = createRequire(join(standaloneDirectory, pdf.path, 'package.json'))
   assert(typeof pdfRequire('@napi-rs/canvas').DOMMatrix === 'function', 'Native PDF canvas cannot load')
   assert(typeof appRequire('tesseract.js').createWorker === 'function', 'OCR runtime cannot load')
+  for (const code of ['eng', 'fra']) {
+    const model = appRequire.resolve('@tesseract.js-data/' + code + '/4.0.0_best_int/' + code + '.traineddata.gz')
+    const bytes = readFileSync(model)
+    assert(bytes.length >= 1024 && bytes.length <= 16 * 1024 * 1024 && bytes[0] === 31 && bytes[1] === 139, 'Bundled OCR model missing or invalid')
+  }
   assert(typeof appRequire('pdfkit') === 'function', 'PDF export runtime cannot load')
   const pdfkit = report.packages.find(pkg => pkg.name === 'pdfkit')
   for (const font of ['Helvetica', 'Helvetica-Bold', 'Courier']) {

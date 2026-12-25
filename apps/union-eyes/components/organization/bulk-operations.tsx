@@ -39,8 +39,10 @@ import {
   AlertCircle
 } from "lucide-react";
 import type { OrganizationStatus } from "@/types/organization";
+import { useLocale, useTranslations } from "next-intl";
 import { generateCSV, type CSVColumn } from "@/lib/csv-export";
-import { isRecord, readApiError } from "@/lib/client/api-envelope";
+import { localizedExportColumns } from "@/lib/export-locale";
+import { isRecord, failureLanguage, readApiFailure, userFailureText } from "@/lib/client/api-envelope";
 import { ApiShapeError, asRecord, optionalString, requiredString } from "@/lib/client/row-fields";
 
 interface BulkOperationsProps {
@@ -53,13 +55,19 @@ interface Outcome {
   error: string | null;
 }
 
+/** What the toast says of one change: applied to every selected organization, to none, or to some. */
+interface ChangeMessages {
+  all: (changed: number) => string;
+  none: string;
+  some: (changed: number, refused: number) => string;
+}
+
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const plural = (count: number) => `${count} organization${count === 1 ? "" : "s"}`;
-const reasonOf = (error: unknown) => (error instanceof Error && error.message ? error.message : "The request failed");
 
 /** One change to one organization: null when the route accepted it, else why it did not. */
-async function patchOrganization(id: string, body: Record<string, unknown>): Promise<Outcome> {
+async function patchOrganization(id: string, body: Record<string, unknown>, reasonOf: (error: unknown) => string): Promise<Outcome> {
   try {
     const response = await fetch(`/api/organizations/${encodeURIComponent(id)}`, {
       method: "PATCH",
@@ -67,7 +75,7 @@ async function patchOrganization(id: string, body: Record<string, unknown>): Pro
       body: JSON.stringify(body),
     });
     if (response.ok) return { error: null };
-    return { error: await readApiError(response, `Request failed with status ${response.status}`) };
+    return { error: reasonOf(await readApiFailure(response)) };
   } catch (error) {
     return { error: reasonOf(error) };
   }
@@ -86,7 +94,7 @@ interface OrganizationRow {
 /** The route answers plain JSON { data: organization } with the column names of the organizations table. */
 async function readOrganization(id: string): Promise<OrganizationRow> {
   const response = await fetch(`/api/organizations/${encodeURIComponent(id)}`);
-  if (!response.ok) throw new Error(await readApiError(response, `Request failed with status ${response.status}`));
+  if (!response.ok) throw await readApiFailure(response);
   const body: unknown = await response.json();
   if (!isRecord(body)) throw new ApiShapeError("no organization");
   const row = asRecord(body.data, "organization");
@@ -127,6 +135,9 @@ export function BulkOperations({
   onSuccess,
   onClearSelection
 }: BulkOperationsProps) {
+  const tx = useTranslations('screens.bulkOperations');
+  const locale = useLocale();
+  const french = locale.toLowerCase().startsWith("fr");
   const { toast } = useToast();
   const [showStatusDialog, setShowStatusDialog] = useState(false);
   const [showParentDialog, setShowParentDialog] = useState(false);
@@ -134,6 +145,7 @@ export function BulkOperations({
   const [newParentId, setNewParentId] = useState("");
   const [parentError, setParentError] = useState<string | null>(null);
   const [processing, setProcessing] = useState(false);
+  const reasonOf = (error: unknown) => userFailureText(error, error instanceof TypeError ? tx('theRequestDidNotReach') : null, failureLanguage(locale));
 
   const count = selectedIds.length;
 
@@ -143,18 +155,18 @@ export function BulkOperations({
    * Applies one change to every selected organization and says how many it was applied to. Returns whether any was changed, so the caller
    * can close its dialog: a change that nobody accepted leaves the dialog open, with the reason in the toast.
    */
-  const applyToSelected = async (body: Record<string, unknown>, done: string): Promise<boolean> => {
+  const applyToSelected = async (body: Record<string, unknown>, messages: ChangeMessages): Promise<boolean> => {
     setProcessing(true);
     try {
-      const outcomes = await Promise.all(selectedIds.map((id) => patchOrganization(id, body)));
+      const outcomes = await Promise.all(selectedIds.map((id) => patchOrganization(id, body, reasonOf)));
       const reasons = Array.from(new Set(outcomes.flatMap((outcome) => (outcome.error === null ? [] : [outcome.error]))));
       const changed = outcomes.length - outcomes.filter((outcome) => outcome.error !== null).length;
 
       if (reasons.length === 0) {
-        toast({ title: `${plural(changed)} ${done}` });
+        toast({ title: messages.all(changed) });
       } else {
         toast({
-          title: changed === 0 ? `No organization was ${done}` : `${plural(changed)} ${done}; ${outcomes.length - changed} could not be`,
+          title: changed === 0 ? messages.none : messages.some(changed, outcomes.length - changed),
           description: reasons.join("; "),
           variant: "destructive",
         });
@@ -168,7 +180,14 @@ export function BulkOperations({
 
   const handleBulkStatusChange = async () => {
     if (!newStatus) return;
-    if (await applyToSelected({ status: newStatus }, `set to ${newStatus}`)) {
+    const statusNames: Record<OrganizationStatus, string> = { active: tx('active'), inactive: tx('inactive'), suspended: tx('suspended'), archived: tx('archived') };
+    const status = statusNames[newStatus].toLowerCase();
+    const messages: ChangeMessages = {
+      all: (changed) => tx('statusSetAll', { count: changed, status }),
+      none: tx('statusSetNone', { status }),
+      some: (changed, refused) => tx('statusSetSome', { count: changed, refused, status }),
+    };
+    if (await applyToSelected({ status: newStatus }, messages)) {
       setShowStatusDialog(false);
       setNewStatus("");
     }
@@ -177,24 +196,43 @@ export function BulkOperations({
   const handleBulkParentChange = async () => {
     const parentId = newParentId.trim();
     if (parentId !== "" && !GUID.test(parentId)) {
-      setParentError("A parent organization ID is a UUID, such as 3f2b1c9e-7d4a-4e1b-9c55-0a6b8d2f1e33.");
+      setParentError(tx('aParentOrganizationIdIsA'));
       return;
     }
     setParentError(null);
     // An empty field is the root level, as the dialog says.
-    if (await applyToSelected({ parent_id: parentId === "" ? null : parentId }, parentId === "" ? "moved to the root level" : "moved")) {
+    const messages: ChangeMessages = parentId === ""
+      ? {
+        all: (changed) => tx('movedToRootAll', { count: changed }),
+        none: tx('movedToRootNone'),
+        some: (changed, refused) => tx('movedToRootSome', { count: changed, refused }),
+      }
+      : {
+        all: (changed) => tx('movedAll', { count: changed }),
+        none: tx('movedNone'),
+        some: (changed, refused) => tx('movedSome', { count: changed, refused }),
+      };
+    if (await applyToSelected({ parent_id: parentId === "" ? null : parentId }, messages)) {
       setShowParentDialog(false);
       setNewParentId("");
     }
   };
 
   const handleBulkArchive = async () => {
-    if (!confirm(`Archive ${count} organization(s)? This can be reversed later.`)) return;
-    await applyToSelected({ status: "archived" }, "archived");
+    if (!confirm(tx('archiveCountOrganizationSThisCan', { count }))) return;
+    await applyToSelected({ status: "archived" }, {
+      all: (changed) => tx('archivedOrganizationsAll', { count: changed }),
+      none: tx('archivedOrganizationsNone'),
+      some: (changed, refused) => tx('archivedOrganizationsSome', { count: changed, refused }),
+    });
   };
 
   const handleBulkActivate = async () => {
-    await applyToSelected({ status: "active" }, "activated");
+    await applyToSelected({ status: "active" }, {
+      all: (changed) => tx('activatedOrganizationsAll', { count: changed }),
+      none: tx('activatedOrganizationsNone'),
+      some: (changed, refused) => tx('activatedOrganizationsSome', { count: changed, refused }),
+    });
   };
 
   const handleExportSelected = async () => {
@@ -205,15 +243,15 @@ export function BulkOperations({
       if (failures.length > 0) {
         // A file with some of the organizations missing would pass for the whole selection, so none is written.
         toast({
-          title: `${plural(failures.length)} could not be read, so nothing was exported`,
+          title: french ? `${failures.length} organisation(s) illisible(s) : aucune donnée exportée` : `${plural(failures.length)} could not be read, so nothing was exported`,
           description: Array.from(new Set(failures)).join("; "),
           variant: "destructive",
         });
         return;
       }
       const orgs = reads.flatMap((read) => (read.status === "fulfilled" ? [read.value] : []));
-      downloadCsv(generateCSV(orgs, EXPORT_COLUMNS), `organizations-export-${new Date().toISOString().slice(0, 10)}.csv`);
-      toast({ title: `Exported ${plural(orgs.length)}` });
+      downloadCsv(generateCSV(orgs, localizedExportColumns(EXPORT_COLUMNS, locale)), `organizations-export-${new Date().toISOString().slice(0, 10)}.csv`);
+      toast({ title: french ? `${orgs.length} organisation(s) exportée(s)` : `Exported ${plural(orgs.length)}` });
     } finally {
       setProcessing(false);
     }
@@ -225,7 +263,7 @@ export function BulkOperations({
         <div className="bg-primary text-primary-foreground rounded-lg shadow-lg p-4 flex items-center gap-4">
           <div className="flex items-center gap-2">
             <AlertCircle className="w-5 h-5" />
-            <span className="font-medium">{count} selected</span>
+            <span className="font-medium">{tx('countSelected', { count })}</span>
           </div>
 
           <div className="flex items-center gap-2">
@@ -234,9 +272,7 @@ export function BulkOperations({
               size="sm"
               onClick={() => setShowStatusDialog(true)}
               disabled={processing}
-            >
-              Change Status
-            </Button>
+            >{tx('changeStatus')}</Button>
 
             <Button
               variant="secondary"
@@ -247,9 +283,7 @@ export function BulkOperations({
               }}
               disabled={processing}
             >
-              <FolderTree className="w-4 h-4 mr-2" />
-              Move
-            </Button>
+              <FolderTree className="w-4 h-4 mr-2" />{tx('move')}</Button>
 
             <Button
               variant="secondary"
@@ -257,9 +291,7 @@ export function BulkOperations({
               onClick={handleBulkActivate}
               disabled={processing}
             >
-              <CheckCircle className="w-4 h-4 mr-2" />
-              Activate
-            </Button>
+              <CheckCircle className="w-4 h-4 mr-2" />{tx('activate')}</Button>
 
             <Button
               variant="secondary"
@@ -267,9 +299,7 @@ export function BulkOperations({
               onClick={handleBulkArchive}
               disabled={processing}
             >
-              <Archive className="w-4 h-4 mr-2" />
-              Archive
-            </Button>
+              <Archive className="w-4 h-4 mr-2" />{tx('archive')}</Button>
 
             <Button
               variant="secondary"
@@ -278,13 +308,13 @@ export function BulkOperations({
               disabled={processing}
             >
               <Download className="w-4 h-4 mr-2" />
-              Export
+              {french ? "Exporter" : "Export"}
             </Button>
 
             <Button
               variant="ghost"
               size="sm"
-              aria-label="Clear selection"
+              aria-label={tx('clearSelection')}
               onClick={onClearSelection}
               disabled={processing}
             >
@@ -302,24 +332,23 @@ export function BulkOperations({
       <Dialog open={showStatusDialog} onOpenChange={setShowStatusDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Change Status</DialogTitle>
-            <DialogDescription>
-              Update the status for {count} selected organization{count !== 1 ? "s" : ""}
+            <DialogTitle>{tx('changeStatus')}</DialogTitle>
+            <DialogDescription>{tx('updateTheStatusForCountSelected', { count })}
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label>New Status</Label>
+              <Label htmlFor="bulk-operations-newstatus">{tx('newStatus')}</Label>
               <Select value={newStatus} onValueChange={(v) => setNewStatus(v as OrganizationStatus)}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select status" />
+                <SelectTrigger id="bulk-operations-newstatus">
+                  <SelectValue placeholder={tx('selectStatus')} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="active">Active</SelectItem>
-                  <SelectItem value="inactive">Inactive</SelectItem>
-                  <SelectItem value="suspended">Suspended</SelectItem>
-                  <SelectItem value="archived">Archived</SelectItem>
+                  <SelectItem value="active">{tx('active')}</SelectItem>
+                  <SelectItem value="inactive">{tx('inactive')}</SelectItem>
+                  <SelectItem value="suspended">{tx('suspended')}</SelectItem>
+                  <SelectItem value="archived">{tx('archived')}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -330,20 +359,16 @@ export function BulkOperations({
               variant="outline"
               onClick={() => setShowStatusDialog(false)}
               disabled={processing}
-            >
-              Cancel
-            </Button>
+            >{tx('cancel')}</Button>
             <Button
               onClick={handleBulkStatusChange}
               disabled={!newStatus || processing}
             >
               {processing ? (
                 <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Updating...
-                </>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />{tx('updating')}</>
               ) : (
-                "Update Status"
+                tx('updateStatus')
               )}
             </Button>
           </DialogFooter>
@@ -354,18 +379,17 @@ export function BulkOperations({
       <Dialog open={showParentDialog} onOpenChange={setShowParentDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Move Organizations</DialogTitle>
-            <DialogDescription>
-              Change the parent organization for {count} selected organization{count !== 1 ? "s" : ""}
+            <DialogTitle>{tx('moveOrganizations')}</DialogTitle>
+            <DialogDescription>{tx('changeTheParentOrganizationForCount', { count })}
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-4">
             <div className="space-y-2">
-              <Label htmlFor="bulk-parent-id">New Parent Organization ID</Label>
+              <Label htmlFor="bulk-parent-id">{tx('newParentOrganizationId')}</Label>
               <Input
                 id="bulk-parent-id"
-                placeholder="Enter parent organization ID or leave empty for root"
+                placeholder={tx('enterParentOrganizationIdOrLeave')}
                 value={newParentId}
                 aria-invalid={parentError !== null}
                 onChange={(e) => {
@@ -378,9 +402,7 @@ export function BulkOperations({
                   {parentError}
                 </p>
               )}
-              <p className="text-xs text-muted-foreground">
-                Leave empty to move organizations to the root level
-              </p>
+              <p className="text-xs text-muted-foreground">{tx('leaveEmptyToMoveOrganizationsTo')}</p>
             </div>
           </div>
 
@@ -389,22 +411,18 @@ export function BulkOperations({
               variant="outline"
               onClick={() => setShowParentDialog(false)}
               disabled={processing}
-            >
-              Cancel
-            </Button>
+            >{tx('cancel')}</Button>
             <Button
               onClick={handleBulkParentChange}
               disabled={processing}
             >
               {processing ? (
                 <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Moving...
-                </>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />{tx('moving')}</>
               ) : newParentId.trim() === "" ? (
-                "Move to Root Level"
+                tx('moveToRootLevel')
               ) : (
-                "Move Organizations"
+                tx('moveOrganizations')
               )}
             </Button>
           </DialogFooter>

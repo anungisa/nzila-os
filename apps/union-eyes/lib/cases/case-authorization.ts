@@ -16,6 +16,7 @@ import { activeMembershipSource } from '@/lib/authority/store/active-membership-
 import type { Action, Capacity } from '@/lib/authority/ontology'
 import { canonicalTenantPrincipal } from '@/lib/db/canonical-transaction-scope'
 import { canonicalMembershipRole } from '@/lib/auth/canonical-membership-role'
+import { currentCanonicalRequest } from '@/lib/auth/canonical-request-scope'
 
 /**
  * Case access for the claims model, decided by the authority kernel (UE-CONV-E-001).
@@ -32,7 +33,7 @@ export interface CaseActor {
 
 export type CaseKernelAction = Extract<
   Action,
-  | 'case:read' | 'case:read_internal' | 'case:comment' | 'case:write_notes' | 'case:draft_action' | 'case:upload_evidence'
+  | 'case:read' | 'case:submit_own_evidence' | 'case:read_internal' | 'case:comment' | 'case:write_notes' | 'case:draft_action' | 'case:upload_evidence'
   | 'case:modify_document' | 'case:disclose_to_member' | 'case:transition' | 'case:close' | 'case:assign' | 'case:export_sealed_evidence'
 >
 
@@ -48,6 +49,13 @@ export async function getCaseActor(): Promise<CaseActor> {
       const role = casePolicyRole(resolvedRole)
       if (!role) throw ApiError.forbidden()
       return { userId: principal.userId, organizationId: principal.organizationId, role }
+    }
+    // The same holds between transactions of one request: its live binding already names this actor and organization.
+    const request = currentCanonicalRequest()
+    if (request) {
+      const role = casePolicyRole(request.profile.role)
+      if (!role) throw ApiError.forbidden()
+      return { userId: request.profile.userId, organizationId: request.profile.organizationId, role }
     }
   }
   const { userId } = await auth()
@@ -83,7 +91,7 @@ const ownClaim = (alias?: 'c'): SQL => (alias ? sql`c.member_id` : sql`${claims.
  * what a list may enumerate and can never widen access: reading or changing one case still needs a full kernel decision.
  * Seniority never confers a tenant-wide read, and a triage designation is not a read (see caseTriageQueueScope).
  */
-export function caseReadScope(actor: CaseActor, alias?: 'c'): SQL {
+export function caseReadScope(actor: Pick<CaseActor, 'userId' | 'organizationId'>, alias?: 'c'): SQL {
   const organizationId = alias ? sql`c.organization_id` : sql`${claims.organizationId}`
   const caseId = alias ? sql`c.claim_id` : sql`${claims.claimId}`
   return and(
@@ -148,12 +156,10 @@ export async function findReadableCase(
   lock = false,
   action: CaseKernelAction = 'case:read',
 ): Promise<ReadableCase | null> {
-  if (!reference || reference.length > 255) throw ApiError.badRequest('Invalid case reference')
-  const referenceScope = UUID.test(reference) ? or(eq(claims.claimId, reference), eq(claims.claimNumber, reference)) : eq(claims.claimNumber, reference)
   const query = tx
     .select({ id: claims.id, claimId: claims.claimId, organizationId: claims.organizationId, memberId: claims.memberId, assignedTo: claims.assignedTo, status: claims.status, priority: claims.priority, claimType: claims.claimType })
     .from(claims)
-    .where(and(eq(claims.organizationId, actor.organizationId), referenceScope))
+    .where(caseReferenceScope(actor.organizationId, reference))
     .limit(1)
   const [claim] = await (lock ? query.for('update') : query)
   if (!claim) return null
@@ -173,12 +179,21 @@ export async function findReadableCase(
   return null
 }
 
+export function caseReferenceScope(organizationId: string, reference: string) {
+  if (!reference || reference.length > 255) throw ApiError.badRequest('Invalid case reference')
+  const referenceScope = UUID.test(reference) ? or(eq(claims.claimId, reference), eq(claims.claimNumber, reference)) : eq(claims.claimNumber, reference)
+  return and(eq(claims.organizationId, organizationId), referenceScope)
+}
+
 /** Assessments and cost reserves that only the handlers of a case see; the member sees the case they filed. */
 export const INTERNAL_CASE_FIELDS = ['aiScore', 'aiAnalysis', 'meritConfidence', 'precedentMatch', 'complexityScore', 'legalCosts', 'courtCosts'] as const
 
-export function redactCaseRow<T extends Record<string, unknown>>(row: T, visibility: CaseVisibility): Partial<T> {
+export function redactCaseRow<T extends Record<string, unknown>>(row: T, visibility: CaseVisibility, principalUserId?: string): Partial<T> {
   if (visibility === 'internal') return row
-  return Object.fromEntries(Object.entries(row).filter(([key]) => !(INTERNAL_CASE_FIELDS as readonly string[]).includes(key))) as Partial<T>
+  const safe = Object.fromEntries(Object.entries(row).filter(([key]) => !(INTERNAL_CASE_FIELDS as readonly string[]).includes(key)))
+  if (Array.isArray(safe.attachments)) safe.attachments = safe.attachments.filter(attachment =>
+    principalUserId && attachment && typeof attachment === 'object' && 'uploadedBy' in attachment && attachment.uploadedBy === principalUserId)
+  return safe as Partial<T>
 }
 
 /**
@@ -242,7 +257,7 @@ export function caseAuthorizationResponse(error: unknown): NextResponse | null {
     return NextResponse.json({ error: error.code === 'ROLE_REQUIRED' ? 'FORBIDDEN' : 'AUTH_REQUIRED' },
       { status: error.code === 'ROLE_REQUIRED' ? 403 : 401 })
   if (!(error instanceof ApiError)) return null
-  const statuses: Record<string, number> = { AUTH_REQUIRED: 401, FORBIDDEN: 403, NOT_FOUND: 404, VALIDATION_ERROR: 400 }
+  const statuses: Record<string, number> = { AUTH_REQUIRED: 401, FORBIDDEN: 403, NOT_FOUND: 404, VALIDATION_ERROR: 400, CONFLICT: 409 }
   const status = statuses[error.code]
   return status ? NextResponse.json({ error: error.code, message: error.message }, { status }) : null
 }

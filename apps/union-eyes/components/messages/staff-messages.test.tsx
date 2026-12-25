@@ -14,7 +14,7 @@ vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: 
 
 type Handler = (init?: RequestInit) => { status?: number; body?: unknown }
 type Routes = Record<string, Handler>
-const json = (status: number, body: unknown) => Promise.resolve({ ok: status >= 200 && status < 300, status, json: async () => body })
+const json = (status: number, body: unknown) => Promise.resolve({ ok: status >= 200 && status < 300, status, json: async () => body, text: async () => JSON.stringify(body) })
 
 function mockServer(routes: Routes) {
   const calls: Array<{ key: string; body: unknown }> = []
@@ -49,9 +49,9 @@ const messages = [
 ]
 const live = (over: { queue?: Handler; threads?: unknown[]; detail?: Record<string, unknown> } = {}): Routes => ({
   'GET /api/messages/queue': over.queue ?? (() => ({ body: { data: { queue: [queueItem] } } })),
-  'GET /api/messages/threads': () => ({ body: { data: { threads: over.threads ?? [assigned()] } } }),
+  'GET /api/messages/threads': () => ({ body: { data: { threads: over.threads ?? [assigned()], more: false } } }),
   [`GET ${base}`]: () => ({ body: { data: { thread: detail(over.detail) } } }),
-  [`GET ${base}/messages`]: () => ({ body: { data: { messages } } }),
+  [`GET ${base}/messages`]: () => ({ body: { data: { messages, earlier: false } } }),
   [`POST ${base}/read`]: () => ({ body: { data: { changed: true } } }),
 })
 
@@ -74,8 +74,8 @@ describe('StaffMessages queue (jsdom, mocked server)', () => {
     renderStaff()
     const item = await screen.findByTestId('queue-item')
     expect(within(item).getByText('Dues deduction error')).toBeInTheDocument()
-    expect(item).toHaveTextContent('dues')
-    expect(item).toHaveTextContent('Priority: high')
+    expect(item).toHaveTextContent('Dues')
+    expect(item).toHaveTextContent('Priority: High')
     expect(screen.getByText(/You see the subject, category and priority only/)).toBeInTheDocument()
     expect(document.querySelector('[data-testid="queue-item"] a')).toBeNull()
     expect(within(item).queryByRole('button', { name: /open|read/i })).not.toBeInTheDocument()

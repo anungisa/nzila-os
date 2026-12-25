@@ -20,6 +20,7 @@
  * Positions UE as the organizational continuity intelligence substrate.
  * Hides internal engine complexity. Exposes operational outcomes.
  */
+import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import { BookOpen, Users, ShieldCheck, BarChart3, Network, RefreshCw, ArrowRight } from 'lucide-react';
 import { MarketingHeroSection } from '@/components/marketing/MarketingHeroSection';
@@ -28,6 +29,7 @@ import { heroImagery } from '@/lib/marketing-hero-imagery';
 import {
   evidenceArchitecture,
   governanceModernizationJourney,
+  inLocale,
   institutionalBeforeAfterMap,
   institutionalRolloutPathway,
   institutionalRolloutSimulationFlow,
@@ -40,7 +42,7 @@ export async function generateMetadata({params}: {params: Promise<{locale: strin
   const {locale} = await params;
   const isFr = locale === 'fr-CA';
   return {
-    title: isFr ? 'Continuité organisationnelle | UnionEyes' : 'Organizational Continuity | UnionEyes',
+    title: isFr ? 'Continuité organisationnelle pour votre équipe' : 'Organizational Continuity for Your Team',
     description: isFr
       ? 'Préservez la mémoire organisationnelle, renforcez la résilience organisationnelle et maintenez la continuité à travers les transitions de leadership.'
       : 'Preserve organizational memory, strengthen organizational resilience, and maintain continuity through leadership transitions with UnionEyes.',
@@ -129,7 +131,7 @@ const pageCopy = {
     badge: 'Plateforme · Continuité organisationnelle',
     heading: <>Préserver ce que votre organisation<br />sait. Protéger ce qu’elle peut faire.</>,
     description:
-      'La continuite organisationnelle aide votre equipe a garder le contexte, rester stable pendant les transitions et garder une gouvernance claire.',
+      'La continuité organisationnelle aide votre équipe à garder le contexte, rester stable pendant les transitions et garder une gouvernance claire.',
     primaryCta: 'Faire le bilan',
     secondaryCta: 'Voir la structure de gouvernance',
     tabs: {
@@ -138,38 +140,38 @@ const pageCopy = {
       proof: 'Preuves',
       action: 'Action',
     },
-    problemHeading: 'La connaissance détenue par des personnes disparaît lorsqu elles partent',
+    problemHeading: 'La connaissance détenue par des personnes disparaît lorsqu’elles partent',
     problemBody1:
-      'Dans plusieurs equipes syndicales, le savoir cle reste dans les personnes plutot que dans les systemes. Quand des responsables partent, ce contexte part aussi.',
+      'Dans plusieurs équipes syndicales, le savoir clé reste dans les personnes plutôt que dans les systèmes. Quand des responsables partent, ce contexte part aussi.',
     problemBody2:
-      'UnionEyes transforme ce savoir eparpille en dossiers partages, faciles a consulter pendant les transitions.',
-    journeyHeading: 'Du savoir eparpillé a une continuite stable',
-    pillarsHeading: 'Six capacites de continuite dans un seul systeme',
+      'UnionEyes transforme ce savoir éparpillé en dossiers partagés, faciles à consulter pendant les transitions.',
+    journeyHeading: 'Du savoir éparpillé à une continuité stable',
+    pillarsHeading: 'Six capacités de continuité dans un seul système',
     pillarsBody:
-      'Commencez avec une capacite, puis ajoutez les autres au besoin.',
+      'Commencez avec une capacité, puis ajoutez les autres au besoin.',
     trustSignals: [
       { label: 'Respectueux du travail par conception', sub: 'Aucune notation ou surveillance de conduite individuelle' },
       { label: 'Supervision humaine requise', sub: 'Toute intelligence est revue par des humains' },
       { label: 'Intelligence explicable', sub: 'Chaque signal est traçable à ses preuves' },
     ],
-    finalHeading: 'Pret a ameliorer la continuite organisationnelle?',
+    finalHeading: 'Prêt à améliorer la continuité organisationnelle?',
     finalBody:
-      'Voyez comment UnionEyes aide votre equipe a garder le contexte et rester stable pendant les transitions de leadership.',
+      'Voyez comment UnionEyes aide votre équipe à garder le contexte et rester stable pendant les transitions de leadership.',
     finalSecondary: 'Explorer la mémoire organisationnelle',
     journeySteps: [
-      { step: '01', label: 'Reperer les ecarts', desc: 'Voir ou le savoir cle est disperse ou fragile.' },
-      { step: '02', label: 'Capturer le savoir cle', desc: 'Rassembler le contexte essentiel dans un dossier partage.' },
-      { step: '03', label: 'Rendre la continuite visible', desc: 'Donner a la direction une vue claire des risques et de la stabilite.' },
+      { step: '01', label: 'Repérer les écarts', desc: 'Voir où le savoir clé est dispersé ou fragile.' },
+      { step: '02', label: 'Capturer le savoir clé', desc: 'Rassembler le contexte essentiel dans un dossier partage.' },
+      { step: '03', label: 'Rendre la continuité visible', desc: 'Donner à la direction une vue claire des risques et de la stabilité.' },
       { step: '04', label: 'Rester explicable', desc: 'Chaque signal reste lisible et relie a des preuves.' },
-      { step: '05', label: 'Renforcer la gouvernance', desc: 'Ameliorer les processus sans perdre le contexte.' },
+      { step: '05', label: 'Renforcer la gouvernance', desc: 'Améliorer les processus sans perdre le contexte.' },
       { step: '06', label: 'Rester resilient', desc: 'Traverser les changements avec moins de ruptures.' },
     ],
     pillars: [
-      { icon: BookOpen, title: 'Memoire organisationnelle', desc: 'Garder decisions, precedents et contexte dans un espace partage.' },
-      { icon: RefreshCw, title: 'Continuite pendant les transitions', desc: 'Maintenir le travail stable pendant succession, reorganisation ou expansion.' },
-      { icon: Network, title: 'Visibilite dans le temps', desc: 'Voir le contexte passe qui aide les decisions actuelles.' },
-      { icon: Users, title: 'Plan de continuite', desc: 'Detecter les risques tot et preparer une reponse claire.' },
-      { icon: ShieldCheck, title: 'Concu pour respecter le travail', desc: 'Supervision humaine obligatoire et aucune surveillance des travailleurs.' },
+      { icon: BookOpen, title: 'Mémoire organisationnelle', desc: 'Garder décisions, précédents et contexte dans un espace partagé.' },
+      { icon: RefreshCw, title: 'Continuité pendant les transitions', desc: 'Maintenir le travail stable pendant succession, reorganisation ou expansion.' },
+      { icon: Network, title: 'Visibilité dans le temps', desc: 'Voir le contexte passé qui aide les décisions actuelles.' },
+      { icon: Users, title: 'Plan de continuité', desc: 'Détecter les risques tôt et préparer une réponse claire.' },
+      { icon: ShieldCheck, title: 'Conçu pour respecter le travail', desc: 'Supervision humaine obligatoire et aucune surveillance des travailleurs.' },
       { icon: BarChart3, title: 'Intelligence explicable', desc: 'Chaque signal renvoie a des preuves claires.' },
     ],
   },
@@ -180,6 +182,7 @@ export default async function InstitutionalContinuityPage({
 }: {
   params: Promise<{ locale: string }>;
 }) {
+  const tx = await getTranslations('screens.institutionalContinuityPage');
   const { locale } = await params;
   const copy = pageCopy[locale as keyof typeof pageCopy] ?? pageCopy['en-CA'];
 
@@ -221,7 +224,7 @@ export default async function InstitutionalContinuityPage({
         }
       />
 
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <Tabs defaultValue="challenge" className="space-y-8">
           <div className="sticky top-0 z-20 border-b border-slate-200/70 bg-white/95 backdrop-blur-sm">
             <TabsList className="grid h-auto w-full grid-cols-2 md:grid-cols-4 gap-2 bg-transparent p-0 my-3">
@@ -335,14 +338,12 @@ export default async function InstitutionalContinuityPage({
           <TabsContent value="pathways" className="space-y-12">
 
       <section className="py-16 bg-gray-50 border-y border-gray-100">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">          <h2 className="text-3xl font-bold text-navy mb-3">A clear rollout path your team can follow</h2>
-          <p className="text-gray-600 max-w-3xl mb-8">
-            UnionEyes rollout is phased, practical, and easy to review with leadership and governance teams.
-          </p>
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">          <h2 className="text-3xl font-bold text-navy mb-3">{tx('aClearRolloutPathYourTeam')}</h2>
+          <p className="text-gray-600 max-w-3xl mb-8">{tx('unioneyesRolloutIsPhasedPracticalAnd')}</p>
           <div className="grid sm:grid-cols-2 lg:grid-cols-7 gap-3">
             {rolloutPathway.map((stage, idx) => (
               <article key={stage} className="p-4 rounded-xl bg-white border border-gray-100 text-center">
-                <p className="text-[11px] tracking-widest uppercase text-gray-400 mb-2">Phase {idx + 1}</p>
+                <p className="text-[11px] tracking-widest uppercase text-gray-500 mb-2">{tx('phaseIdx', { idx: idx + 1 })}</p>
                 <p className="text-xs sm:text-sm font-semibold text-navy leading-relaxed">{stage}</p>
               </article>
             ))}
@@ -351,7 +352,7 @@ export default async function InstitutionalContinuityPage({
       </section>
 
       <section className="py-20 bg-white border-b border-gray-100">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">          <h2 className="text-3xl font-bold text-navy mb-8">How rollout becomes day-to-day operations</h2>
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">          <h2 className="text-3xl font-bold text-navy mb-8">{tx('howRolloutBecomesDayToDay')}</h2>
           <div className="space-y-3">
             {modernizationJourney.map((item) => (
               <article key={item.stage} className="p-5 rounded-xl bg-gray-50 border border-gray-100">
@@ -366,10 +367,8 @@ export default async function InstitutionalContinuityPage({
       <section className="py-16 bg-gray-50 border-b border-gray-100">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid lg:grid-cols-2 gap-10">
-            <div>              <h3 className="text-2xl font-bold text-navy mb-3">Directional maturity, not performance ranking</h3>
-              <p className="text-sm text-gray-600 mb-6">
-                Organizations can locate current operating maturity and progress safely through governed continuity stages.
-              </p>
+            <div>              <h3 className="text-2xl font-bold text-navy mb-3">{tx('directionalMaturityNotPerformanceRanking')}</h3>
+              <p className="text-sm text-gray-600 mb-6">{tx('organizationsCanLocateCurrentOperatingMaturity')}</p>
               <div className="space-y-3">
                 {maturityPathway.map((stage, idx) => (
                   <div key={stage} className="flex items-center gap-3 p-3 rounded-lg bg-white border border-gray-100">
@@ -382,15 +381,13 @@ export default async function InstitutionalContinuityPage({
               </div>
             </div>
 
-            <div>              <h3 className="text-2xl font-bold text-navy mb-3">Stabilizing organizational evolution sequence</h3>
-              <p className="text-sm text-gray-600 mb-6">
-                UnionEyes focuses on coherent progression from fragmentation risk to continuity-centered resilience.
-              </p>
+            <div>              <h3 className="text-2xl font-bold text-navy mb-3">{tx('stabilizingOrganizationalEvolutionSequence')}</h3>
+              <p className="text-sm text-gray-600 mb-6">{tx('unioneyesFocusesOnCoherentProgressionFrom')}</p>
               <div className="space-y-3">
                 {transformationPathway.map((stage, idx) => (
                   <div key={stage} className="flex items-center justify-between p-3 rounded-lg bg-white border border-gray-100">
                     <p className="text-sm font-semibold text-navy">{stage}</p>
-                    {idx < transformationPathway.length - 1 ? <ArrowRight className="h-4 w-4 text-gray-300" /> : <span className="text-xs text-emerald-700 font-semibold">Target</span>}
+                    {idx < transformationPathway.length - 1 ? <ArrowRight className="h-4 w-4 text-gray-300" /> : <span className="text-xs text-emerald-700 font-semibold">{tx('target')}</span>}
                   </div>
                 ))}
               </div>
@@ -400,25 +397,19 @@ export default async function InstitutionalContinuityPage({
       </section>
 
       <section className="py-16 bg-white border-b border-gray-100">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">          <h2 className="text-3xl font-bold text-navy mb-8">Operational reassurance for leadership and procurement review</h2>
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">          <h2 className="text-3xl font-bold text-navy mb-8">{tx('operationalReassuranceForLeadershipAndProcurement')}</h2>
           <div className="grid md:grid-cols-3 gap-4">
             <article className="p-5 rounded-xl bg-gray-50 border border-gray-100">
-              <h3 className="text-sm font-bold text-navy mb-2">Deployment Simplicity</h3>
-              <p className="text-xs text-gray-600 leading-relaxed">
-                Phased implementation pacing, explicit governance checkpoints, and non-disruptive adoption sequencing.
-              </p>
+              <h3 className="text-sm font-bold text-navy mb-2">{tx('deploymentSimplicity')}</h3>
+              <p className="text-xs text-gray-600 leading-relaxed">{tx('phasedImplementationPacingExplicitGovernanceCheckpoints')}</p>
             </article>
             <article className="p-5 rounded-xl bg-gray-50 border border-gray-100">
-              <h3 className="text-sm font-bold text-navy mb-2">Organizational Stability</h3>
-              <p className="text-xs text-gray-600 leading-relaxed">
-                Continuity safeguards, oversight visibility, and explainable coordination preserve operational calm.
-              </p>
+              <h3 className="text-sm font-bold text-navy mb-2">{tx('organizationalStability')}</h3>
+              <p className="text-xs text-gray-600 leading-relaxed">{tx('continuitySafeguardsOversightVisibilityAndExplainable')}</p>
             </article>
             <article className="p-5 rounded-xl bg-gray-50 border border-gray-100">
-              <h3 className="text-sm font-bold text-navy mb-2">Long-Term Resilience</h3>
-              <p className="text-xs text-gray-600 leading-relaxed">
-                Leadership transition continuity, organizational memory transfer, and governance coherence strengthening.
-              </p>
+              <h3 className="text-sm font-bold text-navy mb-2">{tx('longTermResilience')}</h3>
+              <p className="text-xs text-gray-600 leading-relaxed">{tx('leadershipTransitionContinuityOrganizationalMemoryTransfer')}</p>
             </article>
           </div>
         </div>
@@ -431,19 +422,16 @@ export default async function InstitutionalContinuityPage({
       <section className="py-20 bg-gray-50 border-b border-gray-100">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">          <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4 mb-8">
             <div>
-              <h2 className="text-3xl font-bold text-navy mb-3">Proof surfaces that make deployment reviewable</h2>
-              <p className="text-gray-600 max-w-3xl">
-                Evidence is presented as operational artifacts, not marketing claims. Reviewers can inspect rollout paths, governance checks, continuity summaries, and trust-center proof in one coherent structure.
-              </p>
+              <h2 className="text-3xl font-bold text-navy mb-3">{tx('proofSurfacesThatMakeDeploymentReviewable')}</h2>
+              <p className="text-gray-600 max-w-3xl">{tx('evidenceIsPresentedAsOperationalArtifacts')}</p>
             </div>
-            <Link href="/proof" className="inline-flex items-center gap-2 text-sm font-semibold text-electric hover:text-blue-700">
-              Open the proof page <ArrowRight className="h-4 w-4" />
+            <Link href={`/${locale}/proof`} className="inline-flex items-center gap-2 text-sm font-semibold text-electric hover:text-blue-700">{tx('openTheProofPage')}{' '}<ArrowRight className="h-4 w-4" />
             </Link>
           </div>
           <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
             {evidence.map((item) => (
               <article key={item.title} className="p-5 rounded-2xl bg-white border border-gray-100 shadow-sm">
-                <p className="text-xs font-semibold uppercase tracking-widest text-gray-400 mb-2">{item.purpose}</p>
+                <p className="text-xs font-semibold uppercase tracking-widest text-gray-500 mb-2">{item.purpose}</p>
                 <h3 className="text-base font-bold text-navy mb-2">{item.title}</h3>
                 <p className="text-sm text-gray-600 leading-relaxed">{item.note}</p>
               </article>
@@ -455,21 +443,21 @@ export default async function InstitutionalContinuityPage({
       <section className="py-16 bg-white border-b border-gray-100">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid lg:grid-cols-2 gap-8">
-            <div>              <h2 className="text-2xl font-bold text-navy mb-3">Operational continuity as a gradual path</h2>
+            <div>              <h2 className="text-2xl font-bold text-navy mb-3">{tx('operationalContinuityAsAGradualPath')}</h2>
               <div className="space-y-2">
-                {institutionalBeforeAfterMap.map((stage, index) => (
+                {inLocale(institutionalBeforeAfterMap, locale).map((stage, index) => (
                   <article key={stage} className="p-3 rounded-lg border border-gray-100 bg-gray-50 flex items-center justify-between">
                     <span className="text-sm font-semibold text-navy">{stage}</span>
-                    <span className="text-xs text-gray-400">Step {index + 1}</span>
+                    <span className="text-xs text-gray-500">{tx('stepIndex', { index: index + 1 })}</span>
                   </article>
                 ))}
               </div>
             </div>
-            <div>              <h2 className="text-2xl font-bold text-navy mb-3">How adoption remains calm and governable</h2>
+            <div>              <h2 className="text-2xl font-bold text-navy mb-3">{tx('howAdoptionRemainsCalmAndGovernable')}</h2>
               <div className="space-y-2">
-                {institutionalRolloutSimulationFlow.map((stage, index) => (
+                {inLocale(institutionalRolloutSimulationFlow, locale).map((stage, index) => (
                   <article key={stage} className="p-3 rounded-lg border border-gray-100 bg-white">
-                    <p className="text-xs uppercase tracking-widest text-gray-400 mb-1">Phase {index + 1}</p>
+                    <p className="text-xs uppercase tracking-widest text-gray-500 mb-1">{tx('phaseIndex', { index: index + 1 })}</p>
                     <p className="text-sm font-semibold text-navy">{stage}</p>
                   </article>
                 ))}
@@ -510,7 +498,7 @@ export default async function InstitutionalContinuityPage({
       </section>
           </TabsContent>
         </Tabs>
-      </main>
+      </div>
     </div>
   );
 }

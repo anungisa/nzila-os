@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
 import type { BenchmarkResult } from "@/lib/services/cba-intelligence/benchmark-service";
-import { ApiShapeError, apiErrorMessage, envelopeData, failureText, readApiError } from "@/lib/client/api-envelope";
+import { ApiShapeError, envelopeData, apiFailureFrom, failureLanguage, readUserFailure, userFailureText } from "@/lib/client/api-envelope";
 import {
   Card,
   CardContent,
@@ -41,6 +41,7 @@ import {
   Tooltip,
   CartesianGrid,
 } from "recharts";
+import { useCodeLabel } from '@/lib/client/code-labels';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -79,7 +80,9 @@ function formatPct(v: number | null | string): string {
 // ---------------------------------------------------------------------------
 
 export function BenchmarkView({ canSaveSnapshot = false }: { canSaveSnapshot?: boolean }) {
+  const tx = useTranslations('screens.benchmarkView');
   const t = useTranslations("benchmarkView");
+  const code = useCodeLabel();
   const locale = useLocale();
   const [agreementId, setAgreementId] = useState("");
   const [jurisdiction, setJurisdiction] = useState("all");
@@ -104,7 +107,7 @@ export function BenchmarkView({ canSaveSnapshot = false }: { canSaveSnapshot?: b
     queryFn: async () => {
       const response = await fetch(`/api/cba-intelligence/benchmark/${agreementId}?${queryParams}`);
       const body: unknown = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(apiErrorMessage(body, t("errorLoad")));
+      if (!response.ok) throw apiFailureFrom(response.status, body, t("errorLoad"));
       const benchmark: BenchmarkResult = envelopeData(body) as unknown as BenchmarkResult;
       return benchmark;
     },
@@ -121,7 +124,7 @@ export function BenchmarkView({ canSaveSnapshot = false }: { canSaveSnapshot?: b
     queryFn: async () => {
       const response = await fetch(`/api/cba-intelligence/benchmark/${agreementId}?history=true`);
       const body: unknown = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(apiErrorMessage(body, t("errorHistory")));
+      if (!response.ok) throw apiFailureFrom(response.status, body, t("errorHistory"));
       const page: BenchmarkHistoryPage = envelopeData(body) as unknown as BenchmarkHistoryPage;
       if (!Array.isArray(page.items)) throw new ApiShapeError("no snapshots");
       return page.items;
@@ -142,7 +145,7 @@ export function BenchmarkView({ canSaveSnapshot = false }: { canSaveSnapshot?: b
       });
 
       if (!response.ok) {
-        setSaveError(await readApiError(response, t("errorSave")));
+        setSaveError(await readUserFailure(response, t("errorSave"), failureLanguage(locale)));
         return;
       }
 
@@ -159,7 +162,7 @@ export function BenchmarkView({ canSaveSnapshot = false }: { canSaveSnapshot?: b
   const clauseChartData = result?.clauseFamilyCoverage
     ? Object.entries(result.clauseFamilyCoverage)
         .map(([family, count]) => ({
-          family: family.replace(/_/g, " "),
+          family: code('clauseFamily', family),
           count,
         }))
         .sort((a, b) => b.count - a.count)
@@ -180,35 +183,33 @@ export function BenchmarkView({ canSaveSnapshot = false }: { canSaveSnapshot?: b
       <CardContent className="space-y-6">
         {result?.insufficientData && (
           <Alert>
-            <AlertDescription>
-              Benchmark confidence is limited until at least {result.requiredComparables ?? 5} comparable agreements are available.
-            </AlertDescription>
+            <AlertDescription>{tx('benchmarkConfidenceIsLimitedUntilAt', { requiredComparables: result.requiredComparables ?? 5 })}</AlertDescription>
           </Alert>
         )}
 
         {/* Input controls */}
         <div className="flex gap-3 items-end">
           <div className="flex-1 max-w-md">
-            <label className="text-sm font-medium mb-1 block">{t("agreementId")}</label>
-            <Input
+            <label htmlFor="benchmark-view-agreement-id" className="text-sm font-medium mb-1 block">{t("agreementId")}</label>
+            <Input id="benchmark-view-agreement-id"
               placeholder={t("agreementIdPlaceholder")}
               value={agreementId}
               onChange={(e) => setAgreementId(e.target.value.trim())}
             />
           </div>
           <Select value={jurisdiction} onValueChange={setJurisdiction}>
-            <SelectTrigger className="w-40">
+            <SelectTrigger aria-label={t("jurisdictionPlaceholder")} className="w-40">
               <SelectValue placeholder={t("jurisdictionPlaceholder")} />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">{t("jurisdictionAll")}</SelectItem>
               {JURISDICTIONS.map((j) => (
-                <SelectItem key={j} value={j}>{j}</SelectItem>
+                <SelectItem key={j} value={j}>{code('jurisdiction', j)}</SelectItem>
               ))}
             </SelectContent>
           </Select>
           <div className="w-45">
-            <Input
+            <Input aria-label={t("sectorPlaceholder")}
               placeholder={t("sectorPlaceholder")}
               value={sector}
               onChange={(e) => setSector(e.target.value)}
@@ -226,8 +227,8 @@ export function BenchmarkView({ canSaveSnapshot = false }: { canSaveSnapshot?: b
           </div>
         )}
         {error && (
-          <div role="alert" className="text-center py-8 text-red-500">
-            {failureText(error, t("errorLoad"))}
+          <div role="alert" className="text-center py-8 text-red-700">
+            {userFailureText(error, t("errorLoad"), failureLanguage(locale))}
           </div>
         )}
 
@@ -309,7 +310,7 @@ export function BenchmarkView({ canSaveSnapshot = false }: { canSaveSnapshot?: b
                           <TableCell className="font-medium">{c.title}</TableCell>
                           <TableCell>{c.employer}</TableCell>
                           <TableCell>{c.union}</TableCell>
-                          <TableCell>{c.jurisdiction || "—"}</TableCell>
+                          <TableCell>{c.jurisdiction ? code('jurisdiction', c.jurisdiction) : "—"}</TableCell>
                           <TableCell>
                             <Badge variant={c.comparability === "exact" ? "default" : "secondary"}>
                               {t(`comparability.${c.comparability}`)}
@@ -341,14 +342,14 @@ export function BenchmarkView({ canSaveSnapshot = false }: { canSaveSnapshot?: b
             </div>
 
             {saveError && (
-              <div role="alert" className="text-sm text-red-500">
+              <div role="alert" className="text-sm text-red-700">
                 {saveError}
               </div>
             )}
 
             {showHistory && historyError && (
-              <div role="alert" className="text-sm text-red-500">
-                {failureText(historyError, t("errorHistory"))}
+              <div role="alert" className="text-sm text-red-700">
+                {userFailureText(historyError, t("errorHistory"), failureLanguage(locale))}
               </div>
             )}
 

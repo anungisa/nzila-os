@@ -12,6 +12,9 @@
 import { ReactNode } from "react";
 import { requireUser, hasMinRole } from "@/lib/api-auth-guard";
 import { redirect } from "next/navigation";
+import { titled } from "@/lib/page-title";
+
+export const generateMetadata = titled("administration");
 
 export default async function DashboardAdminLayout({ children }: { children: ReactNode }) {
   await requireUser();

@@ -7,12 +7,14 @@
  * A KPI's current value is the latest stored metric of its metric type; a KPI whose metric has not been recorded shows a dash, never zero.
  */
 
+import { useTranslations } from 'next-intl';
 import { AlertCircle } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { computeKpiHealth, type KpiHealth } from '@/lib/kpi/health';
 import type { KpiConfig } from './analytics-readers';
+import { useCodeLabel } from '@/lib/client/code-labels';
 
 export interface KpiView extends KpiConfig {
   currentValue: number | null;
@@ -23,15 +25,17 @@ interface KPIGridProps {
 }
 
 const HEALTH_TEXT: Record<KpiHealth, string> = {
-  on_track: 'text-green-600',
-  at_risk: 'text-orange-600',
-  critical: 'text-red-600',
+  on_track: 'text-green-700',
+  at_risk: 'text-orange-700',
+  critical: 'text-red-700',
   no_data: 'text-foreground',
 };
 
 const formatValue = (value: number) => new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(value);
 
 function KpiWidget({ kpi }: { kpi: KpiView }) {
+  const tx = useTranslations('screens.kpiGrid');
+  const code = useCodeLabel();
   const { currentValue, targetValue } = kpi;
   const health = computeKpiHealth(currentValue, targetValue, kpi.warningThreshold, kpi.criticalThreshold, kpi.direction);
   const color = HEALTH_TEXT[health];
@@ -40,7 +44,7 @@ function KpiWidget({ kpi }: { kpi: KpiView }) {
     return (
       <div className="text-center py-6">
         <div className="text-5xl font-bold mb-2 text-muted-foreground">—</div>
-        <div className="text-sm text-muted-foreground">No {kpi.metricType.replace(/_/g, ' ')} metric has been recorded yet</div>
+        <div className="text-sm text-muted-foreground">{tx('noMetrictypeMetricHasBeenRecorded', { metricType: code('metricType', kpi.metricType) })}</div>
       </div>
     );
   }
@@ -78,19 +82,20 @@ function KpiWidget({ kpi }: { kpi: KpiView }) {
   return (
     <div className="text-center py-6">
       <div className={cn('text-5xl font-bold mb-2', color)}>{formatValue(currentValue)}</div>
-      {targetValue !== null && <div className="text-sm text-muted-foreground">Target: {formatValue(targetValue)}</div>}
+      {targetValue !== null && <div className="text-sm text-muted-foreground">{tx('targetFormatvalue', { formatValue: formatValue(targetValue) })}</div>}
     </div>
   );
 }
 
 export function KPIGrid({ kpis }: KPIGridProps) {
+  const tx = useTranslations('screens.kpiGrid');
   if (kpis.length === 0) {
     return (
       <Card>
         <CardContent className="pt-6">
           <div className="text-center text-muted-foreground py-8">
             <AlertCircle className="h-8 w-8 mx-auto mb-2 opacity-50" />
-            <p>No KPIs configured</p>
+            <p>{tx('noKpisConfigured')}</p>
           </div>
         </CardContent>
       </Card>
@@ -105,9 +110,7 @@ export function KPIGrid({ kpis }: KPIGridProps) {
             <div className="flex items-center gap-2 mb-1">
               <CardTitle className="text-base">{kpi.name}</CardTitle>
               {!kpi.isActive && (
-                <Badge variant="outline" className="text-xs">
-                  Inactive
-                </Badge>
+                <Badge variant="outline" className="text-xs">{tx('inactive')}</Badge>
               )}
             </div>
             {kpi.description !== null && <CardDescription className="text-xs">{kpi.description}</CardDescription>}

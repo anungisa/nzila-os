@@ -22,6 +22,7 @@ import {
 import { DemoDataBadge, DemoDataset } from '@/components/pilot/demo-data-badge';
 import { PilotSupportCard } from '@/components/pilot/pilot-support-card';
 import { logger } from '@/lib/logger';
+import { failureLanguage, readUserFailure } from '@/lib/client/api-envelope';
 
 // ─── Types ────────────────────────────────────────────────────
 
@@ -41,21 +42,17 @@ interface OnboardingAnswer {
   data?: { items?: Record<string, boolean>; demo?: DemoState };
 }
 
-/** The reason a refused or failed answer gives (`{ code, message }`), or the fallback when it gives none. */
-async function reasonOf(response: Response, fallback: string, translated = false): Promise<string> {
-  const failure = (await response.json().catch(() => null)) as { message?: unknown } | null;
-  return !translated && typeof failure?.message === 'string' && failure.message ? failure.message : fallback;
-}
-
 // ─── Page ─────────────────────────────────────────────────────
 
 export default function OnboardingConsole({ supportEmail, organizationSetup = false, locale }: { supportEmail: string; organizationSetup?: boolean; locale?: string }) {
   const fr = locale?.startsWith('fr') ?? false;
   const loadFailure = fr ? 'Impossible de charger l’état de la configuration.' : 'The setup status could not be loaded.';
   const verifyFailure = fr ? 'Impossible de vérifier cette étape. Vérifiez les données de votre organisation.' : 'The step could not be verified.';
+  // The page's French sentences name what to check, which a refusal worded from its status alone would not.
+  const refusalWords = useCallback(async (response: Response, fallback: string) => (fr ? fallback : readUserFailure(response, fallback, failureLanguage(locale))), [fr, locale]);
   const [loading, setLoading] = useState(true);
   const [state, setState] = useState<PilotState | null>(null);
-  /** What went wrong the last time something was asked of the server, in the server's own words where it gave them. */
+  /** What went wrong the last time something was asked of the server, in the reader's language. */
   const [problem, setProblem] = useState<string | null>(null);
 
   const fetchPilotState = useCallback(async () => {
@@ -63,7 +60,7 @@ export default function OnboardingConsole({ supportEmail, organizationSetup = fa
     try {
       const response = await fetch('/api/pilot/onboarding');
       if (!response.ok) {
-        setProblem(await reasonOf(response, loadFailure, fr));
+        setProblem(await refusalWords(response, loadFailure));
         return;
       }
       const result = (await response.json()) as OnboardingAnswer;
@@ -78,7 +75,7 @@ export default function OnboardingConsole({ supportEmail, organizationSetup = fa
     } finally {
       setLoading(false);
     }
-  }, [fr, loadFailure]);
+  }, [fr, loadFailure, locale]);
 
   useEffect(() => {
     fetchPilotState();
@@ -89,10 +86,10 @@ export default function OnboardingConsole({ supportEmail, organizationSetup = fa
     try {
       const response = await fetch('/api/pilot/demo-data', { method: 'POST' });
       if (response.ok) await fetchPilotState();
-      else setProblem(await reasonOf(response, 'Demo data could not be created.'));
+      else setProblem(await refusalWords(response, fr ? 'Les données de démonstration n’ont pas pu être créées.' : 'Demo data could not be created.'));
     } catch (error) {
       logger.error('Failed to seed demo data', error);
-      setProblem('Demo data could not be created.');
+      setProblem(fr ? 'Les données de démonstration n’ont pas pu être créées.' : 'Demo data could not be created.');
     }
   };
 
@@ -101,10 +98,10 @@ export default function OnboardingConsole({ supportEmail, organizationSetup = fa
     try {
       const response = await fetch('/api/pilot/demo-data', { method: 'DELETE' });
       if (response.ok) await fetchPilotState();
-      else setProblem(await reasonOf(response, 'Demo data could not be removed.'));
+      else setProblem(await refusalWords(response, fr ? 'Les données de démonstration n’ont pas pu être retirées.' : 'Demo data could not be removed.'));
     } catch (error) {
       logger.error('Failed to purge demo data', error);
-      setProblem('Demo data could not be removed.');
+      setProblem(fr ? 'Les données de démonstration n’ont pas pu être retirées.' : 'Demo data could not be removed.');
     }
   };
 
@@ -120,7 +117,7 @@ export default function OnboardingConsole({ supportEmail, organizationSetup = fa
         body: JSON.stringify({ itemId, completed: true }),
       });
       if (response.ok) await fetchPilotState();
-      else setProblem(await reasonOf(response, verifyFailure, fr));
+      else setProblem(await refusalWords(response, verifyFailure));
     } catch (error) {
       logger.error('Failed to update checklist', error);
       setProblem(verifyFailure);
@@ -148,7 +145,7 @@ export default function OnboardingConsole({ supportEmail, organizationSetup = fa
             <Rocket className="h-6 w-6 text-primary" />
           </div>
           <div className="min-w-0">
-            <h1 className="text-2xl font-bold">{organizationSetup ? (fr ? 'Configuration de l’organisation' : 'Organization setup') : 'Welcome to UnionEyes'}</h1>
+            <h1 className="text-2xl font-bold">{organizationSetup ? (fr ? 'Configuration de l’organisation' : 'Organization setup') : fr ? 'Bienvenue dans UnionEyes' : 'Welcome to UnionEyes'}</h1>
             <p className="text-sm text-muted-foreground">
               {fr ? 'Effectuez les étapes ci-dessous pour configurer votre organisation.' : 'Complete the steps below to get your organization up and running.'}
             </p>

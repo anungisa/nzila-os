@@ -9,6 +9,7 @@ const ASSESSMENT_ID = '11111111-1111-1111-1111-111111111111';
 const m = vi.hoisted(() => ({
   selectQueue: [] as unknown[][],
   generatePdfMock: vi.fn(),
+  mapReport: vi.fn(() => ({ generatedAt: new Date() })),
   withSystemContext: vi.fn(),
   logger: { error: vi.fn() },
   limited: false,
@@ -40,7 +41,7 @@ vi.mock('@/lib/public-intake/guard', () => ({
 }));
 vi.mock('@/lib/icra/types', () => ({}));
 vi.mock('@/lib/icra/org-context-mapper', () => ({ mapCtxToOrganizationContext: (x: any) => x }));
-vi.mock('@/lib/icra-pdf/reportDataMapper', () => ({ mapToPdfReportData: () => ({ generatedAt: new Date() }) }));
+vi.mock('@/lib/icra-pdf/reportDataMapper', () => ({ mapToPdfReportData: m.mapReport }));
 vi.mock('@/lib/icra-pdf/generateExecutiveContinuityPdf', () => ({ generateExecutiveContinuityPdf: m.generatePdfMock }));
 vi.mock('drizzle-orm', async (importOriginal) => {
   const actual = await importOriginal<typeof import('drizzle-orm')>();
@@ -150,6 +151,29 @@ describe('icra/report/[assessmentId] route', () => {
 
   // DEF-0B8-ICRA-PAID-PDF-REPORT-GATE-REQUIRES-STATUS-COMPLETED-NO-WRITER: the submit routes write submitted, and nothing
   // writes completed, so every paid assessment answered 422.
+  it.each(['query', 'cookie', 'header'])('propagates French from the %s into the PDF mapper and response language', async source => {
+    const { GET } = await loadRoute();
+    m.selectQueue.push(
+      [{ id: 'a1', status: 'submitted', reportTierId: 'executive_continuity_brief', organizationContext: {}, capabilityTokenHash: TOKEN_HASH, capabilityTokenExpiresAt: FUTURE }],
+      [{ profilePayload: { dimensions: [], maturityBand: 'band_1' } }],
+    );
+    const headers: Record<string, string> = { authorization: `Bearer ${TOKEN}` };
+    if (source === 'cookie') headers.cookie = 'NEXT_LOCALE=fr-CA';
+    if (source === 'header') headers['accept-language'] = 'fr-CA,fr;q=0.9';
+    const request = new Request(`http://localhost/api/icra/report/${ASSESSMENT_ID}${source === 'query' ? '?locale=fr-CA' : ''}`, { headers });
+    const response = await GET(request, { params: Promise.resolve({ assessmentId: ASSESSMENT_ID }) });
+    expect(response.status).toBe(200);
+    expect(m.mapReport).toHaveBeenCalledWith(expect.anything(), expect.anything(), undefined, { locale: 'fr-CA' });
+    expect(response.headers.get('content-language')).toBe('fr-CA');
+  });
+
+  it('rejects unsupported explicit report language before lookup or rendering', async () => {
+    const { GET } = await loadRoute();
+    m.selectQueue.push([{ shouldNotBeRead: true }]);
+    const response = await GET(new Request(`http://localhost/api/icra/report/${ASSESSMENT_ID}?locale=xx`), { params: Promise.resolve({ assessmentId: ASSESSMENT_ID }) });
+    expect(response.status).toBe(400); expect(m.selectQueue).toHaveLength(1); expect(m.generatePdfMock).not.toHaveBeenCalled();
+  });
+
   it('serves the paid PDF for an assessment the submit routes left as submitted', async () => {
     const { GET } = await loadRoute();
     m.selectQueue.push(

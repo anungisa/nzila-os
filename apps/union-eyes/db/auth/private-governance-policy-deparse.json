@@ -1,0 +1,48 @@
+{
+  "ue_private_governance_delegation_reader": [
+    "(((organization_id)::text = NULLIF(current_setting('ue.private_governance_org'::text, true), ''::text)) AND ((delegate_user_id)::text = NULLIF(current_setting('ue.private_governance_actor'::text, true), ''::text)))"
+  ],
+  "ue_private_governance_office_reader": [
+    "(((organization_id)::text = NULLIF(current_setting('ue.private_governance_org'::text, true), ''::text)) AND (((principal_user_id)::text = NULLIF(current_setting('ue.private_governance_actor'::text, true), ''::text)) OR ((principal_user_id)::text IN ( SELECT d.delegator_user_id\n   FROM ue_authority_delegations d\n  WHERE (((d.organization_id)::text = NULLIF(current_setting('ue.private_governance_org'::text, true), ''::text)) AND ((d.delegate_user_id)::text = NULLIF(current_setting('ue.private_governance_actor'::text, true), ''::text)))))))",
+    "(((organization_id)::text = NULLIF(current_setting('ue.private_governance_org'::text, true), ''::text)) AND (((principal_user_id)::text = NULLIF(current_setting('ue.private_governance_actor'::text, true), ''::text)) OR ((principal_user_id)::text IN ( SELECT d.delegator_user_id\n   FROM public.ue_authority_delegations d\n  WHERE (((d.organization_id)::text = NULLIF(current_setting('ue.private_governance_org'::text, true), ''::text)) AND ((d.delegate_user_id)::text = NULLIF(current_setting('ue.private_governance_actor'::text, true), ''::text)))))))"
+  ],
+  "ue_private_governance_acceptance_reader": [
+    "(((organization_id)::text = NULLIF(current_setting('ue.private_governance_org'::text, true), ''::text)) AND (((accepted_by)::text = NULLIF(current_setting('ue.private_governance_actor'::text, true), ''::text)) OR ((accepted_by)::text IN ( SELECT d.delegator_user_id\n   FROM ue_authority_delegations d\n  WHERE (((d.organization_id)::text = NULLIF(current_setting('ue.private_governance_org'::text, true), ''::text)) AND ((d.delegate_user_id)::text = NULLIF(current_setting('ue.private_governance_actor'::text, true), ''::text)))))))",
+    "(((organization_id)::text = NULLIF(current_setting('ue.private_governance_org'::text, true), ''::text)) AND (((accepted_by)::text = NULLIF(current_setting('ue.private_governance_actor'::text, true), ''::text)) OR ((accepted_by)::text IN ( SELECT d.delegator_user_id\n   FROM public.ue_authority_delegations d\n  WHERE (((d.organization_id)::text = NULLIF(current_setting('ue.private_governance_org'::text, true), ''::text)) AND ((d.delegate_user_id)::text = NULLIF(current_setting('ue.private_governance_actor'::text, true), ''::text)))))))"
+  ],
+  "ue_private_governance_version_reader": [
+    "(((organization_id)::text = NULLIF(current_setting('ue.private_governance_org'::text, true), ''::text)) AND (((id)::text = NULLIF(current_setting('ue.private_governance_version'::text, true), ''::text)) OR (instrument_key = NULLIF(current_setting('ue.private_governance_key'::text, true), ''::text))))"
+  ],
+  "ue_private_governance_request_reader": [
+    "(((organization_id)::text = NULLIF(current_setting('ue.private_governance_org'::text, true), ''::text)) AND ((id)::text = NULLIF(current_setting('ue.private_governance_request'::text, true), ''::text)))"
+  ],
+  "ue_private_governance_decision_reader": [
+    "(((organization_id)::text = NULLIF(current_setting('ue.private_governance_org'::text, true), ''::text)) AND (((id)::text = NULLIF(current_setting('ue.private_governance_decision'::text, true), ''::text)) OR ((approval_request_id)::text = NULLIF(current_setting('ue.private_governance_request'::text, true), ''::text))))"
+  ],
+  "ue_private_governance_event_reader": [
+    "(((organization_id)::text = NULLIF(current_setting('ue.private_governance_org'::text, true), ''::text)) AND ((id)::text = NULLIF(current_setting('ue.private_governance_event'::text, true), ''::text)))"
+  ],
+  "ue_private_governance_versions": [
+    "((NOT ((instrument_key ~~ 'private-author-transition.%'::text) OR (instrument_key ~~ 'private-author-acceptance.%'::text) OR (instrument_key ~~ 'privacy-delivery.%'::text) OR (instrument_key ~~ 'retention-obligation.%'::text) OR (instrument_key ~~ 'privacy-notification.%'::text) OR (instrument_key ~~ 'exit-closure-plan.%'::text) OR (instrument_key ~~ 'exit-transfer-enrollment.%'::text) OR (instrument_key ~~ 'institutional-intervention.%'::text) OR (instrument_key ~~ 'institutional-restoration.%'::text) OR (instrument_key ~~ 'institutional-restoration-receipt.%'::text) OR (instrument_key ~~ 'nar-signing-identity.%'::text) OR (instrument_key = ANY (ARRAY['information-inventory'::text, 'retention-execution-plan'::text])))) OR ue_private_governance_visible(organization_id, 'ue_governance_instrument_versions'::text, (id)::text))",
+    "((NOT ((instrument_key ~~ 'private-author-transition.%'::text) OR (instrument_key ~~ 'private-author-acceptance.%'::text) OR (instrument_key ~~ 'privacy-delivery.%'::text) OR (instrument_key ~~ 'retention-obligation.%'::text) OR (instrument_key ~~ 'privacy-notification.%'::text) OR (instrument_key ~~ 'exit-closure-plan.%'::text) OR (instrument_key ~~ 'exit-transfer-enrollment.%'::text) OR (instrument_key ~~ 'institutional-intervention.%'::text) OR (instrument_key ~~ 'institutional-restoration.%'::text) OR (instrument_key ~~ 'institutional-restoration-receipt.%'::text) OR (instrument_key ~~ 'nar-signing-identity.%'::text) OR (instrument_key = ANY (ARRAY['information-inventory'::text, 'retention-execution-plan'::text])))) OR public.ue_private_governance_visible(organization_id, 'ue_governance_instrument_versions'::text, (id)::text))"
+  ],
+  "ue_private_governance_system": [
+    "(NOT ((instrument_key ~~ 'private-author-transition.%'::text) OR (instrument_key ~~ 'private-author-acceptance.%'::text) OR (instrument_key ~~ 'privacy-delivery.%'::text) OR (instrument_key ~~ 'retention-obligation.%'::text) OR (instrument_key ~~ 'privacy-notification.%'::text) OR (instrument_key ~~ 'exit-closure-plan.%'::text) OR (instrument_key ~~ 'exit-transfer-enrollment.%'::text) OR (instrument_key ~~ 'institutional-intervention.%'::text) OR (instrument_key ~~ 'institutional-restoration.%'::text) OR (instrument_key ~~ 'institutional-restoration-receipt.%'::text) OR (instrument_key ~~ 'nar-signing-identity.%'::text) OR (instrument_key = ANY (ARRAY['information-inventory'::text, 'retention-execution-plan'::text]))))"
+  ],
+  "ue_private_governance_requests": [
+    "((subject_type <> 'instrument_version'::text) OR ue_private_governance_visible(organization_id, 'ue_governance_instrument_versions'::text, (subject_id)::text))",
+    "((subject_type <> 'instrument_version'::text) OR public.ue_private_governance_visible(organization_id, 'ue_governance_instrument_versions'::text, (subject_id)::text))"
+  ],
+  "ue_private_governance_decisions": [
+    "ue_private_governance_visible(organization_id, 'ue_authority_approval_requests'::text, (approval_request_id)::text)",
+    "public.ue_private_governance_visible(organization_id, 'ue_authority_approval_requests'::text, (approval_request_id)::text)"
+  ],
+  "ue_private_governance_events": [
+    "((source_table <> ALL (ARRAY['ue_authority_approval_requests'::text, 'ue_authority_approval_decisions'::text])) OR ue_private_governance_visible(organization_id, 'ue_authority_events'::text, (id)::text))",
+    "((source_table <> ALL (ARRAY['ue_authority_approval_requests'::text, 'ue_authority_approval_decisions'::text])) OR public.ue_private_governance_visible(organization_id, 'ue_authority_events'::text, (id)::text))"
+  ],
+  "ue_private_governance_audit": [
+    "(ue_private_governance_visible(organization_id, (resource_type)::text, (resource_id)::text) AND (((details -> 'authorityEventIds'::text) IS NULL) OR ((jsonb_typeof((details -> 'authorityEventIds'::text)) = 'array'::text) AND (jsonb_array_length((details -> 'authorityEventIds'::text)) <= 1024) AND (NOT (EXISTS ( SELECT\n   FROM jsonb_array_elements_text(\n        CASE\n            WHEN (jsonb_typeof((audit_logs.details -> 'authorityEventIds'::text)) = 'array'::text) THEN (audit_logs.details -> 'authorityEventIds'::text)\n            ELSE '[]'::jsonb\n        END) event_id(value)\n  WHERE (ue_private_governance_visible(audit_logs.organization_id, 'ue_authority_events'::text, event_id.value) IS NOT TRUE)))))))",
+    "(public.ue_private_governance_visible(organization_id, (resource_type)::text, (resource_id)::text) AND (((details -> 'authorityEventIds'::text) IS NULL) OR ((jsonb_typeof((details -> 'authorityEventIds'::text)) = 'array'::text) AND (jsonb_array_length((details -> 'authorityEventIds'::text)) <= 1024) AND (NOT (EXISTS ( SELECT\n   FROM jsonb_array_elements_text(\n        CASE\n            WHEN (jsonb_typeof((audit_logs.details -> 'authorityEventIds'::text)) = 'array'::text) THEN (audit_logs.details -> 'authorityEventIds'::text)\n            ELSE '[]'::jsonb\n        END) event_id(value)\n  WHERE (public.ue_private_governance_visible(audit_logs.organization_id, 'ue_authority_events'::text, event_id.value) IS NOT TRUE)))))))"
+  ]
+}

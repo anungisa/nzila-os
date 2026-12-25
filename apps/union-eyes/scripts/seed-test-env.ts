@@ -1,3 +1,4 @@
+import { isOwnedRuntimeDatabasePath } from '../../../tooling/scripts/lib/ue-runtime-canonical-auth.mjs'
 import { createHash, randomUUID } from 'crypto'
 import { inArray, sql } from 'drizzle-orm'
 import { assertNotProduction } from '@/lib/runtime/production-guard'
@@ -28,10 +29,10 @@ import { UE_TEST_CASES } from '@/tests/fixtures/test-cases'
 import { runQaRuntimeActor, seedQaCaseAssignments } from './seed-test-env-kernel'
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit'
 import { PLATFORM_MODULES } from '@/services/platform-economics/entitlement-guard'
+import {seedNationalReportingFixture} from './runtime/seed-national-reporting'
 
 /** Synthetic grants for the QA organizations only; idempotent and marked so they can never be mistaken for a contract. */
-async function seedQaEntitlements(organizationIds: string[]): Promise<number> {
-  const keys = Object.values(PLATFORM_MODULES)
+async function seedQaEntitlements(organizationIds: string[], keys: readonly string[] = Object.values(PLATFORM_MODULES)): Promise<number> {
   let granted = 0
   for (const organizationId of organizationIds) {
     for (const featureKey of keys) {
@@ -113,7 +114,7 @@ async function seed(): Promise<void> {
   if (
     operatorTarget.hostname !== '127.0.0.1' ||
     operatorTarget.username !== 'uev2admin' ||
-    operatorTarget.pathname !== '/ue_runtime'
+    !isOwnedRuntimeDatabasePath(operatorTarget.pathname)
   )
     throw new Error('Owned local fixture operator required')
   const priorAuth = readRuntimeFixtureAuth(operatorUrl)
@@ -146,6 +147,7 @@ async function seed(): Promise<void> {
     console.log(
       '[ue:seed:test-env] Existing owned core fixtures preserved; canonical case authority verified',
     )
+    await seedNationalReportingFixture(operatorUrl)
     return
   }
   const authFixture = createRuntimeFixtureAuth(operatorUrl, usersFixture)
@@ -193,6 +195,8 @@ async function seed(): Promise<void> {
           displayName: `${u.firstName} ${u.lastName}`,
           isActive: true,
           isSystemAdmin: false,
+          // Real enrolment sets this flag and the authenticator record together.
+          twoFactorEnabled: true,
           accountSource: 'local',
           lifecycleState: u.status === 'active' ? 'active' : 'suspended',
           passwordChangedAt: NOW,
@@ -441,6 +445,8 @@ async function seed(): Promise<void> {
     UE_TEST_ORGS.secondary.id,
   ])
   console.log(`[ue:seed:test-env] QA module entitlements granted: ${entitlementCount}`)
+  await seedQaEntitlements([UE_TEST_ORGS.proceduralRefusal.id], ['grievance_case_suite'])
+  await seedNationalReportingFixture(operatorUrl)
 
   // Required containment artifacts for external UX tester access.
   console.log('[ue:seed:test-env] Seed complete')

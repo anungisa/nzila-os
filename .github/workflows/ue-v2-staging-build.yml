@@ -153,8 +153,7 @@ jobs:
       - name: ACR login (AAD token, no admin user)
         run: az acr login --name "$ACR_NAME"
 
-      - name: Build and push app image (immutable tag, refuse overwrite)
-        id: app
+      - name: Build app image (immutable tag, refuse overwrite)
         env:
           SHA: ${{ needs.plan.outputs.sha }}
           AAD_CLIENT_ID: ${{ vars.UE_V2_ENTRA_CLIENT_ID }}
@@ -204,12 +203,33 @@ jobs:
             --mount "type=bind,src=${RUNNER_TEMP}/gate/scripts,dst=/ue-asset-gate,readonly" \
             "${REGISTRY}/${APP_REPOSITORY}:${TAG}" \
             /ue-asset-gate/verify-ue-v2-client-assets.mjs /app/apps/union-eyes/.next
+
+      - name: Scan app image before publication (blocks on CRITICAL)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-db,public.ecr.aws/aquasecurity/trivy-db
+          TRIVY_JAVA_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-java-db,public.ecr.aws/aquasecurity/trivy-java-db
+        with:
+          image-ref: ${{ env.REGISTRY }}/${{ env.APP_REPOSITORY }}:staging-${{ needs.plan.outputs.sha }}
+          format: table
+          exit-code: '1'
+          ignore-unfixed: true
+          trivyignores: .trivyignore
+          vuln-type: os,library
+          severity: CRITICAL
+
+      - name: Push app image
+        id: app
+        env:
+          SHA: ${{ needs.plan.outputs.sha }}
+        run: |
+          set -euo pipefail
+          TAG="staging-${SHA}"
           docker push "${REGISTRY}/${APP_REPOSITORY}:${TAG}"
           DIGEST=$(az acr repository show --name "$ACR_NAME" --image "${APP_REPOSITORY}:${TAG}" --query digest -o tsv)
           echo "digest=${DIGEST}" >> "$GITHUB_OUTPUT"
 
-      - name: Build and push ClamAV adapter image (immutable tag, refuse overwrite)
-        id: clamav
+      - name: Build ClamAV adapter image (immutable tag, refuse overwrite)
         env:
           SHA: ${{ needs.plan.outputs.sha }}
         run: |
@@ -225,6 +245,28 @@ jobs:
             --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
             -t "${REGISTRY}/${CLAMAV_REPOSITORY}:${TAG}" \
             services/clamav-adapter
+
+      - name: Scan ClamAV adapter image before publication (blocks on CRITICAL)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-db,public.ecr.aws/aquasecurity/trivy-db
+          TRIVY_JAVA_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-java-db,public.ecr.aws/aquasecurity/trivy-java-db
+        with:
+          image-ref: ${{ env.REGISTRY }}/${{ env.CLAMAV_REPOSITORY }}:staging-${{ needs.plan.outputs.sha }}
+          format: table
+          exit-code: '1'
+          ignore-unfixed: true
+          trivyignores: .trivyignore
+          vuln-type: os,library
+          severity: CRITICAL
+
+      - name: Push ClamAV adapter image
+        id: clamav
+        env:
+          SHA: ${{ needs.plan.outputs.sha }}
+        run: |
+          set -euo pipefail
+          TAG="staging-${SHA}"
           docker push "${REGISTRY}/${CLAMAV_REPOSITORY}:${TAG}"
           DIGEST=$(az acr repository show --name "$ACR_NAME" --image "${CLAMAV_REPOSITORY}:${TAG}" --query digest -o tsv)
           echo "digest=${DIGEST}" >> "$GITHUB_OUTPUT"

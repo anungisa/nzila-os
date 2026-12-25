@@ -36,11 +36,12 @@ const stillPending = (postId: string, organizationId: string) =>
     sql`${socialPosts.postMetadata}->'approval'->>'state' = 'pending'`,
   );
 
-// Approving publishes to the platform (a network call): no transaction spans the handler. Every database step (the read, the claim, the
+// Approving publishes to the platform (a network call): no transaction spans the handler, so the claim is committed before anything is sent. Every database step (the read, the claim, the
 // rejection, the outcome after the publish) runs in the organization's own tenant transaction, and the publish is a durable audited operation.
 export const POST = withApi(
   {
     auth: { minRole: 'officer' },
+    rlsOrgContext: false,
     registry: { audience: 'officer', productionStatus: 'active', evidenceRequired: true, orgScoping: 'caller-org' },
     openapi: { tags: ['Social media'], summary: 'Approve or reject a drafted social media post' },
   },

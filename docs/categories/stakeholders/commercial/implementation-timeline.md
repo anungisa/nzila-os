@@ -2,6 +2,8 @@
 
 *Reference document for pilot conversations and procurement packages*
 
+> **Not commitments.** The periods on this page are planning figures. They have not been approved or measured; only a signed agreement binds.
+
 ---
 
 ## Overview
@@ -96,11 +98,11 @@ Total elapsed time from "contract signed" to "first live grievance in the system
 | Activity | Frequency |
 |---|---|
 | Product updates (automatic) | As released — no downtime |
-| Security patches | Within 72 hours for critical CVEs |
+| Security patches | Critical vulnerabilities first; no approved time target |
 | Quarterly business review | Optional, included in Council/Federation plans |
 | User account management | Self-serve (admin console) |
 | Data export | On request, within 5 business days |
-| Support response | Email: next business day; critical: 4 hours |
+| Support response | By email; no approved time target |
 
 ---
 

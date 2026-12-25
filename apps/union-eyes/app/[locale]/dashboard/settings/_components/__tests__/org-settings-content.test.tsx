@@ -39,14 +39,7 @@ const msg = (path: string): string => {
   return text;
 };
 
-vi.mock('next-intl', () => ({
-  useLocale: () => 'en-CA',
-  useTranslations: () => (key: string) => {
-    const text = lookup(key);
-    if (typeof text !== 'string') throw new Error(`missing message ${key}`);
-    return text;
-  },
-}));
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl());
 
 import OrgSettingsContent from '../org-settings-content';
 
@@ -273,7 +266,7 @@ describe('OrgSettingsContent: saving', () => {
     await user.type(screen.getByDisplayValue('L1000'), 'X');
     await user.click(screen.getByRole('button', { name: msg('settings.saveChanges') }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to fetch');
+    expect(await screen.findByRole('alert')).toHaveTextContent('The settings were not saved.');
   });
 
   it('refuses an alert threshold that is not a whole number from 1 to 100 before asking the route', async () => {
@@ -330,7 +323,9 @@ describe('OrgSettingsContent: when the settings cannot be shown', () => {
     load = { status: 200, body };
     render(<OrgSettingsContent />);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('The settings could not be loaded.');
+    expect(alert).not.toHaveTextContent(message);
     expect(screen.queryByDisplayValue('Local 1000')).toBeNull();
   });
 });

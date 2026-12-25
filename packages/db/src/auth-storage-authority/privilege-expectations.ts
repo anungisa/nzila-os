@@ -69,7 +69,7 @@ export const AUTH_PRIVILEGE_EXPECTATIONS: Record<string, Record<string, Record<s
     auth_audit_log: { INSERT: '*' },
   },
   nzila_auth_system_mutation: {
-    user_sessions: { SELECT: ['user_id', 'session_id', 'is_active'], UPDATE: ['is_active'] },
+    user_sessions: { SELECT: ['user_id', 'session_id', 'organization_id', 'is_active'], UPDATE: ['is_active'] },
     organization_users: { SELECT: ['user_id', 'organization_id', 'organization_user_id', 'is_active'], UPDATE: ['is_active', 'updated_at'] },
   },
   nzila_auth_risk_aggregate: { auth_audit_log: { SELECT: '*' }, magic_links: { SELECT: '*' } },

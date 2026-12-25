@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ApiShapeError, envelopeData, isRecord } from '@/lib/client/api-envelope';
+import { useCodeLabel } from '@/lib/client/code-labels';
 
 type MemberDocument = {
   id: string;
@@ -32,13 +33,9 @@ export function parseDocumentList(payload: unknown): MemberDocument[] {
   }).filter((doc) => doc.id);
 }
 
-function humanize(value: string): string {
-  const spaced = value.replace(/[-_]+/g, ' ').trim();
-  return spaced ? spaced.charAt(0).toUpperCase() + spaced.slice(1) : '';
-}
-
 export function MemberDocuments() {
   const t = useTranslations('memberDocuments');
+  const code = useCodeLabel();
   const locale = useLocale();
   const [documents, setDocuments] = useState<MemberDocument[]>([]);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -112,7 +109,7 @@ export function MemberDocuments() {
               <div className="min-w-0">
                 <p className="break-words font-medium">{doc.title}</p>
                 <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                  {doc.documentType && <span>{humanize(doc.documentType)}</span>}
+                  {doc.documentType && <span>{code('caseDocumentType', doc.documentType)}</span>}
                   {!Number.isNaN(doc.createdAt.getTime()) && <span>{dateFormat.format(doc.createdAt)}</span>}
                   <Badge variant="secondary">
                     {doc.privacyLabel === 'public_internal' ? t('sourceShared') : t('sourceOwn')}

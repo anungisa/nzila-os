@@ -127,6 +127,16 @@ describe('deterministic report engine', () => {
     ).toThrow('violates disclosure guardrails');
   });
 
+  it('renders the executive packet paragraphs and maturity label in the selected French locale', () => {
+    const contextual = adaptScoring(buildRawProfile(), buildInstitutionalProfile());
+    const context = buildDeterministicReportContext({ result: contextual, routed: null, locale: 'fr-CA', generatedAt: '2026-05-22T12:00:00.000Z' });
+    const slot = composeAdaptiveReportAISlot({ context });
+    expect(slot.executive.paragraphs[0]).toContain('Ce profil montre');
+    expect(slot.executive.paragraphs.join(' ')).not.toContain('This Leadership Briefing Report');
+    expect(slot.executive.maturityBand).toBe('Continuité structurée');
+    expect(slot.executive.compositeScore).toBe(67);
+  });
+
   it('records review decision and appends audit entries', () => {
     const contextual = adaptScoring(buildRawProfile(), buildInstitutionalProfile());
     const context = buildDeterministicReportContext({

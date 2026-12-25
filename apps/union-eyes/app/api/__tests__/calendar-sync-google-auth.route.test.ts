@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
 const m = vi.hoisted(() => ({
@@ -16,7 +16,7 @@ vi.mock('@/lib/external-calendar-sync/oauth-state', () => ({
 vi.mock('@/lib/api-auth-guard', () => ({ withRoleAuth: m.withRoleAuth, BaseAuthContext: {} }));
 vi.mock('@/lib/external-calendar-sync/google-calendar-service', () => ({ getAuthorizationUrl: m.getAuthorizationUrl }));
 vi.mock('@/lib/api/standardized-responses', () => ({
-  ErrorCode: { AUTH_REQUIRED: 'AUTH_REQUIRED', FORBIDDEN: 'FORBIDDEN', INTERNAL_ERROR: 'INTERNAL_ERROR' },
+  ErrorCode: { AUTH_REQUIRED: 'AUTH_REQUIRED', FORBIDDEN: 'FORBIDDEN', INTERNAL_ERROR: 'INTERNAL_ERROR', SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE' },
   standardErrorResponse: m.standardErrorResponse,
 }));
 
@@ -27,11 +27,31 @@ async function loadRoute() {
 describe('calendar-sync/google/auth route', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.stubEnv('GOOGLE_CALENDAR_CLIENT_ID', 'client');
+    vi.stubEnv('GOOGLE_CALENDAR_CLIENT_SECRET', 'not-a-secret');
+    vi.stubEnv('CALENDAR_OAUTH_STATE_SECRET', 'not-a-secret');
     m.issueCalendarOAuthState.mockReturnValue('signed-state');
     m.withRoleAuth.mockImplementation((_role: string, handler: any) => (request: NextRequest, context: any = { userId: 'u1' }) => handler(request, context));
     m.getAuthorizationUrl.mockReturnValue('https://accounts.google.com/o/oauth2/v2/auth');
     m.standardErrorResponse.mockImplementation((code: string, message: string) =>
-      new Response(JSON.stringify({ code, message }), { status: code === 'AUTH_REQUIRED' ? 401 : code === 'FORBIDDEN' ? 403 : 500 }));
+      new Response(JSON.stringify({ code, message }), { status: code === 'AUTH_REQUIRED' ? 401 : code === 'FORBIDDEN' ? 403 : code === 'SERVICE_UNAVAILABLE' ? 503 : 500 }));
+  });
+
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('says the integration is not configured, and starts nothing, without a client or a signing key', async () => {
+    const { GET } = await loadRoute();
+    for (const missing of ['GOOGLE_CALENDAR_CLIENT_ID', 'GOOGLE_CALENDAR_CLIENT_SECRET', 'CALENDAR_OAUTH_STATE_SECRET']) {
+      vi.stubEnv('GOOGLE_CALENDAR_CLIENT_ID', 'client');
+      vi.stubEnv('GOOGLE_CALENDAR_CLIENT_SECRET', 'not-a-secret');
+      vi.stubEnv('CALENDAR_OAUTH_STATE_SECRET', 'not-a-secret');
+      vi.stubEnv('CALENDAR_TOKEN_ENCRYPTION_KEY', '');
+      vi.stubEnv(missing, '');
+      const response = await GET(new NextRequest('http://localhost/api/calendar-sync/google/auth'), { userId: 'u1', organizationId: 'org-1' });
+      expect(response.status, missing).toBe(503);
+    }
+    expect(m.issueCalendarOAuthState).not.toHaveBeenCalled();
+    expect(m.getAuthorizationUrl).not.toHaveBeenCalled();
   });
 
   it('returns auth required when user context is missing', async () => {

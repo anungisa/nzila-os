@@ -3,15 +3,9 @@ import { withRLSContext } from '@/lib/db/with-rls-context';
 import { courseRegistrations, courseSessions } from '@/db/schema';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
 import { and, eq } from 'drizzle-orm';
-import { attendanceHoursForUpdate, isAttendanceEditable } from './attendance-policy';
+import { attendanceForm, attendanceHoursForUpdate, isAttendanceEditable } from './attendance-policy';
 
 export const dynamic = 'force-dynamic';
-
-const form = z.object({
-  registrationId: z.guid(),
-  attended: z.boolean(),
-  attendanceHours: z.number().nonnegative().max(24).optional(),
-}).strict();
 
 export const GET = withApi({
   auth: { required: true, minRole: 'steward' },
@@ -33,6 +27,7 @@ export const GET = withApi({
       registrationStatus: courseRegistrations.registrationStatus,
       attended: courseRegistrations.attended,
       attendanceHours: courseRegistrations.attendanceHours,
+      passed: courseRegistrations.passed,
       completed: courseRegistrations.completed,
     }).from(courseRegistrations).where(and(
       eq(courseRegistrations.organizationId, organizationId),
@@ -49,8 +44,8 @@ export const GET = withApi({
 export const PATCH = withApi({
   auth: { required: true, minRole: 'steward' },
   requireOrg: true,
-  body: form,
-  openapi: { tags: ['Scheduling'], summary: 'Record attended hours in session' },
+  body: attendanceForm,
+  openapi: { tags: ['Scheduling'], summary: 'Record attendance, hours and the result of a registration' },
 }, async ({ organizationId, userId, params, body }) => {
   if (!organizationId || !userId) throw ApiError.forbidden('Organization required');
   const parsed = zUUID.safeParse(params.id);
@@ -88,6 +83,8 @@ export const PATCH = withApi({
     const [updated] = await tx.update(courseRegistrations).set({
       attended: body.attended,
       attendanceHours,
+      // Someone who did not attend has no result; a request that says nothing about the result leaves the recorded one.
+      ...(body.attended ? (body.passed === undefined ? {} : { passed: body.passed }) : { passed: null }),
       updatedAt: new Date().toISOString(),
     }).where(and(
       eq(courseRegistrations.id, body.registrationId),
@@ -95,12 +92,12 @@ export const PATCH = withApi({
       eq(courseRegistrations.organizationId, organizationId),
       eq(courseRegistrations.registrationStatus, registration.registrationStatus!),
       eq(courseRegistrations.completed, false),
-    )).returning({ id: courseRegistrations.id, attended: courseRegistrations.attended });
+    )).returning({ id: courseRegistrations.id, attended: courseRegistrations.attended, passed: courseRegistrations.passed });
     if (!updated) throw ApiError.conflict('Registration changed');
     await persistAtomicAudit(tx, {
       organizationId, userId, action: 'education.attendance.record',
       resourceType: 'course_registrations', resourceId: updated.id,
-      details: { sessionId: parsed.data, attended: body.attended },
+      details: { sessionId: parsed.data, attended: body.attended, passed: updated.passed },
     });
     return { data: updated };
   });

@@ -35,6 +35,8 @@ export interface ProviderResidual {
 const r = (kind: ResidualClass, note: string, ...files: string[]): ProviderResidual[] => files.map((file) => ({ file, kind, note }))
 
 export const PROVIDER_RESIDUALS: readonly ProviderResidual[] = [
+  ...r('test_fixture', 'Frozen import-demo clerk persona exercises union office capacity; it is not an identity-provider input.',
+    'apps/union-eyes/e2e/runtime/19-frozen-import-demos.spec.ts'),
   ...r('webhook_alias', 'Route webhooks/clerk/ -> deprecated_clerk_webhook -> auth_webhook (logs a deprecation per call); 401 without AUTH_WEBHOOK_SECRET.',
     'apps/union-eyes/backend/auth_core/views.py', 'apps/union-eyes/backend/auth_core/urls.py', 'apps/union-eyes/backend/auth_core/middleware.py'),
   ...r('legacy_env_detection', 'The X-Clerk-Secret-Key header is logged as ignored and never read as a credential.',
@@ -57,6 +59,11 @@ export const PROVIDER_RESIDUALS: readonly ProviderResidual[] = [
     'apps/union-eyes/app/[locale]/dashboard/committees/committees-page.tsx',
     'apps/union-eyes/app/[locale]/dashboard/correspondence/correspondence-dashboard.tsx', 'apps/union-eyes/db/schema/domains/documents/correspondence.ts',
     'apps/union-eyes/scripts/lib/rbac-catalog-migration.ts', 'apps/union-eyes/scripts/codemods/add-b135-ledger.cjs'),
+  ...r('domain_role', 'Current union clerk capacity, distinct from the retired identity provider.',
+    'apps/union-eyes/lib/auth/office-standing.ts', 'apps/union-eyes/lib/authority/capacity.ts', 'apps/union-eyes/lib/cases/case-permissions.ts', 'apps/union-eyes/lib/membership/lifecycle/import-authority.ts'),
+  ...r('test_fixture', 'Current clerk-capacity and persona fixtures; no retired provider authority.',
+    'apps/union-eyes/e2e/permission-boundaries.spec.ts', 'apps/union-eyes/lib/auth/__tests__/office-standing.test.ts',
+    'apps/union-eyes/app/[locale]/dashboard/claims/case-pages.test.tsx', 'apps/union-eyes/db/__tests__/case-procedure-sources.postgres.test.ts', 'apps/union-eyes/db/__tests__/local-member-capacity.postgres.test.ts', 'apps/union-eyes/db/auth/authority-platform-kind-migration.pglite.test.ts', 'apps/union-eyes/lib/authority/__tests__/clerk-capacity.test.ts', 'apps/union-eyes/lib/cases/case-role-access.test.ts', 'apps/union-eyes/lib/reality/__tests__/case-route-authority-census.test.ts', 'apps/union-eyes/tests/fixtures/base-release-personas.test.ts', 'apps/union-eyes/tests/fixtures/base-release-personas.ts', 'apps/union-eyes/tests/fixtures/test-users.ts'),
   ...r('historical_reference', 'Names an applied migration or replay fixture.',
     'apps/union-eyes/scripts/p4-authority-state.ts', 'apps/union-eyes/scripts/rls-enforcement/generate-rls-enforcement-migration.ts',
     'apps/union-eyes/scripts/rls-enforcement/p4-disposable-fixture.ts'),

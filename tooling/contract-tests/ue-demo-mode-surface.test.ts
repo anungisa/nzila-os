@@ -12,7 +12,13 @@ describe('Union Eyes demo mode surfaces', () => {
 
   it('overlay uses explicit DEMO MODE language and telemetry tagging', () => {
     const source = readContent(join(UE_ROOT, 'components', 'pilot', 'demo-mode-overlay.tsx'))
-    expect(source).toContain('Demo Mode')
+    // The words live in the catalogs and the root layout hands them over; check the whole path in both languages.
+    expect(source).toContain('{messages.demoMode}')
+    expect(readContent(join(UE_ROOT, 'app', 'layout.tsx'))).toMatch(/<DemoModeOverlay messages=\{.*\.demoModeOverlay\}/)
+    const label = (locale: string) =>
+      JSON.parse(readContent(join(UE_ROOT, 'messages', `${locale}.json`))).screens.demoModeOverlay.demoMode
+    expect(label('en-CA')).toBe('Demo Mode')
+    expect(label('fr-CA')).toBe('Mode démo')
     expect(source).toContain('data-telemetry-tag')
     expect(source).toContain('/api/pilot/events')
   })

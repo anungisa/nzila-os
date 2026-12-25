@@ -18,10 +18,18 @@ describe('contained storage boundary', () => {
   })
 
   it('covers relations the compiled canonical source contains with no runtime or system grant', () => {
-    expect(storages.sort()).toEqual(['arbitration_decisions', 'employer_remittances', 'payments', 'per_capita_remittances', 'signature_audit_trail'])
+    expect(storages.sort()).toEqual([
+      'arbitration_decisions', 'commercial_contracts', 'donation_campaigns', 'dues_transactions', 'employer_remittances', 'member_dues_ledger',
+      'payments', 'per_capita_remittances', 'platform_cost_ledger_entries', 'signature_audit_trail',
+    ])
     for (const storage of storages)
       expect((decisions as { entries: { table: string }[] }).entries.find((entry) => entry.table === storage), storage)
-        .toMatchObject({ classification: 'CONTAINED_NO_AUTHORITY', runtime: [], system: [] })
+        .toMatchObject({
+          // A module admission reads named contract columns under row-level security; no role may read or write a whole contract.
+          classification: storage === 'commercial_contracts' ? 'TENANT_RLS_REQUIRED' : 'CONTAINED_NO_AUTHORITY',
+          runtime: [],
+          system: [],
+        })
   })
 
   it('answers 501 NOT_IMPLEMENTED from a wrapped route handler in canonical mode without running it, and runs it in the legacy lineage', async () => {

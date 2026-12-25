@@ -28,14 +28,15 @@ import {
   Users,
   ArrowRight,
 } from 'lucide-react';
+import { getTranslations } from 'next-intl/server';
 import { buildLocaleAlternates } from '@/lib/marketing-seo';
 
 export async function generateMetadata({params}: {params: Promise<{locale: string}>}) {
   const {locale} = await params;
+  const t = await getTranslations({locale, namespace: 'marketing.featuresPriorities'});
   return {
-    title: 'Priorities | UnionEyes',
-    description:
-      'Priorities is the role-routed queue for next actions, escalations, assignments, and overdue union representative work.',
+    title: t('title'),
+    description: t('description'),
     alternates: buildLocaleAlternates(locale, '/features/priorities'),
   };
 }
@@ -158,7 +159,7 @@ export default async function LocalePrioritiesPage({
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-20">
           {featuresArr.map((feature) => (
             <div
@@ -203,7 +204,7 @@ export default async function LocalePrioritiesPage({
             </Link>
           </div>
         </section>
-      </main>
+      </div>
     </div>
   );
 }

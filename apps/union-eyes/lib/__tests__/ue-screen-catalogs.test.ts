@@ -123,6 +123,7 @@ describe('the two languages of those message groups', () => {
     'grievanceDetailConsole.type',
     'grievanceDetailConsole.description',
     'grievanceDetailConsole.types.discrimination',
+    'grievanceDetailConsole.accessPurposes.supervision',
   ]);
 
   it('is written in French in the French catalog, not left in English', () => {

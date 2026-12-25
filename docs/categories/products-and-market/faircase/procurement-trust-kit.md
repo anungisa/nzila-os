@@ -115,12 +115,12 @@ FairCase ingests only what is necessary for the classification and workflow func
 
 | Certification | Status |
 |---|---|
-| SOC 2 Type I | In progress — target completion Q3 2026 |
-| SOC 2 Type II | Planned Q1 2027 |
+| SOC 2 Type I | Not done; no date set |
+| SOC 2 Type II | Not done; no date set |
 | Penetration testing | Annual; most recent: Q1 2026 |
 | WCAG 2.1 AA (accessibility) | In progress |
 
-FairCase will provide penetration testing results summary and SOC 2 report upon completion to institutions requiring them for vendor approval.
+FairCase will provide penetration testing results summary and any SOC 2 report, once one exists, to institutions requiring them for vendor approval.
 
 ---
 

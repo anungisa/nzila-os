@@ -22,6 +22,7 @@ interface CertificationExpiryWarningEmailProps {
   renewalRequirements?: string[];
   renewalCourseUrl?: string;
   dashboardUrl: string;
+  frenchDashboardUrl: string;
   unionName: string;
 }
 
@@ -35,6 +36,7 @@ export default function CertificationExpiryWarningEmail({
   renewalRequirements = [],
   renewalCourseUrl,
   dashboardUrl = "https://example.com/dashboard",
+  frenchDashboardUrl = "https://example.com/fr-CA/dashboard",
   unionName = "Union",
 }: CertificationExpiryWarningEmailProps) {
   const urgencyLevel = daysUntilExpiry <= 30 ? "critical" : daysUntilExpiry <= 60 ? "warning" : "notice";
@@ -42,7 +44,7 @@ export default function CertificationExpiryWarningEmail({
   const urgencyBg = urgencyLevel === "critical" ? "#fef2f2" : urgencyLevel === "warning" ? "#fffbeb" : "#eff6ff";
   
   return (
-    <Html>
+    <Html lang="en-CA">
       <Head />
       <Preview>
         Your {certificationName} certification expires in {String(daysUntilExpiry)} days
@@ -169,9 +171,34 @@ export default function CertificationExpiryWarningEmail({
             </Text>
           </Section>
 
+          <Section lang="fr-CA" style={content}>
+            <Heading as="h2" style={h2}>
+              Votre certification expire dans {daysUntilExpiry} jours
+            </Heading>
+            <Text style={paragraph}>
+              Bonjour {memberName}, votre certification <strong>{certificationName}</strong> expirera le <strong>{expiryDate}</strong>.
+            </Text>
+            <Text style={paragraph}>
+              Numéro de certificat : {certificateNumber}
+              {continuingEducationHours !== undefined ? <><br />Heures de formation continue exigées : {continuingEducationHours}</> : null}
+            </Text>
+            {renewalRequirements.length > 0 && <Text style={paragraph}>Exigences de renouvellement : {renewalRequirements.join(", ")}</Text>}
+            <Text style={paragraph}>
+              Terminez le renouvellement avant la date d’expiration. Une certification expirée peut limiter certaines de vos fonctions,
+              exiger que vous repreniez la formation complète ou entraîner des frais de renouvellement tardif.
+            </Text>
+            <Section style={ctaSection}>
+              <Button style={primaryButton} href={renewalCourseUrl ?? frenchDashboardUrl}>
+                {renewalCourseUrl ? "Commencer le renouvellement" : "Voir les détails de la certification"}
+              </Button>
+            </Section>
+          </Section>
+
           <Section style={footer}>
             <Text style={footerText}>
               This is an automated reminder from {unionName} Training System.
+              <br />
+              <span lang="fr-CA">Rappel automatisé du système de formation de {unionName}.</span>
               <br />
               Certificate Number: {certificateNumber}
             </Text>

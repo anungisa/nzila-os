@@ -272,9 +272,10 @@ export interface UECognitionKpiSnapshot {
   readonly utilizationFairnessImprovementPct: number | null
 
   // 6. Similar-case retrieval time saved (hours)
-  readonly precedentRetrievalsCount: number
+  /** Null when no store records the searches. */
+  readonly precedentRetrievalsCount: number | null
   readonly estimatedHoursSavedPerRetrieval: number   // assumption, surfaced
-  readonly precedentHoursSaved: number
+  readonly precedentHoursSaved: number | null
 
   // 7. Member engagement recovery %
   readonly disengagedMembersStart: number | null
@@ -282,14 +283,16 @@ export interface UECognitionKpiSnapshot {
   readonly engagementRecoveryPct: number | null
 
   // 8. High-risk cases surfaced early count
-  readonly highRiskCasesSurfacedEarly: number
+  /** Null when no case was scored. */
+  readonly highRiskCasesSurfacedEarly: number | null
 
   // 9. Manual admin hours saved / month (estimate)
-  readonly estimatedAdminHoursSaved: number
+  /** Null when the searches it counts are not recorded: a partial total is not a total. */
+  readonly estimatedAdminHoursSaved: number | null
 
   // 10. Estimated ROI (CAD)
   readonly loadedHourlyRateCad: number              // assumption, surfaced
-  readonly estimatedRoiCad: number
+  readonly estimatedRoiCad: number | null
 
   // Honesty meta
   readonly assumptions: ReadonlyArray<{

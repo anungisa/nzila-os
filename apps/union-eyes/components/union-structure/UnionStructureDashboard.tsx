@@ -68,6 +68,7 @@ async function countRecordsInUse(path: string): Promise<number> {
 
 export function UnionStructureDashboard({ organizationId }: UnionStructureDashboardProps) {
   const t = useTranslations("unionStructure.dashboard");
+  const uiLocale = useLocale();
   const copy = useLocale().toLowerCase().startsWith("fr") ? COPY.fr : COPY.en;
   // The counts belong to the organization they were read for: those of the previous organization are not shown for the next one.
   const [loaded, setLoaded] = useState<{ organizationId: string; counts: StructureCounts } | null>(null);
@@ -116,7 +117,7 @@ export function UnionStructureDashboard({ organizationId }: UnionStructureDashbo
       title: t("worksites"),
       value: current?.worksites ?? null,
       icon: MapPin,
-      color: "text-green-600",
+      color: "text-green-700",
       bgColor: "bg-green-50",
       description: t("worksitesDescription"),
     },
@@ -132,7 +133,7 @@ export function UnionStructureDashboard({ organizationId }: UnionStructureDashbo
       title: t("committees"),
       value: current?.committees ?? null,
       icon: Building,
-      color: "text-orange-600",
+      color: "text-orange-700",
       bgColor: "bg-orange-50",
       description: t("committeesDescription"),
     },
@@ -173,7 +174,7 @@ export function UnionStructureDashboard({ organizationId }: UnionStructureDashbo
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold">
-                {isLoading ? "..." : stat.value === null ? "—" : stat.value.toLocaleString()}
+                {isLoading ? "..." : stat.value === null ? "—" : stat.value.toLocaleString(uiLocale)}
               </div>
               <p className="text-xs text-muted-foreground mt-1">
                 {stat.description}

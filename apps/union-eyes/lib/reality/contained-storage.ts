@@ -1,3 +1,4 @@
+import { NextResponse } from 'next/server'
 import { ApiError, ErrorCode } from '@/lib/api/errors'
 import { currentStateContextEnabled } from '@/lib/auth/canonical-bootstrap'
 
@@ -21,6 +22,16 @@ export const CONTAINED_STORAGE_REASONS = {
     'Payment records are not available: payments are outside this release, and the current source grants no application role authority over them',
   signature_audit_trail:
     'The e-signature audit trail is not available: the current source grants no application role authority over it, so no signature event can be recorded or read with its required trail',
+  dues_transactions:
+    'Dues transactions are not available: dues are handled in an external system, and the current source grants no application role authority over them',
+  member_dues_ledger:
+    'The member dues ledger is not available: dues are handled in an external system, and the current source grants no application role authority over it',
+  platform_cost_ledger_entries:
+    'The platform cost ledger is not available: the current source grants no application role authority over it, so no entry can be read or recorded and no invoice can be issued from it',
+  donation_campaigns:
+    'Donation campaigns are not available: the current source grants no application role authority over them',
+  commercial_contracts:
+    'Commercial contract records cannot be created or read here: the current source grants only the columns a module admission needs, so a pilot application cannot advance to a contract, an invoice or a subscription',
   arbitration_decisions:
     'The arbitration precedent library is not available: the current source has no qualified ownership for arbitration decisions and grants no application role authority over them',
 } as const
@@ -36,9 +47,9 @@ export class ContainedStorageUnavailable extends ApiError {
 }
 
 /** The same refusal as a response, for a handler produced outside withApi (lib/api/crud-factory routes). */
-export function containedStorageResponse(storage: ContainedStorage): Response {
+export function containedStorageResponse(storage: ContainedStorage): NextResponse {
   const error = new ContainedStorageUnavailable(storage)
-  return Response.json({ code: 'NOT_IMPLEMENTED', message: error.message, capabilityState: 'NOT_IMPLEMENTED', timestamp: new Date().toISOString() },
+  return NextResponse.json({ code: 'NOT_IMPLEMENTED', message: error.message, capabilityState: 'NOT_IMPLEMENTED', timestamp: new Date().toISOString() },
     { status: 501, headers: { 'X-Error-Code': 'NOT_IMPLEMENTED' } })
 }
 
@@ -48,6 +59,11 @@ export function containedStorageHandlers<H extends Record<string, (...args: neve
   for (const [method, handler] of Object.entries(handlers))
     wrapped[method] = (...args: never[]) => (currentStateContextEnabled() ? Promise.resolve(containedStorageResponse(storage)) : handler(...args))
   return wrapped as H
+}
+
+/** The refusal for a handler that answers with responses of its own (outside withApi): null where the containment does not bind. */
+export function containedStorageRefusal(storage: ContainedStorage): NextResponse | null {
+  return currentStateContextEnabled() ? containedStorageResponse(storage) : null
 }
 
 /** Source boundary: call it first, before any database, provider or audit side effect. */

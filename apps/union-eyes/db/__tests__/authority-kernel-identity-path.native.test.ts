@@ -14,6 +14,10 @@ import { execFileSync } from 'node:child_process'
 import pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { AUTH_EXECUTION_ROLES, compileAuthBootstrapSql } from '../../scripts/bootstrap-v2/auth-sql'
+import { BRANCH_REPORTING_CUSTODIAN } from '../auth/branch-reporting-roles'
+import { DOCUMENT_COPY_CUSTODIAN } from '../auth/document-copy-roles'
+import { EXIT_CATALOGUE_READER, EXIT_CLOSURE_EXECUTOR } from '../auth/institution-exit-roles'
+import { RETENTION_PRIMARY_EXECUTOR } from '../auth/retention-primary-roles'
 import { compileSyntheticAuthFixtureSql } from '../../scripts/bootstrap-v2/auth-fixture'
 import { closeAuthClients } from '../../../../packages/db/src/auth-client'
 import { resolveExternalAuthIdentity } from '../../../../packages/platform-auth/src/provider-identity'
@@ -55,7 +59,11 @@ native('authority kernel on the real v2 identity architecture', () => {
     withBearerOrgBinding(token, { organizationId }, (binding) => runBoundAuthorityTransaction(runtime as unknown as SqlExecutor, binding, fn))
   const deps = { memberships: membershipSourceViaDefiner }
 
+  // This suite owns a component schema, not the surrounding project's current application clone.
+  // Its real PostgreSQL/auth/audit assertions remain unchanged and are not staging evidence.
+  afterAll(() => vi.unstubAllEnvs())
   beforeAll(async () => {
+    vi.stubEnv('UE_CANONICAL_BOOTSTRAP_V2', '0')
     execFileSync('docker', ['run', '--detach', '--name', name, '-e', 'POSTGRES_PASSWORD=synthetic-only', '-p', '127.0.0.1::5432', image], { stdio: 'pipe' })
     created = true
     const ports = JSON.parse(execFileSync('docker', ['inspect', '--format', '{{json .NetworkSettings.Ports}}', name], { encoding: 'utf8' }))
@@ -77,6 +85,10 @@ native('authority kernel on the real v2 identity architecture', () => {
     await owner.query(compileSyntheticAuthFixtureSql())
     await owner.query(`CREATE ROLE union_eyes_runtime LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'synthetic-only';
       CREATE ROLE union_eyes_system LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'synthetic-only';`)
+    // Cluster provisioning creates these closed custodians before the auth bootstrap grants to them; none can log in.
+    for (const role of [RETENTION_PRIMARY_EXECUTOR, EXIT_CLOSURE_EXECUTOR, EXIT_CATALOGUE_READER, DOCUMENT_COPY_CUSTODIAN, BRANCH_REPORTING_CUSTODIAN]) {
+      await owner.query(`CREATE ROLE ${role} NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`)
+    }
     // The auth bootstrap compiles role-membership grants for the server's own major (PostgreSQL 15 has no INHERIT/SET grant options).
     const major = Math.floor(Number((await owner.query('SHOW server_version_num')).rows[0].server_version_num) / 10000)
     await owner.query(compileAuthBootstrapSql({ postgresMajor: major === 15 ? 15 : 16 }))

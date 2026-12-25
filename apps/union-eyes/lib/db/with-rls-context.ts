@@ -35,6 +35,7 @@ import { currentCanonicalRequest } from '@/lib/auth/canonical-request-scope'
 import { withCanonicalOrganizationBinding } from '@/lib/auth/canonical-organization-selection'
 import { sanitizedBindingError } from '@/lib/db/binding-error'
 import { nestedCanonicalTenantScope, withCanonicalTenantScope } from './canonical-transaction-scope'
+import { settlingTransaction } from './after-transaction'
 import { AuthOrgBindingError, authenticatedOrgBindingSql } from '@nzila/platform-auth/org-binding'
 import { withSystemContext } from './system-transaction-scope'
 export { withSystemContext } from './system-transaction-scope'
@@ -141,7 +142,7 @@ export async function withRLSContext<T>(
     // Resolve identity/profile before the runtime transaction can hold the
     // principal lock. Evidence sealing and nested authorization reuse this
     // verified scope; a second auth bridge would wait on our own transaction.
-    return withCanonicalApiContext(() => withCanonicalOrganizationBinding(
+    return settlingTransaction(() => withCanonicalApiContext(() => withCanonicalOrganizationBinding(
       options,
       (binding) => db.transaction(async (tx) => {
         // Explicit pg_temp position prevents temporary relations from shadowing canonical tables.
@@ -154,7 +155,7 @@ export async function withRLSContext<T>(
         }
         return withCanonicalTenantScope(tx, binding, operation)
       }),
-    ), options)
+    ), options))
   }
 
   // Resolve the org context that will actually be applied to the session:

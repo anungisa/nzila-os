@@ -1,5 +1,10 @@
 # Union Eyes — Pilot Proposal
 
+> **WITHDRAWN — do not share.** Not approved for buyers. The capability registry
+> (`apps/union-eyes/lib/reality/capability-registry.ts`) decides what the product does, and the gate `UE_SAAS_OPERATIONAL_READINESS`
+> reads `NO_GO` (see `docs/union-eyes/README.md`). Nzila can share this document again only after each row is checked against the registry
+> and the founder approves it.
+
 > **Document type:** Pilot Proposal  
 > **Generated from:** `apps/union-eyes/maturity.json`  
 > **Version:** {{VERSION}}  
@@ -55,8 +60,8 @@ covering the core representation lifecycle:
 | Product tier | {{PORTFOLIO_TIER}} |
 | Deployment status | {{STATUS}} |
 | DR runbooks published | ✅ `docs/union-eyes/dr/` |
-| Restore drill evidence | ✅ `reports/dr/` (evidence-mode) |
-| Quarterly drill cadence | ✅ Automated |
+| Restore drill evidence | No measured restore with reconciled data on file |
+| Quarterly drill cadence | Reminder only; no completed record on file |
 | Observability | Partial — per-route dashboards in progress |
 | Access reviews | Partial — quarterly attestation framework active |
 | Contracts complete | {{CONTRACTS_STATUS}} |
@@ -65,7 +70,7 @@ covering the core representation lifecycle:
 
 ## Security Summary
 
-- **Authentication:** Microsoft Entra ID (SSO/SCIM compatible)
+- **Authentication:** Microsoft Entra ID sign-in
 - **Data isolation:** Row-level security enforced at database layer; org-scoped
   every query
 - **Audit trail:** Hash-chained `audit_events` table — append-only, tamper-evident

@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import { getLocale, getTranslations } from 'next-intl/server';
+import { MayOpen } from '@/components/dashboard/dashboard-role';
 import { PrivacySelfService } from '@/components/privacy/privacy-self-service';
 
 export async function MemberPrivacy({ initialThreadId }: { initialThreadId?: string } = {}) {
@@ -26,8 +27,21 @@ export async function MemberPrivacy({ initialThreadId }: { initialThreadId?: str
         <p className="text-sm">{t('yoursBody')}</p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Link href={`/${locale}/dashboard/profile`} className="rounded-md border px-3 py-2 text-sm font-medium">{t('viewProfile')}</Link>
-          <Link href={`/${locale}/dashboard/preferences`} className="rounded-md border px-3 py-2 text-sm font-medium">{t('viewPreferences')}</Link>
+          <MayOpen page="/dashboard/preferences">
+            <Link href={`/${locale}/dashboard/preferences`} className="rounded-md border px-3 py-2 text-sm font-medium">{t('viewPreferences')}</Link>
+          </MayOpen>
+          <MayOpen page="/dashboard/settings/communications">
+            <Link href={`/${locale}/dashboard/settings/communications`} className="rounded-md border px-3 py-2 text-sm font-medium">{t('viewPreferences')}</Link>
+          </MayOpen>
         </div>
+      </section>
+
+      <section aria-labelledby="privacy-equity" className="rounded-lg border p-4">
+        <h2 id="privacy-equity" className="mb-2 text-lg font-semibold">{locale.startsWith('fr') ? 'Renseignements volontaires sur l’équité' : 'Voluntary equity information'}</h2>
+        <p className="text-sm">{locale.startsWith('fr')
+          ? 'Vous pouvez choisir de déclarer votre identité pour aider votre syndicat à suivre l’équité, la consulter ou retirer votre accord en tout temps.'
+          : 'You may choose to share how you identify to help your union follow equity, read what you shared, or withdraw at any time.'}</p>
+        <Link href={`/${locale}/dashboard/privacy/equity`} className="mt-3 inline-block rounded-md border px-3 py-2 text-sm font-medium">{locale.startsWith('fr') ? 'Ouvrir mes renseignements sur l’équité' : 'Open my equity information'}</Link>
       </section>
 
       <section aria-labelledby="privacy-requests" className="rounded-lg border p-4">

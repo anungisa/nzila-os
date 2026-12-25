@@ -134,7 +134,8 @@ describe('CalendarSyncManager: the connections it lists (jsdom, mocked server)',
     const calls = mockServer({ [LIST]: () => answers.shift() ?? { status: 500, body: {} } });
     renderManager();
 
-    expect(await screen.findByText('Database unavailable')).toBeInTheDocument();
+    expect(await screen.findByText('The service is temporarily unavailable. Try again shortly.')).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent('Database unavailable');
     expect(screen.queryByText('No external calendars are connected.')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -163,7 +164,7 @@ describe('CalendarSyncManager: the connections it lists (jsdom, mocked server)',
     vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('Failed to fetch'))));
     renderManager();
 
-    expect(await screen.findByText('Failed to fetch')).toBeInTheDocument();
+    expect(await screen.findByText('Connected calendars could not be loaded.')).toBeInTheDocument();
     expect(screen.queryByText('No external calendars are connected.')).not.toBeInTheDocument();
   });
 });
@@ -230,7 +231,7 @@ describe('CalendarSyncManager: disconnecting (jsdom, mocked server)', () => {
 
   it.each([
     [404, { code: 'NOT_FOUND', message: 'Calendar connection not found' }, 'Calendar connection not found'],
-    [500, {}, 'The calendar could not be disconnected.'],
+    [500, {}, 'The service is temporarily unavailable. Try again shortly.'],
   ])('shows why it could not disconnect (%s), keeps the connection listed and does not read the list again', async (status, answer, shown) => {
     const calls = mockServer({ [LIST]: () => ({ body: list([connection()]) }), [DELETE_C1]: () => ({ status, body: answer }) });
     renderManager();

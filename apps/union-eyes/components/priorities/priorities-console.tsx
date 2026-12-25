@@ -11,6 +11,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
+import { useCodeLabel } from '@/lib/client/code-labels';
 import {
   ArrowRight,
   Loader2,
@@ -23,10 +24,10 @@ import { Button } from "@/components/ui/button";
 import { ActionHint } from "@/components/onboarding/action-hint";
 import { canAccessDashboardPath, getDashboardExperience, getRoleLandingPath } from "@/lib/dashboard/role-experience";
 import { usePilotMode } from "@/contexts/pilot-mode-context";
-import { ApiShapeError, readApiError } from "@/lib/client/api-envelope";
-import { humanize } from "@/lib/client/row-fields";
+import { ApiShapeError, failureLanguage, readApiFailure, userFailureText } from "@/lib/client/api-envelope";
 import { daysUntilDay, formatDay, isDayPast } from "@/lib/client/day";
 import { readDeadlinePage, readGrievances, type DeadlineRow, type GrievanceRow, type Urgency } from "./priorities-readers";
+import { useClaimLabels } from '@/components/claims/claim-labels';
 
 interface PriorityItem {
   id: string;
@@ -64,6 +65,7 @@ function copyFor(locale: string) {
     subtitle: fr
       ? "Échéances en retard et à venir et griefs actifs, du plus urgent au moins urgent."
       : "Overdue and upcoming deadlines and active grievances, most urgent first.",
+    start: fr ? "Priorité la plus élevée : commencez ici" : "Top priority — start here",
     loading: fr ? "Chargement des priorités" : "Loading priorities",
     allFailed: fr ? "Impossible de charger les priorités. Réessayez pour connaître leur état actuel." : "Priorities could not be loaded. Retry to see their current state.",
     someFailed: fr ? "Certaines priorités n'ont pas pu être chargées. La liste ci-dessous peut être incomplète." : "Some priorities could not be loaded. The list below may be incomplete.",
@@ -87,7 +89,7 @@ function copyFor(locale: string) {
     dueInDays: (days: number) => (fr ? `Échéance dans ${days} jours` : `Due in ${days} days`),
     responsePassed: fr ? "Délai de réponse dépassé" : "Response deadline passed",
     responseDue: (date: string) => (fr ? `Réponse attendue le ${date}` : `Response due ${date}`),
-    status: (status: string) => (fr ? `Statut : ${humanize(status)}` : `Status: ${humanize(status)}`),
+    status: (label: string) => (fr ? `Statut : ${label}` : `Status: ${label}`),
     network: fr ? "Erreur réseau" : "Network error",
     unexpected: fr ? "Réponse inattendue du serveur" : "Unexpected response from the server",
     restricted: fr ? "Les priorités sont réservées au personnel qui traite les dossiers." : "Priorities are available to staff who handle cases.",
@@ -96,7 +98,7 @@ function copyFor(locale: string) {
 
 async function getJson(path: string): Promise<unknown> {
   const response = await fetch(path);
-  if (!response.ok) throw new Error(await readApiError(response, `Request failed with status ${response.status}`));
+  if (!response.ok) throw await readApiFailure(response);
   return response.json();
 }
 
@@ -109,11 +111,13 @@ function dueOrder(a: PriorityItem, b: PriorityItem): number {
 
 export function PrioritiesConsole({ role }: { role?: string | null }) {
   const t = useTranslations();
+  const code = useCodeLabel();
   const locale = useLocale();
   const router = useRouter();
   const { isPilotMode } = usePilotMode();
   const experience = getDashboardExperience(role);
   const copy = useMemo(() => copyFor(locale), [locale]);
+  const { statusLabel } = useClaimLabels();
   // The deadline routes answer for the whole organization and a member has no case files to rank, so nothing is requested for one.
   const restricted = experience === "member";
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -141,7 +145,7 @@ export function PrioritiesConsole({ role }: { role?: string | null }) {
       return {
         id: `grievance-${row.id}`,
         title: copy.grievanceTitle(row.title ?? row.grievanceNumber),
-        reason: overdue ? copy.responsePassed : row.responseDeadline ? copy.responseDue(formatDay(row.responseDeadline, locale, "numeric")) : copy.status(row.status),
+        reason: overdue ? copy.responsePassed : row.responseDeadline ? copy.responseDue(formatDay(row.responseDeadline, locale, "numeric")) : copy.status(statusLabel(row.status)),
         urgency: overdue ? "critical" : row.priority === "urgent" || row.status === "arbitration" ? "high" : "normal",
         dueDate: row.responseDeadline,
         href: `/${locale}/dashboard/grievances/${row.id}`,
@@ -189,14 +193,14 @@ export function PrioritiesConsole({ role }: { role?: string | null }) {
           ? copy.unexpected
           : reason instanceof TypeError
             ? copy.network
-            : (reason as Error).message;
+            : userFailureText(reason, null, failureLanguage(locale));
       failures.push({ source: sources[index].source, message });
     });
 
     items.sort((a, b) => URGENCY_RANK[a.urgency] - URGENCY_RANK[b.urgency] || dueOrder(a, b) || a.title.localeCompare(b.title));
     setLoaded({ items, total, failures });
     setLoading(false);
-  }, [copy, locale]);
+  }, [copy, locale, statusLabel]);
 
   useEffect(() => { if (!restricted) void load(); }, [restricted, load]);
 
@@ -208,7 +212,7 @@ export function PrioritiesConsole({ role }: { role?: string | null }) {
       <div>
         <h1 className="text-2xl font-bold text-gray-900">{t("sidebar.priorities")}</h1>
         <p className="text-sm text-gray-500 mt-1">{copy.subtitle}</p>
-        <ActionHint hintKey="priorities-first" text="Top priority — start here" />
+        <ActionHint hintKey="priorities-first" text={copy.start} />
       </div>
 
       {restricted ? (
@@ -236,7 +240,7 @@ export function PrioritiesConsole({ role }: { role?: string | null }) {
               <CardContent className="py-16 text-center">
                 <CheckCircle2 size={40} className="mx-auto text-green-400 mb-3" />
                 <p className="text-gray-500 font-medium">{copy.empty}</p>
-                <p className="text-gray-400 text-sm mt-1">{copy.emptyHint}</p>
+                <p className="text-gray-500 text-sm mt-1">{copy.emptyHint}</p>
               </CardContent>
             </Card>
           )}
@@ -260,7 +264,7 @@ export function PrioritiesConsole({ role }: { role?: string | null }) {
                         <div className="flex flex-wrap items-center gap-2 mb-0.5">
                           <span className="font-medium text-sm text-foreground break-words">{item.title}</span>
                           <Badge variant="outline" className={`text-[10px] shrink-0 ${URGENCY_STYLES[item.urgency]}`}>
-                            {item.urgency}
+                            {code('level', item.urgency)}
                           </Badge>
                           <Badge variant="outline" className="text-[10px] shrink-0 text-gray-500 border-gray-200">
                             {item.source}
@@ -268,7 +272,7 @@ export function PrioritiesConsole({ role }: { role?: string | null }) {
                         </div>
                         <p className="text-xs text-gray-500">{item.reason}</p>
                         {item.dueDate && (
-                          <span className="flex items-center gap-1 mt-1 text-[11px] text-gray-400">
+                          <span className="flex items-center gap-1 mt-1 text-[11px] text-gray-500">
                             <Calendar size={10} />
                             {formatDay(item.dueDate, locale, "numeric")}
                           </span>

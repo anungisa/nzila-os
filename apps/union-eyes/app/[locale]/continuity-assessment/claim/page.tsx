@@ -11,6 +11,9 @@ import Link from 'next/link';
 import { auth } from '@nzila/platform-auth/entra/server';
 import { isAssessmentId } from '@/lib/icra/assessment-id';
 import ClaimIcraClient from './ClaimIcraClient';
+import { titled } from '@/lib/page-title';
+
+export const generateMetadata = titled('continuityClaim');
 
 export const dynamic = 'force-dynamic';
 

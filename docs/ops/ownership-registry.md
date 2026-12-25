@@ -1,6 +1,6 @@
 # Ownership Registry
 
-Generated: 2026-11-18T00:05:30.233Z
+Generated: 2026-12-08T10:36:26.951Z
 
 Coverage: 100% (27/27 serious systems owned)
 

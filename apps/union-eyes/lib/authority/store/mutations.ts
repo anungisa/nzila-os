@@ -17,6 +17,7 @@ import { randomUUID } from 'node:crypto'
 import { hasPrimaryCaseHandlerOnlyPower } from '../common'
 import type { AuthorityRequest, Decision, MandateKind, MandateScope, ResourceType } from '../ontology'
 import { auditAuthorityMutation } from './audit'
+import { isMandateApproval, requireRecordedTerms, type MandateApprovalTerms } from './approval-terms'
 import { assertAllowed, enforceAuthority, requireCounselSession, type EnforcementDeps } from './enforce'
 import { AuthorityStoreError, bindSessionActor, isPrincipalId, isUuid, type SqlExecutor } from './executor'
 
@@ -377,6 +378,8 @@ export interface OpenApprovalInput {
   namedApproverIds?: readonly string[]
   eligibleCapacities?: readonly string[]
   adverseUserIds?: readonly string[]
+  /** What is being approved, for a mandate (approval-terms.ts); the request then carries the id those terms produce. */
+  terms?: MandateApprovalTerms
 }
 
 export async function openApprovalRequest(exec: SqlExecutor, i: OpenApprovalInput): Promise<string> {
@@ -400,7 +403,7 @@ export async function openApprovalRequest(exec: SqlExecutor, i: OpenApprovalInpu
     action: 'approval.open',
     resourceType: 'ue_authority_approval_requests',
     resourceId: id,
-    details: { subjectType: i.subjectType, subjectId: i.subjectId, proposedBy: i.proposedBy, required: i.requiredApprovals },
+    details: { subjectType: i.subjectType, subjectId: i.subjectId, proposedBy: i.proposedBy, required: i.requiredApprovals, ...(i.terms ? { terms: i.terms } : {}) },
   })
   return id
 }
@@ -434,6 +437,10 @@ export async function recordApprovalDecision(
     delegationId: i.delegationId ?? null,
   }
   const kernel = assertAllowed(await enforceAuthority(exec, deps, req, { authenticated: true }))
+  if (i.decision === 'approved') {
+    const subject = (await exec.query<{ subject_type: string }>('SELECT subject_type FROM public.ue_authority_approval_requests WHERE organization_id = $1 AND id = $2', [i.organizationId, i.approvalRequestId])).rows[0]
+    if (subject && isMandateApproval(subject.subject_type)) await requireRecordedTerms(exec, i.organizationId, i.approvalRequestId)
+  }
   const row = await one(
     exec,
     `INSERT INTO public.ue_authority_approval_decisions

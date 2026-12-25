@@ -72,7 +72,8 @@ function source(path: string): string {
 const PARENT_OWNED_COHORT = [
   { table: 'clause_embeddings', runtime: ['SELECT'] },
   { table: 'correspondence_recipients', runtime: ['SELECT', 'INSERT'] },
-  { table: 'voter_eligibility', runtime: ['SELECT'] },
+  // The eligibility snapshot (lib/voting/eligibility-snapshot.ts) records each member's eligibility in the organization's tenant transaction.
+  { table: 'voter_eligibility', runtime: ['SELECT', 'INSERT'] },
   { table: 'policy_exceptions', runtime: ['SELECT'] },
 ] as const;
 
@@ -300,10 +301,11 @@ describe('round 44 defect fix: cross-organization executive dashboards require g
     'app/[locale]/dashboard/sector-analytics/page.tsx',
   ];
 
-  it.each(pages)('%s no longer gates cross-org data with an ordinary per-org role check', (page) => {
+  it.each(pages)('%s opens on live platform-staff authority, not on a per-org role or on the account marker alone', (page) => {
     const src = source(page);
     expect(src).not.toMatch(/hasMinRole\(/);
-    expect(src).toMatch(/isSystemAdmin\(\)/);
+    expect(src).not.toMatch(/isSystemAdmin\(\)/);
+    expect(src).toMatch(/await readPlatformPage\(\{ name: '[a-z_]+', capability: 'platform\./);
   });
 });
 

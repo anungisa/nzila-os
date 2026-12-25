@@ -1,21 +1,8 @@
-import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { buildLocaleAlternates } from '@/lib/marketing-seo';
+import { titled } from '@/lib/page-title';
 
-export async function generateMetadata({
-  params,
-}: {
-  params: Promise<{ locale: string }>;
-}): Promise<Metadata> {
-  const { locale } = await params;
-
-  return {
-    title: 'Request a Pilot | UnionEyes',
-    description:
-      'Start a structured pilot to validate UnionEyes for labour-safe, explainable executive intelligence.',
-    alternates: buildLocaleAlternates(locale, '/pilot-request'),
-  };
-}
+export const generateMetadata = titled('pilotRequest', (locale) => ({ alternates: buildLocaleAlternates(locale, '/pilot-request') }));
 
 export default function PilotRequestLayout({ children }: { children: ReactNode }) {
   return children;

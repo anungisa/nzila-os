@@ -11,6 +11,7 @@ import { test, expect, request as pwRequest, type APIRequestContext } from '@pla
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { inspectFiling } from '../../scripts/runtime/db-inspect'
+import { requireUnchangedFilingProof } from '../../scripts/runtime/filing-proof-evidence'
 import { UE_TEST_USERS } from '../../tests/fixtures/test-users'
 import { UE_TEST_ORGS } from '../../tests/fixtures/test-orgs'
 
@@ -31,9 +32,9 @@ test.describe('persistence after a restart', () => {
       !process.env.DATABASE_URL || !process.env.PLATFORM_DATABASE_URL,
       'needs database access',
     )
-    const { caseId, claimNumber } = JSON.parse(
+    const { caseId, claimNumber, canonicalProof } = JSON.parse(
       await readFile(join(dir, 'journey-a-state.json'), 'utf8'),
-    ) as { caseId: string; claimNumber: string }
+    ) as { caseId: string; claimNumber: string; canonicalProof: unknown }
 
     const health = await (await pwRequest.newContext({ baseURL: BASE })).get('/api/health')
     expect((await health.json()).ok).toBe(true)
@@ -43,16 +44,14 @@ test.describe('persistence after a restart', () => {
     expect(opened.status()).toBe(200)
     expect(JSON.stringify(await opened.json())).toContain(claimNumber)
 
-    const { claim, audit, canonicalProofs } = await inspectFiling(caseId, PRIMARY)
-    expect(claim).toMatchObject({ status: 'submitted', organization_id: PRIMARY })
+    const { claim, audit, canonicalIntakeProof } = await inspectFiling(caseId, PRIMARY)
+    expect(claim).toMatchObject({ status: 'submitted', organization_id: PRIMARY, member_id: UE_TEST_USERS.memberPrimary.userId })
     if (process.env.UE_CANONICAL_BOOTSTRAP_V2 === '1') {
-      // V2 seals the filing's decision proof in the canonical tenant audit chain; it must still be there, sealed, after a restart.
-      expect(canonicalProofs.length).toBeGreaterThan(0)
-      for (const proof of canonicalProofs) {
-        expect(proof.proof_storage).toBe('canonical_append_only_audit_log')
-        expect(proof.seal_hash).toMatch(/^[a-f0-9]{64}$/)
-        expect(proof.signature).toBeTruthy()
-      }
+      // Native readback verifies the full seal again, then binds this exact
+      // audit/actor/decision/content identity to the pre-restart committed proof.
+      const original = requireUnchangedFilingProof(canonicalIntakeProof, canonicalProof)
+      expect(original.claimId).toBe(caseId);expect(original.organizationId).toBe(PRIMARY)
+      expect(original.actorId).toBe(UE_TEST_USERS.memberPrimary.userId)
     } else {
       expect(audit.length).toBeGreaterThan(0)
     }

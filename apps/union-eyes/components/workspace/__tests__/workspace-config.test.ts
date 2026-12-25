@@ -1,4 +1,9 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { describe, expect, it } from "vitest";
+
+import { catalogNextIntl } from "@/tests/support/catalog-next-intl";
 
 import {
   DEFAULT_WORKSPACE_TAB,
@@ -68,17 +73,29 @@ describe("workspace-config", () => {
     }
   });
 
-  it("gives every tab the universal contract (Current State, Required Actions, Deep Work)", () => {
+  it("gives every tab a question and somewhere to go, and no section it has nothing to show in", () => {
     for (const tab of WORKSPACE_TABS) {
       expect(tab.question.length).toBeGreaterThan(0);
-      expect(tab.currentState.length).toBeGreaterThan(0);
-      expect(tab.requiredActions.emptyState.length).toBeGreaterThan(0);
       expect(tab.deepWork.length).toBeGreaterThan(0);
-      // Honest empty states only — never a fabricated number.
-      for (const signal of tab.currentState) {
-        expect(signal.emptyState.length).toBeGreaterThan(0);
-        expect(/^\d+$/.test(signal.emptyState.trim())).toBe(false);
+      expect(Object.keys(tab).sort()).toEqual(["deepWork", "id", "label", "question"]);
+    }
+  });
+
+  it("has every word of the hub in both catalogs, and never as text in the configuration", () => {
+    const read = (locale: string) => catalogNextIntl(() => locale).useTranslations("workspaceNav") as unknown as (key: string) => string;
+    const [en, fr] = [read("en-CA"), read("fr-CA")];
+    for (const tab of WORKSPACE_TABS) {
+      const keys = [
+        tab.label,
+        tab.question,
+        ...tab.deepWork.map((link) => link.label),
+      ];
+      for (const key of keys) {
+        expect(key, `${tab.id}: "${key}" is a message key`).toMatch(/^[A-Za-z][\w.-]*$/);
+        expect(en(key).length).toBeGreaterThan(0);
+        expect(fr(key).length).toBeGreaterThan(0);
       }
+      expect(fr(tab.question)).not.toBe(en(tab.question));
     }
   });
 
@@ -146,4 +163,11 @@ describe("workspace-config", () => {
     expect(isAllowedTelemetryRoute("/dashboard/secret-area")).toBe(false);
     expect(isAllowedTelemetryRoute("not-a-route")).toBe(false);
   });
+
+  it('is the schema that docs/workspace/UNION_EYES_TAB_SCHEMA.md states', () => {
+    const schema = readFileSync(join(process.cwd(), 'docs/workspace/UNION_EYES_TAB_SCHEMA.md'), 'utf8')
+    const sections = schema.split(/^## \d\. /m).slice(1).map((section) => section.split(/^## /m)[0]!)
+    const stated = sections.map((section) => [...section.matchAll(/^- [^\n]*→ `([^`]+)`/gm)].map((match) => match[1]!))
+    expect(stated).toEqual(WORKSPACE_TABS.map((tab) => tab.deepWork.map((link) => link.href)))
+  })
 });

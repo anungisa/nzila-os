@@ -13,7 +13,7 @@ import { CORRESPONDENCE_EMAIL_PURPOSE, CORRESPONDENCE_EMAIL_LEASE_MS, CORRESPOND
   verifiedCorrespondenceEmail, correspondenceEmailRetryAllowed, sealCorrespondenceEmailReceipt,
   verifiedCorrespondenceEmailReceipt, type CorrespondenceEmailIntent } from './email-intent'
 import { drizzleExecutor } from '@/lib/authority/store/route-adapter'
-import { issueQueuedCaseMailCapability,queuedCaseMailContext } from '@/lib/authority/store/queued-case-mail'
+import { issueQueuedCaseMailCapability,queuedCaseMailContext,queuedCaseMailCreatedAt } from '@/lib/authority/store/queued-case-mail'
 import { verifiedCorrespondenceSignature, signedCorrespondenceDocumentHash } from './email-intent'
 
 type QueueRow = typeof notificationQueue.$inferSelect
@@ -112,7 +112,7 @@ export async function queueCorrespondenceEmail(id: string, organizationId: strin
         }
         continue
       }
-      const createdAt = new Date()
+      const createdAt = await queuedCaseMailCreatedAt(drizzleExecutor(tx))
       const payload = sealCorrespondenceEmail({ purpose: CORRESPONDENCE_EMAIL_PURPOSE, version:1, queueId,
         organizationId, correspondenceId:id, queuedBy:userId, queuedRole:principal.role, contentHash,
         createdAt:createdAt.toISOString(), recipientIds, mail:{ from:getFromEmail(),to,

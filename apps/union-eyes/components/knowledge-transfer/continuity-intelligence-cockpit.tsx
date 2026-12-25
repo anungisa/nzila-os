@@ -18,8 +18,10 @@
  * Framing: organizational continuity, not individual evaluation.
  */
 
+import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { MayOpen } from '@/components/dashboard/dashboard-role';
 import { ContinuityHealthPanel } from './continuity-health-panel';
 import { GovernanceDriftTimelineContainer } from './governance-timeline/governance-drift-timeline';
 import { ExpertiseMap } from './expertise-map/expertise-map';
@@ -44,31 +46,15 @@ interface SuccessionFragilityReport {
   executiveSummary: string;
 }
 
-/** How documented a role's departures are. Neutral colours: more departures are not better or worse readiness. */
-const DOCUMENTATION_STYLE = {
-  no_interview: { text: 'text-slate-500', label: 'no exit interview' },
-  single_interview: { text: 'text-slate-700', label: 'one exit interview' },
-  multiple_interviews: { text: 'text-slate-700', label: 'several exit interviews' },
-};
-
-const ROLE_LABELS: Record<string, string> = {
-  member: 'Member',
-  steward: 'Steward',
-  chief_steward: 'Chief Steward',
-  officer: 'Officer',
-  admin: 'Admin',
-};
-
 /** Successor readiness is not assessed: the data model holds no successor, handover or documentation record, and
  *  counting exit interviews as readiness made more departures read as more readiness
  *  (DEF-0B7-COGB-SUCCESSION-READINESS-SCORE-COUNTS-EXIT-INTERVIEWS-AS-SUCCESSOR-READINESS). */
 function ReadinessNotAssessed({ coverage }: { coverage: SuccessionFragilityReport['departureDocumentationCoverage'] }) {
+  const tx = useTranslations('screens.continuityIntelligenceCockpit');
   return (
     <div className="min-w-[11rem] space-y-1">
-      <div className="text-sm font-medium text-muted-foreground">Successor readiness: not assessed</div>
-      <div className="text-xs text-muted-foreground">
-        No successor or handover record exists. {coverage.rolesWithInterviews} of {coverage.totalRoles} roles have a documented departure.
-      </div>
+      <div className="text-sm font-medium text-muted-foreground">{tx('successorReadinessNotAssessed')}</div>
+      <div className="text-xs text-muted-foreground">{tx('noSuccessorOrHandoverRecordExists', { rolesWithInterviews: coverage.rolesWithInterviews, totalRoles: coverage.totalRoles })}</div>
     </div>
   );
 }
@@ -108,6 +94,20 @@ function Section({
 }
 
 function SuccessionPanel() {
+  const tx = useTranslations('screens.continuityIntelligenceCockpit');
+  /** How documented a role's departures are. Neutral colours: more departures are not better or worse readiness. */
+  const documentationStyle = {
+    no_interview: { text: 'text-slate-600', label: tx('noExitInterview') },
+    single_interview: { text: 'text-slate-700', label: tx('oneExitInterview') },
+    multiple_interviews: { text: 'text-slate-700', label: tx('severalExitInterviews') },
+  };
+  const roleLabels: Record<string, string> = {
+    member: tx('member'),
+    steward: tx('steward'),
+    chief_steward: tx('chiefSteward'),
+    officer: tx('officer'),
+    admin: tx('admin'),
+  };
   const [report, setReport] = useState<SuccessionFragilityReport | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -144,18 +144,18 @@ function SuccessionPanel() {
       {/* Role succession grid */}
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {report.roleSuccessionStatus.map((role) => {
-          const style = DOCUMENTATION_STYLE[role.departureDocumentation];
+          const style = documentationStyle[role.departureDocumentation];
           return (
             <div key={role.role} className="rounded-md border bg-card p-3 space-y-1.5">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium">{ROLE_LABELS[role.role] ?? role.role}</span>
+                <span className="text-sm font-medium">{roleLabels[role.role] ?? role.role}</span>
                 <span className={`text-xs font-medium ${style.text}`}>{style.label}</span>
               </div>
               <p className="text-xs text-muted-foreground">
-                {role.interviewCount} interview{role.interviewCount !== 1 ? 's' : ''}
+                {tx('interviewcountInterviewInterviewcount', { interviewCount: role.interviewCount })}
                 {role.averageContinuityRiskScore != null && role.averageContinuityRiskScore > 0 &&
-                  ` · avg risk ${role.averageContinuityRiskScore}/100`}
-                {role.smallCellSuppressed && ' · figures withheld (small sample)'}
+                  tx('avgRiskScore100', { score: role.averageContinuityRiskScore })}
+                {role.smallCellSuppressed && tx('figuresWithheldSmallSample')}
               </p>
             </div>
           );
@@ -165,11 +165,11 @@ function SuccessionPanel() {
       {/* Priorities */}
       {report.documentationPriorities.length > 0 && (
         <div className="rounded-md border bg-blue-50 border-blue-200 p-3">
-          <p className="text-xs font-semibold text-blue-800 mb-2">Documentation Priorities</p>
+          <p className="text-xs font-semibold text-blue-800 mb-2">{tx('documentationPriorities')}</p>
           <ul className="space-y-1">
             {report.documentationPriorities.slice(0, 4).map((p, i) => (
               <li key={i} className="text-xs text-blue-700 flex gap-2">
-                <span className="text-blue-400 flex-shrink-0">{i + 1}.</span>
+                <span className="text-blue-600 flex-shrink-0">{i + 1}.</span>
                 <span>{p}</span>
               </li>
             ))}
@@ -181,43 +181,39 @@ function SuccessionPanel() {
 }
 
 export function ContinuityIntelligenceCockpit() {
+  const locale = useLocale();
+  const tx = useTranslations('screens.continuityIntelligenceCockpit');
   return (
     <div className="max-w-6xl mx-auto px-4 py-8 space-y-6">
       {/* Header */}
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Continuity Intelligence</h1>
-          <p className="text-muted-foreground mt-1">
-            Organizational knowledge fragility, succession readiness, and governance oversight.
-          </p>
+          <h1 className="text-2xl font-semibold tracking-tight">{tx('continuityIntelligence')}</h1>
+          <p className="text-muted-foreground mt-1">{tx('organizationalKnowledgeFragilitySuccessionReadinessAnd')}</p>
         </div>
         <div className="flex gap-2 flex-wrap">
-          <Link
-            href="../knowledge-transfer"
-            className="rounded-md border px-3 py-1.5 text-sm font-medium hover:bg-muted transition-colors"
-          >
-            ← Knowledge Transfer
-          </Link>
-          <Link
-            href="../organizational-memory"
-            className="rounded-md bg-primary text-primary-foreground px-3 py-1.5 text-sm font-medium hover:bg-primary/90 transition-colors"
-          >
-            Explore Memory →
-          </Link>
+          <MayOpen page="/dashboard/knowledge-transfer">
+            <Link
+              href={`/${locale}/dashboard/knowledge-transfer`}
+              className="rounded-md border px-3 py-1.5 text-sm font-medium hover:bg-muted transition-colors"
+            >{tx('knowledgeTransfer')}</Link>
+          </MayOpen>
+          <MayOpen page="/dashboard/organizational-memory">
+            <Link
+              href={`/${locale}/dashboard/organizational-memory`}
+              className="rounded-md bg-primary text-primary-foreground px-3 py-1.5 text-sm font-medium hover:bg-primary/90 transition-colors"
+            >{tx('exploreMemory')}</Link>
+          </MayOpen>
         </div>
       </div>
 
       {/* Governance ethics note */}
-      <div className="rounded-md border bg-slate-50 px-4 py-3 text-xs text-muted-foreground">
-        All intelligence reflects organizational continuity patterns.
-        No individual employee scoring, productivity analysis, or labor profiling is performed.
-        Findings are subject to human review and governance oversight.
-      </div>
+      <div className="rounded-md border bg-slate-50 px-4 py-3 text-xs text-muted-foreground">{tx('allIntelligenceReflectsOrganizationalContinuityPatterns')}</div>
 
       {/* 1. Continuity Health (uses existing panel) */}
       <Section
-        title="Organizational Continuity Health"
-        description="Real-time organizational knowledge fragility signals from published exit interviews."
+        title={tx('organizationalContinuityHealth')}
+        description={tx('realTimeOrganizationalKnowledgeFragilitySignals')}
       >
         <div className="pt-4">
           <ContinuityHealthPanel />
@@ -226,8 +222,8 @@ export function ContinuityIntelligenceCockpit() {
 
       {/* 2. Knowledge Governance Timeline */}
       <Section
-        title="Knowledge Governance Timeline"
-        description="12-month view of interview capture velocity, risk trajectory, and governance activity."
+        title={tx('knowledgeGovernanceTimeline')}
+        description={tx('n12MonthViewOfInterviewCapture')}
       >
         <div className="pt-4">
           <GovernanceDriftTimelineContainer />
@@ -236,16 +232,16 @@ export function ContinuityIntelligenceCockpit() {
 
       {/* 3. Succession Fragility */}
       <Section
-        title="Succession Fragility Insights"
-        description="Role-level documentation readiness and operational replacement gap analysis."
+        title={tx('successionFragilityInsights')}
+        description={tx('roleLevelDocumentationReadinessAndOperational')}
       >
         <SuccessionPanel />
       </Section>
 
       {/* 4. Organizational Topic Graph */}
       <Section
-        title="Organizational Knowledge Graph"
-        description="Interactive visualization of operational topic relationships across all published interviews."
+        title={tx('organizationalKnowledgeGraph')}
+        description={tx('interactiveVisualizationOfOperationalTopicRelationships')}
         defaultOpen={false}
       >
         <div className="pt-4" style={{ height: 580 }}>
@@ -255,8 +251,8 @@ export function ContinuityIntelligenceCockpit() {
 
       {/* 5. Expertise Dependency Map */}
       <Section
-        title="Expertise Dependency Map"
-        description="Operational domain coverage by category — identifies single-source and fragile knowledge areas."
+        title={tx('expertiseDependencyMap')}
+        description={tx('operationalDomainCoverageByCategoryIdentifies')}
         defaultOpen={false}
       >
         <div className="pt-4">
@@ -266,8 +262,8 @@ export function ContinuityIntelligenceCockpit() {
 
       {/* 6. Continuity Heatmap */}
       <Section
-        title="Coverage Heatmap"
-        description="Role × domain knowledge coverage density. Shows undocumented exposure across organizational dimensions."
+        title={tx('coverageHeatmap')}
+        description={tx('roleDomainKnowledgeCoverageDensityShows')}
         defaultOpen={false}
       >
         <div className="pt-4">
@@ -276,10 +272,7 @@ export function ContinuityIntelligenceCockpit() {
       </Section>
 
       {/* Footer note */}
-      <p className="text-xs text-muted-foreground text-center pb-4">
-        Continuity Intelligence · Nzila UnionEyes · Org-scoped, governance-aware, explainable.
-        Not for employee evaluation or disciplinary use.
-      </p>
+      <p className="text-xs text-muted-foreground text-center pb-4">{tx('continuityIntelligenceNzilaUnioneyesOrgScoped')}</p>
     </div>
   );
 }

@@ -21,24 +21,24 @@ export interface ResilienceScenarioModel {
     averageImpact: number;
     commonVulnerabilities: string[];
   };
-  /** Resilience recommendations across scenarios */
+  /** The recommendations of the weaknesses the simulations found, each once */
   crossScenarioMitigations: string[];
 }
 
 export const PRESET_SCENARIOS = {
   retirement_wave: (): SimulationScenario[] => [
-    { simulationType: 'retirement', affectedNodeIds: [], affectedRoles: ['officer', 'steward'], timelineWeeks: 26 },
-    { simulationType: 'retirement', affectedNodeIds: [], affectedRoles: ['officer', 'steward', 'chief_steward'], timelineWeeks: 26 },
+    { simulationType: 'retirement', affectedNodeIds: [], affectedRoles: ['officer', 'steward'] },
+    { simulationType: 'retirement', affectedNodeIds: [], affectedRoles: ['officer', 'steward', 'chief_steward'] },
   ],
   rapid_turnover: (): SimulationScenario[] => [
-    { simulationType: 'sudden_departure', affectedNodeIds: [], affectedRoles: ['officer'], timelineWeeks: 4 },
-    { simulationType: 'sudden_departure', affectedNodeIds: [], affectedRoles: ['steward'], timelineWeeks: 8 },
+    { simulationType: 'sudden_departure', affectedNodeIds: [], affectedRoles: ['officer'] },
+    { simulationType: 'sudden_departure', affectedNodeIds: [], affectedRoles: ['steward'] },
   ],
   governance_transition: (): SimulationScenario[] => [
-    { simulationType: 'governance_knowledge_loss', affectedNodeIds: [], context: 'Policy framework change' },
+    { simulationType: 'governance_knowledge_loss', affectedNodeIds: [], affectedCategories: ['governance', 'compliance'], context: 'Policy framework change' },
   ],
   vendor_disruption: (): SimulationScenario[] => [
-    { simulationType: 'vendor_loss', affectedNodeIds: [], context: 'Key vendor relationship termination' },
+    { simulationType: 'vendor_loss', affectedNodeIds: [], affectedCategories: ['vendor'], context: 'Key vendor relationship termination' },
   ],
 } as const;
 
@@ -73,11 +73,7 @@ export async function modelResilienceScenario(
       averageImpact: Math.round(impacts.reduce((a, b) => a + b, 0) / impacts.length),
       commonVulnerabilities: [...vulnerabilities],
     },
-    crossScenarioMitigations: [
-      'Cross-train across all critical roles',
-      'Document all governance and compliance procedures',
-      'Establish vendor relationships redundancy',
-      'Build comprehensive organizational memory',
-    ],
+    // What the simulations themselves recommend for the weaknesses they found; none when they found none.
+    crossScenarioMitigations: [...new Set(results.flatMap((r) => r.exacerbatedWeaknesses.map((w) => w.mitigation)))],
   };
 }

@@ -25,6 +25,21 @@ export function postgresFaultOf(error: unknown): PostgresFault | null {
 }
 
 /**
+ * The refusal a guard raised, whether this code threw it or the database did. A database guard's `RAISE EXCEPTION 'SOME_CODE'` arrives as the `cause` of
+ * the ORM's own "Failed query" error, so reading only the outer message turns a governed refusal into a server fault. Returns the first message in the
+ * chain that is exactly a code `pattern` admits; anything else is not a refusal and returns null.
+ */
+export function refusalCodeOf(error: unknown, pattern: RegExp): string | null {
+  let current: unknown = error;
+  for (let depth = 0; depth < 5 && current && typeof current === 'object'; depth += 1) {
+    const candidate = current as Record<string, unknown>;
+    if (typeof candidate.message === 'string' && /^[A-Z][A-Z0-9_]{2,127}$/.test(candidate.message) && pattern.test(candidate.message)) return candidate.message;
+    current = candidate.cause;
+  }
+  return null;
+}
+
+/**
  * Answers a database refusal that the client caused as the client error it is, instead of the 500 an unrecognised error becomes: a required column
  * the body left out, a value of the wrong type, format or size, a constraint it breaks, a reference that does not exist, a duplicate.
  *

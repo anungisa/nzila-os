@@ -37,7 +37,7 @@ import {
   AlertCircle,
   Shield,
 } from 'lucide-react';
-import { ApiShapeError, envelopeData, readApiError } from '@/lib/client/api-envelope';
+import { ApiShapeError, envelopeData, failureLanguage, readApiFailure, userFailureText } from '@/lib/client/api-envelope';
 
 /**
  * The channel switches /api/notifications/preferences keeps for the signed-in user, which the notification service consults before it
@@ -98,16 +98,16 @@ export default function CommunicationPreferencesPage() {
       const response = await fetch('/api/notifications/preferences');
       
       if (!response.ok) {
-        throw new Error(await readApiError(response, t('errors.fetchFailed')));
+        throw await readApiFailure(response, t('errors.fetchFailed'));
       }
 
       setPreferences(preferencesFrom(await response.json()));
     } catch (err) {
-      setError(err instanceof Error && !(err instanceof ApiShapeError) ? err.message : t('errors.fetchFailed'));
+      setError(userFailureText(err, t('errors.fetchFailed'), failureLanguage(locale)));
     } finally {
       setLoading(false);
     }
-  }, [t]);
+  }, [t, locale]);
 
   useEffect(() => {
     void fetchPreferences();
@@ -132,7 +132,7 @@ export default function CommunicationPreferencesPage() {
       });
 
       if (!response.ok) {
-        throw new Error(await readApiError(response, t('errors.saveFailed')));
+        throw await readApiFailure(response, t('errors.saveFailed'));
       }
 
       setPreferences(preferencesFrom(await response.json()));
@@ -141,7 +141,7 @@ export default function CommunicationPreferencesPage() {
       // Clear success message after 3 seconds
       setTimeout(() => setSuccessMessage(null), 3000);
     } catch (err) {
-      setError(err instanceof Error && !(err instanceof ApiShapeError) ? err.message : t('errors.saveFailed'));
+      setError(userFailureText(err, t('errors.saveFailed'), failureLanguage(locale)));
     } finally {
       setSaving(false);
     }

@@ -15,6 +15,7 @@
  * @module components/admin/organization-tree
  */
 
+import { useTranslations } from 'next-intl';
 import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { ChevronRight, ChevronDown, Building2, Users, Plus, Edit, Trash2, Search, Filter } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -138,21 +139,6 @@ function getOrgTypeColor(type: Organization['organizationType']): string {
 }
 
 /**
- * Get organization type display name
- */
-function getOrgTypeLabel(type: Organization['organizationType']): string {
-  const labels = {
-    congress: 'Congress',
-    federation: 'Federation',
-    union: 'Union',
-    local: 'Local',
-    region: 'Region',
-    district: 'District',
-  };
-  return labels[type] || type;
-}
-
-/**
  * Format member count for display
  */
 function formatMemberCount(count?: number): string {
@@ -233,6 +219,15 @@ function TreeNodeComponent({
   selectedOrgId,
   showActions = true,
 }: TreeNodeComponentProps) {
+  const tx = useTranslations('screens.organizationTree');
+  const typeLabels: Record<Organization['organizationType'], string> = {
+    congress: tx('congress'),
+    federation: tx('federation'),
+    union: tx('union'),
+    local: tx('local'),
+    region: tx('region'),
+    district: tx('district'),
+  };
   if (!node.matchesFilter) return null;
 
   const hasChildren = node.children.length > 0;
@@ -256,7 +251,7 @@ function TreeNodeComponent({
             "shrink-0 w-5 h-5 flex items-center justify-center rounded hover:bg-muted transition-colors",
             !hasChildren && "invisible"
           )}
-          aria-label={node.isExpanded ? "Collapse" : "Expand"}
+          aria-label={node.isExpanded ? tx('collapse') : tx('expand')}
         >
           {hasChildren && (
             node.isExpanded ? (
@@ -277,14 +272,12 @@ function TreeNodeComponent({
         >
           <span className="font-medium truncate">{node.name}</span>
           <Badge variant="outline" className={cn("text-xs shrink-0", getOrgTypeColor(node.organizationType))}>
-            {getOrgTypeLabel(node.organizationType)}
+            {typeLabels[node.organizationType] || node.organizationType}
           </Badge>
           {node.clcAffiliated && (
-            <Badge variant="outline" className="text-xs shrink-0 bg-blue-50 text-blue-700 border-blue-300">
-              CLC
-            </Badge>
+            <Badge variant="outline" className="text-xs shrink-0 bg-blue-50 text-blue-700 border-blue-300">{tx('clc')}</Badge>
           )}
-          {node.memberCount && node.memberCount > 0 && (
+          {!!node.memberCount && (
             <div className="flex items-center gap-1 text-xs text-muted-foreground shrink-0">
               <Users className="w-3 h-3" />
               <span>{formatMemberCount(node.memberCount)}</span>
@@ -304,7 +297,7 @@ function TreeNodeComponent({
                   onAddChild(node);
                 }}
                 className="h-7 w-7 p-0"
-                title="Add child organization"
+                title={tx('addChildOrganization')}
               >
                 <Plus className="w-4 h-4" />
               </Button>
@@ -318,7 +311,7 @@ function TreeNodeComponent({
                   onEdit(node);
                 }}
                 className="h-7 w-7 p-0"
-                title="Edit organization"
+                title={tx('editOrganization')}
               >
                 <Edit className="w-4 h-4" />
               </Button>
@@ -332,7 +325,7 @@ function TreeNodeComponent({
                   onDelete(node);
                 }}
                 className="h-7 w-7 p-0 text-destructive hover:text-destructive"
-                title="Delete organization"
+                title={tx('deleteOrganization')}
               >
                 <Trash2 className="w-4 h-4" />
               </Button>
@@ -379,6 +372,7 @@ export function OrganizationTree({
   showActions = true,
   expandLevel = 1,
 }: OrganizationTreeProps) {
+  const tx = useTranslations('screens.organizationTree');
   const [treeData, setTreeData] = useState<TreeNode[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [typeFilter, setTypeFilter] = useState<string | null>(null);
@@ -474,13 +468,14 @@ export function OrganizationTree({
   const stats = useMemo(() => {
     let total = 0;
     let visible = 0;
-    let totalMembers = 0;
+    // Null once any organization's count is withheld: a partial sum would understate the total.
+    let totalMembers: number | null = 0;
 
     const countNodes = (nodes: TreeNode[]) => {
       nodes.forEach((node) => {
         total++;
         if (node.matchesFilter) visible++;
-        totalMembers += node.memberCount || 0;
+        totalMembers = totalMembers === null || typeof node.memberCount !== 'number' ? null : totalMembers + node.memberCount;
         if (node.children.length > 0) countNodes(node.children);
       });
     };
@@ -495,19 +490,14 @@ export function OrganizationTree({
       <CardHeader>
         <div className="flex items-center justify-between">
           <div>
-            <CardTitle>Organization Hierarchy</CardTitle>
+            <CardTitle>{tx('organizationHierarchy')}</CardTitle>
             <CardDescription>
-              {stats.visible} of {stats.total} organizations
-              {stats.totalMembers > 0 && ` · ${formatMemberCount(stats.totalMembers)} total members`}
+              {tx('visibleOfTotalOrganizations', { visible: stats.visible, total: stats.total })}{!!stats.totalMembers && tx('countTotalMembers', { count: formatMemberCount(stats.totalMembers) })}
             </CardDescription>
           </div>
           <div className="flex items-center gap-2">
-            <Button size="sm" variant="outline" onClick={handleExpandAll}>
-              Expand All
-            </Button>
-            <Button size="sm" variant="outline" onClick={handleCollapseAll}>
-              Collapse All
-            </Button>
+            <Button size="sm" variant="outline" onClick={handleExpandAll}>{tx('expandAll')}</Button>
+            <Button size="sm" variant="outline" onClick={handleCollapseAll}>{tx('collapseAll')}</Button>
           </div>
         </div>
 
@@ -515,26 +505,26 @@ export function OrganizationTree({
         <div className="flex items-center gap-2 mt-4">
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <Input
-              placeholder="Search organizations..."
+            <Input aria-label={tx('searchOrganizations')}
+              placeholder={tx('searchOrganizations')}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="pl-9"
             />
           </div>
           <Select value={typeFilter || "all"} onValueChange={(v) => setTypeFilter(v === "all" ? null : v)}>
-            <SelectTrigger className="w-[180px]">
+            <SelectTrigger aria-label={tx('filterByType')} className="w-[180px]">
               <Filter className="w-4 h-4 mr-2" />
-              <SelectValue placeholder="Filter by type" />
+              <SelectValue placeholder={tx('filterByType')} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Types</SelectItem>
-              <SelectItem value="congress">Congress</SelectItem>
-              <SelectItem value="federation">Federation</SelectItem>
-              <SelectItem value="union">Union</SelectItem>
-              <SelectItem value="local">Local</SelectItem>
-              <SelectItem value="region">Region</SelectItem>
-              <SelectItem value="district">District</SelectItem>
+              <SelectItem value="all">{tx('allTypes')}</SelectItem>
+              <SelectItem value="congress">{tx('congress')}</SelectItem>
+              <SelectItem value="federation">{tx('federation')}</SelectItem>
+              <SelectItem value="union">{tx('union')}</SelectItem>
+              <SelectItem value="local">{tx('local')}</SelectItem>
+              <SelectItem value="region">{tx('region')}</SelectItem>
+              <SelectItem value="district">{tx('district')}</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -544,12 +534,12 @@ export function OrganizationTree({
         {treeData.length === 0 ? (
           <div className="text-center py-12 text-muted-foreground">
             <Building2 className="w-12 h-12 mx-auto mb-4 opacity-50" />
-            <p>No organizations found</p>
+            <p>{tx('noOrganizationsFound')}</p>
           </div>
         ) : stats.visible === 0 ? (
           <div className="text-center py-12 text-muted-foreground">
             <Search className="w-12 h-12 mx-auto mb-4 opacity-50" />
-            <p>No organizations match your filters</p>
+            <p>{tx('noOrganizationsMatchYourFilters')}</p>
             <Button
               size="sm"
               variant="link"
@@ -558,9 +548,7 @@ export function OrganizationTree({
                 setTypeFilter(null);
               }}
               className="mt-2"
-            >
-              Clear filters
-            </Button>
+            >{tx('clearFilters')}</Button>
           </div>
         ) : (
           <div className="space-y-1">

@@ -13,12 +13,13 @@ import { ErrorCode, standardErrorResponse, standardSuccessResponse } from '@/lib
 import { hasMinRole } from '@/lib/api-auth-guard';
 import { withRLSContext } from '@/lib/db/with-rls-context';
 import { isDocumentId } from '@/lib/documents/canonical-journey';
-import { loadDocumentAuthorityContext } from '@/lib/documents/ocr-authority';
+import { loadCurrentDocumentAuthorityContextIn } from '@/lib/documents/ocr-authority';
 import { decideTranscriptAccess, readTranscript, saveHumanRevision, TRANSCRIPT_MAX_CHARS } from '@/lib/documents/transcripts';
 
 const writeSchema = z
   .object({
     action: z.enum(['draft', 'review']),
+    expectedVersionId: z.string().uuid(),
     expectedRevisionNo: z.number().int().min(1),
     text: z.string().min(1).max(TRANSCRIPT_MAX_CHARS),
     changeNote: z.string().max(1000).optional(),
@@ -30,7 +31,7 @@ async function authorize(context: { organizationId: string; userId: string }, id
   if (!(await hasMinRole('member'))) return { error: standardErrorResponse(ErrorCode.FORBIDDEN, 'Unauthorized'), ctx: undefined, access: undefined } as const;
   if (!id || !isDocumentId(id)) return { error: standardErrorResponse(ErrorCode.VALIDATION_ERROR, 'Invalid document ID'), ctx: undefined, access: undefined } as const;
   const ctx = await withRLSContext({ organizationId: context.organizationId }, (tx) =>
-    loadDocumentAuthorityContext(tx, { organizationId: context.organizationId, userId: context.userId, documentId: id }),
+    loadCurrentDocumentAuthorityContextIn(tx, { organizationId: context.organizationId, userId: context.userId, documentId: id }),
   );
   // A document the principal cannot read is indistinguishable from one that does not exist.
   if (!ctx) return { error: standardErrorResponse(ErrorCode.NOT_FOUND, 'Document not found'), ctx: undefined, access: undefined } as const;
@@ -72,6 +73,7 @@ export const PUT = withOrganizationAuth(async (request: NextRequest, context, pa
         userId: context.userId,
         documentId: result.ctx.documentId,
         classification: result.ctx.privacyLabel ?? '',
+        expectedVersionId: parsed.data.expectedVersionId,
         expectedRevisionNo: parsed.data.expectedRevisionNo,
         text: parsed.data.text,
         changeNote: parsed.data.changeNote,
@@ -85,6 +87,7 @@ export const PUT = withOrganizationAuth(async (request: NextRequest, context, pa
   if (!outcome.ok) {
     switch (outcome.kind) {
       case 'stale':
+      case 'version_changed':
       case 'classification_changed':
       case 'already_reviewed':
         return standardErrorResponse(ErrorCode.CONFLICT, 'The transcript changed since it was loaded', { currentRevisionNo: outcome.currentRevisionNo });

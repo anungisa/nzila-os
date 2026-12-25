@@ -1,10 +1,15 @@
 # Union Eyes — Procurement Pack
 
+> **WITHDRAWN — do not share.** Not approved for buyers. The capability registry
+> (`apps/union-eyes/lib/reality/capability-registry.ts`) decides what the product does, and the gate `UE_SAAS_OPERATIONAL_READINESS`
+> reads `NO_GO` (see `docs/union-eyes/README.md`). Nzila can share this document again only after each row is checked against the registry
+> and the founder approves it.
+
 > **Document type:** Procurement Pack  
 > **Generated from:** `apps/union-eyes/maturity.json`, `reports/dr/`  
 > **Generated:** {{GENERATED_AT}}  
 > **Git SHA:** {{GIT_SHA}}  
-> **Classification:** Buyer-shareable (sanitized)
+> **Classification:** Internal draft
 
 ---
 
@@ -25,13 +30,13 @@
 
 | Module | Description | Status |
 |--------|-------------|--------|
-| Grievance Intake | Structured member submission with audit trail | ✅ Production |
-| Case Management | Full lifecycle case tracking | ✅ Production |
-| Steward Workspace | Rep-facing task surface | ✅ Production |
-| LRO Workspace | Senior oversight, escalation, arbitration prep | ✅ Production |
-| Officer Dashboard | Analytics, case risk, load management | ✅ Production |
-| Member Inbox | Outcome visibility | ✅ Production |
-| Evidence Pack | Hash-sealed tamper-evident export | ✅ Production |
+| Grievance Intake | Structured member submission with audit trail | Present; staging qualification open |
+| Case Management | Full lifecycle case tracking | Present; staging qualification open |
+| Steward Workspace | Rep-facing task surface | Present; staging qualification open |
+| LRO Workspace | Senior oversight, escalation, arbitration prep | Present; staging qualification open |
+| Officer Dashboard | Analytics, case risk, load management | Present; staging qualification open |
+| Member Inbox | Outcome visibility | Present; staging qualification open |
+| Evidence Pack | Hash-sealed tamper-evident export | Present; staging qualification open |
 | AI Case Intelligence | Case pattern analysis | ✅ Available |
 | Multi-org Federation | National + local federation | ✅ Available |
 
@@ -42,7 +47,7 @@
 | Control | Implementation | Verified |
 |---------|---------------|---------|
 | Authentication | Microsoft Entra ID / SSO | ✅ |
-| SCIM provisioning | Entra SCIM sync | ✅ |
+| SCIM provisioning | User provisioning built, off until an administrator issues a token | No run with a real identity provider on file |
 | Role-based access control (RBAC) | 5-tier: member / steward / LRO / officer / admin | ✅ |
 | Row-level security | PostgreSQL RLS — every query org-scoped | ✅ |
 | Audit trail | Hash-chained `audit_events` — append-only | ✅ |
@@ -50,8 +55,8 @@
 | Secrets management | Azure Key Vault (RBAC, purge-protect, 90-day auto-rotate) | ✅ |
 | TLS | 1.2 minimum enforced on all services | ✅ |
 | Network isolation | Container Apps + private Key Vault + VNet rules | ✅ |
-| Vulnerability scanning | Trivy + Dependabot + weekly DAST | ✅ |
-| SAST / secret scan | CodeQL + Gitleaks in CI | ✅ |
+| Vulnerability scanning | Trivy scan of third-party components on every pull request; Union Eyes image scanned before it is published; weekly DAST | See `.github/workflows/` |
+| SAST / secret scan | CodeQL, Gitleaks and TruffleHog on every pull request | See `.github/workflows/` |
 | SBOM | CycloneDX on every release | ✅ |
 
 ---
@@ -79,7 +84,7 @@
 | RTO | ≤ 4 hours | Azure PITR; IaC-backed rebuild; container registry |
 | RPO | ≤ 1 hour | Continuous WAL (architectural; operational target conservative) |
 | DR runbooks published | ✅ | `docs/union-eyes/dr/` (5 runbooks) |
-| Restore drill cadence | Quarterly | `.github/workflows/dr-drill-reminder.yml` |
+| Restore drill cadence | Quarterly reminder | No owner and no completed record on file |
 | Evidence artifacts | ✅ | `reports/dr/restore-drill-{{DRILL_DATE}}.json` |
 | Next live staging drill | {{NEXT_DRILL_DATE}} | Staged execution with measured RTO |
 
@@ -107,9 +112,9 @@ Full DR evidence package available under NDA.
 | Branch protection | Enforced on main |
 | CI pipeline | Lint + typecheck + unit tests + contract tests |
 | Dependency audit | Dependabot + weekly DAST |
-| Quarterly access review | ✅ `reports/compliance/access-review/` |
-| SOC 2 Type I target | Q3 2026 |
-| SOC 2 Type II target | Q1 2027 |
+| Quarterly access review | Framework only; no reviewed quarter on file |
+| SOC 2 Type I | Not done. No audit date is set. |
+| SOC 2 Type II | Not done. No audit date is set. |
 
 ---
 
@@ -117,9 +122,9 @@ Full DR evidence package available under NDA.
 
 | Certification | Target | Status |
 |--------------|--------|--------|
-| SOC 2 Type I | Q3 2026 | In preparation |
-| SOC 2 Type II | Q1 2027 | Readiness 95% |
-| ISO 27001:2022 | Q2 2027 | Readiness 92% |
+| SOC 2 Type I | Not done | No date set |
+| SOC 2 Type II | Not done | No date set |
+| ISO 27001:2022 | Not done | No date set |
 | GDPR Attestation | Q3 2026 | In preparation |
 
 ---

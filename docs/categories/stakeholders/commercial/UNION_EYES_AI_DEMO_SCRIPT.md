@@ -53,7 +53,7 @@
 1. Hit `GET /api/cognition/kpis?windowDays=30`.
 2. Walk through all 10 KPIs in the JSON, pointing at any that are `null`. **Say it out loud:** "These are null because we don't have baseline data yet — and we will not invent it. The first 30 days of the pilot establishes baseline; the next 60 days measure the delta."
 3. Show the `assumptions[]` block. **Talking point:** "Every assumption — `loadedHourlyRateCad: 65`, `hoursSavedPerPrecedentRetrieval: 1.5` — is exposed in the API response. If you disagree with a number, we can change it in front of you and re-run."
-4. **Close:** "What I just showed you is shipping in production today. Nothing in the demo was mocked. Want to do a 30-day pilot on your real data?"
+4. **Close:** "Every screen in the demo is built, and what you saw ran on synthetic data. It has not been accepted for production use yet; I can show you the current gate and what remains. Want to talk about a pilot once that gate opens?"
 
 ## Q&A defensives
 

@@ -21,11 +21,12 @@ interface TimelinePageProps {
 
 export default async function CaseTimelinePage({ params }: TimelinePageProps) {
   const { locale } = await params;
+  const t = await getTranslations({ locale, namespace: 'memberTimelinePage.metadata' });
 
   return (
     <div className="py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-4xl mx-auto">
-        <CapabilityUnavailable locale={locale} capability="UE-MEMBER-CASE-TIMELINE" />
+        <CapabilityUnavailable locale={locale} capability="UE-MEMBER-CASE-TIMELINE" pageTitle={t('title')} />
       </div>
     </div>
   );

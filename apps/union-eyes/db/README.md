@@ -276,9 +276,8 @@ pnpm db:migrate
 
 ## Related Documentation
 
-- [Production Readiness Checklist](PRODUCTION_READINESS.md) - Database validation steps
-- [Database Consolidation Guide](DATABASE_CONSOLIDATION.md) - Migration history
-- [Security Guidelines](../SECURITY_WORLD_CLASS_COMPLETE.md) - Database security
+- [Union Eyes documentation](../../../docs/union-eyes/README.md) - Where to start, and the current gate ruling
+- [Frozen migration lineage](migrations/LINEAGE-FROZEN.md) - What the historical migrations are kept for
 
 ## Support
 

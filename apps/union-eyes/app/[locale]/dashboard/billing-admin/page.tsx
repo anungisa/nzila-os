@@ -13,7 +13,8 @@ import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
-import { requireUser, hasMinRole } from '@/lib/api-auth-guard';
+import { hasMinRole } from '@/lib/api-auth-guard';
+import { readPlatformPage } from '@/lib/platform/platform-page';
 import { DollarSign, CreditCard, TrendingUp, Users, FileText, AlertCircle, CheckCircle2, XCircle, Clock } from 'lucide-react';
 import { loadBillingAdminData } from '@/lib/platform-economics/billing-admin-data';
 import { formatCurrency } from '@/lib/utils';
@@ -185,15 +186,13 @@ export default async function BillingAdminDashboard({
   const activeTab = params.tab ?? 'overview';
   const filterStatus = params.status ?? null;
 
-  await requireUser();
-
   const hasAccess = await hasMinRole('billing_specialist');
   if (!hasAccess) {
     redirect(`/${locale}/dashboard`);
   }
 
   // A failed read is an error state (the dashboard's error boundary), never a dashboard of zeros.
-  const { subscriptions, invoices, payments } = (await loadBillingAdminData()) as {
+  const { subscriptions, invoices, payments } = (await readPlatformPage({ name: 'billing_admin', capability: 'platform.organization.manage', locale }, loadBillingAdminData)) as {
     subscriptions: Subscription[];
     invoices: Invoice[];
     payments: Payment[];
@@ -220,22 +219,22 @@ export default async function BillingAdminDashboard({
 
       <Tabs defaultValue={activeTab} className="space-y-4">
         <TabsList>
-          <TabsTrigger value="overview">
+          <TabsTrigger value="overview" asChild>
             <Link href={`/${locale}/dashboard/billing-admin`} className="no-underline">{t('tabs.overview')}</Link>
           </TabsTrigger>
-          <TabsTrigger value="subscriptions">
+          <TabsTrigger value="subscriptions" asChild>
             <Link href={`/${locale}/dashboard/billing-admin?tab=subscriptions`} className="no-underline">
               {t('tabs.subscriptions', { count: stats.activeSubscriptions })}
             </Link>
           </TabsTrigger>
-          <TabsTrigger value="invoices">
+          <TabsTrigger value="invoices" asChild>
             <Link href={`/${locale}/dashboard/billing-admin?tab=invoices`} className="no-underline">
               {t('tabs.invoices')} {stats.overdueInvoices > 0 && (
                 <Badge variant="destructive" className="ml-1.5 text-xs">{stats.overdueInvoices}</Badge>
               )}
             </Link>
           </TabsTrigger>
-          <TabsTrigger value="payments">
+          <TabsTrigger value="payments" asChild>
             <Link href={`/${locale}/dashboard/billing-admin?tab=payments`} className="no-underline">
               {t('tabs.payments', { count: stats.totalPayments })}
             </Link>

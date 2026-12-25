@@ -123,7 +123,7 @@ vi.mock('../organization-utils', () => ({
 
 vi.mock('@/lib/auth/canonical-context', () => ({
   getCanonicalOrganizationContext: mocks.mockCanonicalOrganizationContext,
-  getCanonicalPasswordActor: vi.fn().mockResolvedValue(null),
+  getCanonicalLocalActor: vi.fn().mockResolvedValue(null),
 }));
 
 vi.mock('../auth/roles', async (importOriginal) => {

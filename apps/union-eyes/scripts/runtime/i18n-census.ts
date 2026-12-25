@@ -3,13 +3,14 @@
  *
  * A message the catalogs do not carry renders as its key ("rewards.admin.members.title") and logs an error; one that does not parse, or whose French differs
  * from its English in the values it needs, throws when a person opens the screen; a call that leaves out a value the message needs throws the same way. None of
- * it is seen by a unit test, which mocks the translator or loads a different catalog than the application does. Six kinds (see lib/i18n-census):
+ * it is seen by a unit test, which mocks the translator or loads a different catalog than the application does. Seven kinds (see lib/i18n-census):
  *   - MISSING_KEY: code asks for a message the English (en-CA, merged over en) catalog does not have.
  *   - MISSING_IN_FRENCH: it has it in English and not in French (fr-CA merged over fr).
  *   - NOT_A_MESSAGE: the key names a group of messages, not one.
  *   - INVALID_MESSAGE: a message in either language that the runtime cannot parse.
  *   - ARGUMENT_MISMATCH: the English and the French message need different values (an apostrophe before a brace, a renamed argument).
  *   - MISSING_ARGUMENT: a call with literal values leaves out one the message needs (or passes none).
+ *   - MISSING_ACCENT: a French message, or a French literal in the source, typed without its accents or the apostrophe of an elision (lib/i18n-census/accents).
  * Read-only: it reads source files and the catalogs and needs no database. Fix a finding in the catalogs (both languages) or in the call, never by removing the check.
  *
  * Usage (from apps/union-eyes):
@@ -18,11 +19,12 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { loadCatalogs, parseMessage, FALLBACK_LOCALES, type Catalogs } from '../lib/i18n-census/catalog'
+import { findUnaccentedFrench, missingAccents } from '../lib/i18n-census/accents'
 import { findTranslationUses } from '../lib/i18n-census/usage'
 
 export const APP_ROOT = path.resolve(__dirname, '..', '..')
 
-export type I18nKind = 'MISSING_KEY' | 'MISSING_IN_FRENCH' | 'NOT_A_MESSAGE' | 'INVALID_MESSAGE' | 'ARGUMENT_MISMATCH' | 'MISSING_ARGUMENT'
+export type I18nKind = 'MISSING_KEY' | 'MISSING_IN_FRENCH' | 'NOT_A_MESSAGE' | 'INVALID_MESSAGE' | 'ARGUMENT_MISMATCH' | 'MISSING_ARGUMENT' | 'MISSING_ACCENT'
 
 export interface I18nFinding {
   kind: I18nKind
@@ -66,6 +68,9 @@ export function sourceFilesForI18n(root: string = APP_ROOT): string[] {
   return files.sort()
 }
 
+/** Where text for people is written. The rest (db, tooling) holds SQL and word lists. */
+const SHOWN_SOURCE = /^(?:app|components|contexts|hooks|lib|services)\//
+
 const spell = (required: readonly string[]): string => required.join(', ')
 
 export async function runCensus(root: string = APP_ROOT, catalogs?: Catalogs): Promise<I18nReport> {
@@ -98,6 +103,9 @@ export async function runCensus(root: string = APP_ROOT, catalogs?: Catalogs): P
     const fr = typeof french.get(key) === 'string' ? signatureOf('fr-CA', key) : null
     if (en && !en.ok) findings.push({ kind: 'INVALID_MESSAGE', key, detail: `en-CA: ${en.error}`, file: null, line: null })
     if (fr && !fr.ok) findings.push({ kind: 'INVALID_MESSAGE', key, detail: `fr-CA: ${fr.error}`, file: null, line: null })
+    const typed = french.get(key)
+    const missing = typeof typed === 'string' ? missingAccents(typed) : Array.isArray(typed) ? missingAccents(typed.filter((item) => typeof item === 'string').join('\n')) : []
+    if (missing.length) findings.push({ kind: 'MISSING_ACCENT', key, detail: `fr-CA: ${missing.join(', ')}`, file: null, line: null })
     if (en?.ok && fr?.ok && spell(en.signature.required) !== spell(fr.signature.required)) {
       findings.push({ kind: 'ARGUMENT_MISMATCH', key, detail: `en-CA needs {${spell(en.signature.required)}}, fr-CA needs {${spell(fr.signature.required)}}`, file: null, line: null })
     }
@@ -109,7 +117,9 @@ export async function runCensus(root: string = APP_ROOT, catalogs?: Catalogs): P
   let unresolvedNamespaces = 0
   let computedKeys = 0
   for (const file of files) {
-    const found = findTranslationUses(file, readFileSync(path.join(root, file), 'utf8'))
+    const source = readFileSync(path.join(root, file), 'utf8')
+    if (SHOWN_SOURCE.test(file)) for (const text of findUnaccentedFrench(file, source)) findings.push({ kind: 'MISSING_ACCENT', key: text.text, detail: text.missing.join(', '), file, line: text.line })
+    const found = findTranslationUses(file, source)
     unresolvedNamespaces += found.unresolved
     for (const use of found.uses) {
       uses += 1
@@ -164,7 +174,7 @@ function dedupe(findings: I18nFinding[]): I18nFinding[] {
 }
 
 export function countByKind(findings: I18nFinding[]): Record<I18nKind, number> {
-  const counts: Record<I18nKind, number> = { MISSING_KEY: 0, MISSING_IN_FRENCH: 0, NOT_A_MESSAGE: 0, INVALID_MESSAGE: 0, ARGUMENT_MISMATCH: 0, MISSING_ARGUMENT: 0 }
+  const counts: Record<I18nKind, number> = { MISSING_KEY: 0, MISSING_IN_FRENCH: 0, NOT_A_MESSAGE: 0, INVALID_MESSAGE: 0, ARGUMENT_MISMATCH: 0, MISSING_ARGUMENT: 0, MISSING_ACCENT: 0 }
   for (const finding of findings) counts[finding.kind] += 1
   return counts
 }

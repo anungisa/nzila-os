@@ -1,0 +1,10 @@
+/** Exact mutable primary projections. Original identities, journals and external copies remain separately retained. */
+export const PRIMARY_REDACTION_MARKER='[retention:redacted:v1]'
+export const PRIMARY_CONTENT_ADAPTERS={
+ organization_members:{dataClass:'member_record',fields:['name','email','phone','department','location','position'],markerField:'name',residuals:['user_id and canonical identities','membership/external identifiers and financial exemptions','member lifecycle/transfer/identity-review history','case references','metadata','backups and exports']},
+ claims:{dataClass:'case_file',fields:['description','location','desired_outcome','witness_details','previous_report_details','ai_analysis','voice_transcriptions'],markerField:'description',residuals:['case identities and membership links','financial amounts','decision proof metadata and immutable snapshots','attachments/object bytes','status/decision/deadline/history journals','backups and exports']},
+ grievances:{dataClass:'case_file',fields:['description','background','desired_outcome'],markerField:'description',residuals:['formal person/employer identity and title','financial and representation/decision records','timeline/event/handoff/proof snapshots','attachments/object bytes','backups and exports']},
+ documents:{dataClass:'document',fields:['content_text','description'],markerField:'content_text',residuals:['immutable member-submission originals','title/name/file and identity metadata','document versions/blob objects','transcript publications/revisions','search indexes','backups and exports']},
+ messages:{dataClass:'communication',fields:['content','file_url','file_name','file_size','metadata'],markerField:'content',residuals:['thread subject and participants','sender/type/delivery/assignment/lifecycle/hold history','case/dues/privacy-request/system messages retained','attachment object bytes','provider logs','backups and exports']},
+} as const
+export type PrimaryContentRelation=keyof typeof PRIMARY_CONTENT_ADAPTERS

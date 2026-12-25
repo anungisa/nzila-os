@@ -4,6 +4,8 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { DocumentTemplateManager, type DocumentTemplate } from './document-template-manager';
 
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl());
+
 beforeAll(() => {
   globalThis.ResizeObserver ??= class {
     observe() {}

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 
 const mocks = vi.hoisted(() => ({
@@ -24,7 +24,10 @@ const { GET } = await import('@/app/api/calendar-sync/google/auth/route')
 describe('GET /api/calendar-sync/google/auth', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    for (const name of ['GOOGLE_CALENDAR_CLIENT_ID', 'GOOGLE_CALENDAR_CLIENT_SECRET', 'CALENDAR_OAUTH_STATE_SECRET', 'CALENDAR_TOKEN_ENCRYPTION_KEY']) vi.stubEnv(name, 'configured-for-this-test')
   })
+
+  afterEach(() => vi.unstubAllEnvs())
 
   it('redirects to Google OAuth URL for authenticated users', async () => {
     mocks.getAuthorizationUrl.mockReturnValue('https://accounts.google.com/o/oauth2/auth?x=1')

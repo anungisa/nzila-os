@@ -1,30 +1,42 @@
-// Independent pools: app tenant, app alternate client, shared platform client,
-// app SYSTEM, shared SYSTEM, and the two separately credentialed auth gateways.
+// Independent pools: app tenant, shared platform client, app SYSTEM, shared SYSTEM,
+// and the two separately credentialed auth gateways. The app's alternate client
+// (multi-db-client) has no runtime caller and never connects; a test holds that true.
 export const POOL_MULTIPLICITY = Object.freeze({
-  DB_POOL_MAX: 2,
+  DB_POOL_MAX: 1,
   DATABASE_POOL_SIZE: 1,
   SYSTEM_DB_POOL_MAX: 2,
   AUTH_DB_POOL_MAX: 1,
   AUTH_SYSTEM_DB_POOL_MAX: 1,
 })
+// The catalogue inspection behind health and readiness opens one connection of its own and
+// closes it afterwards. Overlapping inspections in a process share it, so it is at most one.
+export const INSPECTION_CONNECTIONS = 1
 
-export function evaluateStagingConnectionBudget({ policy, maxConnections, reservedConnections, superuserReservedConnections, maximumReplicas }) {
+const BUDGET_SCHEMAS = ['ue-v2-staging-connection-budget/v1', 'ue-v2-production-connection-budget/v1']
+export function evaluateConnectionBudget({ policy, maxConnections, reservedConnections, superuserReservedConnections, maximumReplicas }) {
   const defects = []
   const positive = value => Number.isSafeInteger(value) && value > 0
   const nonnegative = value => Number.isSafeInteger(value) && value >= 0
-  if (policy?.schema !== 'ue-v2-staging-connection-budget/v1') defects.push('UNKNOWN_CONNECTION_BUDGET_SCHEMA')
+  if (!BUDGET_SCHEMAS.includes(policy?.schema)) defects.push('UNKNOWN_CONNECTION_BUDGET_SCHEMA')
   if (!positive(maxConnections) || !nonnegative(reservedConnections) || !nonnegative(superuserReservedConnections) || !positive(maximumReplicas)) defects.push('INVALID_SERVER_OR_REPLICA_LIMIT')
   if (!positive(policy?.maximumActiveRevisionsDuringRollout) || policy.maximumActiveRevisionsDuringRollout !== 2 || !positive(policy?.ordinaryConnectionHeadroom)) defects.push('INVALID_ROLLOUT_OR_HEADROOM_POLICY')
   const caps = policy?.poolCaps ?? {}
   if (Object.keys(caps).sort().join(',') !== Object.keys(POOL_MULTIPLICITY).sort().join(',')) defects.push('INCOMPLETE_POOL_BUDGET')
   for (const name of Object.keys(POOL_MULTIPLICITY)) if (!positive(caps[name])) defects.push('INVALID_POOL_CAP:' + name)
   if (defects.length) return { ok: false, defects }
-  const connectionsPerProcess = Object.entries(POOL_MULTIPLICITY).reduce((sum, [name, count]) => sum + caps[name] * count, 0)
+  const connectionsPerProcess = Object.entries(POOL_MULTIPLICITY).reduce((sum, [name, count]) => sum + caps[name] * count, INSPECTION_CONNECTIONS)
   const maximumRolloutReplicas = maximumReplicas * policy.maximumActiveRevisionsDuringRollout
   const maximumApplicationConnections = maximumRolloutReplicas * connectionsPerProcess
   const ordinarySlots = maxConnections - reservedConnections - superuserReservedConnections
   if (maximumApplicationConnections + policy.ordinaryConnectionHeadroom > ordinarySlots) defects.push('APPLICATION_POOLS_EXCEED_ORDINARY_CONNECTION_BUDGET')
   return { ok: defects.length === 0, defects, maxConnections, reservedConnections, superuserReservedConnections, ordinarySlots, connectionsPerProcess, maximumRolloutReplicas, maximumApplicationConnections, ordinaryConnectionHeadroom: policy.ordinaryConnectionHeadroom }
+}
+
+/** The deployment gate judges an observed staging server, so it accepts only the staging policy. */
+export function evaluateStagingConnectionBudget(input) {
+  const result = evaluateConnectionBudget(input)
+  if (result.defects.length === 0 && input.policy.schema !== 'ue-v2-staging-connection-budget/v1') return { ok: false, defects: ['UNKNOWN_CONNECTION_BUDGET_SCHEMA'] }
+  return result
 }
 
 /** Only zero-traffic revisions may be retired; an inactive revision stays retained. */

@@ -6,7 +6,9 @@
  * files, then writes a manifest (artifacts.json) for the seal step.
  *
  * Usage:
- *   pnpm tsx scripts/evidence/collect.mjs [--output <dir>] [--include-file <repo-relative-file>]...
+ *   pnpm tsx scripts/evidence/collect.mjs [--output <dir>] [--include-file <repo-relative-file>]... [--require <artifact-name>]...
+ *
+ * Exits 1 when nothing was collected or when a required artifact is missing.
  *
  * Produces:
  *   <output>/artifacts.json  — ordered list of artifact descriptors
@@ -24,6 +26,7 @@ const { values } = parseArgs({
     output: { type: 'string', default: 'evidence-output' },
     'base-path': { type: 'string', default: process.cwd() },
     'include-file': { type: 'string', multiple: true, default: [] },
+    require: { type: 'string', multiple: true, default: [] },
   },
   strict: false,
 })
@@ -31,6 +34,7 @@ const { values } = parseArgs({
 const OUTPUT_DIR = resolve(typeof values.output === 'string' ? values.output : 'evidence-output')
 const BASE_PATH = realpathSync(resolve(typeof values['base-path'] === 'string' ? values['base-path'] : process.cwd()))
 const INCLUDED_FILES = values['include-file'] ?? []
+const REQUIRED_NAMES = values.require ?? []
 
 // ── Known artifact locations (produced by CI steps) ──────────────────────────
 const ARTIFACT_CANDIDATES = [
@@ -112,6 +116,10 @@ function collect() {
   if (missing.length > 0) {
     console.log(`  ⚠️  Missing (optional): ${missing.join(', ')}`)
   }
+
+  const absent = REQUIRED_NAMES.filter((name) => typeof name !== 'string' || !names.has(name))
+  if (absent.length > 0) throw new Error(`Required evidence was not collected: ${absent.join(', ')}`)
+  if (collected.length === 0) throw new Error('No evidence was collected. An empty pack proves nothing and is not sealed.')
 
   const manifest = {
     version: '1',

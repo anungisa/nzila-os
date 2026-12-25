@@ -41,7 +41,7 @@ concurrency:
 jobs:
   build:
     name: Build the catalog operator image
-    if: github.event_name == 'workflow_dispatch' && github.repository == 'anungis437/nzila-os' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'anungisa/nzila-os' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: build
     outputs:
@@ -85,7 +85,7 @@ jobs:
   catalog:
     name: Run one owned private catalog job
     needs: build
-    if: github.event_name == 'workflow_dispatch' && github.repository == 'anungis437/nzila-os' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'anungisa/nzila-os' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: ue-staging
     timeout-minutes: 35

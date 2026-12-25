@@ -69,7 +69,7 @@ An incident response drill has been conducted and documented.
 
 *Supporting evidence:*
 - `docs/security/INCIDENT_DRILL_REPORT.md` — incident response rehearsal results
-- `docs/security/BACKUP_RESTORE_VALIDATION.md` — disaster recovery validation evidence
+- `docs/security/BACKUP_RESTORE_VALIDATION.md` — backup configuration and the provisioning drills
 
 ---
 
@@ -82,7 +82,7 @@ An incident response drill has been conducted and documented.
 | Layered rate limiting | ✅ Present — see `middleware.ts` |
 | Org-scoped data isolation | ✅ Present — see `ORG_SCOPE_AUDIT.md` |
 | Incident drill evidence | ✅ Present — see `INCIDENT_DRILL_REPORT.md` |
-| DR / backup validation | ✅ Present — see `BACKUP_RESTORE_VALIDATION.md` |
+| Restore of a backup | Provisioning observed; data reconciliation and recovery time not measured — see `BACKUP_RESTORE_VALIDATION.md` |
 
 ---
 

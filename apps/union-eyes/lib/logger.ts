@@ -11,6 +11,8 @@
  * Note: Sentry is imported lazily to prevent bundling during build phase
  */
 
+import { withoutPrivateValues } from './observability-privacy';
+
 // Lazy-load Sentry to avoid bundling during Next.js build phase
 let Sentry: typeof import('@sentry/nextjs') | null = null;
 let sentryLoaderOverride: (() => Promise<typeof import('@sentry/nextjs') | null>) | null = null;
@@ -78,7 +80,7 @@ class Logger {
   /**
    * Redact sensitive fields from context
    */
-  private redactSensitiveData(context: LogContext): LogContext {
+  private redactSensitiveData(context: LogContext, depth = 0): LogContext {
     const sensitiveKeys = [
       'password',
       'token',
@@ -111,12 +113,17 @@ class Logger {
       'bodyStr',
       'fullName',
       'full_name',
-    ];
+    ].map(key => key.toLowerCase());
+    // Inside a nested record these short names match only whole words: 'memberSin' but not 'using', 'fromAddress' but not 'total'.
+    const fragments = ['ssn', 'sin', 'from', 'to', 'body'];
+    const words = (key: string) => key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z]+/);
+    const sensitive = (key: string) => sensitiveKeys.some(name =>
+      depth > 0 && fragments.includes(name) ? words(key).includes(name) : key.toLowerCase().includes(name));
 
     const redacted = { ...context };
 
     for (const [key, value] of Object.entries(redacted)) {
-      if (sensitiveKeys.some((sk) => key.toLowerCase().includes(sk))) {
+      if (sensitive(key)) {
         if (key.toLowerCase().includes('email') && typeof value === 'string') {
           // Partial redaction for emails: u***@example.com
           const [local, domain] = value.split('@');
@@ -124,10 +131,22 @@ class Logger {
         } else {
           redacted[key] = '[REDACTED]';
         }
+      } else {
+        redacted[key] = this.redactNested(value, depth + 1);
       }
     }
 
     return redacted;
+  }
+
+  private redactNested(value: unknown, depth: number): unknown {
+    // What is too deep to inspect is not written either; a list or record that contains itself also ends here.
+    if (depth > 6 && value !== null && typeof value === 'object' && !(value instanceof Error) && !(value instanceof Date)) return '[TRUNCATED]';
+    if (Array.isArray(value)) return value.map(item => this.redactNested(item, depth + 1));
+    const prototype = value !== null && typeof value === 'object' ? Object.getPrototypeOf(value) : undefined;
+    return prototype === Object.prototype || prototype === null
+      ? this.redactSensitiveData(value as LogContext, depth)
+      : value;
   }
 
   /**
@@ -163,8 +182,8 @@ class Logger {
   private log(level: LogLevel, message: string, context?: LogContext): void {
     const entry: LogEntry = {
       level,
-      message,
-      context: context ? this.redactSensitiveData(context) : undefined,
+      message: withoutPrivateValues(message) as string,
+      context: context ? withoutPrivateValues(this.redactSensitiveData(context)) as LogContext : undefined,
       timestamp: new Date().toISOString(),
       correlationId: this.correlationId,
     };
@@ -193,7 +212,7 @@ class Logger {
       getSentry().then(S => {
         if (!S) return;
         if (level === 'error') {
-          S.captureException(new Error(message), {
+          S.captureException(new Error(entry.message), {
             level: 'error',
             extra: entry.context,
             tags: {
@@ -201,7 +220,7 @@ class Logger {
             },
           });
         } else if (level === 'warn') {
-          S.captureMessage(message, {
+          S.captureMessage(entry.message, {
             level: 'warning',
             extra: entry.context,
             tags: {
@@ -298,7 +317,7 @@ class Logger {
       getSentry().then(S => {
         if (!S) return;
         S.captureException(effectiveError, {
-          extra: effectiveContext,
+          extra: effectiveContext ? withoutPrivateValues(this.redactSensitiveData(effectiveContext)) as LogContext : undefined,
           tags: {
             correlationId: this.correlationId,
           },

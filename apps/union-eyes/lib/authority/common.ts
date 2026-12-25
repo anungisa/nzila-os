@@ -143,6 +143,12 @@ const MONETARY_POWERS = new Set(['prepare', 'approve', 'execute'])
  * nothing, but does not by itself fail the whole decision: other, valid
  * authority may still apply.
  */
+/**
+ * One person holds one live mandate per instrument text. A mandate for one case therefore names the instrument its rules name and may go on to cite the decision that
+ * grants it ("Art. 20; executive decision 14"), so that the same office can answer for several cases at once. The database's case-decision guard reads it the same way.
+ */
+export const citesInstrument = (mandateInstrument: string, named: string): boolean => mandateInstrument === named || mandateInstrument.startsWith(`${named}; `)
+
 export function assessMandate(m: Mandate, orgId: string, now: Date): InstrumentVerdict {
   const reasons: Reason[] = []
   const bad = (detail: string) => reasons.push({ code: 'INSTRUMENT_INVALID', detail, ref: m.id })

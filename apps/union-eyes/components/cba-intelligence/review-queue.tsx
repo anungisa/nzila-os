@@ -1,9 +1,10 @@
 "use client";
 
+import { useLocale, useTranslations } from 'next-intl';
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { ReviewQueueItem, getReviewQueueCounts } from "@/lib/services/cba-intelligence/review-service";
-import { ApiShapeError, apiErrorMessage, envelopeData, failureText, readApiError } from "@/lib/client/api-envelope";
+import { ApiShapeError, envelopeData, apiFailureFrom, failureLanguage, readApiFailure, userFailureText } from "@/lib/client/api-envelope";
 import { useOperationalHealth } from "./use-operational-health";
 import {
   Card,
@@ -32,6 +33,7 @@ import {
   XCircle,
   RotateCcw,
 } from "lucide-react";
+import { useCodeLabel } from '@/lib/client/code-labels';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -50,19 +52,6 @@ interface ReviewQueuePage {
 // Helpers
 // ---------------------------------------------------------------------------
 
-const TARGET_TYPES = [
-  { key: "finding", label: "Findings" },
-  { key: "agreement", label: "Agreements" },
-  { key: "wage_adjustment", label: "Wage Adjustments" },
-  { key: "clause", label: "Clauses" },
-] as const;
-
-const DECISIONS = [
-  { value: "approved", label: "Approve", icon: CheckCircle2, variant: "default" as const },
-  { value: "rejected", label: "Reject", icon: XCircle, variant: "destructive" as const },
-  { value: "needs_followup", label: "Needs Follow-up", icon: RotateCcw, variant: "secondary" as const },
-];
-
 function confidenceBadge(c: number | null | undefined) {
   if (c == null) return <Badge variant="outline">—</Badge>;
   const pct = Math.round(c * 100);
@@ -76,7 +65,21 @@ function confidenceBadge(c: number | null | undefined) {
 // ---------------------------------------------------------------------------
 
 export function ReviewQueue() {
-  const [activeTab, setActiveTab] = useState<(typeof TARGET_TYPES)[number]["key"]>("finding");
+  const tx = useTranslations('screens.reviewQueue');
+  const code = useCodeLabel();
+  const locale = useLocale();
+  const targetTypes = [
+    { key: "finding", label: tx('findings') },
+    { key: "agreement", label: tx('agreements') },
+    { key: "wage_adjustment", label: tx('wageAdjustments') },
+    { key: "clause", label: tx('clauses') },
+  ] as const;
+  const decisions = [
+    { value: "approved", label: tx('approve'), icon: CheckCircle2, variant: "default" as const },
+    { value: "rejected", label: tx('reject'), icon: XCircle, variant: "destructive" as const },
+    { value: "needs_followup", label: tx('needsFollowUp'), icon: RotateCcw, variant: "secondary" as const },
+  ];
+  const [activeTab, setActiveTab] = useState<(typeof targetTypes)[number]["key"]>("finding");
   const [page, setPage] = useState(1);
   const [reviewingId, setReviewingId] = useState<string | null>(null);
   const [decision, setDecision] = useState("");
@@ -91,7 +94,7 @@ export function ReviewQueue() {
     queryFn: async () => {
       const response = await fetch("/api/cba-intelligence/review?counts=true");
       const body: unknown = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(apiErrorMessage(body, "Failed to load the review queue counts"));
+      if (!response.ok) throw apiFailureFrom(response.status, body, tx('failedToLoadTheReview'));
       const queueCounts: QueueCounts = envelopeData(body) as unknown as QueueCounts;
       return queueCounts;
     },
@@ -109,7 +112,7 @@ export function ReviewQueue() {
     queryFn: async () => {
       const response = await fetch(`/api/cba-intelligence/review?${queryParams}`);
       const body: unknown = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(apiErrorMessage(body, "Failed to load review queue"));
+      if (!response.ok) throw apiFailureFrom(response.status, body, tx('failedToLoadReviewQueue'));
       const queue: ReviewQueuePage = envelopeData(body) as unknown as ReviewQueuePage;
       if (!Array.isArray(queue.items)) throw new ApiShapeError("no review queue");
       return queue;
@@ -132,7 +135,7 @@ export function ReviewQueue() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
-      if (!response.ok) throw new Error(await readApiError(response, "Failed to submit the review decision"));
+      if (!response.ok) throw await readApiFailure(response, tx('failedToSubmitTheReview'));
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["cba-intel-review-queue"] });
@@ -167,17 +170,12 @@ export function ReviewQueue() {
         <div className="flex items-center justify-between">
           <div>
             <CardTitle className="flex items-center gap-2">
-              <ClipboardCheck className="h-5 w-5" />
-              Review Queue
-            </CardTitle>
-            <CardDescription>
-              Review and approve extracted CBA intelligence data
-            </CardDescription>
+              <ClipboardCheck className="h-5 w-5" />{tx('reviewQueue')}</CardTitle>
+            <CardDescription>{tx('reviewAndApproveExtractedCbaIntelligence')}</CardDescription>
           </div>
           {counts && (
             <Badge variant="secondary" className="text-base px-3 py-1">
-              {counts.total} pending
-            </Badge>
+              {tx('totalPending', { total: counts.total })}</Badge>
           )}
         </div>
       </CardHeader>
@@ -188,14 +186,13 @@ export function ReviewQueue() {
             variant={backlogHealth.level === "critical" ? "destructive" : "default"}
           >
             <AlertDescription>
-              {backlogHealth.detail}. Triage low-confidence and inferred items first to reduce operational risk.
-            </AlertDescription>
+              {tx('detailTriageLowConfidenceAndInferred', { detail: backlogHealth.detail })}</AlertDescription>
           </Alert>
         )}
 
         <Tabs value={activeTab} onValueChange={(v) => { setActiveTab(v as typeof activeTab); setPage(1); setReviewingId(null); submitMutation.reset(); }}>
           <TabsList>
-            {TARGET_TYPES.map((t) => (
+            {targetTypes.map((t) => (
               <TabsTrigger key={t.key} value={t.key} className="gap-1">
                 {t.label}
                 {counts && (
@@ -207,36 +204,32 @@ export function ReviewQueue() {
             ))}
           </TabsList>
 
-          {TARGET_TYPES.map((t) => (
+          {targetTypes.map((t) => (
             <TabsContent key={t.key} value={t.key}>
               <div className="rounded-md border">
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Item</TableHead>
-                      <TableHead>Confidence</TableHead>
-                      <TableHead>Details</TableHead>
-                      <TableHead>Actions</TableHead>
+                      <TableHead>{tx('item')}</TableHead>
+                      <TableHead>{tx('confidence')}</TableHead>
+                      <TableHead>{tx('details')}</TableHead>
+                      <TableHead>{tx('actions')}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {isLoading ? (
                       <TableRow>
-                        <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
-                          Loading queue...
-                        </TableCell>
+                        <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">{tx('loadingQueue')}</TableCell>
                       </TableRow>
                     ) : error ? (
                       <TableRow>
-                        <TableCell colSpan={4} role="alert" className="text-center py-8 text-red-500">
-                          {failureText(error, "Failed to load review queue")}
+                        <TableCell colSpan={4} role="alert" className="text-center py-8 text-red-700">
+                          {userFailureText(error, tx('failedToLoadReviewQueue'), failureLanguage(locale))}
                         </TableCell>
                       </TableRow>
                     ) : items.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">
-                          No items pending review
-                        </TableCell>
+                        <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">{tx('noItemsPendingReview')}</TableCell>
                       </TableRow>
                     ) : (
                       items.map((item) => (
@@ -245,7 +238,7 @@ export function ReviewQueue() {
                             <div>
                               {item.clauseFamily && (
                                 <Badge variant="outline" className="text-xs mb-1">
-                                  {item.clauseFamily.replace(/_/g, " ")}
+                                  {code('clauseFamily', item.clauseFamily)}
                                 </Badge>
                               )}
                               {item.title && (
@@ -266,10 +259,10 @@ export function ReviewQueue() {
                             <div className="text-sm text-muted-foreground">
                               {item.jurisdiction && <span>{item.jurisdiction} · </span>}
                               {item.reviewStatus === "needs_followup" && (
-                                <Badge variant="outline" className="mr-1 text-xs">Needs Follow-up</Badge>
+                                <Badge variant="outline" className="mr-1 text-xs">{tx('needsFollowUp')}</Badge>
                               )}
                               {item.isInferred && (
-                                <Badge variant="secondary" className="text-xs">Inferred</Badge>
+                                <Badge variant="secondary" className="text-xs">{tx('inferred')}</Badge>
                               )}
                             </div>
                           </TableCell>
@@ -277,7 +270,7 @@ export function ReviewQueue() {
                             {reviewingId === item.id ? (
                               <div className="space-y-2 min-w-62.5">
                                 <div className="flex gap-1">
-                                  {DECISIONS.map((d) => (
+                                  {decisions.map((d) => (
                                     <Button
                                       key={d.value}
                                       variant={decision === d.value ? d.variant : "outline"}
@@ -289,13 +282,13 @@ export function ReviewQueue() {
                                     </Button>
                                   ))}
                                 </div>
-                                <Input
-                                  placeholder="Reason (required)"
+                                <Input aria-label={tx('reasonRequired')}
+                                  placeholder={tx('reasonRequired')}
                                   value={reason}
                                   onChange={(e) => setReason(e.target.value)}
                                 />
-                                <Textarea
-                                  placeholder="Comment (optional)"
+                                <Textarea aria-label={tx('commentOptional')}
+                                  placeholder={tx('commentOptional')}
                                   value={comment}
                                   onChange={(e) => setComment(e.target.value)}
                                   className="h-16"
@@ -305,16 +298,12 @@ export function ReviewQueue() {
                                     size="sm"
                                     disabled={!decision || !reason || submitMutation.isPending}
                                     onClick={() => handleSubmit(item.id)}
-                                  >
-                                    Submit
-                                  </Button>
-                                  <Button variant="outline" size="sm" onClick={() => setReviewingId(null)}>
-                                    Cancel
-                                  </Button>
+                                  >{tx('submit')}</Button>
+                                  <Button variant="outline" size="sm" onClick={() => setReviewingId(null)}>{tx('cancel')}</Button>
                                 </div>
                                 {submitMutation.error && (
-                                  <div role="alert" className="text-sm text-red-500">
-                                    {failureText(submitMutation.error, "Failed to submit the review decision")}
+                                  <div role="alert" className="text-sm text-red-700">
+                                    {userFailureText(submitMutation.error, tx('failedToSubmitTheReview'), failureLanguage(locale))}
                                   </div>
                                 )}
                               </div>
@@ -329,9 +318,7 @@ export function ReviewQueue() {
                                   setReason("");
                                   setComment("");
                                 }}
-                              >
-                                Review
-                              </Button>
+                              >{tx('review')}</Button>
                             )}
                           </TableCell>
                         </TableRow>
@@ -343,14 +330,10 @@ export function ReviewQueue() {
 
               {totalPages > 1 && (
                 <div className="flex items-center justify-between mt-4">
-                  <span className="text-sm text-muted-foreground">{total} pending</span>
+                  <span className="text-sm text-muted-foreground">{tx('totalPending', { total })}</span>
                   <div className="flex gap-2">
-                    <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-                      Previous
-                    </Button>
-                    <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>
-                      Next
-                    </Button>
+                    <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>{tx('previous')}</Button>
+                    <Button variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage((p) => p + 1)}>{tx('next')}</Button>
                   </div>
                 </div>
               )}

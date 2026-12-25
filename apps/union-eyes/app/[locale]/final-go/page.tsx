@@ -5,15 +5,21 @@
  *
  * Authority: docs/nzila-finalization/master-finalization-index.md
  */
+import { getTranslations } from 'next-intl/server';
+import { codeKey } from '@/lib/client/code-labels';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 
 export const dynamic = 'force-dynamic';
 
-export const metadata = {
-  title: 'Final GO — UnionEyes',
-  description: 'Pilot-focused Final GO summary.',
-};
+export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  const tx = await getTranslations({ locale, namespace: 'screens.finalGoPage' });
+  return {
+    title: tx('metaTitle'),
+    description: tx('metaDescription'),
+  };
+}
 
 interface Cert {
   tier: string;
@@ -22,6 +28,8 @@ interface Cert {
   areas: { area: string; state: string }[];
   anchors?: Record<string, string>;
 }
+
+const STATE_KEYS: Record<string, string> = { PROVEN: 'stateProven', 'N/A': 'stateNotApplicable' };
 
 const REPO_ROOT_CANDIDATES = [
   path.resolve(process.cwd(), '..', '..'),
@@ -52,6 +60,7 @@ async function readJson<T>(p: string): Promise<T | null> {
 }
 
 export default async function FinalGoPilotPage() {
+  const tx = await getTranslations('screens.finalGoPage');
   const root = await resolveRepoRoot();
   const certPath = path.join(
     root,
@@ -67,28 +76,21 @@ export default async function FinalGoPilotPage() {
   return (
     <div className="mx-auto max-w-3xl px-6 py-10">
       <header className="mb-8">
-        <h1 className="text-2xl font-semibold text-gray-900">
-          Final GO — Pilot
-        </h1>
-        <p className="mt-1 text-sm text-gray-500">
-          Pilot-focused certification view. Calm. Authority-anchored.
-        </p>
+        <h1 className="text-2xl font-semibold text-gray-900">{tx('finalGoPilot')}</h1>
+        <p className="mt-1 text-sm text-gray-500">{tx('pilotFocusedCertificationViewCalmAuthority')}</p>
       </header>
 
       <section className="rounded-lg border border-gray-200 bg-white p-6">
-        <h2 className="text-base font-medium text-gray-900">Pilot tier verdict</h2>
-        <p className="mt-3 text-sm text-gray-700">
-          Verdict:{' '}
-          <span className="font-medium">{cert?.verdict ?? '—'}</span>. Release:{' '}
+        <h2 className="text-base font-medium text-gray-900">{tx('pilotTierVerdict')}</h2>
+        <p className="mt-3 text-sm text-gray-700">{tx('verdict')}{' '}
+          <span className="font-medium">{cert?.verdict ?? '—'}</span>{tx('release')}{' '}
           <span className="font-mono text-xs">
             {cert?.release_under_certification ?? '—'}
-          </span>
-          . Coverage: {proven} proven, {na} N/A.
-        </p>
+          </span>{tx('coverageProvenProvenNaNA', { proven, na })}</p>
       </section>
 
       <section className="mt-6 rounded-lg border border-gray-200 bg-white p-6">
-        <h2 className="text-base font-medium text-gray-900">Anchors</h2>
+        <h2 className="text-base font-medium text-gray-900">{tx('anchors')}</h2>
         <ul className="mt-3 space-y-1 text-sm text-gray-700">
           {cert && cert.anchors
             ? Object.entries(cert.anchors).map(([name, id]) => (
@@ -104,20 +106,18 @@ export default async function FinalGoPilotPage() {
       </section>
 
       <section className="mt-6 rounded-lg border border-gray-200 bg-white p-6">
-        <h2 className="text-base font-medium text-gray-900">Areas</h2>
+        <h2 className="text-base font-medium text-gray-900">{tx('areas')}</h2>
         <ul className="mt-3 space-y-1 text-sm text-gray-700">
           {cert?.areas.map((a) => (
             <li key={a.area}>
-              <span className="text-gray-500">{a.area}:</span>{' '}
-              <span className="font-medium">{a.state}</span>
+              <span className="text-gray-500">{tx.has(`areaNames.${codeKey(a.area)}`) ? tx(`areaNames.${codeKey(a.area)}`) : a.area}:</span>{' '}
+              <span className="font-medium">{STATE_KEYS[a.state] ? tx(STATE_KEYS[a.state]) : a.state}</span>
             </li>
           ))}
         </ul>
       </section>
 
-      <p className="mt-10 text-xs text-gray-500">
-        Authority: docs/nzila-finalization/master-finalization-index.md
-      </p>
+      <p className="mt-10 text-xs text-gray-500">{tx('authorityDocsNzilaFinalizationMasterFinalization')}</p>
     </div>
   );
 }

@@ -14,6 +14,7 @@ const m = vi.hoisted(() => ({
   insertQueue: [] as unknown[][],
   insertValues: vi.fn(),
   findReadableCase: vi.fn(),
+  withRequestBinding: vi.fn(),
   lastClaim: null as unknown,
 }));
 
@@ -36,6 +37,8 @@ vi.mock('@/lib/cases/case-authorization', async (original) => ({
   findReadableCase: m.findReadableCase,
 }));
 
+vi.mock('@/lib/auth/canonical-request-binding', () => ({ withRequestBinding: m.withRequestBinding }));
+
 async function loadRoute() {
   return import('../cases/[caseId]/notes/route');
 }
@@ -52,6 +55,7 @@ describe('cases/[caseId]/notes route', () => {
       m.lastClaim = (m.claimQueue.shift() ?? [])[0] ?? null;
       return m.lastClaim;
     });
+    m.withRequestBinding.mockImplementation(async (handler: () => Promise<unknown>) => handler());
     m.auth.mockResolvedValue({ userId: 'u1' });
     m.getOrganizationIdForUser.mockResolvedValue('org_1');
     m.getUserRoleInOrganization.mockResolvedValue('steward');
@@ -124,6 +128,25 @@ describe('cases/[caseId]/notes route', () => {
     }), { params: Promise.resolve({ caseId: 'c1' }) });
 
     expect(response.status).toBe(404);
+  });
+
+  it('reads and writes a note, its audit record and its evidence pack under one binding', async () => {
+    const { GET, POST } = await loadRoute();
+    let bound = 0;
+    m.withRequestBinding.mockImplementation(async (handler: () => Promise<unknown>) => { bound++; try { return await handler(); } finally { bound--; } });
+    m.buildUnionEvidencePack.mockImplementation(async () => { expect(bound).toBe(1); });
+    m.claimQueue.push([{ claimId: 'c1', visibility: 'internal' }], [{ claimId: 'c1', visibility: 'internal' }]);
+    m.insertQueue.push([{ updateId: 'n1' }]);
+    m.notesQueue.push([]);
+
+    const written = await POST(new Request('http://localhost/api/cases/c1/notes', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text: 'hello', isInternal: true }),
+    }), { params: Promise.resolve({ caseId: 'c1' }) });
+    expect(written.status).toBe(201);
+    expect(m.buildUnionEvidencePack).toHaveBeenCalledOnce();
+    expect(m.withRequestBinding).toHaveBeenCalledOnce();
+    expect((await GET(new Request('http://localhost/api/cases/c1/notes'), { params: Promise.resolve({ caseId: 'c1' }) })).status).toBe(200);
+    expect(m.withRequestBinding).toHaveBeenCalledTimes(2);
   });
 
   it('POST creates note and returns 201', async () => {

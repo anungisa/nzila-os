@@ -276,7 +276,11 @@ describe.skipIf(!URL)('deferred finance has no native storage or duty powers', (
     expect(rows).toHaveLength(contained.length * principals.length)
     for (const row of rows) {
       expect(row.table_powers, `${row.role}.${row.table}`).toEqual([])
-      expect(row.column_powers, `${row.role}.${row.table}`).toEqual([])
+      // The institutional export reader may read these columns, through its own closed function only, and may write none.
+      const columnPowers = row.role === 'nzila_auth_exit_catalogue_reader'
+        ? (row.column_powers as string[]).filter((power) => !power.endsWith(':SELECT'))
+        : row.column_powers
+      expect(columnPowers, `${row.role}.${row.table}`).toEqual([])
     }
   })
 

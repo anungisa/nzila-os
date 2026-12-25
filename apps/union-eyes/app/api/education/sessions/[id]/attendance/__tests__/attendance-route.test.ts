@@ -40,7 +40,7 @@ vi.mock('@/db/schema', () => ({
     memberId: 'registrations.member', attended: 'registrations.attended',
     attendanceHours: 'registrations.hours', completed: 'registrations.completed',
     cancellationDate: 'registrations.cancelled', requiresApproval: 'registrations.requires_approval',
-    approvedBy: 'registrations.approved_by', updatedAt: 'registrations.updated',
+    passed: 'registrations.passed', approvedBy: 'registrations.approved_by', updatedAt: 'registrations.updated',
   },
 }));
 
@@ -103,7 +103,7 @@ describe('education attendance route authorization and transaction', () => {
     const result = await (PATCH as any)(ctx({ registrationId, attended: false }));
     expect(result).toEqual({ data: { id: registrationId, attended: false } });
     expect(m.updateSet).toHaveBeenCalledWith(expect.objectContaining({
-      attended: false, attendanceHours: null,
+      attended: false, attendanceHours: null, passed: null,
     }));
     expect(m.persistAtomicAudit).toHaveBeenCalledWith(expect.anything(),
       expect.objectContaining({
@@ -112,6 +112,29 @@ describe('education attendance route authorization and transaction', () => {
       }));
     expect(m.eq).toHaveBeenCalledWith('registrations.org', 'org-a');
     expect(m.eq).toHaveBeenCalledWith('registrations.session', sessionId);
+  });
+
+  it('records a result for someone who attended, so completion can be attested', async () => {
+    arrangeRead(active);
+    m.updateReturning.mockResolvedValue([{ id: registrationId, attended: true, passed: true }]);
+    const { PATCH } = await import('../route');
+    expect(await (PATCH as any)(ctx({ registrationId, attended: true, passed: true }))).toEqual({ data: { id: registrationId, attended: true, passed: true } });
+    expect(m.updateSet).toHaveBeenCalledWith(expect.objectContaining({ attended: true, passed: true }));
+    expect(m.persistAtomicAudit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ details: { sessionId, attended: true, passed: true } }));
+  });
+
+  it('leaves a recorded result alone when a request says nothing about it', async () => {
+    arrangeRead(active);
+    const { PATCH } = await import('../route');
+    await (PATCH as any)(ctx({ registrationId, attended: true }));
+    expect(m.updateSet.mock.calls[0][0]).not.toHaveProperty('passed');
+  });
+
+  it('takes no result for someone who did not attend', async () => {
+    const { attendanceForm } = await import('../attendance-policy');
+    expect(attendanceForm.safeParse({ registrationId, attended: false, passed: true }).success).toBe(false);
+    expect(attendanceForm.safeParse({ registrationId, attended: false }).success).toBe(true);
+    expect(attendanceForm.safeParse({ registrationId, attended: true, passed: false }).success).toBe(true);
   });
 
   it('refuses success when mandatory audit persistence fails', async () => {

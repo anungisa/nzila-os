@@ -6,7 +6,7 @@ import { ORG, U, newUuid } from '@/db/__tests__/authority-kernel-harness'
 import { appDrizzle, freshDb, kit, minutesAgo } from '@/db/__tests__/authority-kernel-testkit'
 import { assignCase,declareOwnRecusal } from '@/lib/authority/store/lifecycle'
 import { decideCaseCapabilitiesBatch,drizzleExecutor } from '@/lib/authority/store/route-adapter'
-import { enforceCaseProjection } from '@/lib/authority/store/enforce'
+import { enforceAuthority,enforceCaseProjection } from '@/lib/authority/store/enforce'
 
 let pg:PGlite,k:ReturnType<typeof kit>
 const cases=Array.from({length:4},()=>newUuid())
@@ -46,6 +46,21 @@ describe('batched case projections using the canonical PostgreSQL loaders and po
     await k.as(U.member)(async()=>{
       const result=await decideCaseCapabilitiesBatch(appDrizzle(pg) as never,{userId:U.member,organizationId:ORG,caseIds:cases},k.deps)
       for(const actions of result.values())expect(actions['case:read']).toMatchObject({effect:'allow',scope:{visibility:'member_visible'}})
+    })
+  })
+  it('decides the internal read itself: a restricted-only collaborator sees an internal scope but may not read internally',async()=>{
+    await k.as(U.officer)(tx=>assignCase(tx,k.deps,{organizationId:ORG,issuerUserId:U.officer,caseId:cases[1],assigneeUserId:U.steward2,
+      relation:'collaborator',permissions:['read','read_third_party_restricted'],effectiveAt:minutesAgo()}))
+    for(const userId of [U.steward,U.steward2,U.member])await k.as(userId)(async tx=>{
+      const batch=await decideCaseCapabilitiesBatch(appDrizzle(pg) as never,{userId,organizationId:ORG,caseIds:cases},k.deps)
+      for(const caseId of cases){
+        const single=await enforceAuthority(tx,k.deps,{principalUserId:userId,organizationId:ORG,action:'case:read_internal',
+          resource:{type:'case',id:caseId,organizationId:ORG}},{authenticated:true})
+        expect(batch.get(caseId)?.['case:read_internal'].effect,`${userId} ${caseId}`).toBe(single.effect)
+      }
+      if(userId===U.steward)expect(batch.get(cases[1])?.['case:read_internal'].effect).toBe('allow')
+      if(userId===U.steward2)expect(batch.get(cases[1])).toMatchObject({
+        'case:read':{effect:'allow',scope:{visibility:'internal'}},'case:read_internal':{effect:'deny'}})
     })
   })
   it('observes a recusal in a later request without reusing an earlier authority result',async()=>{

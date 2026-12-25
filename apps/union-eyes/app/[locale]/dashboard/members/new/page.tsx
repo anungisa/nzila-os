@@ -11,9 +11,10 @@ import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { User, ArrowLeft } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { CapabilityUnavailable } from "@/components/system/capability-unavailable";
+import { MayOpen } from "@/components/dashboard/dashboard-role";
 
 export const dynamic = 'force-dynamic';
 
@@ -49,18 +50,20 @@ export default function CreateMemberPage() {
         </Button>
         <Card className="border-0 shadow-xl">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <User className="w-5 h-5" />
+            <h1 className="flex items-center gap-2 text-xl font-semibold leading-snug tracking-tight">
+              <User className="w-5 h-5" aria-hidden="true" />
               {t('pageTitle')}
-            </CardTitle>
+            </h1>
           </CardHeader>
           <CardContent className="space-y-4">
             <CapabilityUnavailable locale={locale} capability="UE-MEMBERS-DIRECT-CREATE" />
             <p className="text-gray-600">{copy.summary}</p>
             <p className="text-gray-600">{copy.how}</p>
-            <Link href="/dashboard/admin/members" className="inline-block text-sm font-medium text-blue-600 hover:underline">
-              {copy.link}
-            </Link>
+            <MayOpen page="/dashboard/admin/members">
+              <Link href={`/${locale}/dashboard/admin/members`} className="inline-block text-sm font-medium text-blue-600 hover:underline">
+                {copy.link}
+              </Link>
+            </MayOpen>
           </CardContent>
         </Card>
       </div>

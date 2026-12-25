@@ -5,7 +5,13 @@ import '@testing-library/jest-dom/vitest';
 import type { ClauseDetailWire } from '@/lib/clause-library/clause-detail';
 import { ClauseViewer } from '../ClauseViewer';
 
-afterEach(cleanup);
+const language = vi.hoisted(() => ({ locale: 'en-CA' }));
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl(() => language.locale));
+
+afterEach(() => {
+  cleanup();
+  language.locale = 'en-CA';
+});
 
 // A zone west of UTC is where a date written without a time is shown a day early if it is parsed as local midnight.
 const zone = process.env.TZ;
@@ -52,10 +58,20 @@ describe('ClauseViewer', () => {
     expect(screen.getByText(/Expiry: Dec 31, 2026/)).toBeInTheDocument();
   });
 
-  it('shows how many times the clause was viewed and compared, as the route counted them', () => {
+  it('shows how many times the clause was compared, and no view count: nothing counts views', () => {
     render(<ClauseViewer clause={clause({ viewCount: 7, comparisonCount: 3 })} isOwner={false} />);
-    expect(screen.getByText('7')).toBeInTheDocument();
+    expect(screen.getByText('Comparisons')).toBeInTheDocument();
     expect(screen.getByText('3')).toBeInTheDocument();
+    expect(screen.queryByText('7')).not.toBeInTheDocument();
+  });
+
+  it('words the stored sharing level, sector and province in the language of the page', () => {
+    language.locale = 'fr-CA';
+    render(<ClauseViewer clause={clause({ sharingLevel: 'congress' })} isOwner={false} />);
+    expect(screen.getByText('Congrès')).toBeInTheDocument();
+    expect(screen.getByText('Secteur : Secteur privé')).toBeInTheDocument();
+    expect(screen.getByText('Province : Ontario')).toBeInTheDocument();
+    expect(screen.getByText(/Entrée en vigueur : 1 janv\. 2024/)).toBeInTheDocument();
   });
 
   it('shows its source organization and tags, and the employer of a clause that is not anonymized', () => {

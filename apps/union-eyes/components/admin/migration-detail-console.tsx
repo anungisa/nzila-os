@@ -2,19 +2,19 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
+import { useLocale, useTranslations } from "next-intl";
+import { useCodeLabel } from '@/lib/client/code-labels';
 import {
   ArrowLeft,
   RefreshCw,
-  RotateCcw,
   CheckCircle2,
   XCircle,
   Clock,
-  Info,
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { envelopeData, isRecord, readApiError } from "@/lib/client/api-envelope";
+import { envelopeData, failureLanguage, readApiFailure, userFailureText } from "@/lib/client/api-envelope";
 import {
   Table,
   TableBody,
@@ -24,6 +24,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ImportReview } from "./import-review";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -62,24 +63,41 @@ interface BatchDetail {
   completedAt: string | null;
   createdAt: string;
   durationMs: number | null;
-  errorSummary: any;
-  metadata: any;
+  errorSummary: unknown;
+  metadata: unknown;
   records: RecordSummary[];
   warnings: WarningEntry[];
 }
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
+// ─── Component ──────────────────────────────────────────────────────────────
+
+interface Props {
+  batchId: string;
+  userId: string;
+  organizationId: string;
+}
+
+export default function MigrationDetailConsole({ batchId, userId, organizationId }: Props) {
+  const router = useRouter();
+  const locale = useLocale();
+  const t = useTranslations("adminMigrationDetailPage.console");
+  const code = useCodeLabel();
 function recordStatusBadge(status: string) {
   switch (status) {
     case "succeeded":
-      return <Badge className="bg-green-100 text-green-800 hover:bg-green-100"><CheckCircle2 className="mr-1 h-3 w-3" />OK</Badge>;
+      return <Badge className="bg-green-100 text-green-800 hover:bg-green-100"><CheckCircle2 className="mr-1 h-3 w-3" />{t("succeeded")}</Badge>;
     case "failed":
-      return <Badge className="bg-red-100 text-red-800 hover:bg-red-100"><XCircle className="mr-1 h-3 w-3" />Failed</Badge>;
+      return <Badge className="bg-red-100 text-red-800 hover:bg-red-100"><XCircle className="mr-1 h-3 w-3" />{t("failed")}</Badge>;
     case "skipped":
-      return <Badge className="bg-gray-100 text-gray-800 hover:bg-gray-100">Skipped</Badge>;
+      return <Badge className="bg-gray-100 text-gray-800 hover:bg-gray-100">{t("skipped")}</Badge>;
     case "pending":
-      return <Badge className="bg-blue-100 text-blue-800 hover:bg-blue-100"><Clock className="mr-1 h-3 w-3" />Pending</Badge>;
+      return <Badge className="bg-blue-100 text-blue-800 hover:bg-blue-100"><Clock className="mr-1 h-3 w-3" />{t("pending")}</Badge>;
+    case "completed":
+      return <Badge variant="outline">{t("completed")}</Badge>;
+    case "partial":
+      return <Badge variant="outline">{t("partial")}</Badge>;
     default:
       return <Badge variant="outline">{status}</Badge>;
   }
@@ -88,29 +106,20 @@ function recordStatusBadge(status: string) {
 function warningSeverityBadge(severity: string) {
   switch (severity) {
     case "error":
-      return <Badge className="bg-red-100 text-red-800 hover:bg-red-100">Error</Badge>;
+      return <Badge className="bg-red-100 text-red-800 hover:bg-red-100">{t("error")}</Badge>;
     case "warning":
-      return <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100">Warning</Badge>;
+      return <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100">{t("warning")}</Badge>;
     case "info":
-      return <Badge className="bg-blue-100 text-blue-800 hover:bg-blue-100">Info</Badge>;
+      return <Badge className="bg-blue-100 text-blue-800 hover:bg-blue-100">{t("info")}</Badge>;
     default:
       return <Badge variant="outline">{severity}</Badge>;
   }
 }
 
-// ─── Component ──────────────────────────────────────────────────────────────
 
-interface Props {
-  batchId: string;
-}
-
-export default function MigrationDetailConsole({ batchId }: Props) {
-  const router = useRouter();
   const [batch, setBatch] = useState<BatchDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [problem, setProblem] = useState<string | null>(null);
-  const [retrying, setRetrying] = useState(false);
-  const [retryResult, setRetryResult] = useState<string | null>(null);
 
   const fetchDetail = useCallback(async () => {
     setLoading(true);
@@ -121,56 +130,29 @@ export default function MigrationDetailConsole({ batchId }: Props) {
         setBatch(null);
         return;
       }
-      if (!res.ok) throw new Error(await readApiError(res, "The batch could not be loaded."));
+      if (!res.ok) throw await readApiFailure(res, t("loadFailed"));
       // The batch is what the framework wraps as { success, data, timestamp }.
       setBatch(envelopeData(await res.json()) as unknown as BatchDetail);
     } catch (error) {
       setBatch(null);
-      setProblem(error instanceof Error ? error.message : "The batch could not be loaded.");
+      setProblem(userFailureText(error, t("loadFailed"), failureLanguage(locale)));
     } finally {
       setLoading(false);
     }
-  }, [batchId]);
+  }, [batchId, t, locale]);
 
   useEffect(() => { fetchDetail(); }, [fetchDetail]);
-
-  // §3: Retry failed records
-  const handleRetry = async () => {
-    setRetrying(true);
-    setRetryResult(null);
-    try {
-      const res = await fetch("/api/admin/ingest/retry", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ batch_id: batchId }),
-      });
-      const body: unknown = await res.json().catch(() => null);
-      if (!res.ok) {
-        setRetryResult("Retry request failed; no completed replay is confirmed.");
-        return;
-      }
-      // withApi wraps successful responses under "data". The server only moves
-      // failed records back to pending; never report an import as completed.
-      const answer = isRecord(body) && body.success === true && isRecord(body.data) ? body.data : body;
-      setRetryResult(isRecord(answer) && typeof answer.message === "string" ? answer.message : "Retry request accepted; records queued for processing.");
-      await fetchDetail();
-    } catch {
-      setRetryResult("Retry failed");
-    } finally {
-      setRetrying(false);
-    }
-  };
 
   const failedRecords = batch?.records.filter((r) => r.status === "failed") ?? [];
 
   if (loading && !batch) {
-    return <div className="p-6 text-muted-foreground">Loading batch details...</div>;
+    return <div className="p-6 text-muted-foreground" role="status">{t("loading")}</div>;
   }
 
   if (!batch) {
     return (
       <div className={problem ? "p-6 text-red-800" : "p-6 text-muted-foreground"} role={problem ? "alert" : undefined}>
-        {problem ?? "Batch not found"}
+        {problem ?? t("notFound")}
       </div>
     );
   }
@@ -178,77 +160,60 @@ export default function MigrationDetailConsole({ batchId }: Props) {
   return (
     <div className="space-y-6 p-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="sm" onClick={() => router.push("/dashboard/admin/migrations")}>
-            <ArrowLeft className="h-4 w-4 mr-1" /> Back
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
+          <Button variant="ghost" size="sm" onClick={() => router.push(`/${locale}/dashboard/admin/migrations`)}>
+            <ArrowLeft className="h-4 w-4 mr-1" /> {t("back")}
           </Button>
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">
-              Batch: {batch.sourceSystem}
+            <h1 className="break-all text-2xl font-bold tracking-tight">
+              {t("batch", { source: batch.sourceSystem })}
             </h1>
-            <p className="text-muted-foreground text-sm font-mono">{batch.id}</p>
+            <p className="break-all text-muted-foreground text-sm font-mono">{batch.id}</p>
           </div>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" size="sm" onClick={fetchDetail} disabled={loading}>
-            <RefreshCw className={`mr-1 h-4 w-4 ${loading ? "animate-spin" : ""}`} /> Refresh
+            <RefreshCw className={`mr-1 h-4 w-4 ${loading ? "animate-spin" : ""}`} /> {t("refresh")}
           </Button>
-          {failedRecords.length > 0 && (
-            <Button
-              variant="destructive"
-              size="sm"
-              onClick={handleRetry}
-              disabled={retrying}
-            >
-              <RotateCcw className={`mr-1 h-4 w-4 ${retrying ? "animate-spin" : ""}`} />
-              Retry {failedRecords.length} Failed
-            </Button>
-          )}
         </div>
       </div>
-
-      {retryResult && (
-        <div className="rounded-md bg-blue-50 p-3 text-sm text-blue-800 flex items-center gap-2">
-          <Info className="h-4 w-4" /> {retryResult}
-        </div>
-      )}
 
       {/* Summary Cards */}
       <div className="grid gap-4 md:grid-cols-5">
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">Status</CardTitle></CardHeader>
+          <CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">{t("status")}</CardTitle></CardHeader>
           <CardContent>{recordStatusBadge(batch.status)}</CardContent>
         </Card>
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">Total Records</CardTitle></CardHeader>
+          <CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">{t("total")}</CardTitle></CardHeader>
           <CardContent><div className="text-2xl font-bold">{batch.totalRecords}</div></CardContent>
         </Card>
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">Succeeded</CardTitle></CardHeader>
+          <CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">{t("succeeded")}</CardTitle></CardHeader>
           <CardContent><div className="text-2xl font-bold text-green-600">{batch.succeeded}</div></CardContent>
         </Card>
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">Failed</CardTitle></CardHeader>
+          <CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">{t("failed")}</CardTitle></CardHeader>
           <CardContent><div className="text-2xl font-bold text-red-600">{batch.failed}</div></CardContent>
         </Card>
         <Card>
-          <CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">Duration</CardTitle></CardHeader>
+          <CardHeader className="pb-2"><CardTitle className="text-sm text-muted-foreground">{t("duration")}</CardTitle></CardHeader>
           <CardContent><div className="text-2xl font-bold">{batch.durationMs !== null ? `${(batch.durationMs / 1000).toFixed(1)}s` : "—"}</div></CardContent>
         </Card>
       </div>
 
       {/* Tabs */}
       <Tabs defaultValue="records">
-        <TabsList>
+        <TabsList className="max-w-full justify-start overflow-x-auto">
           <TabsTrigger value="records">
-            Records ({batch.records.length})
+            {t("recordsCount", { count: batch.records.length })}
           </TabsTrigger>
           <TabsTrigger value="failed">
-            Failed ({failedRecords.length})
+            {t("failedCount", { count: failedRecords.length })}
           </TabsTrigger>
           <TabsTrigger value="warnings">
-            Warnings ({batch.warnings.length})
+            {t("warningsCount", { count: batch.warnings.length })}
           </TabsTrigger>
         </TabsList>
 
@@ -260,11 +225,11 @@ export default function MigrationDetailConsole({ batchId }: Props) {
                 <TableHeader>
                   <TableRow>
                     <TableHead>#</TableHead>
-                    <TableHead>External ID</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Resolved ID</TableHead>
-                    <TableHead>Processed</TableHead>
+                    <TableHead>{t("externalId")}</TableHead>
+                    <TableHead>{t("type")}</TableHead>
+                    <TableHead>{t("status")}</TableHead>
+                    <TableHead>{t("resolvedId")}</TableHead>
+                    <TableHead>{t("processed")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -272,10 +237,10 @@ export default function MigrationDetailConsole({ batchId }: Props) {
                     <TableRow key={rec.id}>
                       <TableCell>{rec.recordIndex}</TableCell>
                       <TableCell className="font-mono text-xs">{rec.externalId ?? "—"}</TableCell>
-                      <TableCell>{rec.recordType}</TableCell>
+                      <TableCell>{code('importRecordType', rec.recordType)}</TableCell>
                       <TableCell>{recordStatusBadge(rec.status)}</TableCell>
                       <TableCell className="font-mono text-xs">{rec.resolvedId?.slice(0, 8) ?? "—"}</TableCell>
-                      <TableCell>{rec.processedAt ? new Date(rec.processedAt).toLocaleString() : "—"}</TableCell>
+                      <TableCell>{rec.processedAt ? new Date(rec.processedAt).toLocaleString(locale) : "—"}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -292,16 +257,16 @@ export default function MigrationDetailConsole({ batchId }: Props) {
                 <TableHeader>
                   <TableRow>
                     <TableHead>#</TableHead>
-                    <TableHead>External ID</TableHead>
-                    <TableHead>Error</TableHead>
-                    <TableHead>Fingerprint</TableHead>
+                    <TableHead>{t("externalId")}</TableHead>
+                    <TableHead>{t("error")}</TableHead>
+                    <TableHead>{t("fingerprint")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {failedRecords.length === 0 && (
                     <TableRow>
                       <TableCell colSpan={4} className="text-center text-muted-foreground py-8">
-                        No failed records
+                        {t("noFailed")}
                       </TableCell>
                     </TableRow>
                   )}
@@ -309,7 +274,7 @@ export default function MigrationDetailConsole({ batchId }: Props) {
                     <TableRow key={rec.id}>
                       <TableCell>{rec.recordIndex}</TableCell>
                       <TableCell className="font-mono text-xs">{rec.externalId ?? "—"}</TableCell>
-                      <TableCell className="text-red-600 max-w-md truncate">{rec.errorMessage ?? "Unknown error"}</TableCell>
+                      <TableCell className="text-red-700 max-w-md truncate">{rec.errorMessage ?? t("unknownError")}</TableCell>
                       <TableCell className="font-mono text-xs">{rec.fingerprint?.slice(0, 12) ?? "—"}</TableCell>
                     </TableRow>
                   ))}
@@ -326,32 +291,32 @@ export default function MigrationDetailConsole({ batchId }: Props) {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Severity</TableHead>
-                    <TableHead>Category</TableHead>
-                    <TableHead>Field</TableHead>
-                    <TableHead>Message</TableHead>
-                    <TableHead>Resolved</TableHead>
+                    <TableHead>{t("severity")}</TableHead>
+                    <TableHead>{t("category")}</TableHead>
+                    <TableHead>{t("field")}</TableHead>
+                    <TableHead>{t("message")}</TableHead>
+                    <TableHead>{t("resolved")}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {batch.warnings.length === 0 && (
                     <TableRow>
                       <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
-                        No quality warnings
+                        {t("noWarnings")}
                       </TableCell>
                     </TableRow>
                   )}
                   {batch.warnings.map((w) => (
                     <TableRow key={w.id}>
                       <TableCell>{warningSeverityBadge(w.severity)}</TableCell>
-                      <TableCell>{w.category}</TableCell>
+                      <TableCell>{code('importWarning', w.category)}</TableCell>
                       <TableCell>{w.fieldName ?? "—"}</TableCell>
                       <TableCell className="max-w-md truncate">{w.message}</TableCell>
                       <TableCell>
                         {w.resolved ? (
-                          <Badge className="bg-green-100 text-green-800 hover:bg-green-100">Resolved</Badge>
+                          <Badge className="bg-green-100 text-green-800 hover:bg-green-100">{t("resolved")}</Badge>
                         ) : (
-                          <Badge variant="outline">Open</Badge>
+                          <Badge variant="outline">{t("open")}</Badge>
                         )}
                       </TableCell>
                     </TableRow>
@@ -362,6 +327,8 @@ export default function MigrationDetailConsole({ batchId }: Props) {
           </Card>
         </TabsContent>
       </Tabs>
+
+      <ImportReview batch={batch} userId={userId} organizationId={organizationId} onChanged={fetchDetail} />
     </div>
   );
 }

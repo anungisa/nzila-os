@@ -44,6 +44,6 @@ describe('case-intelligence ml-relevance-service', () => {
 
     expect(config.mlEnabled).toBe(false);
     expect(result.mlScore).toBe(0);
-    expect(result.reasons[0]).toContain('deterministic');
+    expect(result.reasons).toEqual(['fixed_rules_only']);
   });
 });

@@ -144,13 +144,14 @@ const soleGroup = (operand: (string | AndNode)[]): AndNode | null => {
   return significant.length === 1 && typeof significant[0] !== 'string' ? significant[0] : null
 }
 
-function flattenAndNode(node: AndNode): AndNode {
-  const parts = node.parts.map((p) => (typeof p === 'string' ? p : flattenAndNode(p)))
+function flattenAndNode(node: AndNode, leftmostOnly = false): AndNode {
+  const parts = node.parts.map((p) => (typeof p === 'string' ? p : flattenAndNode(p, leftmostOnly)))
   const current: AndNode = { open: node.open, parts }
   const operands = andOperands(current)
   if (!operands) return current
   let changed = false
-  const flattened = operands.map((operand) => {
+  const flattened = operands.map((operand, position) => {
+    if (leftmostOnly && position > 0) return operand
     const group = soleGroup(operand)
     if (!group || !andOperands(group)) return operand
     changed = true
@@ -175,6 +176,13 @@ function flattenAndNode(node: AndNode): AndNode {
 export function canonicalAndChains(sql: string): string {
   const tree = parseAndTree(sql)
   return tree ? renderAnd(flattenAndNode(tree)) : sql
+}
+
+/** The spelling PostgreSQL itself prints after re-reading a dump. Its grammar merges a nested AND only when it is the
+ * leftmost operand, so `((a AND b) AND (c AND d))` comes back as `(a AND b AND (c AND d))`. Same lossless rule, narrower. */
+export function reparsedAndChains(sql: string): string {
+  const tree = parseAndTree(sql)
+  return tree ? renderAnd(flattenAndNode(tree, true)) : sql
 }
 
 /** Parse a one-dimensional PostgreSQL ACL array without splitting quoted names.

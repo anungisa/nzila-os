@@ -17,8 +17,7 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import type pg from 'pg'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { memory as cognitionMemory } from '@nzila/platform-cognition-core'
-import { setUeCognitionStoreRoot } from '@nzila/ue-cognition'
+import { ueCognitionStoreRoot } from '@nzila/ue-cognition'
 import { insertOrganization } from './page-reads-seed'
 
 import { nativeTenantReaderId } from './native-declared-actor'
@@ -36,8 +35,10 @@ const schema = URL ? await import('@/db/schema') : null
 
 describe.skipIf(!URL)('the cognition and executive dashboard reads on the combined schema, as the real roles', () => {
   const tag = `cg${randomUUID().slice(0, 8)}`
-  // The cognition packages keep their records as files; a run must not leave any in the repository's ops/ directory.
-  const storeRoot = path.join(process.cwd(), 'node_modules', '.cache', `native-cognition-${tag}`)
+  // The scores are computed and returned. Nothing is written to the server's disk, where they would be outside row security, backup and retention.
+  const repositoryStores = ['ue-cognition', 'cognition-memory'].map((name) => path.resolve(process.cwd(), '../../ops', name))
+  const storedFiles = () => repositoryStores.map((store) => (fs.existsSync(store) ? fs.readdirSync(store, { recursive: true }).length : 0))
+  let filesBefore: number[] = []
   const ORG_A = randomUUID()
   const ORG_B = randomUUID()
   const stewardA = randomUUID()
@@ -55,9 +56,7 @@ describe.skipIf(!URL)('the cognition and executive dashboard reads on the combin
     ).rows[0].id as string
 
   beforeAll(async () => {
-    fs.mkdirSync(storeRoot, { recursive: true })
-    setUeCognitionStoreRoot(path.join(storeRoot, 'ue-cognition'))
-    cognitionMemory.setMemoryStoreRoot(path.join(storeRoot, 'cognition-memory'))
+    filesBefore = storedFiles()
     admin = await harness.start(URL!)
     await insertOrganization(admin, tag, { id: ORG_A })
     await insertOrganization(admin, tag, { id: ORG_B })
@@ -88,9 +87,6 @@ describe.skipIf(!URL)('the cognition and executive dashboard reads on the combin
   }, 120_000)
 
   afterAll(async () => {
-    setUeCognitionStoreRoot(null)
-    cognitionMemory.setMemoryStoreRoot(null)
-    fs.rmSync(storeRoot, { recursive: true, force: true })
     await admin?.end()
     await harness.stop()
   })
@@ -121,6 +117,24 @@ describe.skipIf(!URL)('the cognition and executive dashboard reads on the combin
       expect(text).toContain(ids.a2)
       expect(text).not.toContain(ids.aOld)
       expect(text).not.toContain(ids.b1)
+    })
+
+    it('gives a case scored with the others the score it gets alone', async () => {
+      const recent = await adapter!.scoreOrgRecentCases(ORG_A, 30)
+      const alone = await adapter!.scoreGrievanceRisk(ORG_A, ids.a1)
+      const together = recent.find((risk) => risk.caseId === ids.a1)
+      // The age of the case is part of the score and goes on growing between the two readings, by milliseconds.
+      const facts = (risk: typeof together) => ({
+        tier: risk?.riskTier, action: risk?.recommendedAction,
+        factors: risk?.topFactors.map((factor) => ({ ...factor, contribution: Number(factor.contribution.toFixed(4)) })),
+      })
+      expect(together).toBeDefined()
+      expect(facts(together)).toEqual(facts(alone!))
+    })
+
+    it('leaves nothing on the server\'s disk', () => {
+      expect(ueCognitionStoreRoot()).toBeNull()
+      expect(storedFiles()).toEqual(filesBefore)
     })
   })
 

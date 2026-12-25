@@ -271,7 +271,7 @@ const RAW_CLAIMS: TrustClaim[] = [
     'security-auth-audit',
     'Security and authentication audit evidence',
     'UnionEyes includes documented authentication audit findings, secret management ' +
-    'validation evidence, an incident drill report, and backup/restore validation. ' +
+    'validation evidence, an incident drill report, and a record of restore provisioning drills. ' +
     'These provide a foundation for independent security review.',
     [
       buildArtifact('apps/union-eyes/docs/security/AUTH_REALITY_AUDIT.md', 'doc',
@@ -281,7 +281,7 @@ const RAW_CLAIMS: TrustClaim[] = [
       buildArtifact('apps/union-eyes/docs/security/INCIDENT_DRILL_REPORT.md', 'doc',
         'Incident response rehearsal results'),
       buildArtifact('apps/union-eyes/docs/security/BACKUP_RESTORE_VALIDATION.md', 'doc',
-        'Disaster recovery validation evidence'),
+        'Backup configuration and restore provisioning drills'),
     ],
     { buyerVisible: true, riskIfMissing: 'Security posture evidence is unavailable — blocks trust-sector procurement.' },
   ),

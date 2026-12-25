@@ -3,18 +3,14 @@
 /**
  * Union Eyes Workspace — universal tab panel.
  *
- * Every workspace tab renders exactly three sections (Club360 pattern):
- *   Current State    — What is true right now?
- *   Required Actions — What needs attention?
- *   Deep Work        — Where do I go to execute the detailed workflow?
- *
- * Stub and unavailable tabs reuse WorkspaceEmptyState for the persona
- * explanation. They do not render metric placeholders that could be read
- * as live figures.
+ * A tab draws its question and Deep Work: where to go to execute the detailed
+ * workflow. A stub or unavailable tab says so first, once. No section is drawn
+ * for figures or work items, which the hub does not read.
  *
  * Doctrine: docs/workspace/UNION_EYES_WORKSPACE_DOCTRINE.md
  */
 
+import { useTranslations } from 'next-intl';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { WorkspaceEmptyState } from "@/components/workspace/workspace-empty-state";
 import {
@@ -52,16 +48,18 @@ export function WorkspaceTabPanel({
   personaMessage,
   deepWork,
 }: WorkspaceTabPanelProps) {
+  const tx = useTranslations('screens.workspaceTabPanel');
+  const t = useTranslations('workspaceNav');
   const orientationOnly = availability !== "available";
 
   return (
     <section
-      aria-label={tab.label}
+      aria-label={t(tab.label)}
       className="space-y-6"
       data-testid={`workspace-panel-${tab.id}`}
       data-availability={availability}
     >
-      <p className="text-base text-muted-foreground">{tab.question}</p>
+      <p className="text-base text-muted-foreground">{t(tab.question)}</p>
 
       {orientationOnly ? (
         <div role="status" data-testid="workspace-persona-state">
@@ -71,40 +69,7 @@ export function WorkspaceTabPanel({
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg">Current State</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {orientationOnly ? (
-            <WorkspaceEmptyState message={personaMessage} />
-          ) : (
-            <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {tab.currentState.map((signal) => (
-                <div key={signal.label} className="space-y-1">
-                  <dt className="text-sm font-medium text-foreground">{signal.label}</dt>
-                  <dd>
-                    <WorkspaceEmptyState message={signal.emptyState} />
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">Required Actions</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <WorkspaceEmptyState
-            message={orientationOnly ? personaMessage : tab.requiredActions.emptyState}
-          />
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">Deep Work</CardTitle>
+          <CardTitle className="text-lg">{tx('deepWork')}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="flex flex-wrap gap-2" data-testid="workspace-deep-work">

@@ -2,7 +2,7 @@
 
 > **Classification:** Public (buyer-safe)  
 > **Maintained by:** Platform Engineering / SRE / CISO  
-> **Last Updated:** 2026-04-24  
+> **Last Updated:** 2026-12-24 (sections 1, 2, 4, 6 and 7)  
 > **Contact:** security@ | partnership@
 
 ---
@@ -27,16 +27,17 @@ Nzila OS monorepo, deployed on Azure Container Apps.
 
 ### Development Security Gates
 
-Every pull request passes:
+The repository runs these checks:
 
 | Gate | Tool | Frequency |
 |------|------|-----------|
 | Secret scan | Gitleaks (pre-commit + CI) | Every commit |
 | Static analysis (SAST) | CodeQL | Every pull request |
-| Software composition analysis (SCA) | Trivy | Every release |
+| Known vulnerabilities in third-party components | Trivy | Every pull request |
+| Known vulnerabilities in the Union Eyes container image | Trivy | Before a build workflow publishes the image |
 | Dependency audit | Dependabot | Weekly |
 | Dynamic analysis (DAST) | Automated | Weekly |
-| Software bill of materials | CycloneDX SBOM | Every release |
+| Software bill of materials | CycloneDX SBOM | Every push to `main` and every release |
 
 ### Infrastructure Security
 
@@ -57,14 +58,13 @@ Every pull request passes:
 | Authentication | Nzila platform auth (email/password + Entra OIDC) |
 | Single Sign-On | Microsoft Entra OIDC supported |
 | Multi-factor authentication | Entra MFA for Entra users; required for admin access |
-| SCIM provisioning | Planned for enterprise GA (not currently GA) |
+| SCIM provisioning | User provisioning built, off until an administrator issues a token; no run with a real identity provider on file |
 | Role-based access control | 5 tiers: member / steward / LRO / officer / admin |
-| Privileged access review | Quarterly cadence framework active — `reports/compliance/access-review/` |
+| Privileged access review | Quarterly; the 2026-Q4 review is not completed — `reports/compliance/access-review/` |
 | Session management | JWT with secure rotation; no persistent sessions |
 
 No super-admin console exists outside the governed auth and RBAC hierarchy.
-Admin access is reviewed quarterly; live Entra-backed attestation evidence is
-produced on review cadence.
+A quarterly review of admin access is planned. The 2026-Q4 review has no findings on file yet.
 
 ---
 
@@ -106,9 +106,8 @@ detection.
 | **RTO** | ≤ 4 hours | Azure PITR + IaC rebuild + container registry |
 | **RPO** | ≤ 1 hour | Continuous PostgreSQL WAL (architectural target) |
 
-We do not claim a measured RTO that has not been tested. Our infrastructure
-analysis puts estimated actual RTO at 50–100 minutes. Live measurement is
-scheduled for 2026-Q2.
+These are targets, not contractual, and neither has been measured. See the
+[restore readiness summary](restore-readiness-summary.md).
 
 ### Backup Infrastructure
 
@@ -125,7 +124,7 @@ scheduled for 2026-Q2.
 | Drill Type | Frequency | Last Completed | Next |
 |-----------|-----------|---------------|------|
 | Dry-run evidence audit | Monthly | 2026-04-24 | 2026-05 |
-| Live staging restore (measured RTO) | Quarterly | Pending | 2026-Q2 |
+| Live staging restore (measured RTO) | Quarterly | Not done | No date set |
 | Full environment rebuild | Annually | Pending | 2026-Q4 |
 
 ### DR Documentation
@@ -165,14 +164,14 @@ Per-route numeric dashboards are in progress; target 2026-Q2.
 
 ## 6. Development Security Gates
 
-See §1 above. The CI pipeline (`ci.yml`) enforces:
+See §1 above. The workflows in `.github/workflows/` run:
 
 - Lint + typecheck on every PR
 - Unit tests with coverage
 - Contract tests (no fake production behaviour, evidence chain integrity, RLS)
 - Gitleaks secret scan
-- CodeQL SAST
-- Trivy SCA
+- CodeQL static analysis (`codeql.yml`)
+- Trivy scan of third-party components (`trivy.yml`)
 
 Pre-commit hooks enforce lint, typecheck, and Gitleaks on every commit before
 it can leave a developer's machine.
@@ -183,22 +182,21 @@ it can leave a developer's machine.
 
 | Certification | Current State | Target |
 |--------------|--------------|--------|
-| SOC 2 Type I | In preparation (95% readiness) | Q3 2026 |
-| SOC 2 Type II | In preparation | Q1 2027 |
-| ISO 27001:2022 | In preparation (92% readiness) | Q2 2027 |
+| SOC 2 Type I | Not done | No date set |
+| SOC 2 Type II | Not done | No date set |
+| ISO 27001:2022 | Not done | No date set |
 | GDPR Attestation | In preparation | Q3 2026 |
 | POPIA Compliance | Planned | Q4 2026 |
 
-We publish our certification timeline honestly. We have no issued certifications
-to date — the SOC 2 readiness assessment is based on internal self-assessment
-against TSC criteria mapped in `ops/compliance/CERTIFICATION_ROADMAP.md`.
+We have no issued certifications and no audit under way. An internal control mapping is in
+`ops/compliance/CERTIFICATION_ROADMAP.md`; it is not an audit result.
 
 ### Active Governance Controls
 
 | Control | Frequency | Evidence |
 |---------|-----------|---------|
-| DR restore drill | Quarterly | `reports/dr/` |
-| Privileged access review | Quarterly | `reports/compliance/access-review/` |
+| DR restore drill | Quarterly target; no owner named and no measured restore on file | `docs/union-eyes/dr/operations-cadence.json` |
+| Privileged access review | Quarterly (2026-Q4 not completed) | `reports/compliance/access-review/` |
 | Dependency vulnerability audit | Weekly | `dependabot.yml` |
 | SBOM generation | Every release | CI artifact |
 | Evidence chain integrity test | Every CI run | Contract test suite |
@@ -215,7 +213,7 @@ sharing, contact:
 - **Procurement / IT governance reviews:** partnership@
 - **Technical diligence briefings:** Available on request
 
-We respond to security disclosures within 48 hours.  
+No response time is promised until service targets are approved.  
 We will not use legal threats against good-faith researchers.
 
 ---

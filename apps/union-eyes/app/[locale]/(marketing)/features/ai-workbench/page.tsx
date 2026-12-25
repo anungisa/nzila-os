@@ -20,6 +20,7 @@
  */
 export const dynamic = 'force-dynamic';
 
+import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
 import {
   Brain,
@@ -35,73 +36,72 @@ import { buildLocaleAlternates } from '@/lib/marketing-seo';
 
 export async function generateMetadata({params}: {params: Promise<{locale: string}>}) {
   const {locale} = await params;
+  const tx = await getTranslations({ locale, namespace: 'screens.aiWorkbenchPage' });
   return {
-    title: 'Intelligence | UnionEyes',
-    description:
-      'Research, analytics, reporting, and AI-assisted decision support for union teams that need better context before they act.',
+    title: tx('metaTitle'),
+    description: tx('metaDescription'),
     alternates: buildLocaleAlternates(locale, '/features/ai-workbench'),
   };
 }
-
-const capabilities = [
-  {
-    icon: Search,
-    title: 'Precedent and pattern research',
-    description:
-      'Search similar matters, supporting materials, and recurring issues faster than manual review across disconnected records.',
-  },
-  {
-    icon: FileText,
-    title: 'CBA and document analysis',
-    description:
-      'Pull clauses, obligations, and key references into context so representatives do not lose time searching for the right language.',
-  },
-  {
-    icon: Brain,
-    title: 'AI-assisted decision support',
-    description:
-      'Optional AI helps summarize records, draft working notes, and surface useful signals without replacing human judgment.',
-  },
-  {
-    icon: Scale,
-    title: 'Case brief preparation',
-    description:
-      'Turn case history into structured briefings that are easier to review, discuss, and defend internally.',
-  },
-  {
-    icon: Eye,
-    title: 'Leadership reporting',
-    description:
-      'Executives and officers get the context behind trends, not just dashboards without explanation.',
-  },
-];
-
-const safeguards = [
-  {
-    icon: ToggleRight,
-    title: 'Human controlled',
-    description:
-      'Recommendations assist union representatives and officers. They do not decide outcomes for them.',
-  },
-  {
-    icon: ShieldCheck,
-    title: 'Governed access',
-    description:
-      'Admins decide which intelligence capabilities are enabled and who can use them.',
-  },
-  {
-    icon: Scale,
-    title: 'Auditable use',
-    description:
-      'Research and generated support remain visible within the governed operating model instead of becoming opaque advice.',
-  },
-];
 
 export default async function LocaleAIWorkbenchPage({
   params,
 }: {
   params: Promise<{ locale: string }>;
 }) {
+  const tx = await getTranslations('screens.aiWorkbenchPage');
+  const capabilities = [
+    {
+      icon: Search,
+      title: tx('precedentAndPatternResearch'),
+      description:
+        tx('searchSimilarMattersSupportingMaterials'),
+    },
+    {
+      icon: FileText,
+      title: tx('cbaAndDocumentAnalysis'),
+      description:
+        tx('pullClausesObligationsAndKey'),
+    },
+    {
+      icon: Brain,
+      title: tx('aiAssistedDecisionSupport'),
+      description:
+        tx('optionalAiHelpsSummarizeRecords'),
+    },
+    {
+      icon: Scale,
+      title: tx('caseBriefPreparation'),
+      description:
+        tx('turnCaseHistoryIntoStructured'),
+    },
+    {
+      icon: Eye,
+      title: tx('leadershipReporting'),
+      description:
+        tx('executivesAndOfficersGetThe'),
+    },
+  ];
+  const safeguards = [
+    {
+      icon: ToggleRight,
+      title: tx('humanControlled'),
+      description:
+        tx('recommendationsAssistUnionRepresentativesAnd'),
+    },
+    {
+      icon: ShieldCheck,
+      title: tx('governedAccess'),
+      description:
+        tx('adminsDecideWhichIntelligenceCapabilities'),
+    },
+    {
+      icon: Scale,
+      title: tx('auditableUse'),
+      description:
+        tx('researchAndGeneratedSupportRemain'),
+    },
+  ];
   const { locale } = await params;
   const briefingCta = locale === 'fr-CA' ? 'Faire le bilan' : 'Start a review';
 
@@ -111,22 +111,16 @@ export default async function LocaleAIWorkbenchPage({
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-16 sm:py-24 text-center">
           <div className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-50 border border-emerald-200 rounded-full text-sm text-emerald-700 font-medium mb-6">
             <Brain className="h-4 w-4" />
-            <span>Research & Reporting Surface</span>
+            <span>{tx('researchReportingSurface')}</span>
           </div>
-          <h1 className="text-4xl sm:text-5xl font-bold text-slate-900 mb-6">
-            Intelligence gives union teams better context before they act
-          </h1>
-          <p className="text-xl text-slate-600 leading-relaxed max-w-3xl mx-auto">
-            Intelligence brings together research, reporting, document analysis, and optional AI assistance to support better decisions.
-          </p>
+          <h1 className="text-4xl sm:text-5xl font-bold text-slate-900 mb-6">{tx('intelligenceGivesUnionTeamsBetterContext')}</h1>
+          <p className="text-xl text-slate-600 leading-relaxed max-w-3xl mx-auto">{tx('intelligenceBringsTogetherResearchReportingDocument')}</p>
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
         <section className="mb-20">
-          <h2 className="text-3xl font-bold text-slate-900 mb-8 text-center">
-            What Intelligence is for
-          </h2>
+          <h2 className="text-3xl font-bold text-slate-900 mb-8 text-center">{tx('whatIntelligenceIsFor')}</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             {capabilities.map((cap) => (
               <div
@@ -146,12 +140,8 @@ export default async function LocaleAIWorkbenchPage({
         </section>
 
         <section className="mb-20 bg-slate-50 rounded-2xl border border-slate-200 p-10">
-          <h2 className="text-2xl font-bold text-slate-900 mb-2 text-center">
-            Governed by design
-          </h2>
-          <p className="text-slate-600 text-center mb-8 max-w-2xl mx-auto">
-            Intelligence is advisory and role-controlled. UnionEyes keeps human judgment and traceability at the center.
-          </p>
+          <h2 className="text-2xl font-bold text-slate-900 mb-2 text-center">{tx('governedByDesign')}</h2>
+          <p className="text-slate-600 text-center mb-8 max-w-2xl mx-auto">{tx('intelligenceIsAdvisoryAndRoleControlled')}</p>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {safeguards.map((s) => (
               <div key={s.title} className="text-center">
@@ -164,28 +154,22 @@ export default async function LocaleAIWorkbenchPage({
         </section>
 
         <section className="text-center bg-slate-50 rounded-2xl border border-slate-200 p-10">
-          <h2 className="text-2xl font-bold text-slate-900 mb-3">
-            See how Intelligence supports real representation work
-          </h2>
-          <p className="text-slate-600 mb-6 max-w-lg mx-auto">
-            Intelligence is valuable because it is connected to Inbox, Work, and Outcomes, not because it is a standalone demo.
-          </p>
+          <h2 className="text-2xl font-bold text-slate-900 mb-3">{tx('seeHowIntelligenceSupportsRealRepresentation')}</h2>
+          <p className="text-slate-600 mb-6 max-w-lg mx-auto">{tx('intelligenceIsValuableBecauseItIs')}</p>
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <Link
               href={`/${locale}/organizational-continuity-risk`}
-              className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-emerald-600 text-white font-semibold rounded-xl hover:bg-emerald-700 transition-colors text-sm"
+              className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-emerald-700 text-white font-semibold rounded-xl hover:bg-emerald-800 transition-colors text-sm"
             >
               {briefingCta} <ArrowRight className="h-4 w-4" />
             </Link>
             <Link
               href={`/${locale}/features/analytics`}
               className="inline-flex items-center justify-center px-6 py-3 bg-white text-slate-700 font-semibold rounded-xl border border-slate-200 hover:bg-slate-50 transition-colors text-sm"
-            >
-              See Outcomes
-            </Link>
+            >{tx('seeOutcomes')}</Link>
           </div>
         </section>
-      </main>
+      </div>
     </div>
   );
 }

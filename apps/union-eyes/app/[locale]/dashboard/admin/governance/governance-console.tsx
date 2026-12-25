@@ -1,6 +1,7 @@
 "use client";
 
 
+import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
@@ -75,7 +76,13 @@ const jsonSafeParse = (value: string) => {
   }
 };
 
+/** The matter types a class-B vote is recorded with, and the message that names each. */
+const MATTER_TYPE_KEYS: Record<string, string> = {
+  mission_change: 'missionChange', sale_control: 'saleControl', data_governance: 'dataGovernance', major_contract: 'majorContract',
+};
+
 export default function GovernanceConsole() {
+  const tx = useTranslations('screens.governanceConsole');
   const [dashboard, setDashboard] = useState<GovernanceDashboard | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -135,7 +142,7 @@ export default function GovernanceConsole() {
       if (!body.data) throw new Error("Unexpected governance dashboard response");
       setDashboard(body.data);
     } catch (_error) {
-toast.error("Unable to load governance dashboard");
+toast.error(tx('unableToLoadGovernanceDashboard'));
     } finally {
       setLoading(false);
     }
@@ -150,33 +157,33 @@ toast.error("Unable to load governance dashboard");
   const stats = useMemo(
     () => [
       {
-        label: "Reserved Matters",
+        label: tx('reservedMatters'),
         value: dashboard?.stats?.totalVotes ?? 0,
         icon: <Gavel className="h-5 w-5" />,
       },
       {
-        label: "Approved",
+        label: tx('approved'),
         value: dashboard?.stats?.votesApproved ?? 0,
         icon: <ShieldCheck className="h-5 w-5" />,
       },
       {
-        label: "Vetoed",
+        label: tx('vetoed'),
         value: dashboard?.stats?.votesVetoed ?? 0,
         icon: <AlertTriangle className="h-5 w-5" />,
       },
       {
-        label: "Audits Passed",
+        label: tx('auditsPassed'),
         value: dashboard?.stats?.auditsPassed ?? 0,
         icon: <FileCheck2 className="h-5 w-5" />,
       },
     ],
-    [dashboard]
+    [dashboard, tx]
   );
 
   const submitGoldenShare = async () => {
     const parsedMembers = jsonSafeParse(shareForm.councilMembersJson);
     if (!parsedMembers.ok) {
-      toast.error("Council members JSON is invalid");
+      toast.error(tx('councilMembersJsonIsInvalid'));
       return;
     }
 
@@ -192,22 +199,22 @@ toast.error("Unable to load governance dashboard");
       });
 
       if (!response.ok) throw new Error("Failed to issue golden share");
-      toast.success("Golden share issued");
+      toast.success(tx('goldenShareIssued'));
       setShareForm({ certificateNumber: "", issueDate: "", councilMembersJson: "" });
       fetchDashboard();
     } catch (_error) {
-toast.error("Unable to issue golden share");
+toast.error(tx('unableToIssueGoldenShare'));
     }
   };
 
   const submitReservedMatter = async () => {
     const parsedDetails = jsonSafeParse(reservedMatterForm.matterDetailsJson);
     if (!parsedDetails.ok) {
-      toast.error("Matter details JSON is invalid");
+      toast.error(tx('matterDetailsJsonIsInvalid'));
       return;
     }
     if (!reservedMatterForm.votingDeadline) {
-      toast.error("A voting deadline is required");
+      toast.error(tx('aVotingDeadlineIsRequired'));
       return;
     }
 
@@ -227,7 +234,7 @@ toast.error("Unable to issue golden share");
       });
 
       if (!response.ok) throw new Error("Failed to create reserved matter");
-      toast.success("Reserved matter created");
+      toast.success(tx('reservedMatterCreated'));
       setReservedMatterForm({
         matterType: "mission_change",
         title: "",
@@ -239,7 +246,7 @@ toast.error("Unable to issue golden share");
       });
       fetchDashboard();
     } catch (_error) {
-toast.error("Unable to create reserved matter");
+toast.error(tx('unableToCreateReservedMatter'));
     }
   };
 
@@ -256,11 +263,11 @@ toast.error("Unable to create reserved matter");
       });
 
       if (!response.ok) throw new Error("Failed to record Class A vote");
-      toast.success("Class A vote recorded");
+      toast.success(tx('classAVoteRecorded'));
       setClassAVoteForm({ voteId: "", votesFor: "", votesAgainst: "", abstain: "" });
       fetchDashboard();
     } catch (_error) {
-toast.error("Unable to record Class A vote");
+toast.error(tx('unableToRecordClassAVote'));
     }
   };
 
@@ -280,7 +287,7 @@ toast.error("Unable to record Class A vote");
       );
 
       if (!response.ok) throw new Error("Failed to record Class B vote");
-      toast.success("Class B vote recorded");
+      toast.success(tx('classBVoteRecorded'));
       setClassBVoteForm({
         voteId: "",
         vote: "approve",
@@ -288,7 +295,7 @@ toast.error("Unable to record Class A vote");
       });
       fetchDashboard();
     } catch (_error) {
-toast.error("Unable to record Class B vote");
+toast.error(tx('unableToRecordClassBVote'));
     }
   };
 
@@ -312,7 +319,7 @@ toast.error("Unable to record Class B vote");
       });
 
       if (!response.ok) throw new Error("Failed to create mission audit");
-      toast.success("Mission audit recorded");
+      toast.success(tx('missionAuditRecorded'));
       setAuditForm({
         auditYear: "",
         auditPeriodStart: "",
@@ -327,7 +334,7 @@ toast.error("Unable to record Class B vote");
       });
       fetchDashboard();
     } catch (_error) {
-toast.error("Unable to create mission audit");
+toast.error(tx('unableToCreateMissionAudit'));
     }
   };
 
@@ -336,7 +343,7 @@ toast.error("Unable to create mission audit");
     const parsedWinners = jsonSafeParse(electionForm.winnersJson);
 
     if (!parsedCandidates.ok || !parsedWinners.ok) {
-      toast.error("Candidates or winners JSON is invalid");
+      toast.error(tx('candidatesOrWinnersJsonIsInvalid'));
       return;
     }
 
@@ -358,7 +365,7 @@ toast.error("Unable to create mission audit");
       });
 
       if (!response.ok) throw new Error("Failed to record council election");
-      toast.success("Council election recorded");
+      toast.success(tx('councilElectionRecorded'));
       setElectionForm({
         electionYear: "",
         electionDate: "",
@@ -370,7 +377,7 @@ toast.error("Unable to create mission audit");
       });
       fetchDashboard();
     } catch (_error) {
-toast.error("Unable to record council election");
+toast.error(tx('unableToRecordCouncilElection'));
     }
   };
 
@@ -386,32 +393,24 @@ toast.error("Unable to record council election");
             <div>
               <div className="flex items-center gap-3 text-amber-800">
                 <Landmark className="h-6 w-6" />
-                <span className="text-sm uppercase tracking-[0.3em]">Governance Console</span>
+                <span className="text-sm uppercase tracking-[0.3em]">{tx('governanceConsole')}</span>
               </div>
-              <h1 className="mt-3 text-3xl font-semibold text-slate-900">
-                Golden Share + Reserved Matter Controls
-              </h1>
-              <p className="mt-2 text-slate-600">
-                Track mission safeguards, approvals, audits, and council elections in one place.
-              </p>
+              <h1 className="mt-3 text-3xl font-semibold text-slate-900">{tx('goldenShareReservedMatterControls')}</h1>
+              <p className="mt-2 text-slate-600">{tx('trackMissionSafeguardsApprovalsAuditsAnd')}</p>
             </div>
             <Button
               variant="outline"
               onClick={fetchDashboard}
               className="gap-2 border-amber-200 text-amber-800"
             >
-              <RefreshCw className="h-4 w-4" />
-              Refresh
-            </Button>
+              <RefreshCw className="h-4 w-4" />{tx('refresh')}</Button>
           </div>
         </motion.div>
 
         {loading ? (
           <Card className="border-amber-200/60 bg-white/70 shadow-sm">
             <CardContent className="flex items-center gap-3 py-6 text-slate-600">
-              <RefreshCw className="h-4 w-4 animate-spin" />
-              Loading governance signal...
-            </CardContent>
+              <RefreshCw className="h-4 w-4 animate-spin" />{tx('loadingGovernanceSignal')}</CardContent>
           </Card>
         ) : (
           <div className="grid gap-6 lg:grid-cols-4">
@@ -419,7 +418,7 @@ toast.error("Unable to record council election");
               <Card key={stat.label} className="border-amber-200/50 bg-white/80 shadow-sm">
                 <CardContent className="flex items-center justify-between py-6">
                   <div>
-                    <p className="text-sm text-slate-500">{stat.label}</p>
+                    <p className="text-sm text-slate-600">{stat.label}</p>
                     <p className="mt-1 text-2xl font-semibold text-slate-900">{stat.value}</p>
                   </div>
                   <div className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-100 text-amber-700">
@@ -434,31 +433,31 @@ toast.error("Unable to record council election");
         <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
           <Card className="border-amber-200/60 bg-white/80 shadow-sm">
             <CardHeader className="flex flex-row items-center justify-between">
-              <CardTitle className="text-lg">Golden Share Status</CardTitle>
+              <CardTitle className="text-lg">{tx('goldenShareStatus')}</CardTitle>
               {shareExists ? (
-                <Badge className="bg-emerald-100 text-emerald-700">Active</Badge>
+                <Badge className="bg-emerald-100 text-emerald-700">{tx('active')}</Badge>
               ) : (
-                <Badge className="bg-amber-100 text-amber-700">Pending issuance</Badge>
+                <Badge className="bg-amber-100 text-amber-700">{tx('pendingIssuance')}</Badge>
               )}
             </CardHeader>
             <CardContent className="space-y-4">
               {shareExists ? (
                 <div className="space-y-3 text-sm text-slate-700">
                   <div className="flex items-center justify-between">
-                    <span>Certificate</span>
+                    <span>{tx('certificate')}</span>
                     <span className="font-semibold">
                       {dashboard?.goldenShare?.share?.certificateNumber}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span>Consecutive compliance years</span>
+                    <span>{tx('consecutiveComplianceYears')}</span>
                     <span className="font-semibold">
                       {dashboard?.goldenShare?.sunsetProgress?.consecutiveYears ?? 0} /
                       {dashboard?.goldenShare?.sunsetProgress?.requiredYears ?? 5}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span>Sunset progress</span>
+                    <span>{tx('sunsetProgress')}</span>
                     <span className="font-semibold">
                       {Math.round(dashboard?.goldenShare?.sunsetProgress?.percentComplete ?? 0)}%
                     </span>
@@ -466,12 +465,10 @@ toast.error("Unable to record council election");
                 </div>
               ) : (
                 <div className="space-y-4">
-                  <p className="text-sm text-slate-600">
-                    Issue the Class B special voting share to establish governance protections.
-                  </p>
+                  <p className="text-sm text-slate-600">{tx('issueTheClassBSpecialVoting')}</p>
                   <div className="grid gap-3">
-                    <Input
-                      placeholder="Certificate number"
+                    <Input aria-label={tx('certificateNumber')}
+                      placeholder={tx('certificateNumber')}
                       value={shareForm.certificateNumber}
                       onChange={(event) =>
                         setShareForm((prev) => ({ ...prev, certificateNumber: event.target.value }))
@@ -479,23 +476,22 @@ toast.error("Unable to record council election");
                     />
                     <Input
                       type="date"
+                      aria-label={tx('issueDate')}
                       value={shareForm.issueDate}
                       onChange={(event) =>
                         setShareForm((prev) => ({ ...prev, issueDate: event.target.value }))
                       }
                     />
-                    <Textarea
-                      placeholder='Council members JSON (e.g. [{"name":"A","union":"Local","termStart":"2026-02-01T00:00:00Z","termEnd":"2028-02-01T00:00:00Z","electedDate":"2026-01-15T00:00:00Z"}])'
+                    <Textarea aria-label={tx('councilMembersJson')}
+                      placeholder={tx('councilMembersJson')}
                       value={shareForm.councilMembersJson}
                       onChange={(event) =>
                         setShareForm((prev) => ({ ...prev, councilMembersJson: event.target.value }))
                       }
                       rows={4}
                     />
-                    <Button onClick={submitGoldenShare} className="gap-2 bg-amber-600 text-white">
-                      <Sparkles className="h-4 w-4" />
-                      Issue Golden Share
-                    </Button>
+                    <Button onClick={submitGoldenShare} className="gap-2 bg-amber-700 text-white">
+                      <Sparkles className="h-4 w-4" />{tx('issueGoldenShare')}</Button>
                   </div>
                 </div>
               )}
@@ -504,7 +500,7 @@ toast.error("Unable to record council election");
 
           <Card className="border-amber-200/60 bg-white/80 shadow-sm">
             <CardHeader>
-              <CardTitle className="text-lg">Recent Events</CardTitle>
+              <CardTitle className="text-lg">{tx('recentEvents')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               {(dashboard?.recentEvents || []).map((event) => (
@@ -514,7 +510,7 @@ toast.error("Unable to record council election");
                 </div>
               ))}
               {!dashboard?.recentEvents?.length && (
-                <p className="text-sm text-slate-500">No governance events recorded yet.</p>
+                <p className="text-sm text-slate-600">{tx('noGovernanceEventsRecordedYet')}</p>
               )}
             </CardContent>
           </Card>
@@ -523,34 +519,34 @@ toast.error("Unable to record council election");
         <div className="grid gap-6 lg:grid-cols-[1.3fr_1fr]">
           <Card className="border-amber-200/60 bg-white/85 shadow-sm">
             <CardHeader>
-              <CardTitle className="text-lg">Reserved Matter Intake</CardTitle>
+              <CardTitle className="text-lg">{tx('reservedMatterIntake')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-3 md:grid-cols-2">
-                <Input
-                  placeholder="Title"
+                <Input aria-label={tx('title')}
+                  placeholder={tx('title')}
                   value={reservedMatterForm.title}
                   onChange={(event) =>
                     setReservedMatterForm((prev) => ({ ...prev, title: event.target.value }))
                   }
                 />
-                <Input
-                  placeholder="Proposed by"
+                <Input aria-label={tx('proposedBy')}
+                  placeholder={tx('proposedBy')}
                   value={reservedMatterForm.proposedBy}
                   onChange={(event) =>
                     setReservedMatterForm((prev) => ({ ...prev, proposedBy: event.target.value }))
                   }
                 />
-                <Input
-                  placeholder="Voting deadline"
+                <Input aria-label={tx('votingDeadline')}
+                  placeholder={tx('votingDeadline')}
                   type="datetime-local"
                   value={reservedMatterForm.votingDeadline}
                   onChange={(event) =>
                     setReservedMatterForm((prev) => ({ ...prev, votingDeadline: event.target.value }))
                   }
                 />
-                <Input
-                  placeholder="Class A total votes"
+                <Input aria-label={tx('classATotalVotes')}
+                  placeholder={tx('classATotalVotes')}
                   value={reservedMatterForm.classATotalVotes}
                   onChange={(event) =>
                     setReservedMatterForm((prev) => ({ ...prev, classATotalVotes: event.target.value }))
@@ -559,27 +555,28 @@ toast.error("Unable to record council election");
               </div>
               <div className="grid gap-3">
                 <select
+                  aria-label={tx('reservedMatterType')}
                   value={reservedMatterForm.matterType}
                   onChange={(event) =>
                     setReservedMatterForm((prev) => ({ ...prev, matterType: event.target.value }))
                   }
                   className="h-10 rounded-md border border-amber-200 bg-white px-3 text-sm"
                 >
-                  <option value="mission_change">Mission change</option>
-                  <option value="sale_control">Sale / control</option>
-                  <option value="data_governance">Data governance</option>
-                  <option value="major_contract">Major contract</option>
+                  <option value="mission_change">{tx('missionChange')}</option>
+                  <option value="sale_control">{tx('saleControl')}</option>
+                  <option value="data_governance">{tx('dataGovernance')}</option>
+                  <option value="major_contract">{tx('majorContract')}</option>
                 </select>
-                <Textarea
-                  placeholder="Description"
+                <Textarea aria-label={tx('description')}
+                  placeholder={tx('description')}
                   value={reservedMatterForm.description}
                   onChange={(event) =>
                     setReservedMatterForm((prev) => ({ ...prev, description: event.target.value }))
                   }
                   rows={3}
                 />
-                <Textarea
-                  placeholder='Matter details JSON (e.g. {"recipient":"employer"})'
+                <Textarea aria-label={tx('matterDetailsJson')}
+                  placeholder={tx('matterDetailsJson')}
                   value={reservedMatterForm.matterDetailsJson}
                   onChange={(event) =>
                     setReservedMatterForm((prev) => ({ ...prev, matterDetailsJson: event.target.value }))
@@ -587,26 +584,24 @@ toast.error("Unable to record council election");
                   rows={3}
                 />
                 <Button onClick={submitReservedMatter} className="gap-2 bg-slate-900 text-white">
-                  <Gavel className="h-4 w-4" />
-                  Submit reserved matter
-                </Button>
+                  <Gavel className="h-4 w-4" />{tx('submitReservedMatter')}</Button>
               </div>
             </CardContent>
           </Card>
 
           <Card className="border-amber-200/60 bg-white/85 shadow-sm">
             <CardHeader>
-              <CardTitle className="text-lg">Pending Decisions</CardTitle>
+              <CardTitle className="text-lg">{tx('pendingDecisions')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               {(dashboard?.pendingVotes || []).map((vote) => (
                 <div key={vote.id} className="rounded-xl border border-slate-200/70 bg-white p-3">
                   <p className="text-sm font-semibold text-slate-900">{vote.title}</p>
-                  <p className="text-xs text-slate-500">Deadline: {vote.votingDeadline}</p>
+                  <p className="text-xs text-slate-500">{tx('deadlineVotingdeadline', { votingDeadline: vote.votingDeadline ?? '' })}</p>
                 </div>
               ))}
               {!dashboard?.pendingVotes?.length && (
-                <p className="text-sm text-slate-500">No pending reserved matters.</p>
+                <p className="text-sm text-slate-600">{tx('noPendingReservedMatters')}</p>
               )}
             </CardContent>
           </Card>
@@ -615,78 +610,75 @@ toast.error("Unable to record council election");
         <div className="grid gap-6 lg:grid-cols-2">
           <Card className="border-amber-200/60 bg-white/85 shadow-sm">
             <CardHeader>
-              <CardTitle className="text-lg">Record Class A Vote</CardTitle>
+              <CardTitle className="text-lg">{tx('recordClassAVote')}</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-3">
-              <Input
-                placeholder="Reserved matter vote ID"
+              <Input aria-label={tx('reservedMatterVoteId')}
+                placeholder={tx('reservedMatterVoteId')}
                 value={classAVoteForm.voteId}
                 onChange={(event) =>
                   setClassAVoteForm((prev) => ({ ...prev, voteId: event.target.value }))
                 }
               />
               <div className="grid gap-3 md:grid-cols-3">
-                <Input
-                  placeholder="Votes for"
+                <Input aria-label={tx('votesFor')}
+                  placeholder={tx('votesFor')}
                   value={classAVoteForm.votesFor}
                   onChange={(event) =>
                     setClassAVoteForm((prev) => ({ ...prev, votesFor: event.target.value }))
                   }
                 />
-                <Input
-                  placeholder="Votes against"
+                <Input aria-label={tx('votesAgainst')}
+                  placeholder={tx('votesAgainst')}
                   value={classAVoteForm.votesAgainst}
                   onChange={(event) =>
                     setClassAVoteForm((prev) => ({ ...prev, votesAgainst: event.target.value }))
                   }
                 />
-                <Input
-                  placeholder="Abstain"
+                <Input aria-label={tx('abstain')}
+                  placeholder={tx('abstain')}
                   value={classAVoteForm.abstain}
                   onChange={(event) =>
                     setClassAVoteForm((prev) => ({ ...prev, abstain: event.target.value }))
                   }
                 />
               </div>
-              <Button onClick={submitClassAVote} className="bg-slate-900 text-white">
-                Record Class A results
-              </Button>
+              <Button onClick={submitClassAVote} className="bg-slate-900 text-white">{tx('recordClassAResults')}</Button>
             </CardContent>
           </Card>
 
           <Card className="border-amber-200/60 bg-white/85 shadow-sm">
             <CardHeader>
-              <CardTitle className="text-lg">Record Class B Vote</CardTitle>
+              <CardTitle className="text-lg">{tx('recordClassBVote')}</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-3">
-              <Input
-                placeholder="Reserved matter vote ID"
+              <Input aria-label={tx('reservedMatterVoteId')}
+                placeholder={tx('reservedMatterVoteId')}
                 value={classBVoteForm.voteId}
                 onChange={(event) =>
                   setClassBVoteForm((prev) => ({ ...prev, voteId: event.target.value }))
                 }
               />
               <select
+                aria-label={tx('classBVote')}
                 value={classBVoteForm.vote}
                 onChange={(event) =>
                   setClassBVoteForm((prev) => ({ ...prev, vote: event.target.value }))
                 }
                 className="h-10 rounded-md border border-amber-200 bg-white px-3 text-sm"
               >
-                <option value="approve">Approve</option>
-                <option value="veto">Veto</option>
+                <option value="approve">{tx('approve')}</option>
+                <option value="veto">{tx('veto')}</option>
               </select>
-              <Textarea
-                placeholder="Vote rationale"
+              <Textarea aria-label={tx('voteRationale')}
+                placeholder={tx('voteRationale')}
                 value={classBVoteForm.voteRationale}
                 onChange={(event) =>
                   setClassBVoteForm((prev) => ({ ...prev, voteRationale: event.target.value }))
                 }
                 rows={2}
               />
-              <Button onClick={submitClassBVote} className="bg-amber-600 text-white">
-                Record Council vote
-              </Button>
+              <Button onClick={submitClassBVote} className="bg-amber-700 text-white">{tx('recordCouncilVote')}</Button>
             </CardContent>
           </Card>
         </div>
@@ -694,49 +686,49 @@ toast.error("Unable to record council election");
         <div className="grid gap-6 lg:grid-cols-[1.1fr_1fr]">
           <Card className="border-amber-200/60 bg-white/85 shadow-sm">
             <CardHeader>
-              <CardTitle className="text-lg">Mission Audit Intake</CardTitle>
+              <CardTitle className="text-lg">{tx('missionAuditIntake')}</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-3">
               <div className="grid gap-3 md:grid-cols-2">
-                <Input
-                  placeholder="Audit year"
+                <Input aria-label={tx('auditYear')}
+                  placeholder={tx('auditYear')}
                   value={auditForm.auditYear}
                   onChange={(event) =>
                     setAuditForm((prev) => ({ ...prev, auditYear: event.target.value }))
                   }
                 />
-                <Input
-                  placeholder="Auditor firm"
+                <Input aria-label={tx('auditorFirm')}
+                  placeholder={tx('auditorFirm')}
                   value={auditForm.auditorFirm}
                   onChange={(event) =>
                     setAuditForm((prev) => ({ ...prev, auditorFirm: event.target.value }))
                   }
                 />
-                <Input
-                  placeholder="Auditor name"
+                <Input aria-label={tx('auditorName')}
+                  placeholder={tx('auditorName')}
                   value={auditForm.auditorName}
                   onChange={(event) =>
                     setAuditForm((prev) => ({ ...prev, auditorName: event.target.value }))
                   }
                 />
-                <Input
-                  placeholder="Audit date"
+                <Input aria-label={tx('auditDate')}
+                  placeholder={tx('auditDate')}
                   type="date"
                   value={auditForm.auditDate}
                   onChange={(event) =>
                     setAuditForm((prev) => ({ ...prev, auditDate: event.target.value }))
                   }
                 />
-                <Input
-                  placeholder="Audit period start"
+                <Input aria-label={tx('auditPeriodStart')}
+                  placeholder={tx('auditPeriodStart')}
                   type="date"
                   value={auditForm.auditPeriodStart}
                   onChange={(event) =>
                     setAuditForm((prev) => ({ ...prev, auditPeriodStart: event.target.value }))
                   }
                 />
-                <Input
-                  placeholder="Audit period end"
+                <Input aria-label={tx('auditPeriodEnd')}
+                  placeholder={tx('auditPeriodEnd')}
                   type="date"
                   value={auditForm.auditPeriodEnd}
                   onChange={(event) =>
@@ -745,45 +737,43 @@ toast.error("Unable to record council election");
                 />
               </div>
               <div className="grid gap-3 md:grid-cols-3">
-                <Input
-                  placeholder="Union revenue %"
+                <Input aria-label={tx('unionRevenue')}
+                  placeholder={tx('unionRevenue')}
                   value={auditForm.unionRevenuePercent}
                   onChange={(event) =>
                     setAuditForm((prev) => ({ ...prev, unionRevenuePercent: event.target.value }))
                   }
                 />
-                <Input
-                  placeholder="Member satisfaction %"
+                <Input aria-label={tx('memberSatisfaction')}
+                  placeholder={tx('memberSatisfaction')}
                   value={auditForm.memberSatisfactionPercent}
                   onChange={(event) =>
                     setAuditForm((prev) => ({ ...prev, memberSatisfactionPercent: event.target.value }))
                   }
                 />
-                <Input
-                  placeholder="Data violations"
+                <Input aria-label={tx('dataViolations')}
+                  placeholder={tx('dataViolations')}
                   value={auditForm.dataViolations}
                   onChange={(event) =>
                     setAuditForm((prev) => ({ ...prev, dataViolations: event.target.value }))
                   }
                 />
               </div>
-              <Input
-                placeholder="Auditor opinion"
+              <Input aria-label={tx('auditorOpinion')}
+                placeholder={tx('auditorOpinion')}
                 value={auditForm.auditorOpinion}
                 onChange={(event) =>
                   setAuditForm((prev) => ({ ...prev, auditorOpinion: event.target.value }))
                 }
               />
               <Button onClick={submitAudit} className="gap-2 bg-slate-900 text-white">
-                <FileCheck2 className="h-4 w-4" />
-                Record audit
-              </Button>
+                <FileCheck2 className="h-4 w-4" />{tx('recordAudit')}</Button>
             </CardContent>
           </Card>
 
           <Card className="border-amber-200/60 bg-white/85 shadow-sm">
             <CardHeader>
-              <CardTitle className="text-lg">Recent Audits</CardTitle>
+              <CardTitle className="text-lg">{tx('recentAudits')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               {(dashboard?.recentAudits || []).map((audit) => (
@@ -797,14 +787,14 @@ toast.error("Unable to record council election");
                           : "bg-rose-100 text-rose-700"
                       }
                     >
-                      {audit.overallPass ? "Pass" : "Fail"}
+                      {audit.overallPass ? tx('pass') : tx('fail')}
                     </Badge>
                   </div>
                   <p className="text-xs text-slate-500">{audit.auditorFirm}</p>
                 </div>
               ))}
               {!dashboard?.recentAudits?.length && (
-                <p className="text-sm text-slate-500">No audits recorded yet.</p>
+                <p className="text-sm text-slate-600">{tx('noAuditsRecordedYet')}</p>
               )}
             </CardContent>
           </Card>
@@ -813,83 +803,81 @@ toast.error("Unable to record council election");
         <div className="grid gap-6 lg:grid-cols-[1.1fr_1fr]">
           <Card className="border-amber-200/60 bg-white/85 shadow-sm">
             <CardHeader>
-              <CardTitle className="text-lg">Council Election Record</CardTitle>
+              <CardTitle className="text-lg">{tx('councilElectionRecord')}</CardTitle>
             </CardHeader>
             <CardContent className="grid gap-3">
               <div className="grid gap-3 md:grid-cols-2">
-                <Input
-                  placeholder="Election year"
+                <Input aria-label={tx('electionYear')}
+                  placeholder={tx('electionYear')}
                   value={electionForm.electionYear}
                   onChange={(event) =>
                     setElectionForm((prev) => ({ ...prev, electionYear: event.target.value }))
                   }
                 />
-                <Input
-                  placeholder="Election date"
+                <Input aria-label={tx('electionDate')}
+                  placeholder={tx('electionDate')}
                   type="date"
                   value={electionForm.electionDate}
                   onChange={(event) =>
                     setElectionForm((prev) => ({ ...prev, electionDate: event.target.value }))
                   }
                 />
-                <Input
-                  placeholder="Positions available"
+                <Input aria-label={tx('positionsAvailable')}
+                  placeholder={tx('positionsAvailable')}
                   value={electionForm.positionsAvailable}
                   onChange={(event) =>
                     setElectionForm((prev) => ({ ...prev, positionsAvailable: event.target.value }))
                   }
                 />
-                <Input
-                  placeholder="Total votes"
+                <Input aria-label={tx('totalVotes')}
+                  placeholder={tx('totalVotes')}
                   value={electionForm.totalVotes}
                   onChange={(event) =>
                     setElectionForm((prev) => ({ ...prev, totalVotes: event.target.value }))
                   }
                 />
               </div>
-              <Input
-                placeholder="Participation rate %"
+              <Input aria-label={tx('participationRate')}
+                placeholder={tx('participationRate')}
                 value={electionForm.participationRate}
                 onChange={(event) =>
                   setElectionForm((prev) => ({ ...prev, participationRate: event.target.value }))
                 }
               />
-              <Textarea
-                placeholder='Candidates JSON (e.g. [{"name":"A","union":"Local"}])'
+              <Textarea aria-label={tx('candidatesJson')}
+                placeholder={tx('candidatesJson')}
                 value={electionForm.candidatesJson}
                 onChange={(event) =>
                   setElectionForm((prev) => ({ ...prev, candidatesJson: event.target.value }))
                 }
                 rows={3}
               />
-              <Textarea
-                placeholder='Winners JSON (e.g. [{"name":"B","union":"Local","term_start":"2026-02-01","term_end":"2028-02-01"}])'
+              <Textarea aria-label={tx('winnersJson')}
+                placeholder={tx('winnersJson')}
                 value={electionForm.winnersJson}
                 onChange={(event) =>
                   setElectionForm((prev) => ({ ...prev, winnersJson: event.target.value }))
                 }
                 rows={3}
               />
-              <Button onClick={submitElection} className="gap-2 bg-amber-600 text-white">
-                <Users className="h-4 w-4" />
-                Record council election
-              </Button>
+              <Button onClick={submitElection} className="gap-2 bg-amber-700 text-white">
+                <Users className="h-4 w-4" />{tx('recordCouncilElection')}</Button>
             </CardContent>
           </Card>
 
           <Card className="border-amber-200/60 bg-white/85 shadow-sm">
             <CardHeader>
-              <CardTitle className="text-lg">Recent Reserved Matters</CardTitle>
+              <CardTitle className="text-lg">{tx('recentReservedMatters')}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               {(dashboard?.recentVotes || []).map((vote) => (
                 <div key={vote.id} className="rounded-xl border border-slate-200/70 bg-white p-3">
                   <p className="text-sm font-semibold text-slate-900">{vote.title}</p>
-                  <p className="text-xs text-slate-500">{vote.matterType}</p>
+                  <p className="text-xs text-slate-500">{MATTER_TYPE_KEYS[vote.matterType] ? tx(MATTER_TYPE_KEYS[vote.matterType]) : vote.matterType}</p>
                 </div>
               ))}
               {!dashboard?.recentVotes?.length && (
-                <p className="text-sm text-slate-500">No reserved matter votes yet.</p>
+                <p className="text-sm text-slate-600">{tx('noReservedMatterVotesYet')}</p>
               )}
             </CardContent>
           </Card>
@@ -897,24 +885,24 @@ toast.error("Unable to record council election");
 
         <Card className="border-amber-200/60 bg-white/85 shadow-sm">
           <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="text-lg">Next 30 Days</CardTitle>
-            <Badge className="bg-amber-100 text-amber-700">Governance cadence</Badge>
+            <CardTitle className="text-lg">{tx('next30Days')}</CardTitle>
+            <Badge className="bg-amber-100 text-amber-700">{tx('governanceCadence')}</Badge>
           </CardHeader>
           <CardContent className="grid gap-4 md:grid-cols-3">
             <div className="rounded-2xl border border-amber-200/60 bg-white p-4">
               <CalendarClock className="h-5 w-5 text-amber-700" />
-              <p className="mt-3 text-sm font-semibold text-slate-900">Audit milestones</p>
-              <p className="text-xs text-slate-500">Ensure audit evidence is uploaded and reviewed.</p>
+              <p className="mt-3 text-sm font-semibold text-slate-900">{tx('auditMilestones')}</p>
+              <p className="text-xs text-slate-500">{tx('ensureAuditEvidenceIsUploadedAnd')}</p>
             </div>
             <div className="rounded-2xl border border-amber-200/60 bg-white p-4">
               <ShieldCheck className="h-5 w-5 text-amber-700" />
-              <p className="mt-3 text-sm font-semibold text-slate-900">Council confirmation</p>
-              <p className="text-xs text-slate-500">Confirm Class B votes prior to deadlines.</p>
+              <p className="mt-3 text-sm font-semibold text-slate-900">{tx('councilConfirmation')}</p>
+              <p className="text-xs text-slate-500">{tx('confirmClassBVotesPriorTo')}</p>
             </div>
             <div className="rounded-2xl border border-amber-200/60 bg-white p-4">
               <Sparkles className="h-5 w-5 text-amber-700" />
-              <p className="mt-3 text-sm font-semibold text-slate-900">Mission reporting</p>
-              <p className="text-xs text-slate-500">Publish summary for board and council sign-off.</p>
+              <p className="mt-3 text-sm font-semibold text-slate-900">{tx('missionReporting')}</p>
+              <p className="text-xs text-slate-500">{tx('publishSummaryForBoardAndCouncil')}</p>
             </div>
           </CardContent>
         </Card>

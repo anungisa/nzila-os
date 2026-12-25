@@ -14,6 +14,7 @@
 
 "use client";
 
+import { useLocale, useTranslations } from 'next-intl';
 import * as React from "react";
 import {
   Folder,
@@ -57,7 +58,6 @@ import { cn } from "@/lib/utils";
  
  
  
-import { format } from "date-fns";
 
 export interface DocumentItem {
   id: string;
@@ -111,6 +111,7 @@ export function DocumentLibraryBrowser({
   onSelectionChange,
   selectionResetSignal,
 }: DocumentLibraryBrowserProps) {
+  const tx = useTranslations('screens.documentLibraryBrowser');
   const [viewMode, setViewMode] = React.useState<"grid" | "list">("list");
   const [searchTerm, setSearchTerm] = React.useState("");
   const [sortBy, setSortBy] = React.useState<"name" | "date" | "size">("name");
@@ -119,20 +120,20 @@ export function DocumentLibraryBrowser({
 
   // Get current folder path
   const currentPath = React.useMemo(() => {
-    if (!currentFolderId) return [{ id: null, name: "Documents" }];
+    if (!currentFolderId) return [{ id: null, name: tx('documents') }];
     
     const folder = items.find((item) => item.id === currentFolderId);
-    if (!folder) return [{ id: null, name: "Documents" }];
+    if (!folder) return [{ id: null, name: tx('documents') }];
     
     return [
-      { id: null, name: "Documents" },
+      { id: null, name: tx('documents') },
       ...folder.path.map((pathId) => {
         const pathItem = items.find((item) => item.id === pathId);
-        return { id: pathId, name: pathItem?.name || "Unknown" };
+        return { id: pathId, name: pathItem?.name || tx('unknown') };
       }),
       { id: folder.id, name: folder.name },
     ];
-  }, [currentFolderId, items]);
+  }, [currentFolderId, items, tx]);
 
   // Filter and sort items
   const displayItems = React.useMemo(() => {
@@ -211,13 +212,11 @@ export function DocumentLibraryBrowser({
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-2xl font-bold">Document Library</h2>
+          <h2 className="text-2xl font-bold">{tx('documentLibrary')}</h2>
           <Breadcrumbs path={currentPath} onNavigate={onNavigate} />
         </div>
         <Button onClick={onUpload}>
-          <Upload className="h-4 w-4 mr-2" />
-          Upload
-        </Button>
+          <Upload className="h-4 w-4 mr-2" />{tx('upload')}</Button>
       </div>
 
       {/* Toolbar */}
@@ -226,8 +225,8 @@ export function DocumentLibraryBrowser({
           <div className="flex items-center gap-4">
             <div className="relative flex-1">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-              <Input
-                placeholder="Search documents..."
+              <Input aria-label={tx('searchDocuments')}
+                placeholder={tx('searchDocuments')}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="pl-10"
@@ -236,25 +235,25 @@ export function DocumentLibraryBrowser({
 
             {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
             <Select value={filterType} onValueChange={(v: any) => setFilterType(v)}>
-              <SelectTrigger className="w-35">
+              <SelectTrigger aria-label={tx('show')} className="w-35">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">All Items</SelectItem>
-                <SelectItem value="folders">Folders Only</SelectItem>
-                <SelectItem value="files">Files Only</SelectItem>
+                <SelectItem value="all">{tx('allItems')}</SelectItem>
+                <SelectItem value="folders">{tx('foldersOnly')}</SelectItem>
+                <SelectItem value="files">{tx('filesOnly')}</SelectItem>
               </SelectContent>
             </Select>
 
             {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
             <Select value={sortBy} onValueChange={(v: any) => setSortBy(v)}>
-              <SelectTrigger className="w-35">
+              <SelectTrigger aria-label={tx('sortBy')} className="w-35">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="name">Sort by Name</SelectItem>
-                <SelectItem value="date">Sort by Date</SelectItem>
-                <SelectItem value="size">Sort by Size</SelectItem>
+                <SelectItem value="name">{tx('sortByName')}</SelectItem>
+                <SelectItem value="date">{tx('sortByDate')}</SelectItem>
+                <SelectItem value="size">{tx('sortBySize')}</SelectItem>
               </SelectContent>
             </Select>
 
@@ -262,6 +261,8 @@ export function DocumentLibraryBrowser({
               <Button
                 variant={viewMode === "list" ? "secondary" : "ghost"}
                 size="sm"
+                aria-label={tx('listView')}
+                aria-pressed={viewMode === "list"}
                 onClick={() => setViewMode("list")}
               >
                 <List className="h-4 w-4" />
@@ -269,6 +270,8 @@ export function DocumentLibraryBrowser({
               <Button
                 variant={viewMode === "grid" ? "secondary" : "ghost"}
                 size="sm"
+                aria-label={tx('gridView')}
+                aria-pressed={viewMode === "grid"}
                 onClick={() => setViewMode("grid")}
               >
                 <Grid className="h-4 w-4" />
@@ -279,21 +282,16 @@ export function DocumentLibraryBrowser({
           {selectedItems.size > 0 && (
             <div className="flex items-center gap-2 mt-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
               <span className="text-sm font-medium">
-                {selectedItems.size} item(s) selected
-              </span>
+                {tx('sizeItemSSelected', { size: selectedItems.size })}</span>
               {onDelete && (
                 <Button variant="destructive" size="sm" onClick={handleDeleteSelected}>
-                  <Trash2 className="h-3 w-3 mr-1" />
-                  Delete
-                </Button>
+                  <Trash2 className="h-3 w-3 mr-1" />{tx('delete')}</Button>
               )}
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={() => setSelectedItems(new Set())}
-              >
-                Clear
-              </Button>
+              >{tx('clear')}</Button>
             </div>
           )}
         </CardContent>
@@ -330,11 +328,11 @@ export function DocumentLibraryBrowser({
         <Card>
           <CardContent className="p-12 text-center">
             <Folder className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-            <h3 className="text-lg font-medium mb-2">No documents found</h3>
+            <h3 className="text-lg font-medium mb-2">{tx('noDocumentsFound')}</h3>
             <p className="text-gray-600">
               {searchTerm
-                ? "Try adjusting your search terms"
-                : "Upload documents to get started"}
+                ? tx('tryAdjustingYourSearchTerms')
+                : tx('uploadDocumentsToGetStarted')}
             </p>
           </CardContent>
         </Card>
@@ -391,17 +389,20 @@ function ListView({
   onPreview?: (item: DocumentItem) => void;
   onToggleStar?: (item: DocumentItem) => void;
 }) {
+  const tx = useTranslations('screens.documentLibraryBrowser');
+  const uiLocale = useLocale();
   return (
     <Card>
       <CardContent className="p-0">
         <div className="border-b p-4 flex items-center gap-4 bg-gray-50">
           <Checkbox
+            aria-label={tx('selectAll')}
             checked={selectedItems.size === items.length && items.length > 0}
             onCheckedChange={onSelectAll}
           />
-          <div className="flex-1 font-medium">Name</div>
-          <div className="w-32 font-medium">Modified</div>
-          <div className="w-24 font-medium">Size</div>
+          <div className="flex-1 font-medium">{tx('name')}</div>
+          <div className="w-32 font-medium">{tx('modified')}</div>
+          <div className="w-24 font-medium">{tx('size')}</div>
           <div className="w-10"></div>
         </div>
 
@@ -412,6 +413,7 @@ function ListView({
               className="p-4 flex items-center gap-4 hover:bg-gray-50 transition-colors"
             >
               <Checkbox
+                aria-label={tx('selectOne', { name: item.name })}
                 checked={selectedItems.has(item.id)}
                 onCheckedChange={(checked) => onSelectItem(item.id, !!checked)}
               />
@@ -428,10 +430,9 @@ function ListView({
               >
                 <FileIcon item={item} />
                 <div className="flex-1 min-w-0">
-                  <div className="font-medium truncate">{item.name}</div>
+                  <button type="button" className="block max-w-full truncate text-left font-medium hover:underline" onClick={(event) => { event.stopPropagation(); if (item.type === "folder") onNavigate?.(item.id); else onPreview?.(item); }}>{item.name}</button>
                   {item.createdBy && (
-                    <div className="text-sm text-gray-600">
-                      by {item.createdBy.name}
+                    <div className="text-sm text-gray-600">{tx('byName', { name: item.createdBy.name })}
                     </div>
                   )}
                 </div>
@@ -439,7 +440,7 @@ function ListView({
               </div>
 
               <div className="w-32 text-sm text-gray-600">
-                {format(item.updatedAt, "MMM d, yyyy")}
+                {new Date(item.updatedAt).toLocaleDateString(uiLocale, { dateStyle: 'medium' })}
               </div>
 
               <div className="w-24 text-sm text-gray-600">
@@ -448,40 +449,32 @@ function ListView({
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="sm">
+                  <Button variant="ghost" size="sm" aria-label={tx('actionsFor', { name: item.name })}>
                     <MoreVertical className="h-4 w-4" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   {item.type === "file" && (
                     <DropdownMenuItem onClick={() => onPreview?.(item)}>
-                      <Eye className="h-4 w-4 mr-2" />
-                      Preview
-                    </DropdownMenuItem>
+                      <Eye className="h-4 w-4 mr-2" />{tx('preview')}</DropdownMenuItem>
                   )}
                   {item.type === "file" && item.permissions.canView && (
                     <DropdownMenuItem onClick={() => onDownload?.(item)}>
-                      <Download className="h-4 w-4 mr-2" />
-                      Download
-                    </DropdownMenuItem>
+                      <Download className="h-4 w-4 mr-2" />{tx('download')}</DropdownMenuItem>
                   )}
                   {item.permissions.canShare && (
                     <DropdownMenuItem onClick={() => onShare?.(item)}>
-                      <Share2 className="h-4 w-4 mr-2" />
-                      Share
-                    </DropdownMenuItem>
+                      <Share2 className="h-4 w-4 mr-2" />{tx('share')}</DropdownMenuItem>
                   )}
                   <DropdownMenuItem onClick={() => onToggleStar?.(item)}>
                     <Star className="h-4 w-4 mr-2" />
-                    {item.starred ? "Unstar" : "Star"}
+                    {item.starred ? tx('unstar') : tx('star')}
                   </DropdownMenuItem>
                   {item.permissions.canDelete && onDelete && (
                     <>
                       <DropdownMenuSeparator />
-                      <DropdownMenuItem className="text-red-600" onClick={() => onDelete([item])}>
-                        <Trash2 className="h-4 w-4 mr-2" />
-                        Delete
-                      </DropdownMenuItem>
+                      <DropdownMenuItem className="text-red-700" onClick={() => onDelete([item])}>
+                        <Trash2 className="h-4 w-4 mr-2" />{tx('delete')}</DropdownMenuItem>
                     </>
                   )}
                 </DropdownMenuContent>
@@ -513,6 +506,7 @@ function GridView({
   onPreview?: (item: DocumentItem) => void;
   onToggleStar?: (item: DocumentItem) => void;
 }) {
+  const tx = useTranslations('screens.documentLibraryBrowser');
   return (
     <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
       {items.map((item) => (
@@ -526,6 +520,7 @@ function GridView({
           <CardContent className="p-4">
             <div className="absolute top-2 left-2 z-10">
               <Checkbox
+                aria-label={tx('selectOne', { name: item.name })}
                 checked={selectedItems.has(item.id)}
                 onCheckedChange={(checked) => onSelectItem(item.id, !!checked)}
                 onClick={(e) => e.stopPropagation()}
@@ -553,11 +548,11 @@ function GridView({
               </div>
 
               <div>
-                <div className="font-medium text-sm truncate" title={item.name}>
+                <button type="button" className="block max-w-full truncate text-left text-sm font-medium hover:underline" title={item.name} onClick={(event) => { event.stopPropagation(); if (item.type === "folder") onNavigate?.(item.id); else onPreview?.(item); }}>
                   {item.name}
-                </div>
+                </button>
                 <div className="text-xs text-gray-600 mt-1">
-                  {item.type === "file" && item.size ? formatFileSize(item.size) : "Folder"}
+                  {item.type === "file" && item.size ? formatFileSize(item.size) : tx('folder')}
                 </div>
               </div>
             </div>

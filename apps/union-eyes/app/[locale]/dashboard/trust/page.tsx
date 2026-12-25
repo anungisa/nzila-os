@@ -14,25 +14,21 @@
  * Exportable as PDF for investor/partnership discussions
  */
 
-
 export const dynamic = 'force-dynamic';
 
 import * as React from 'react';
-import { Metadata } from 'next';
 import { getTrustMetrics } from '@/lib/trust/system-metrics';
 import { formatTableList } from '@/lib/trust/format';
 import { formatDay } from '@/lib/client/day';
+import type { TrustMetricDetail } from '@/types/marketing';
 import { requireOrganizationScope } from '@/lib/page-data/organization-scope';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { SystemStatusGrid } from '@/components/marketing/system-status-badge';
-import { HumanCenteredCallout, CalloutPresets } from '@/components/marketing/human-centered-callout';
+import { HumanCenteredCallout, TransparencyCallout } from '@/components/marketing/human-centered-callout';
 import { Shield, Lock, GitBranch, Scale, FileText } from 'lucide-react';
+import { titled } from "@/lib/page-title";
 
-export const metadata: Metadata = {
-  title: 'Trust & Sovereignty | UnionEyes',
-  description:
-    'Transparency, verification, and institutional accountability for members.',
-};
+export const generateMetadata = titled("trust");
 
 export default async function TrustPage() {
   // The audit figures are the organization's own, read in its context.
@@ -41,6 +37,12 @@ export default async function TrustPage() {
   const t = await getTranslations('trust');
   // Dates and numbers are read in the reader's language: the server's own default locale is not it.
   const locale = await getLocale();
+  const reading = (metric: TrustMetricDetail) => t(`reading.${metric.reading.key}`, metric.reading.values);
+  // The words a measurement carries in place of a figure or a name.
+  const WORDS: Record<string, string> = { Unknown: t('unknown'), None: t('none'), active: t('active'), inactive: t('inactive') };
+  const worded = (value: string) => WORDS[value] ?? value;
+  const tables = (names: readonly string[]) => formatTableList(names, 12, { none: t('noneReported'), more: (count) => t('andMore', { count }) });
+  const systemStatus = await getTranslations('screens.systemStatusBadge');
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -56,7 +58,7 @@ export default async function TrustPage() {
             </p>
           </div>
           <div className="mt-4 flex items-center gap-2 text-sm text-slate-500">
-            <span>{t("lastUpdated")}:</span>
+            <span>{t("lastUpdated")}</span>
             <span className="font-medium text-slate-700">
               {metrics.lastUpdated.toLocaleString(locale, {
                 dateStyle: 'medium',
@@ -67,22 +69,22 @@ export default async function TrustPage() {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         {/* Philosophy Callout */}
-        <CalloutPresets.TransparencyFirst />
+        <TransparencyCallout />
 
         {/* Overview Stats */}
         <div className="mt-8 grid grid-cols-1 md:grid-cols-5 gap-4">
           <StatCard
             icon={<Lock className="h-5 w-5" />}
             label={t("statImmutability")}
-            value={metrics.immutability.status}
+            value={systemStatus(metrics.immutability.status)}
             status={metrics.immutability.status}
           />
           <StatCard
             icon={<Shield className="h-5 w-5" />}
             label={t("statRLS")}
-            value={metrics.rlsEnforcement.orgIsolation}
+            value={worded(metrics.rlsEnforcement.orgIsolation)}
             status={metrics.rlsEnforcement.status}
           />
           <StatCard
@@ -115,7 +117,7 @@ export default async function TrustPage() {
               {
                 system: t("immutabilityTitle"),
                 status: metrics.immutability.status,
-                description: metrics.immutability.description,
+                description: reading(metrics.immutability),
                 lastCheck: metrics.immutability.lastCheck,
                 metadata: [
                   {
@@ -141,7 +143,7 @@ export default async function TrustPage() {
               {
                 system: t("rlsTitle"),
                 status: metrics.rlsEnforcement.status,
-                description: metrics.rlsEnforcement.description,
+                description: reading(metrics.rlsEnforcement),
                 lastCheck: metrics.rlsEnforcement.lastCheck,
                 metadata: [
                   {
@@ -150,7 +152,7 @@ export default async function TrustPage() {
                   },
                   {
                     label: t("orgIsolation"),
-                    value: metrics.rlsEnforcement.orgIsolation,
+                    value: worded(metrics.rlsEnforcement.orgIsolation),
                   },
                   {
                     label: t("tablesProtected"),
@@ -166,7 +168,7 @@ export default async function TrustPage() {
               {
                 system: t("fsmTitle"),
                 status: metrics.fsmValidation.status,
-                description: metrics.fsmValidation.description,
+                description: reading(metrics.fsmValidation),
                 lastCheck: metrics.fsmValidation.lastCheck,
                 metadata: [
                   {
@@ -187,7 +189,7 @@ export default async function TrustPage() {
               {
                 system: t("governanceTitle"),
                 status: metrics.governance.status,
-                description: metrics.governance.description,
+                description: reading(metrics.governance),
                 lastCheck: metrics.governance.lastCheck,
                 metadata: [
                   {
@@ -196,11 +198,11 @@ export default async function TrustPage() {
                   },
                   {
                     label: t("shareHolder"),
-                    value: metrics.governance.goldenShareHolder,
+                    value: worded(metrics.governance.goldenShareHolder),
                   },
                   {
                     label: t("reservedMatters"),
-                    value: metrics.governance.reservedMattersProtection,
+                    value: worded(metrics.governance.reservedMattersProtection),
                   },
                 ],
                 auditUrl: '#governance',
@@ -223,7 +225,7 @@ export default async function TrustPage() {
               <div>
                 <p className="text-sm text-slate-600 mb-2">{t("retentionPolicy")}</p>
                 <p className="text-3xl font-bold text-slate-900">
-                  {metrics.auditLog.retentionPolicy}
+                  {t('years', { count: Number.parseInt(metrics.auditLog.retentionPolicy, 10) })}
                 </p>
               </div>
             </div>
@@ -248,8 +250,8 @@ export default async function TrustPage() {
                 <ul className="list-disc list-inside text-sm text-slate-700 space-y-1">
                   <li>{t("updateTriggers")}</li>
                   <li>{t("deleteTriggers")}</li>
-                  <li>{t("appliedTo")}: {formatTableList(metrics.immutability.tablesProtected)}</li>
-                  <li>{t("verified")}: {metrics.immutability.lastAudit.toLocaleDateString(locale)}</li>
+                  <li>{t("appliedTo")} {tables(metrics.immutability.tablesProtected)}</li>
+                  <li>{t("verified")} {metrics.immutability.lastAudit.toLocaleDateString(locale)}</li>
                 </ul>
               </Section>
 
@@ -259,9 +261,9 @@ export default async function TrustPage() {
                 description={t("rlsDetails")}
               >
                 <ul className="list-disc list-inside text-sm text-slate-700 space-y-1">
-                  <li>{t("activePolicies")}: {metrics.rlsEnforcement.policiesActive}</li>
-                  <li>{t("orgIsolation")}: {metrics.rlsEnforcement.orgIsolation}</li>
-                  <li>{t("tablesProtected")}: {formatTableList(metrics.rlsEnforcement.tablesProtected)}</li>
+                  <li>{t("activePolicies")} {metrics.rlsEnforcement.policiesActive}</li>
+                  <li>{t("orgIsolation")}: {worded(metrics.rlsEnforcement.orgIsolation)}</li>
+                  <li>{t("tablesProtected")}: {tables(metrics.rlsEnforcement.tablesProtected)}</li>
                 </ul>
               </Section>
 
@@ -272,7 +274,7 @@ export default async function TrustPage() {
               >
                 <ul className="list-disc list-inside text-sm text-slate-700 space-y-1">
                   <li>{t("complianceRate")}: {metrics.fsmValidation.complianceRate}%</li>
-                  <li>{t("blockedTransitions")}: {metrics.fsmValidation.invalidTransitionsBlocked}</li>
+                  <li>{t("blockedTransitions")} {metrics.fsmValidation.invalidTransitionsBlocked}</li>
                   <li>{t("roleBasedValidation")}</li>
                   <li>{t("slaEnforcement")}</li>
                 </ul>
@@ -285,14 +287,14 @@ export default async function TrustPage() {
               >
                 <ul className="list-disc list-inside text-sm text-slate-700 space-y-1">
                   <li>
-                    {t("goldenShareHolder")}: {metrics.governance.goldenShareHolder}
+                    {t("goldenShareHolder")} {worded(metrics.governance.goldenShareHolder)}
                   </li>
                   <li>
-                    {t("reservedMattersProtection")}: {metrics.governance.reservedMattersProtection}
+                    {t("reservedMattersProtection")} {worded(metrics.governance.reservedMattersProtection)}
                   </li>
                   {metrics.governance.lastElectionDate && (
                     <li>
-                      {t("lastElection")}: {formatDay(metrics.governance.lastElectionDate, locale, 'numeric')}
+                      {t("lastElection")} {formatDay(metrics.governance.lastElectionDate, locale, 'numeric')}
                     </li>
                   )}
                   <li>{t("classVotingRights")}</li>
@@ -310,7 +312,7 @@ export default async function TrustPage() {
             description={t("securityDescriptionContact")}
           />
         </div>
-      </main>
+      </div>
     </div>
   );
 }
@@ -328,9 +330,9 @@ interface StatCardProps {
 function StatCard({ icon, label, value, status }: StatCardProps) {
   const statusColor =
     status === 'active'
-      ? 'text-emerald-600 bg-emerald-50'
+      ? 'text-emerald-700 bg-emerald-50'
       : status === 'degraded'
-      ? 'text-amber-600 bg-amber-50'
+      ? 'text-amber-700 bg-amber-50'
       : 'text-slate-600 bg-slate-50';
 
   return (

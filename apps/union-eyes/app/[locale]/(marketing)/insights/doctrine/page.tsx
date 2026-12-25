@@ -27,11 +27,11 @@ export async function generateMetadata({
   const { locale } = await params;
   const copy = locale === 'fr-CA'
     ? {
-        title: 'Doctrine | Perspectives | UnionEyes',
-        description: 'Normes editoriales et architecture narrative pour les perspectives de continuite organisationnelle.',
+        title: 'Doctrine | Perspectives',
+        description: 'Normes éditoriales et architecture narrative pour les perspectives de continuité organisationnelle.',
       }
     : {
-        title: 'Doctrine | Insights | UnionEyes',
+        title: 'Doctrine | Insights',
         description: 'Editorial standards and narrative architecture for organizational continuity insights.',
       };
 

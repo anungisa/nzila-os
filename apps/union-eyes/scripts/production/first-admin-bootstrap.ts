@@ -157,15 +157,16 @@ export async function bootstrapFirstAdmin(db: BootstrapDb, input: FirstAdminInpu
 
     await tx.execute(
       sql`INSERT INTO user_management.users
-            (user_id, email, password_hash, is_active, lifecycle_state, is_system_admin, email_verified)
-          VALUES (${input.userId}, ${input.email}, ${passwordHash}, true, 'active', ${input.platformAdmin}, true)`,
+            (user_id, email, password_hash, is_active, lifecycle_state, is_system_admin, email_verified, two_factor_enabled)
+          VALUES (${input.userId}, ${input.email}, ${passwordHash}, true, 'active', ${input.platformAdmin}, true, true)`,
     )
     await tx.execute(
       sql`INSERT INTO user_management.organization_users
             (user_id, organization_id, role, is_primary, is_active, joined_at)
           VALUES (${input.userId}, ${input.organizationId}::uuid, ${input.role}, true, true, now())`,
     )
-    // MFA is enrolled at creation so the administrator can never sign in with a password alone.
+    // MFA is enrolled at creation so the administrator can never sign in with a password alone. The account flag above
+    // is what emailed links and invitations read: without it they would open a session with no second factor.
     await tx.execute(
       sql`INSERT INTO user_management.mfa_totp (user_id, secret_encrypted, enabled_at)
           VALUES (${input.userId}, ${encryptedTotp}, now())`,

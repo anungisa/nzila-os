@@ -3,6 +3,7 @@ import { txDouble } from '@/lib/page-data/__tests__/tx-double';
 
 vi.mock('@/lib/db/with-rls-context', async () => (await import('@/lib/page-data/__tests__/tx-double')).txDoubleModule());
 
+import { withSystemContext, type RLSTx } from '@/lib/db/with-rls-context';
 import { contentFileHref, formatDurationHours, loadContentDashboard, loadContentTemplate } from '../content';
 import { loadDataSourceOverview } from '../data-source';
 import { loadIntegrationSettings, loadIntegrationsDashboard } from '../integrations';
@@ -245,41 +246,48 @@ describe('the platform settings', () => {
 });
 
 describe('the data-source overview', () => {
-  it('counts every organization as the system role, in one system context and no organization context', async () => {
+  const overview = () => withSystemContext((tx: RLSTx) => loadDataSourceOverview(tx));
+
+  it('counts the reference data and lists the recent syncs, on the system transaction it is given', async () => {
     txDouble.queue(
-      [{ c: 10 }], [{ c: 20 }], [{ c: 30 }],
       [{ c: 1 }], [{ c: 2 }], [{ c: 3 }], [{ c: 4 }],
       [{ id: 's1', source: 'statcan', status: 'completed' }],
     );
 
-    const overview = await loadDataSourceOverview();
+    const read = await overview();
 
-    // Dues are kept in an external system (lib/dues/member-dues-flag.ts): the overview counts no dues table.
-    expect(overview.internalCounts).toEqual({ claims: 10, organization_members: 20, claim_deadlines: 30 });
-    expect(overview.externalCounts).toEqual({ wage_benchmarks: 1, union_density: 2, cost_of_living_data: 3, contribution_rates: 4 });
-    expect(overview.totalExternalRecords).toBe(10);
-    expect(overview.syncLogs).toEqual([{ id: 's1', source: 'statcan', status: 'completed' }]);
+    expect(read).toEqual({
+      externalCounts: { wage_benchmarks: 1, union_density: 2, cost_of_living_data: 3, contribution_rates: 4 },
+      totalExternalRecords: 10,
+      syncLogs: [{ id: 's1', source: 'statcan', status: 'completed' }],
+    });
     expect(txDouble.systemContexts).toBe(1);
     expect(txDouble.contexts).toEqual([]);
     expect(txDouble.statements.every((statement) => statement.context === 'system')).toBe(true);
     expect(txDouble.statements.at(-1)?.where?.sql).toMatch(/FROM external_data_sync_log\s+ORDER BY started_at DESC\s+LIMIT 20/);
   });
 
+  it('reads no table that holds the organizations\' own members, cases or deadlines', async () => {
+    await overview();
+
+    expect(txDouble.statements.map((statement) => statement.where?.sql).join('\n')).not.toMatch(/claims|organization_members|claim_deadlines|grievances|dues/);
+  });
+
   it('counts a table with no rows as zero', async () => {
     txDouble.queue([], [{ c: null }]);
 
-    const overview = await loadDataSourceOverview();
+    const read = await overview();
 
-    expect(overview.internalCounts.claims).toBe(0);
-    expect(overview.internalCounts.organization_members).toBe(0);
+    expect(read.externalCounts.wage_benchmarks).toBe(0);
+    expect(read.externalCounts.union_density).toBe(0);
   });
 
   it.each([
-    ['a count', [[{ c: 1 }], new Error('permission denied for table claim_deadlines')]],
-    ['the sync history', [[{ c: 1 }], [{ c: 1 }], [{ c: 1 }], [{ c: 1 }], [{ c: 1 }], [{ c: 1 }], [{ c: 1 }], new Error('permission denied for table external_data_sync_log')]],
+    ['a count', [[{ c: 1 }], new Error('permission denied for table union_density')]],
+    ['the sync history', [[{ c: 1 }], [{ c: 1 }], [{ c: 1 }], [{ c: 1 }], new Error('permission denied for table external_data_sync_log')]],
   ])('rejects, instead of showing zero records and an empty history, when %s cannot be read', async (_case, results) => {
     txDouble.queue(...results);
 
-    await expect(loadDataSourceOverview()).rejects.toThrow(/permission denied/);
+    await expect(overview()).rejects.toThrow(/permission denied/);
   });
 });

@@ -59,8 +59,8 @@ export async function generateMetadata({
   const isFr = locale === 'fr-CA';
   return {
     title: isFr
-      ? 'Risque de continuité organisationnelle | UnionEyes'
-      : 'Organizational Continuity Risk | UnionEyes',
+      ? 'Risque de continuité organisationnelle'
+      : 'Organizational Continuity Risk',
     description: isFr
       ? "La plupart des organisations portent plus de risques de continuité qu'elles ne le réalisent. Découvrez les signaux silencieux qui indiquent une fragilité organisationnelle."
       : 'Most organizations are carrying more continuity risk than they realize. Discover the quiet signals that indicate organizational fragility — and what to do about them.',
@@ -183,7 +183,7 @@ export default async function OrganizationalContinuityRiskPage({
     },
     {
       id: 'executive_continuity_brief',
-      name: isFr ? 'Note de continuité executive' : 'Leadership Briefing Report',
+      name: isFr ? 'Note de continuité exécutive' : 'Leadership Briefing Report',
       price: icraPriceLabel('executive_continuity_brief', isFr),
       description: isFr
         ? 'Analyse organisationnelle approfondie avec analyse de la dette de continuité, des dépendances et des risques de modernisation.'
@@ -203,7 +203,7 @@ export default async function OrganizationalContinuityRiskPage({
         ? 'Engagement complet avec revue facilitée, atelier et cartographie de la mémoire organisationnelle.'
         : 'Full engagement with facilitated review, workshop, and organizational memory lineage mapping.',
       includes: isFr
-        ? ['Tout dans la Note executive', 'Revue diagnostique facilitée', 'Atelier de continuité organisationnelle', 'Cartographie de la lignée mémorielle', 'Note de synthèse exécutive']
+        ? ['Tout dans la Note exécutive', 'Revue diagnostique facilitée', 'Atelier de continuité organisationnelle', 'Cartographie de la lignée mémorielle', 'Note de synthèse exécutive']
         : ['Everything in the Brief', 'Facilitated diagnostic review', 'Organizational continuity workshop', 'Memory lineage mapping', 'Executive briefing note'],
       cta: isFr ? 'Demander ce diagnostic' : 'Request this diagnostic',
       ctaHref: `/${locale}/contact?topic=institutional-continuity-diagnostic`,
@@ -578,7 +578,7 @@ export default async function OrganizationalContinuityRiskPage({
           >
             {isFr ? 'Commencer l\'évaluation' : COPY.hero.primaryCta}
           </Link>
-          <p className="text-xs font-light text-stone-400">
+          <p className="text-xs font-light text-stone-500">
             {isFr
               ? "Aucune donnée personnelle n'est collectée. Les profils sont identifiés par des identifiants UUID uniquement."
               : 'No personal data is collected. Profiles are identified by UUID only.'}
@@ -587,7 +587,7 @@ export default async function OrganizationalContinuityRiskPage({
 
         {/* Minimal branded footer line — no full marketing footer */}
         <div className="mx-auto mt-16 max-w-5xl border-t border-stone-200 px-6 pt-8">
-          <div className="flex flex-col items-center justify-between gap-3 text-xs font-light text-stone-400 sm:flex-row">
+          <div className="flex flex-col items-center justify-between gap-3 text-xs font-light text-stone-500 sm:flex-row">
             <p>
               {isFr
                 ? '© UnionEyes — Infrastructure de continuité organisationnelle.'

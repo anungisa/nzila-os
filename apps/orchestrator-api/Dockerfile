@@ -9,7 +9,20 @@ RUN apk update && apk upgrade --no-cache zlib && rm -rf /var/cache/apk/*
 
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
-RUN npm install -g pnpm@10.11.0 --ignore-scripts
+# Patch both pnpm's executable bundle and its external package from fixed vendor bytes.
+COPY tooling/security/patch-pnpm-cross-spawn.mjs /tmp/patch-pnpm-cross-spawn.mjs
+RUN npm install -g npm@11.13.0 --ignore-scripts && \
+    npm install -g pnpm@10.33.0 --ignore-scripts && \
+    npm install --prefix /tmp/pnpm-vendor-fix --ignore-scripts --no-package-lock --no-audit --no-fund cross-spawn@7.1.1 && \
+    node /tmp/patch-pnpm-cross-spawn.mjs /usr/local/lib/node_modules/pnpm /tmp/pnpm-vendor-fix/node_modules/cross-spawn && \
+    pnpm --version && \
+    rm -rf /tmp/pnpm-vendor-fix /tmp/patch-pnpm-cross-spawn.mjs
+# npm and corepack only bootstrap pnpm; keep the patched pnpm CLI for build stages.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+    /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack && \
+    test ! -e /usr/local/lib/node_modules/npm && \
+    test ! -e /usr/local/lib/node_modules/corepack && \
+    test "$(pnpm --version)" = '10.33.0'
 
 WORKDIR /repo
 
@@ -35,6 +48,20 @@ RUN apk update && apk upgrade --no-cache zlib && rm -rf /var/cache/apk/*
 WORKDIR /app
 
 COPY --from=builder /app /app
+
+# The runtime runs `node --import tsx` and never invokes a package manager. Remove the
+# base image's npm/corepack/yarn so their bundled dependencies (e.g. npm's cross-spawn
+# 7.0.6, CVE-2026-137199) are not shipped.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+        /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack \
+        /usr/local/bin/yarn /usr/local/bin/yarnpkg /opt/yarn-* && \
+    node --version && \
+    test ! -e /usr/local/lib/node_modules/npm
+
+# Lefthook is a developer git-hook runner the bundle carries as a dev dependency. Its Go binary
+# ships HIGH golang stdlib / x/net findings and is never executed in the container.
+RUN find /app -name 'lefthook*' -prune -exec rm -rf {} + && \
+    test -z "$(find /app -name 'lefthook*' -print -quit)"
 
 # Non-root user
 RUN addgroup --system --gid 1001 nzila && \

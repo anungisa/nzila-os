@@ -12,18 +12,11 @@ import { grievances } from '@/db/schema/domains/claims/grievances';
 import { grievanceEvents } from '@/db/schema/domains/claims/grievance-lifecycle';
 import { organizationMembers } from '@/db/schema/organization-members-schema';
 import { collectiveAgreements } from '@/db/schema/domains/agreements/collective-agreements';
-import {
-  documents,
-  documentAccessGrants,
-  documentLinks,
-} from '@/db/schema/documents-schema';
-import {
-  isDocumentVisibleByPolicy,
-  normalizeDocumentTitle,
-  toGovernanceLabel,
-} from '@/lib/services/document-governance-service';
-import { hasDocumentContextAccess } from '@/lib/services/document-member-scope';
-import { getEffectiveCaseAccess } from '@/lib/services/case-access-service';
+import { documents, documentLinks } from '@/db/schema/documents-schema';
+import { normalizeDocumentTitle } from '@/lib/services/document-governance-service';
+import { authorizeDocumentsForActor } from '@/lib/services/document-authorization-service';
+import { withRLSContext } from '@/lib/db/with-rls-context';
+import { decideCaseCapabilitiesBatch } from '@/lib/authority/store/route-adapter';
 import { productionGrievanceCondition } from '@/lib/pilot/demo-provenance';
 
 function scoreText(value: string | null | undefined, query: string) {
@@ -42,6 +35,13 @@ function scoreText(value: string | null | undefined, query: string) {
     return 40;
   }
   return 0;
+}
+
+/** The cases this caller may read internally, each decided by the kernel, in one batch of fact reads. */
+async function internallyReadable(organizationId: string, userId: string, caseIds: readonly string[]): Promise<Set<string>> {
+  if (!caseIds.length) return new Set();
+  const decisions = await withRLSContext({ organizationId }, (tx) => decideCaseCapabilitiesBatch(tx, { userId, organizationId, caseIds }));
+  return new Set([...decisions].filter(([, projection]) => projection['case:read_internal'].effect === 'allow').map(([caseId]) => caseId));
 }
 
 export const GET = withOrganizationAuth(async (request, context) => {
@@ -88,33 +88,17 @@ export const GET = withOrganizationAuth(async (request, context) => {
     .orderBy(desc(grievances.updatedAt))
     .limit(40);
 
-  const cases = (
-    await Promise.all(
-      caseRows.map(async (row) => {
-        const access = await getEffectiveCaseAccess({
-          organizationId,
-          grievanceId: row.id,
-          userId,
-        });
-
-        if (!access.canViewCase) {
-          return null;
-        }
-
-        const score =
-          scoreText(row.grievanceNumber, q) +
-          scoreText(row.title, q) +
-          Math.max(1, Math.floor((Date.now() - new Date(row.updatedAt).getTime()) / (1000 * 60 * 60 * 24)) === 0 ? 20 : 0);
-
-        return {
-          ...row,
-          score,
-        };
-      }),
-    )
-  )
-    .filter(Boolean)
-    .sort((a, b) => (b?.score ?? 0) - (a?.score ?? 0))
+  const readableCases = await internallyReadable(organizationId, userId, caseRows.map((row) => row.id));
+  const cases = caseRows
+    .filter((row) => readableCases.has(row.id))
+    .map((row) => ({
+      ...row,
+      score:
+        scoreText(row.grievanceNumber, q) +
+        scoreText(row.title, q) +
+        Math.max(1, Math.floor((Date.now() - new Date(row.updatedAt).getTime()) / (1000 * 60 * 60 * 24)) === 0 ? 20 : 0),
+    }))
+    .sort((a, b) => b.score - a.score)
     .slice(0, 12);
 
   const docRows = await db
@@ -146,87 +130,32 @@ export const GET = withOrganizationAuth(async (request, context) => {
     .orderBy(desc(documents.updatedAt))
     .limit(60);
 
-  const documentsResult = (
-    await Promise.all(
-      docRows.map(async (row) => {
-        let caseAccess = {
-          isPrimaryOwner: false,
-          canViewCase: false,
-          canViewPrivateDocuments: false,
-        };
+  // The canonical document read decision, on every stored link of each document: a search hit is never visible to someone the
+  // document itself would refuse.
+  const decided = await authorizeDocumentsForActor({ organizationId, actor: { userId, isStaff }, documents: docRows });
+  const listedDocuments = new Set<string>();
+  const documentsResult = decided
+    .filter(({ document, allowed }) => {
+      if (!allowed || listedDocuments.has(document.id)) return false;
+      listedDocuments.add(document.id);
+      return true;
+    })
+    .map(({ document: row }) => {
+      const title = normalizeDocumentTitle(row);
+      const score =
+        scoreText(title, q) +
+        scoreText(row.filename, q) +
+        scoreText(row.documentType, q);
 
-        if (row.linkedEntityType === 'grievance' && row.linkedEntityId) {
-          const effective = await getEffectiveCaseAccess({
-            organizationId,
-            grievanceId: row.linkedEntityId,
-            userId,
-          });
-          caseAccess = {
-            isPrimaryOwner: effective.isPrimaryOwner,
-            canViewCase: effective.canViewCase,
-            canViewPrivateDocuments: effective.canViewPrivateDocuments,
-          };
-        }
+      const { uploadedBy: _uploadedBy, ...publicRow } = row;
 
-        const explicitGrant = (
-          await db
-            .select({ id: documentAccessGrants.id })
-            .from(documentAccessGrants)
-            .where(
-              and(
-                eq(documentAccessGrants.organizationId, organizationId),
-                eq(documentAccessGrants.documentId, row.id),
-                eq(documentAccessGrants.userId, userId),
-                eq(documentAccessGrants.status, 'active'),
-                eq(documentAccessGrants.canView, true),
-                sql`${documentAccessGrants.revokedAt} IS NULL`,
-                sql`(${documentAccessGrants.expiresAt} IS NULL OR ${documentAccessGrants.expiresAt} > NOW())`,
-              ),
-            )
-            .limit(1)
-        )[0];
-
-        const allowed = isDocumentVisibleByPolicy(
-          toGovernanceLabel({ privacyLabel: row.privacyLabel ?? undefined }),
-          {
-            isOrgMember: true,
-            isPrimaryOwner: caseAccess.isPrimaryOwner,
-            hasCaseAccess: hasDocumentContextAccess({
-              isStaff,
-              canViewCase: caseAccess.canViewCase,
-              hasExplicitGrant: Boolean(explicitGrant),
-              linkedEntityId: row.linkedEntityId,
-              privacyLabel: row.privacyLabel,
-              uploadedBy: row.uploadedBy,
-              userId,
-            }),
-            canViewPrivateDocuments: caseAccess.canViewPrivateDocuments,
-            hasExplicitDocumentGrant: Boolean(explicitGrant),
-          },
-        );
-
-        if (!allowed) {
-          return null;
-        }
-
-        const title = normalizeDocumentTitle(row);
-        const score =
-          scoreText(title, q) +
-          scoreText(row.filename, q) +
-          scoreText(row.documentType, q);
-
-        const { uploadedBy: _uploadedBy, ...publicRow } = row;
-
-        return {
-          ...publicRow,
-          title,
-          score,
-        };
-      }),
-    )
-  )
-    .filter(Boolean)
-    .sort((a, b) => (b?.score ?? 0) - (a?.score ?? 0))
+      return {
+        ...publicRow,
+        title,
+        score,
+      };
+    })
+    .sort((a, b) => b.score - a.score)
     .slice(0, 15);
 
   const memberRows = await db
@@ -319,28 +248,11 @@ export const GET = withOrganizationAuth(async (request, context) => {
     .orderBy(desc(grievanceEvents.createdAt))
     .limit(30);
 
-  const tasksAndNotes = (
-    await Promise.all(
-      notesRows.map(async (row) => {
-        const access = await getEffectiveCaseAccess({
-          organizationId,
-          grievanceId: row.grievanceId,
-          userId,
-        });
-
-        if (!access.canViewCase) {
-          return null;
-        }
-
-        return {
-          ...row,
-          score: scoreText(row.notes, q),
-        };
-      }),
-    )
-  )
-    .filter(Boolean)
-    .sort((a, b) => (b?.score ?? 0) - (a?.score ?? 0))
+  const readableNoteCases = await internallyReadable(organizationId, userId, notesRows.map((row) => row.grievanceId));
+  const tasksAndNotes = notesRows
+    .filter((row) => readableNoteCases.has(row.grievanceId))
+    .map((row) => ({ ...row, score: scoreText(row.notes, q) }))
+    .sort((a, b) => b.score - a.score)
     .slice(0, 12);
 
   return standardSuccessResponse({
@@ -360,4 +272,4 @@ export const GET = withOrganizationAuth(async (request, context) => {
       tasksAndNotes: tasksAndNotes.length,
     },
   });
-});
+}, { canonicalRequestScope: true });

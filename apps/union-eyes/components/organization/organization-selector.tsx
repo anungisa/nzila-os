@@ -8,7 +8,8 @@
  */
 
 import { useState, useEffect } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { Check, ChevronsUpDown, Building2, Users, Globe } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -54,6 +55,8 @@ type Fallback = { attempt: number } & ({ status: 'failed'; message: string } | F
 
 export function OrganizationSelector() {
   const t = useTranslations('organizationSelector');
+  const code = useCodeLabel();
+  const locale = useLocale();
   const { 
     organizationId, 
     organization, 
@@ -106,7 +109,7 @@ export function OrganizationSelector() {
       // The organization is known; a path that cannot be read is said so beside it.
       const path = await readOrganizationPath(profileOrganization.id).catch((failure: unknown) => {
         logger.error('Failed to read the organization path', failure);
-        return { error: reasonOf(failure) };
+        return { error: reasonOf(failure, locale) };
       });
       return { status: 'found', organization: profileOrganization, path };
     };
@@ -117,14 +120,14 @@ export function OrganizationSelector() {
       },
       (failure: unknown) => {
         logger.error('Failed to recover the organization of the signed-in user', failure);
-        if (!cancelled) setFallback({ attempt, status: 'failed', message: reasonOf(failure) });
+        if (!cancelled) setFallback({ attempt, status: 'failed', message: reasonOf(failure, locale) });
       },
     );
 
     return () => {
       cancelled = true;
     };
-  }, [needsFallback, attempt]);
+  }, [needsFallback, attempt, locale]);
 
   const settledFallback = fallback !== null && fallback.attempt === attempt ? fallback : null;
   const effectiveOrganization: { id: string; name: string; type: string | null } | null = contextOrganization
@@ -152,7 +155,7 @@ export function OrganizationSelector() {
     return (
       <Button 
         variant="outline" 
-        className="ue-organization-selector justify-between text-red-600"
+        className="ue-organization-selector justify-between text-red-700"
         title={error}
         onClick={() => refreshOrganizations()}
       >
@@ -177,7 +180,7 @@ export function OrganizationSelector() {
     return (
       <Button
         variant="outline"
-        className="ue-organization-selector justify-between text-red-600"
+        className="ue-organization-selector justify-between text-red-700"
         title={settledFallback.message}
         onClick={retry}
       >
@@ -278,7 +281,7 @@ export function OrganizationSelector() {
                     <div className="flex flex-col">
                       <span className="font-medium">{org.name}</span>
                       <span className="text-xs text-muted-foreground capitalize">
-                        {org.type}
+                        {org.type ? code('organizationType', org.type) : null}
                       </span>
                     </div>
                   </CommandItem>

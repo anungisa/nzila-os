@@ -18,23 +18,36 @@ vi.mock('./runtime-column-fixtures', () => ({ openRuntimeSessionFactory: mocks.o
 import { proveIntegratedSystemMutations } from './clean-room'
 import { systemMutationContracts } from './system-mutation-contracts'
 
+const SYSTEM_PRODUCER_FILES = [
+  'clean-room.ts',
+  'runtime-security.ts',
+  'runtime-guarded-case-fixtures.ts',
+  'runtime-workflow-fixtures.ts',
+  'runtime-member-fixtures.ts',
+  'runtime-operational-fixtures.ts',
+  'runtime-sensitive-fixtures.ts',
+  'runtime-procedure-fixtures.ts',
+  'runtime-source-family-fixtures.ts',
+  'runtime-document-fixtures.ts',
+  'runtime-deadline-fixtures.ts',
+  'runtime-external-packet-fixtures.ts',
+  'runtime-arbitration-fixtures.ts',
+  'native-runtime-fixture.ts',
+  'system-mutation-contracts.ts',
+  'fee-adjustment-native-proof.ts',
+  'runtime-session-proof.ts',
+  'runtime-column-fixtures.ts',
+  'runtime-column-security.ts',
+  'module-admission-runtime-security.ts',
+] as const
+
 describe('integrated SYSTEM component ownership and cleanup', () => {
   const plan: V2Plan = JSON.parse(
     readFileSync(path.join(folder, 'UE_CANONICAL_SCHEMA_V2_SOURCE_PLAN.json'), 'utf8'),
   )
   // This unit constructs current byte commitments solely to exercise the
   // orchestration/cleanup protocol. It is not a qualified source-plan receipt.
-  for (const file of [
-    'clean-room.ts',
-    'runtime-security.ts',
-    'native-runtime-fixture.ts',
-    'system-mutation-contracts.ts',
-    'fee-adjustment-native-proof.ts',
-    'runtime-session-proof.ts',
-    'runtime-column-fixtures.ts',
-    'runtime-column-security.ts',
-    'module-admission-runtime-security.ts',
-  ]) {
+  for (const file of SYSTEM_PRODUCER_FILES) {
     const source = `apps/union-eyes/scripts/bootstrap-v2/${file}`
     plan.sourceCommitments[source] = createHash('sha256')
       .update(readFileSync(path.join(root, source)))
@@ -138,17 +151,7 @@ describe('integrated SYSTEM component ownership and cleanup', () => {
     expect(mocks.dispose).not.toHaveBeenCalled()
   })
 
-  it.each([
-    'clean-room.ts',
-    'runtime-security.ts',
-    'native-runtime-fixture.ts',
-    'system-mutation-contracts.ts',
-    'fee-adjustment-native-proof.ts',
-    'runtime-session-proof.ts',
-    'runtime-column-fixtures.ts',
-    'runtime-column-security.ts',
-    'module-admission-runtime-security.ts',
-  ])('rejects stale %s producer bytes before allocating a fixture', async (file) => {
+  it.each(SYSTEM_PRODUCER_FILES)('rejects stale %s producer bytes before allocating a fixture', async (file) => {
     const source = `apps/union-eyes/scripts/bootstrap-v2/${file}`
     const stale = {
       ...plan,

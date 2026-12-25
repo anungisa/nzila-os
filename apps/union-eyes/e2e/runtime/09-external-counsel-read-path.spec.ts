@@ -16,7 +16,7 @@ import { UE_TEST_USERS } from '../../tests/fixtures/test-users'
 const BASE = process.env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:3002'
 const PRIMARY = UE_TEST_ORGS.primary.id
 const U = UE_TEST_USERS
-const MATTER = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee01'
+const MATTER = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee02'
 const OTHER_MATTER = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeee99'
 
 const as = (user: { userId: string; orgId: string }): Promise<APIRequestContext> =>
@@ -28,7 +28,7 @@ const admin = (command: string) =>
     shell: process.platform === 'win32',
     stdio: 'pipe',
   })
-const matter = (id = MATTER, org = PRIMARY) =>
+const matter = (id: string = MATTER, org: string = PRIMARY) =>
   `/api/external/grievances/${id}?organizationId=${org}`
 const apiOnly = (testInfo: { project: { name: string } }) => testInfo.project.name !== 'desktop'
 const representative = () => as(U.externalCounsel)
@@ -36,6 +36,10 @@ const representative = () => as(U.externalCounsel)
 test.describe.configure({ mode: 'serial' })
 
 test.describe('external representative: default-deny, whitelist projection, per-permission enforcement, revocation', () => {
+  test.afterAll(({}, testInfo) => {
+    if (!apiOnly(testInfo)) admin('close')
+  })
+
   test('without an authority and a grant, representative is refused', async ({}, testInfo) => {
     test.skip(apiOnly(testInfo), 'API journey: runs once, at desktop')
     admin('seed')

@@ -21,7 +21,7 @@ import { buildLocaleAlternates } from '@/lib/marketing-seo';
 
 const APPENDIX_COPY = {
   'en-CA': {
-    title: 'Corporate Stewardship Appendix | UnionEyes',
+    title: 'Corporate Stewardship Appendix',
     description:
       'Procurement-grade appendix documenting UnionEyes corporate stewardship structure. For diligence and procurement reviewers.',
     kicker: 'Procurement appendix',
@@ -83,7 +83,7 @@ const APPENDIX_COPY = {
     ],
   },
   'fr-CA': {
-    title: 'Annexe de gérance corporative | UnionEyes',
+    title: 'Annexe de gérance corporative',
     description:
       'Annexe destinée à l’approvisionnement qui documente la structure de gérance corporative de UnionEyes pour la diligence raisonnable.',
     kicker: 'Annexe d’approvisionnement',
@@ -241,11 +241,11 @@ export default async function StewardshipAppendixPage({
         </p>
 
         <div className="border-t border-gray-100 pt-10 flex flex-col sm:flex-row items-center gap-4">
-          <Link href="../" className="text-sm text-electric font-semibold hover:underline">
+          <Link href={`/${locale}/trust`} className="text-sm text-electric font-semibold hover:underline">
             ← {copy.backLink}
           </Link>
           <Link
-            href="../../contact"
+            href={`/${locale}/contact`}
             className="text-sm text-electric font-semibold hover:underline"
           >
             {copy.contactLink} →

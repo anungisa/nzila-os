@@ -278,7 +278,7 @@ describe('voting page: casting a vote', () => {
 })
 
 describe('voting page: failures', () => {
-  it("shows the server's message with a retry, and no empty state or zero counts, when the sessions cannot be listed", async () => {
+  it("says in the member's words that the service is down, with a retry, and shows no empty state or zero counts, when the sessions cannot be listed", async () => {
     let attempts = 0
     stubFetch((url, init) => {
       if (isList(url)) {
@@ -289,7 +289,8 @@ describe('voting page: failures', () => {
       throw new Error(`unexpected ${url}`)
     })
     renderPage()
-    expect(await screen.findByRole('alert')).toHaveTextContent('The voting service is down')
+    expect(await screen.findByRole('alert')).toHaveTextContent('The service is temporarily unavailable. Try again shortly.')
+    expect(document.body).not.toHaveTextContent('The voting service is down')
     expect(screen.queryByText(enCA.voting.noActiveVotes)).not.toBeInTheDocument()
     expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(3)
     expect(screen.queryByText('0')).not.toBeInTheDocument()

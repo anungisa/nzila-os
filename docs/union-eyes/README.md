@@ -1,7 +1,8 @@
 # Union Eyes — you are here
 
-This page describes the repository as of **SHA `0a2c9fa0b`** (`main`, 2026-08-31, post-Cluster-C /
-post-ledger-rerun).
+This page was written against `main` at **`30a11767d`** (2026-11-28), the Step 2 programme and the registry on the branch that carries it.
+`apps/union-eyes/lib/reality/__tests__/programme-readme.test.ts` checks the counts, flags and gate below against their sources.
+
 If you are about to change Union Eyes, read this page, then
 [`reality-remediation/25_UE_SAAS_OPERATIONAL_READINESS_RERUN.md`](reality-remediation/25_UE_SAAS_OPERATIONAL_READINESS_RERUN.md)
 (current gate ruling), then
@@ -29,25 +30,34 @@ absent. The registry entries `UE-DUES-DIRECT-PAYMENT` and `UE-FIN-AFFILIATE-REMI
 
 **`UE_SAAS_OPERATIONAL_READINESS` = `NO_GO — RUNTIME_PROOF_REQUIRED`.**
 
-That stamp is from
-[`reality-remediation/25_UE_SAAS_OPERATIONAL_READINESS_RERUN.md`](reality-remediation/25_UE_SAAS_OPERATIONAL_READINESS_RERUN.md),
-re-audited against `origin/main` SHA `0a2c9fa0b` on 2026-08-31, superseding the original
-[`24_UE_SAAS_OPERATIONAL_READINESS_AUDIT.md`](reality-remediation/24_UE_SAAS_OPERATIONAL_READINESS_AUDIT.md)
-(audited SHA `cebe1d520`, left unmodified as historical record). This is **current**, not stale:
+The ruling is in
+[`reality-remediation/25_UE_SAAS_OPERATIONAL_READINESS_RERUN.md`](reality-remediation/25_UE_SAAS_OPERATIONAL_READINESS_RERUN.md)
+(2026-08-31, audited SHA `0a2c9fa0b`). It replaced file 24, which stays unmodified as the historical record. No later ruling exists. The
+gate is not held by a known source defect of that audit: it is held because the deployed proofs have not been collected.
 
-- Cluster A (#742, staff members directory) — merged, verified closed in the rerun.
-- Cluster B (#743, `/api/deadlines/upcoming` empty-success fabrication) — merged, verified closed.
-- Cluster D (#744, nav vs. pilot-exclude mismatch) — merged, verified closed.
-- Cluster C (#746, `maturity.json` reconciliation) — merged, verified closed.
-- The ledger has been re-run against this exact `main` SHA (file 25).
+What has happened since that ruling:
 
-**The gate is still `NO_GO`, but for a different reason than before.** All four source-code /
-document-truth defects file 24 found are now closed (the one exception — institutional-memory
-nav wiring — was always a deliberate parked scope decision, not a bug). The gate stays `NO_GO`
-purely because the runtime-proof queue (deployed staging RLS probes, concurrent-worker recovery,
-real Entra auth, Azure Monitor telemetry, etc.) has not been executed — that work was never a
-source-code problem and none of clusters A/B/C/D could have produced it. The next required step
-is a focused **Phase 3A Runtime Acceptance workstream**, not further source remediation.
+- **Runtime acceptance** started in
+  [`26_UE_PHASE3A_RUNTIME_ACCEPTANCE.md`](reality-remediation/26_UE_PHASE3A_RUNTIME_ACCEPTANCE.md) and recorded a tenant-isolation failure on
+  the staging database of that time. It is a September 2026 ledger about an earlier staging app.
+- **Step 1** (source engineering, PR 1309) was accepted at `b00a3624619be09aa77cd201fa7fe8a8c16b21f3`. The register records it as not merged and
+  not deployed. PR 1309 is in the repository this one was moved from. Here the same history, with the Step 2 corrections, is
+  [PR 27](https://github.com/anungisa/nzila-os/pull/27); wherever a Step 2 document says "integrate PR 1309", that is the pull request to
+  merge. Recording the substitution in the frozen plan is the owner's decision.
+- **Step 2** (staging qualification) is planned and has started. Its flags, from
+  [`step2/UE_STEP2_ACCEPTANCE_REGISTER.json`](step2/UE_STEP2_ACCEPTANCE_REGISTER.json):
+
+| Flag | Value |
+| --- | --- |
+| `STEP_2_PLANNING_COMPLETE` | YES |
+| `STEP_2_ENGINEERING_COMPLETE` | NO |
+| `STEP_2_ACCEPTED` | NO |
+| `S2.02_PREIMAGE_COMPLETE` | NO |
+| `STAGING_GO` | HELD |
+| `PRODUCTION_GO` | HELD |
+
+The next step is blocker **B1** of the staging preimage: the installer receipt has not been read. See
+[`step2/UE_STEP2_DEPLOYMENT_AND_DATA_PLAN.md`](step2/UE_STEP2_DEPLOYMENT_AND_DATA_PLAN.md).
 
 ## 3. Capability registry
 
@@ -55,11 +65,11 @@ The single machine-readable source of truth for what each Union Eyes
 capability actually does is
 [`apps/union-eyes/lib/reality/capability-registry.ts`](../../apps/union-eyes/lib/reality/capability-registry.ts).
 
-It is a **curated ledger of ~30 entries, not an inventory of all 43 nav
-destinations or of every `/api/**` route.** The anti-theatre scanner's R-7
-("route lacks a capability-registry entry") reports ~938 warnings — that is
-expected backfill debt, not 938 broken features. Absence from the registry
-means *unclassified*, not *`REAL`*.
+It holds **218 entries, of which 2 are `REAL`**. It is not an inventory of every navigation destination. Every `/api/**` route has an
+owner in it: an entry that names the route, or the product area of its folder
+([`apps/union-eyes/lib/reality/served-areas.ts`](../../apps/union-eyes/lib/reality/served-areas.ts)). An area states what limits a whole
+folder; where a capability has an entry of its own, that entry is the more precise statement.
+`apps/union-eyes/lib/reality/__tests__/served-route-registry-coverage.test.ts` fails for a route without an owner.
 
 Allowed capability states, and only these:
 `REAL | LIMITED | DEGRADED | DISABLED | DEMO_ONLY | NOT_IMPLEMENTED | DEPRECATED | REMOVED`.
@@ -68,14 +78,10 @@ anywhere in this programme unless every listed proof is on file.
 
 ## 4. Open increment (in order)
 
-1. Phase 3A Runtime Acceptance workstream — execute the `REQUIRED_BEFORE_SAAS_PASS` rows of
-   file 25 §6 against real deployed staging infrastructure (Canada Central Container Apps
-   environment): live PostgreSQL RLS tenant-boundary probes, concurrent worker/lease recovery,
-   real successor reminder delivery, real auth/session against deployed Entra, deployed route
-   health for all 43 canonical nav destinations, and OTEL → Azure Monitor telemetry — each with
-   a captured evidence artifact.
-2. Re-run the ledger a third time against the post-runtime-acceptance `main` SHA before
-   evaluating the gate again.
+1. Step 2, in the order of [`step2/UE_STEP2_EXECUTION_ORDER.md`](step2/UE_STEP2_EXECUTION_ORDER.md): the preimage (B1), the integration of
+   PR 1309, the rehearsal, the staging cutover, and then the deployed proofs of identity, casework, workers, performance, recovery and
+   accessibility. They include the `REQUIRED_BEFORE_SAAS_PASS` rows of file 25 §6.
+2. Rerun the ledger against the qualified `main` SHA before the gate is evaluated again.
 3. Only after that rerun reads `PASS`: Phase 3B (recording environment, LIUNA fixtures, recording
    identities, recording certification artifacts).
 
@@ -83,7 +89,7 @@ anywhere in this programme unless every listed proof is on file.
 
 Native dues engine (closed — dues are handled in an external system, see §1) · bulk import · federation/cross-local rollup for executive/governance
 roles · institutional-memory nav wiring (`/dashboard/institutional-memory` exists but is not in
-any persona's canonical navigation) · the ~938-route capability-registry backfill · stub
+any persona's canonical navigation) · the capability-registry backfill · stub
 programme waves 8–13 (see `reality-remediation/`) · CourtLens / Flow go-to-market motions (these
 are portfolio inventory, not part of the current two-lane commercial spine — see
 [`../CIVIC_OCI_ALIGNMENT.md`](../CIVIC_OCI_ALIGNMENT.md) and

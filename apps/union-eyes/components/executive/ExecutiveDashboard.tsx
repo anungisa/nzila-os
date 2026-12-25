@@ -1,10 +1,13 @@
 "use client";
 
+import { useLocale, useTranslations } from 'next-intl';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Loader2 } from "lucide-react";
 import { useState, useEffect, useCallback } from "react";
 import StrategicPlanningBoard, { type StrategicGoalRecord } from "./StrategicPlanningBoard";
+import { useProcedureWords } from '@/components/procedure/controls';
+import { useCodeLabel } from '@/lib/client/code-labels';
 
 interface ExecutiveDashboardProps {
   organizationId: string;
@@ -14,10 +17,11 @@ interface ExecutiveDashboardProps {
 interface ExecutiveIndicators {
   totalMembers: number;
   activeGrievances: number;
-  grievanceResolutionRate: number;
-  atRiskStrategicGoals: number;
+  /** Null where there is nothing to measure: no grievance filed, no goal or no remittance recorded. */
+  grievanceResolutionRate: number | null;
+  atRiskStrategicGoals: number | null;
   grievanceMeetingsNext30Days: number;
-  duesRemittances: { expectedAmount: number; receivedAmount: number; currency: string };
+  duesRemittances: { expectedAmount: number; receivedAmount: number; currency: string } | null;
   provenance?: { generatedAt?: string };
 }
 
@@ -26,8 +30,8 @@ type LoadState =
   | { status: "unavailable"; httpStatus?: number }
   | { status: "ready"; metrics: ExecutiveIndicators; goals: StrategicGoalRecord[] };
 
-const money = (n: number, currency: string) =>
-  new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: 0 }).format(n);
+const money = (n: number, currency: string, locale: string) =>
+  new Intl.NumberFormat(locale, { style: "currency", currency, maximumFractionDigits: 0 }).format(n);
 
 /**
  * Aggregate executive indicators. Values come from /api/executive/dashboard
@@ -37,6 +41,10 @@ const money = (n: number, currency: string) =>
  * meeting count or a budget.
  */
 export default function ExecutiveDashboard({ userRole }: ExecutiveDashboardProps) {
+  const tx = useTranslations('screens.executiveDashboard');
+  const code = useCodeLabel();
+  const words = useProcedureWords();
+  const uiLocale = useLocale();
   const [state, setState] = useState<LoadState>({ status: "loading" });
 
   const load = useCallback(async () => {
@@ -61,33 +69,33 @@ export default function ExecutiveDashboard({ userRole }: ExecutiveDashboardProps
   useEffect(() => { load(); }, [load]);
 
   if (state.status === "loading") {
-    return <div className="flex items-center justify-center py-12" role="status" aria-label="Loading executive indicators"><Loader2 className="h-6 w-6 animate-spin" /></div>;
+    return <div className="flex items-center justify-center py-12" role="status" aria-label={tx('loadingExecutiveIndicators')}><Loader2 className="h-6 w-6 animate-spin" /></div>;
   }
 
   if (state.status === "unavailable") {
     return (
       <Card>
         <CardHeader>
-          <CardTitle>Executive indicators</CardTitle>
-          <CardDescription>
-            Not available{state.httpStatus === 403 ? " for your office" : ""}. Figures are not shown rather than shown as zero.
-          </CardDescription>
+          <CardTitle>{tx('executiveIndicators')}</CardTitle>
+          <CardDescription>{tx('notAvailable')}{state.httpStatus === 403 ? tx('forYourOffice') : ""}{tx('figuresAreNotShownRatherThan')}</CardDescription>
         </CardHeader>
       </Card>
     );
   }
 
   const { metrics, goals } = state;
+  const nothing = words('Nothing recorded', 'Rien de consigné');
+  const remittances = metrics.duesRemittances;
   const cards: Array<{ title: string; value: string; description: string }> = [
-    { title: "Active members", value: metrics.totalMembers.toLocaleString(), description: "Members not marked inactive, archived, deleted or disabled" },
-    { title: "Open grievances", value: metrics.activeGrievances.toLocaleString(), description: "Aggregate count; case details are not shown here" },
-    { title: "Grievance resolution rate", value: `${metrics.grievanceResolutionRate}%`, description: "Resolved share of grievances filed in the current window" },
-    { title: "At-risk strategic goals", value: metrics.atRiskStrategicGoals.toLocaleString(), description: "Goals marked at-risk or delayed. This is not an approval queue" },
-    { title: "Grievance meetings, next 30 days", value: metrics.grievanceMeetingsNext30Days.toLocaleString(), description: "Case meetings only; governance meetings are not counted" },
+    { title: tx('activeMembers'), value: metrics.totalMembers.toLocaleString(uiLocale), description: tx('membersNotMarkedInactiveArchived') },
+    { title: tx('openGrievances'), value: metrics.activeGrievances.toLocaleString(uiLocale), description: tx('aggregateCountCaseDetailsAre') },
+    { title: tx('grievanceResolutionRate'), value: metrics.grievanceResolutionRate === null ? nothing : (metrics.grievanceResolutionRate / 100).toLocaleString(uiLocale, { style: 'percent' }), description: tx('resolvedShareOfGrievancesFiled') },
+    { title: tx('atRiskStrategicGoals'), value: metrics.atRiskStrategicGoals === null ? nothing : metrics.atRiskStrategicGoals.toLocaleString(uiLocale), description: tx('goalsMarkedAtRiskOr') },
+    { title: tx('grievanceMeetingsNext30Days'), value: metrics.grievanceMeetingsNext30Days.toLocaleString(uiLocale), description: tx('caseMeetingsOnlyGovernanceMeetings') },
     {
-      title: "Dues remittances this month",
-      value: `${money(metrics.duesRemittances.receivedAmount, metrics.duesRemittances.currency)} of ${money(metrics.duesRemittances.expectedAmount, metrics.duesRemittances.currency)} expected`,
-      description: "Employer remittances received. This is not a budget or expenditure",
+      title: tx('duesRemittancesThisMonth'),
+      value: remittances === null ? nothing : tx('receivedOfExpectedExpected', { received: money(remittances.receivedAmount, remittances.currency, uiLocale), expected: money(remittances.expectedAmount, remittances.currency, uiLocale) }),
+      description: tx('employerRemittancesReceivedThisIs'),
     },
   ];
 
@@ -95,12 +103,11 @@ export default function ExecutiveDashboard({ userRole }: ExecutiveDashboardProps
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-2xl font-bold tracking-tight">Executive indicators</h2>
-          <p className="text-muted-foreground mt-1">
-            Organization-scoped aggregates{metrics.provenance?.generatedAt ? `, generated ${metrics.provenance.generatedAt}` : ""}
+          <h2 className="text-2xl font-bold tracking-tight">{tx('executiveIndicators')}</h2>
+          <p className="text-muted-foreground mt-1">{tx('organizationScopedAggregates')}{metrics.provenance?.generatedAt ? tx('generatedGeneratedat', { generatedAt: metrics.provenance.generatedAt }) : ""}
           </p>
         </div>
-        <Badge variant="outline" className="text-sm">{userRole.replace(/_/g, " ").toUpperCase()}</Badge>
+        <Badge variant="outline" className="text-sm">{code('role', userRole)}</Badge>
       </div>
 
       <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">

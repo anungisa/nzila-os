@@ -7,6 +7,7 @@
  * Supported formats: wav, mp3, m4a, webm, ogg, flac (≤ 25 MB).
  */
 
+import { FORM_BODY_REQUIRED, readFormBody } from '@/lib/api/multipart-body';
 import { NextRequest, NextResponse } from 'next/server';
 import { withRoleAuth, BaseAuthContext } from '@/lib/api-auth-guard';
 import { checkRateLimit, RATE_LIMITS, createRateLimitHeaders } from '@/lib/rate-limiter';
@@ -69,7 +70,8 @@ export const POST = withRoleAuth('member', async (request: NextRequest, context:
 
   let reservationId: string | null = null;
   try {
-    const formData = await request.formData();
+    const formData = await readFormBody(request);
+    if (!formData) return standardErrorResponse(ErrorCode.VALIDATION_ERROR, FORM_BODY_REQUIRED);
     const file = formData.get('file') as File | null;
     const language = (formData.get('language') as string) || undefined;
 
@@ -252,4 +254,4 @@ export const POST = withRoleAuth('member', async (request: NextRequest, context:
     logger.error('Voice upload failed', { error });
     return NextResponse.json({ error: 'Voice upload and transcription failed' }, { status: 500 });
   }
-});
+}, { rlsOrgContext: false }); // The recording leaves for an outside service: what is recorded before it must already be committed.

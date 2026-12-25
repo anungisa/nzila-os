@@ -115,7 +115,7 @@ export function MemberCertificates({ organizationId }: MemberCertificatesProps) 
       case "expiring":
         return <Badge variant="outline" className="border-orange-500 text-orange-700">Expiring Soon</Badge>;
       default:
-        return <Badge variant="default" className="bg-green-600">Active</Badge>;
+        return <Badge variant="default" className="bg-green-700">Active</Badge>;
     }
   };
 

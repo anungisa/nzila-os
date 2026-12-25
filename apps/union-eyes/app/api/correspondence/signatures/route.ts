@@ -5,6 +5,8 @@
 
 import { z } from "zod";
 import { withApi } from "@/lib/api/with-api";
+import { ApiError } from "@/lib/api/errors";
+import { readSignerIdentity, SIGNER_NOT_ON_RECORD, statesTheRecord } from "@/lib/correspondence/signer-identity";
 import {
   saveUserSignature,
   getUserSignatures,
@@ -24,9 +26,11 @@ export const GET = withApi(
     auth: { required: true, minRole: "officer" },
     openapi: { tags: ["Correspondence"], summary: "Get user signatures" },
   },
-  async ({ organizationId, userId }) => {
+  async ({ organizationId, userId, user }) => {
     const signatures = await getUserSignatures(userId!, organizationId!);
-    return { data: signatures };
+    const signer = await readSignerIdentity({ organizationId: organizationId!, userId: userId!, role: user?.role });
+    // A signature whose name or title is no longer on record cannot sign, so it is not offered.
+    return { data: signatures.map((signature) => ({ ...signature, matchesRecord: statesTheRecord(signer, signature) })), signer };
   },
 );
 
@@ -36,7 +40,10 @@ export const POST = withApi(
     body: saveSignatureSchema,
     openapi: { tags: ["Correspondence"], summary: "Save new signature" },
   },
-  async ({ organizationId, userId, body }) => {
+  async ({ organizationId, userId, body, user }) => {
+    const signer = await readSignerIdentity({ organizationId: organizationId!, userId: userId!, role: user?.role });
+    if (!statesTheRecord(signer, body)) throw ApiError.badRequest(SIGNER_NOT_ON_RECORD);
+
     const created = await saveUserSignature({
       organizationId: organizationId!,
       userId: userId!,

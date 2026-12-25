@@ -51,12 +51,12 @@ const hasSession = (view: RegistrationView): view is ScheduledView => view.sessi
 type Load<T> = { state: 'loading' } | { state: 'error'; reason: string } | { state: 'ready'; value: T };
 
 const statusColors: Record<string, string> = {
-  registered: 'bg-blue-500',
-  confirmed: 'bg-green-500',
-  attended: 'bg-purple-500',
-  completed: 'bg-emerald-600',
-  cancelled: 'bg-red-500',
-  waitlisted: 'bg-yellow-500',
+  registered: 'bg-blue-700',
+  confirmed: 'bg-green-700',
+  attended: 'bg-purple-700',
+  completed: 'bg-emerald-700',
+  cancelled: 'bg-red-700',
+  waitlisted: 'bg-yellow-700',
 };
 
 const categoryColors: Record<string, string> = {
@@ -320,7 +320,7 @@ export function MemberLearningPortal({ organizationId }: MemberLearningPortalPro
                           <CardTitle className="text-lg">{nameOf(view)}</CardTitle>
                           <CardDescription>{view.session.name ?? view.session.code}</CardDescription>
                         </div>
-                        <Badge className={statusColors[view.registration.status ?? ''] || 'bg-gray-500'}>
+                        <Badge className={statusColors[view.registration.status ?? ''] || 'bg-gray-600'}>
                           {humanizeCode(view.registration.status ?? 'unknown')}
                         </Badge>
                       </div>

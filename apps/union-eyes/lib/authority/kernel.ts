@@ -21,8 +21,10 @@ import { decideCertifiedSupersession } from './policies/election'
 import { decideApproval, decideReview } from './policies/governance'
 import { decideWorkAid } from './policies/workaid'
 import { decideMessageRetention, decideMessageThread } from './policies/message'
+import { decideProofObligation } from './policies/proof-obligation'
 
 const ACTION_RESOURCE: Record<string, readonly ResourceType[]> = {
+  proof: ['proof_obligation'],
   case: ['case'],
   finance: ['financial_transaction', 'member_financial_record'],
   governance: ['approval_request', 'council_election'],
@@ -107,6 +109,8 @@ function evaluate(
   if (own.length > 1) return deny(req, now, { code: 'FACTS_CONTRADICTORY', detail: 'duplicate membership rows' })
 
   switch (resource.kind) {
+    case 'proof_obligation':
+      return decideProofObligation(req, facts, resource, now)
     case 'case':
       return decideCase(req, facts, resource, now)
     case 'financial_transaction':

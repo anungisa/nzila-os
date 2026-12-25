@@ -512,7 +512,8 @@ describe('document-service', () => {
       mocks.mockUpdate.mockReturnValue(chain([DOC]));
       const result = await processDocumentOCR('d1', 'org-1');
       expect(result.documentId).toBe('d1');
-      expect(result.language).toBe('en');
+      // Institutional documents are bilingual: both offline language models are always applied.
+      expect(result.language).toBe('en+fr');
       expect(result.processedAt).toBeInstanceOf(Date);
       expect(result.text).toBe('image text');
     });

@@ -39,7 +39,8 @@ export function useWorkspaceTelemetry() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ event, payload }),
           keepalive: true,
-        }).catch(() => {
+          // Read to the end: an unread body keeps the browser's request open and its connection occupied.
+        }).then((response) => response.text()).catch(() => {
           // Telemetry must never block or surface errors to the user.
         });
       } catch {

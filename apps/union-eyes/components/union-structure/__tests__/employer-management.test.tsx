@@ -20,6 +20,8 @@ vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: 
 
 import { EmployerManagement, toEmployerPayload } from '../EmployerManagement';
 
+vi.mock("next-intl", async () => (await import("@/tests/support/catalog-next-intl")).catalogNextIntl());
+
 const acme = employerRow({
   legalName: 'Acme Corporation Inc.',
   businessNumber: '123456789RC0001',
@@ -136,7 +138,8 @@ describe('EmployerManagement: reading', () => {
     const user = userEvent.setup();
     render(<EmployerManagement organizationId="org-1" />);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load employers: Database unavailable');
+    expect(await screen.findByRole('alert')).toHaveTextContent('The service is temporarily unavailable. Try again shortly.');
+    expect(document.body).not.toHaveTextContent('Failed to load employers: Database unavailable');
     expect(screen.queryByText('No employers yet')).toBeNull();
     expect(screen.queryByRole('table')).toBeNull();
 
@@ -149,13 +152,15 @@ describe('EmployerManagement: reading', () => {
   it('treats a body that is not the list envelope as a failure instead of crashing on it', async () => {
     respond = ({ method }) => (method === 'GET' ? { status: 200, body: { success: true, data: [acme] } } : undefined);
     render(<EmployerManagement organizationId="org-1" />);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load employers: Unexpected API response');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load employers: Something went wrong. Try again.');
   });
 
   it('refuses a row that lacks a column the database never leaves empty, instead of showing a blank one', async () => {
     rows = [{ ...acme, name: null }];
     render(<EmployerManagement organizationId="org-1" />);
-    expect(await screen.findByRole('alert')).toHaveTextContent('name is missing');
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Something went wrong. Try again.');
+    expect(alert).not.toHaveTextContent('name is missing');
   });
 });
 

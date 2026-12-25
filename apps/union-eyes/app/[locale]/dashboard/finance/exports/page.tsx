@@ -10,7 +10,7 @@
 export const dynamic = 'force-dynamic';
 
 import { useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -23,7 +23,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Download, FileText, AlertCircle, CheckCircle } from 'lucide-react';
-import { ApiShapeError, envelopeData, isRecord, readApiError } from '@/lib/client/api-envelope';
+import { ApiShapeError, envelopeData, isRecord, failureLanguage, readUserFailure, userFailureText } from '@/lib/client/api-envelope';
 
 type ExportType =
   | 'gl_journal'
@@ -42,6 +42,7 @@ interface ExportJob {
 
 export default function ExportsPage() {
   const t = useTranslations('financeExportsPage');
+  const locale = useLocale();
   const tBilling = useTranslations('financeDashboardPage');
   const [exportType, setExportType] = useState<ExportType>('gl_journal');
   const [periodId, setPeriodId] = useState('');
@@ -85,7 +86,7 @@ export default function ExportsPage() {
       if (!res.ok) {
         // The route states what is wrong (a missing id, an unknown type) in the standard error body.
         job.status = 'error';
-        job.message = await readApiError(res, t('messages.exportFailed'));
+        job.message = await readUserFailure(res, t('messages.exportFailed'), failureLanguage(locale));
       } else if (format === 'csv' && exportType === 'gl_journal') {
         const blob = await res.blob();
         const url = URL.createObjectURL(blob);
@@ -112,7 +113,7 @@ export default function ExportsPage() {
       }
     } catch (err) {
       job.status = 'error';
-      job.message = err instanceof Error ? err.message : t('messages.error');
+      job.message = userFailureText(err, t('messages.exportFailed'), failureLanguage(locale));
     } finally {
       setJobs((prev) => [job, ...prev]);
       setLoading(false);
@@ -133,9 +134,9 @@ export default function ExportsPage() {
         <h2 className="text-lg font-semibold mb-4">{t('generate.title')}</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-2xl">
           <div>
-            <label className="text-sm text-muted-foreground mb-1 block">{t('generate.exportType')}</label>
+            <label htmlFor="exports-exporttype" className="text-sm text-muted-foreground mb-1 block">{t('generate.exportType')}</label>
             <Select value={exportType} onValueChange={(v) => setExportType(v as ExportType)}>
-              <SelectTrigger>
+              <SelectTrigger id="exports-exporttype">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -149,8 +150,8 @@ export default function ExportsPage() {
           </div>
 
           <div>
-            <label className="text-sm text-muted-foreground mb-1 block">{t('generate.billingPeriodId')}</label>
-            <Input
+            <label htmlFor="exports-billing-period-id" className="text-sm text-muted-foreground mb-1 block">{t('generate.billingPeriodId')}</label>
+            <Input id="exports-billing-period-id"
               placeholder={t('generate.uuidPlaceholder')}
               value={periodId}
               onChange={(e) => setPeriodId(e.target.value)}
@@ -159,8 +160,8 @@ export default function ExportsPage() {
 
           {exportType === 'master_invoice' && (
             <div>
-              <label className="text-sm text-muted-foreground mb-1 block">{t('generate.invoiceId')}</label>
-              <Input
+              <label htmlFor="exports-invoice-id" className="text-sm text-muted-foreground mb-1 block">{t('generate.invoiceId')}</label>
+              <Input id="exports-invoice-id"
                 placeholder={t('generate.uuidPlaceholder')}
                 value={invoiceId}
                 onChange={(e) => setInvoiceId(e.target.value)}
@@ -170,8 +171,8 @@ export default function ExportsPage() {
 
           {exportType === 'allocation_statement' && (
             <div>
-              <label className="text-sm text-muted-foreground mb-1 block">{t('generate.allocationRunId')}</label>
-              <Input
+              <label htmlFor="exports-allocation-run-id" className="text-sm text-muted-foreground mb-1 block">{t('generate.allocationRunId')}</label>
+              <Input id="exports-allocation-run-id"
                 placeholder={t('generate.uuidPlaceholder')}
                 value={allocationRunId}
                 onChange={(e) => setAllocationRunId(e.target.value)}
@@ -181,8 +182,8 @@ export default function ExportsPage() {
 
           {exportType === 'chargeback_report' && (
             <div>
-              <label className="text-sm text-muted-foreground mb-1 block">{t('generate.localId')}</label>
-              <Input
+              <label htmlFor="exports-local-id" className="text-sm text-muted-foreground mb-1 block">{t('generate.localId')}</label>
+              <Input id="exports-local-id"
                 placeholder={t('generate.uuidPlaceholder')}
                 value={localId}
                 onChange={(e) => setLocalId(e.target.value)}
@@ -192,9 +193,9 @@ export default function ExportsPage() {
 
           {exportType === 'gl_journal' && (
             <div>
-              <label className="text-sm text-muted-foreground mb-1 block">{t('generate.format')}</label>
+              <label htmlFor="exports-format" className="text-sm text-muted-foreground mb-1 block">{t('generate.format')}</label>
               <Select value={format} onValueChange={(v) => setFormat(v as 'json' | 'csv')}>
-                <SelectTrigger>
+                <SelectTrigger id="exports-format">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>

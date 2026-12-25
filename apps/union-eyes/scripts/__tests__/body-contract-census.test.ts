@@ -121,6 +121,17 @@ describe('reading the body a route takes', () => {
     ).toMatchObject({ keys: { name: 'required' } })
   })
 
+  it('does not take the schema of one field for the schema of the body', () => {
+    const files = (argument: string) => ({
+      'app/api/x/route.ts': `
+        const settings = z.object({ sector: z.string() })
+        export async function POST(request) { const body = await request.json(); return settings.safeParse(${argument}) }
+      `,
+    })
+    expect(contractOf(files('body.settings ?? {}')) ?? null).toBeNull()
+    expect(contractOf(files('body'))).toMatchObject({ keys: { sector: 'required' } })
+  })
+
   it('reads the one schema a handler parses, and the names a handler takes out of request.json()', () => {
     expect(
       contractOf({

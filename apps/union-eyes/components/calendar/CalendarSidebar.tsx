@@ -9,6 +9,7 @@
 
 'use client';
 
+import { useTranslations } from 'next-intl';
 import React, { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -46,6 +47,7 @@ export function CalendarSidebar({
   onCreateCalendar,
   onManageSync,
 }: CalendarSidebarProps) {
+  const tx = useTranslations('screens.calendarSidebar');
   const [expandedSections, setExpandedSections] = useState<Record<string, boolean>>({
     myCalendars: true,
   });
@@ -61,9 +63,7 @@ export function CalendarSidebar({
     <div className="w-64 border-r bg-muted/10 p-4 space-y-6">
       {/* Create Calendar Button */}
       <Button onClick={onCreateCalendar} className="w-full">
-        <Plus className="h-4 w-4 mr-2" />
-        New Calendar
-      </Button>
+        <Plus className="h-4 w-4 mr-2" />{tx('newCalendar')}</Button>
 
       {/* My Calendars Section */}
       <div className="space-y-2">
@@ -77,7 +77,7 @@ export function CalendarSidebar({
             ) : (
               <ChevronRight className="h-4 w-4" />
             )}
-            <span>My Calendars</span>
+            <span>{tx('myCalendars')}</span>
           </button>
         </div>
 
@@ -93,7 +93,7 @@ export function CalendarSidebar({
               />
             ))}
             {calendars.length === 0 && (
-              <p className="text-sm text-muted-foreground py-2">No calendars yet</p>
+              <p className="text-sm text-muted-foreground py-2">{tx('noCalendarsYet')}</p>
             )}
           </div>
         )}
@@ -108,9 +108,7 @@ export function CalendarSidebar({
             onClick={onManageSync}
             className="w-full"
           >
-            <Cloud className="h-4 w-4 mr-2" />
-            Manage Sync
-          </Button>
+            <Cloud className="h-4 w-4 mr-2" />{tx('manageSync')}</Button>
         </div>
       )}
     </div>
@@ -134,6 +132,7 @@ function CalendarItem({
   onSelect,
   onToggleVisibility,
 }: CalendarItemProps) {
+  const tx = useTranslations('screens.calendarSidebar');
   return (
     <div
       className={cn(
@@ -143,6 +142,7 @@ function CalendarItem({
       onClick={() => onSelect(calendar.id)}
     >
       <Switch
+        aria-label={tx('showCalendar', { name: calendar.name })}
         checked={calendar.visibility}
         onCheckedChange={(checked) => {
           onToggleVisibility(calendar.id, checked);
@@ -158,11 +158,9 @@ function CalendarItem({
 
       <div className="flex-1 min-w-0">
         <div className="flex items-center space-x-2">
-          <span className="text-sm truncate">{calendar.name}</span>
+          <button type="button" className="text-sm truncate text-left" aria-pressed={selected} onClick={(e) => { e.stopPropagation(); onSelect(calendar.id); }}>{calendar.name}</button>
           {calendar.isDefault && (
-            <Badge variant="secondary" className="text-xs">
-              Default
-            </Badge>
+            <Badge variant="secondary" className="text-xs">{tx('default')}</Badge>
           )}
         </div>
       </div>

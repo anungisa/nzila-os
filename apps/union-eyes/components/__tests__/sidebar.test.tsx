@@ -204,9 +204,10 @@ describe('Sidebar dual-nav honesty', () => {
     const governanceHome = linksNamed('Governance Continuity Overview, role execution home');
     expect(governanceHome[0]).toHaveAttribute('data-nav-role', 'role-home');
     expect(governanceHome[0]).toHaveAttribute('href', '/en-CA/dashboard/governance');
-    expect(linksNamed('Workspace, orientation hub')[0]).toHaveAttribute('data-nav-role', 'hub');
+    // The hub shows this role no figure of its own, so neither the menu nor the cue offers it.
     const governanceDesktop = screen.getByRole('complementary', { name: ROLE_EXECUTION_CHROME_LABEL });
-    expect(within(governanceDesktop).getByText(ROLE_HOME_HUB_CUE_MESSAGE)).toBeInTheDocument();
+    expect(within(governanceDesktop).queryByText(ROLE_HOME_HUB_CUE_MESSAGE)).not.toBeInTheDocument();
+    expect(screen.queryAllByRole('link', { name: /orientation hub/ })).toHaveLength(0);
     expect(within(governanceDesktop).queryByText(INTELLIGENCE_NOT_WORKSPACE_TAB_NOTE)).not.toBeInTheDocument();
     expectNoUndifferentiatedPrimary();
 
@@ -215,10 +216,7 @@ describe('Sidebar dual-nav honesty', () => {
     const adminHome = linksNamed('Organization, role execution home');
     expect(adminHome[0]).toHaveAttribute('data-nav-role', 'role-home');
     expect(adminHome[0]).toHaveAttribute('href', '/en-CA/dashboard/admin/organizations');
-    expect(linksNamed(ROLE_HOME_HUB_CUE_LINK_LABEL)[0]).toHaveAttribute(
-      'href',
-      '/en-CA/dashboard/workspace',
-    );
+    expect(screen.queryAllByRole('link', { name: /orientation hub/ })).toHaveLength(0);
     expectNoUndifferentiatedPrimary();
   });
 

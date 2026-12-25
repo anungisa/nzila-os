@@ -55,3 +55,34 @@ describe('the environment keys of the encryption service', () => {
     await expect(service.encrypt('a social insurance number')).rejects.toThrow(/Key Vault|Fallback encryption keys are not permitted/);
   });
 });
+
+describe('encryption readiness (CR-11)', () => {
+  it('reports ready only when key material initialised', async () => {
+    const service = await loadService({ NODE_ENV: 'test', TEST_ENCRYPTION_KEY: KEY });
+    expect(await service.readiness()).toBe(true);
+  });
+
+  it('reports not ready, without throwing, when a deployed runtime has no Key Vault', async () => {
+    const service = await loadService({ NODE_ENV: 'production' });
+    expect(await service.readiness()).toBe(false);
+  });
+
+  it('defers vault initialisation during next build but still fails closed on first use', async () => {
+    const { logger } = await import('../logger');
+    vi.mocked(logger.error).mockClear();
+    const service = await loadService({ NODE_ENV: 'production', NEXT_PHASE: 'phase-production-build' });
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(logger.error).not.toHaveBeenCalled();
+    await expect(service.encrypt('a social insurance number')).rejects.toThrow(/Key Vault/);
+    expect(await service.readiness()).toBe(false);
+  });
+});
+
+describe('readiness policy field encryption', () => {
+  it('is required by the base release profile and opt-in otherwise', async () => {
+    const { readinessPolicy, BASE_RELEASE_PROFILE } = await import('../operations/readiness-policy');
+    expect(readinessPolicy({ UE_RELEASE_PROFILE: BASE_RELEASE_PROFILE } as NodeJS.ProcessEnv).fieldEncryption).toBe(true);
+    expect(readinessPolicy({} as NodeJS.ProcessEnv).fieldEncryption).toBe(false);
+    expect(readinessPolicy({ READY_REQUIRE_FIELD_ENCRYPTION: 'true' } as NodeJS.ProcessEnv).fieldEncryption).toBe(true);
+  });
+});

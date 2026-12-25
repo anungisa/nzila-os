@@ -54,9 +54,10 @@ describe('Gate 0 batch B80: CBA review visibility, analytics honesty and organiz
     expect(route).toContain('if (!(await isSystemAdmin()))')
   })
 
-  it('reads derived case metrics from the claims table and reports no SLA figure it cannot measure', () => {
+  it('reads governed logical case metrics and reports no SLA figure it does not calculate', () => {
     const route = src('app/api/analytics/operational/derived-case-metrics/route.ts')
-    expect(route).toContain('FROM claims')
+    expect(route).toContain('organizationCaseMatterRows(organizationId)')
+    expect(src('lib/cases/case-matter-rollup.ts')).toContain('FROM claims c')
     expect(route).not.toContain('FROM pilot_events')
     expect(route).toContain('sla_compliance: null')
     expect(src('app/api/analytics/insights/weekly-summary/route.ts')).toContain('caseCreatedEvents:')
@@ -84,6 +85,6 @@ describe('Gate 0 batch B80: CBA review visibility, analytics honesty and organiz
   it('verified: the public contact form keys its limit on the trusted-hop address, not the first forwarded entry', () => {
     const request = (headers: Record<string, string>) => new Request('http://localhost/api/contact', { headers })
     expect(clientAddress(request({ 'x-forwarded-for': '6.6.6.6, 203.0.113.9' }))).toBe('203.0.113.9')
-    expect(clientAddress(request({ 'cf-connecting-ip': '198.51.100.4', 'x-forwarded-for': '6.6.6.6' }))).toBe('198.51.100.4')
+    expect(clientAddress(request({ 'cf-connecting-ip': '6.6.6.6', 'x-forwarded-for': '198.51.100.4' }))).toBe('198.51.100.4')
   })
 })

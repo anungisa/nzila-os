@@ -20,11 +20,20 @@ export interface GrievanceEvent {
   createdAt: string;
 }
 
+/** An entry an import kept beside the case (lib/cases/imported-history.ts). */
+export interface ImportedEntry {
+  id: string;
+  kind: string;
+  occurredAt: string | null;
+  value: Record<string, unknown>;
+  sourceSystem: string | null;
+  importReversedAt: string | null;
+}
+
 export interface GovernedDocument {
   id: string;
   title: string | null;
   filename: string | null;
-  fileUrl: string;
   documentType: string;
   privacyLabel: string;
   createdAt: string;
@@ -64,6 +73,7 @@ export interface GrievanceDetail {
   employerName: string | null;
   cbaArticle: string | null;
   events: GrievanceEvent[];
+  importedHistory: ImportedEntry[];
   governedDocuments: GovernedDocument[];
   collaborators: CollaboratorAccess[];
   effectiveAccess: EffectiveAccess;
@@ -198,11 +208,18 @@ export function readGrievanceDetail(body: unknown): GrievanceDetail {
       notes: text(event.notes),
       createdAt: mustBeText(event.createdAt, 'an event date'),
     })),
+    importedHistory: records(data.importedHistory, 'imported history').map((entry) => ({
+      id: mustBeText(entry.id, 'an imported entry id'),
+      kind: mustBeText(entry.kind, 'an imported entry kind'),
+      occurredAt: text(entry.occurredAt),
+      value: isRecord(entry.value) ? entry.value : {},
+      sourceSystem: text(entry.sourceSystem),
+      importReversedAt: text(entry.importReversedAt),
+    })),
     governedDocuments: records(data.governedDocuments, 'governed documents').map((document) => ({
       id: mustBeText(document.id, 'a document id'),
       title: text(document.title),
       filename: text(document.filename),
-      fileUrl: mustBeText(document.fileUrl, 'a document address'),
       documentType: text(document.documentType) ?? '',
       privacyLabel: text(document.privacyLabel) ?? '',
       createdAt: mustBeText(document.createdAt, 'a document date'),

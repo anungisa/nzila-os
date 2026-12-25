@@ -1,7 +1,7 @@
 /**
  * Evidence Export API
  *
- * GET /api/cases/[caseId]/export
+ * GET /api/cases/[caseId]/export?purpose=<CASE_EXPORT_PURPOSES>
  *
  * Returns a sealed JSON evidence pack for the given case.
  * PR-032: Evidence Export + Seal Verification
@@ -21,6 +21,8 @@ import { getCaseActor, findReadableCase, caseHistoryVisibility, caseAuthorizatio
 import { currentStateContextEnabled } from '@/lib/auth/canonical-bootstrap'
 import { readCanonicalCaseAudit } from '@/lib/cases/case-evidence-query'
 import { claimHistoryReference, publicClaimHistory } from '@/lib/cases/claim-history-reference'
+import { withholdCaseAttachmentsIn } from '@/lib/documents/restricted-class-withholding'
+import { parseCaseExportPurpose } from '@/lib/cases/case-export-purpose'
 import { createHash } from 'node:crypto'
 
 const PRIVATE_EXPORT_HEADERS = { 'Cache-Control': 'private, no-store', Pragma: 'no-cache', 'X-Content-Type-Options': 'nosniff' }
@@ -38,6 +40,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ case
     await requireEntitlement(orgId, 'grievance_case_suite')
     const locale = url.searchParams.get('locale') ?? 'en-CA'
     if (locale !== 'en-CA' && locale !== 'fr-CA') return NextResponse.json({ error: 'Unsupported export language' }, { status: 400 })
+    // Sharing a case file needs a stated purpose; without one nothing is read.
+    const purpose = parseCaseExportPurpose(url.searchParams.get('purpose'))
+    if (!purpose) return NextResponse.json({ error: 'State the purpose of this export', code: 'EXPORT_PURPOSE_REQUIRED' }, { status: 400, headers: PRIVATE_EXPORT_HEADERS })
     const records = await withRLSContext(async (tx) => {
       // Exporting the case file, its internal notes and its audit trail is the primary handler's sealed-evidence power.
       const readable = await findReadableCase(tx, actor, reference, false, 'case:export_sealed_evidence')
@@ -58,21 +63,27 @@ export async function GET(request: Request, { params }: { params: Promise<{ case
         : await tx.select().from(auditLogs)
           .where(and(eq(auditLogs.organizationId, orgId), eq(auditLogs.resourceType, 'claims'), eq(auditLogs.resourceId, caseId)))
           .orderBy(desc(auditLogs.createdAt))
-      return { caseId, caseRows, noteRows, auditRows }
+      // Classified documents named by the case are decided for this exporter in the same transaction; a withheld
+      // document leaves only its id, class, reason and required authority (never its file name or location).
+      const classified = caseRows[0]
+        ? await withholdCaseAttachmentsIn(tx, actor, caseId, (caseRows[0] as { attachments?: unknown }).attachments)
+        : null
+      return { caseId, caseRows, noteRows, auditRows, classified }
     })
 
     if (!records || records.caseRows.length === 0) {
       return NextResponse.json({ error: 'Case not found' }, { status: 404 })
     }
-    const { caseId, caseRows, noteRows, auditRows } = records
+    const { caseId, caseRows, noteRows, auditRows, classified } = records
 
     const evidenceInput = {
       exportedBy: userId,
       caseId,
       organizationId: orgId,
-      caseRecord: caseRows[0] as any as Record<string, unknown>,
+      caseRecord: { ...(caseRows[0] as any as Record<string, unknown>), attachments: classified!.attachments },
       notes: noteRows.map(note => publicClaimHistory(note, caseId)) as any as Record<string, unknown>[],
       auditTrail: auditRows as any as Record<string, unknown>[],
+      classWithholding: classified!.record,
     }
 
     const packageEnvelope = buildEvidencePackage(evidenceInput)
@@ -94,6 +105,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ case
       organizationId: orgId,
       caseId,
       format: format as 'json' | 'zip' | 'pdf',
+      purpose,
     })
 
     const traceId = request.headers.get('x-trace-id') ?? crypto.randomUUID()

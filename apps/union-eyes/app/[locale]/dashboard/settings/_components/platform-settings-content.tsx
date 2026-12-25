@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { logger } from "@/lib/logger";
-import { isRecord, readApiError } from "@/lib/client/api-envelope";
+import { isRecord, ScreenFailure, readApiFailure, userFailureText } from "@/lib/client/api-envelope";
 import {
   Settings,
   Shield,
@@ -29,15 +30,6 @@ type PlatformSection = "security" | "notifications" | "integrations" | "featureF
 const SECTION_ORDER: PlatformSection[] = [
   "security", "notifications", "integrations", "featureFlags", "localization", "apiKeys",
 ];
-
-const SECTION_META: Record<PlatformSection, { label: string; icon: typeof Shield; description: string; color: string }> = {
-  security: { label: "Security", icon: Shield, description: "Authentication, session, and access-control policies", color: "bg-red-100 text-red-700" },
-  notifications: { label: "Notifications", icon: Bell, description: "Default notification channels and digest frequency", color: "bg-yellow-100 text-yellow-700" },
-  integrations: { label: "Integrations", icon: Server, description: "Third-party service connections and platform services", color: "bg-orange-100 text-orange-700" },
-  featureFlags: { label: "Feature Flags", icon: ToggleLeft, description: "Enable or disable platform features globally", color: "bg-green-100 text-green-700" },
-  localization: { label: "Localization", icon: Globe, description: "Language and regional settings", color: "bg-blue-100 text-blue-700" },
-  apiKeys: { label: "API Keys", icon: Key, description: "Platform API key management", color: "bg-purple-100 text-purple-700" },
-};
 
 /* ── Exported types for server → client props ─────────────────────────────── */
 export interface PlatformSettingsValues {
@@ -74,7 +66,6 @@ export interface ApiKeyRow {
 export interface IntegrationRow {
   label: string;
   status: "healthy" | "degraded" | "down";
-  detail: string;
 }
 
 export interface PlatformSettingsData {
@@ -96,14 +87,25 @@ function Toggle({ checked, onChange, label, disabled = false }: { checked: boole
 }
 
 const STATUS_COLORS: Record<string, string> = {
-  healthy: "bg-green-100 text-green-700",
+  healthy: "bg-green-100 text-green-800",
   degraded: "bg-yellow-100 text-yellow-700",
   down: "bg-red-100 text-red-700",
-  active: "bg-green-100 text-green-700",
+  active: "bg-green-100 text-green-800",
   revoked: "bg-red-100 text-red-700",
 };
 
 export default function PlatformSettingsContent({ initialData }: { initialData: PlatformSettingsData }) {
+  const tx = useTranslations('screens.platformSettingsContent');
+  const code = useCodeLabel();
+  const uiLocale = useLocale();
+  const sectionMeta: Record<PlatformSection, { label: string; icon: typeof Shield; description: string; color: string }> = {
+    security: { label: tx('security'), icon: Shield, description: tx('authenticationSessionAndAccessControl'), color: "bg-red-100 text-red-700" },
+    notifications: { label: tx('notifications'), icon: Bell, description: tx('defaultNotificationChannelsAndDigest'), color: "bg-yellow-100 text-yellow-700" },
+    integrations: { label: tx('integrations'), icon: Server, description: tx('thirdPartyServiceConnectionsAnd'), color: "bg-orange-100 text-orange-700" },
+    featureFlags: { label: tx('featureFlags'), icon: ToggleLeft, description: tx('enableOrDisablePlatformFeatures'), color: "bg-green-100 text-green-800" },
+    localization: { label: tx('localization'), icon: Globe, description: tx('languageAndRegionalSettings'), color: "bg-blue-100 text-blue-700" },
+    apiKeys: { label: tx('apiKeys'), icon: Key, description: tx('platformApiKeyManagement'), color: "bg-purple-100 text-purple-700" },
+  };
   const { settings: init, apiKeys: dbKeys, integrations: dbIntegrations, featuresEnabled } = initialData;
 
   const [activeSection, setActiveSection] = useState<PlatformSection>("security");
@@ -172,11 +174,11 @@ export default function PlatformSettingsContent({ initialData }: { initialData: 
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ settings: changed }),
       });
-      if (!res.ok) throw new Error(await readApiError(res, `Request failed with status ${res.status}`));
+      if (!res.ok) throw await readApiFailure(res);
       const json: unknown = await res.json();
       const data = isRecord(json) && isRecord(json.data) ? json.data : null;
       if (data === null || data.updated !== true) {
-        throw new Error('The server did not confirm that the settings were saved.');
+        throw new ScreenFailure(tx('theServerDidNotConfirm'));
       }
       setBaseline(current);
       setHasChanges(false);
@@ -185,7 +187,7 @@ export default function PlatformSettingsContent({ initialData }: { initialData: 
     } catch (failure) {
       logger.error('Failed to save the platform settings', failure);
       // The changes stay on the screen and the bar stays up: nothing was saved.
-      setSaveError(failure instanceof Error && failure.message ? failure.message : 'The settings were not saved.');
+      setSaveError(userFailureText(failure, tx('theSettingsWereNotSaved'), isFrench ? 'fr' : 'en'));
     } finally {
       setSaving(false);
     }
@@ -208,7 +210,7 @@ export default function PlatformSettingsContent({ initialData }: { initialData: 
     }
   };
 
-  const meta = SECTION_META[activeSection];
+  const meta = sectionMeta[activeSection];
   const Icon = meta.icon;
 
   return (
@@ -220,8 +222,8 @@ export default function PlatformSettingsContent({ initialData }: { initialData: 
             <Settings size={24} className="text-white" />
           </div>
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">System Settings</h1>
-            <p className="text-gray-600">Platform-wide configuration and feature management</p>
+            <h1 className="text-3xl font-bold text-gray-900">{tx('systemSettings')}</h1>
+            <p className="text-gray-600">{tx('platformWideConfigurationAndFeatureManagement')}</p>
           </div>
         </div>
       </motion.div>
@@ -232,7 +234,7 @@ export default function PlatformSettingsContent({ initialData }: { initialData: 
           <Card className="p-4 sticky top-24">
             <div className="space-y-1">
               {SECTION_ORDER.map((key) => {
-                const s = SECTION_META[key];
+                const s = sectionMeta[key];
                 const SIcon = s.icon;
                 return (
                   <button
@@ -290,34 +292,34 @@ export default function PlatformSettingsContent({ initialData }: { initialData: 
               {activeSection === "security" && (
                 <div className="space-y-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Session timeout</label>
-                    <select value={sessionTimeout} disabled aria-label="Session timeout" onChange={(e) => { setSessionTimeout(Number(e.target.value)); markChanged(); }}
+                    <label className="block text-sm font-medium text-gray-700 mb-2">{tx('sessionTimeout')}</label>
+                    <select value={sessionTimeout} disabled aria-label={tx('sessionTimeout')} onChange={(e) => { setSessionTimeout(Number(e.target.value)); markChanged(); }}
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
-                      <option value={15}>15 minutes</option>
-                      <option value={30}>30 minutes</option>
-                      <option value={60}>1 hour</option>
-                      <option value={120}>2 hours</option>
+                      <option value={15}>{tx('n15Minutes')}</option>
+                      <option value={30}>{tx('n30Minutes')}</option>
+                      <option value={60}>{tx('n1Hour')}</option>
+                      <option value={120}>{tx('n2Hours')}</option>
                     </select>
                   </div>
 
                   <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
                     <div>
-                      <p className="font-medium text-gray-900">Require multi-factor authentication</p>
-                      <p className="text-sm text-gray-600">A stored preference: sign-in does not read it</p>
+                      <p className="font-medium text-gray-900">{tx('requireMultiFactorAuthentication')}</p>
+                      <p className="text-sm text-gray-600">{tx('aStoredPreferenceSignInDoes')}</p>
                     </div>
-                    <Toggle checked={mfaEnforcement} onChange={(v) => { setMfaEnforcement(v); markChanged(); }} label="Require multi-factor authentication" disabled />
+                    <Toggle checked={mfaEnforcement} onChange={(v) => { setMfaEnforcement(v); markChanged(); }} label={tx('requireMultiFactorAuthentication')} disabled />
                   </div>
 
                   <div className="grid grid-cols-2 gap-4">
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">Min password length</label>
-                      <input type="number" min={8} max={64} value={passwordMinLength} disabled aria-label="Min password length"
+                      <label className="block text-sm font-medium text-gray-700 mb-2">{tx('minPasswordLength')}</label>
+                      <input type="number" min={8} max={64} value={passwordMinLength} disabled aria-label={tx('minPasswordLength')}
                         onChange={(e) => { setPasswordMinLength(Number(e.target.value)); markChanged(); }}
                         className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" />
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">API rate limit (req/min)</label>
-                      <input type="number" min={10} max={1000} value={rateLimitPerMin} disabled aria-label="API rate limit"
+                      <label className="block text-sm font-medium text-gray-700 mb-2">{tx('apiRateLimitReqMin')}</label>
+                      <input type="number" min={10} max={1000} value={rateLimitPerMin} disabled aria-label={tx('apiRateLimit')}
                         onChange={(e) => { setRateLimitPerMin(Number(e.target.value)); markChanged(); }}
                         className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" />
                     </div>
@@ -325,18 +327,18 @@ export default function PlatformSettingsContent({ initialData }: { initialData: 
 
                   <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
                     <div>
-                      <p className="font-medium text-gray-900">Require mixed case</p>
-                      <p className="text-sm text-gray-600">Passwords must include uppercase and lowercase letters</p>
+                      <p className="font-medium text-gray-900">{tx('requireMixedCase')}</p>
+                      <p className="text-sm text-gray-600">{tx('passwordsMustIncludeUppercaseAndLowercase')}</p>
                     </div>
-                    <Toggle checked={requireMixedCase} onChange={(v) => { setRequireMixedCase(v); markChanged(); }} label="Require mixed case" disabled />
+                    <Toggle checked={requireMixedCase} onChange={(v) => { setRequireMixedCase(v); markChanged(); }} label={tx('requireMixedCase')} disabled />
                   </div>
 
                   <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
                     <div>
-                      <p className="font-medium text-gray-900">Require symbols</p>
-                      <p className="text-sm text-gray-600">Passwords must include at least one special character</p>
+                      <p className="font-medium text-gray-900">{tx('requireSymbols')}</p>
+                      <p className="text-sm text-gray-600">{tx('passwordsMustIncludeAtLeastOne')}</p>
                     </div>
-                    <Toggle checked={requireSymbol} onChange={(v) => { setRequireSymbol(v); markChanged(); }} label="Require symbols" disabled />
+                    <Toggle checked={requireSymbol} onChange={(v) => { setRequireSymbol(v); markChanged(); }} label={tx('requireSymbols')} disabled />
                   </div>
                 </div>
               )}
@@ -346,55 +348,55 @@ export default function PlatformSettingsContent({ initialData }: { initialData: 
                 <div className="space-y-4">
                   <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
                     <div>
-                      <p className="font-medium text-gray-900">Email digest</p>
-                      <p className="text-sm text-gray-600">Send periodic email summaries to admins</p>
+                      <p className="font-medium text-gray-900">{tx('emailDigest')}</p>
+                      <p className="text-sm text-gray-600">{tx('sendPeriodicEmailSummariesToAdmins')}</p>
                     </div>
-                    <Toggle checked={emailDigest} onChange={(v) => { setEmailDigest(v); markChanged(); }} label="Email digest" />
+                    <Toggle checked={emailDigest} onChange={(v) => { setEmailDigest(v); markChanged(); }} label={tx('emailDigest')} />
                   </div>
 
                   {emailDigest && (
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">Digest frequency</label>
-                      <select value={digestFrequency} onChange={(e) => { setDigestFrequency(e.target.value); markChanged(); }}
+                      <label htmlFor="platform-settings-content-digestfrequency" className="block text-sm font-medium text-gray-700 mb-2">{tx('digestFrequency')}</label>
+                      <select id="platform-settings-content-digestfrequency" value={digestFrequency} onChange={(e) => { setDigestFrequency(e.target.value); markChanged(); }}
                         className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
-                        <option value="daily">Daily</option>
-                        <option value="weekly">Weekly</option>
-                        <option value="monthly">Monthly</option>
+                        <option value="daily">{tx('daily')}</option>
+                        <option value="weekly">{tx('weekly')}</option>
+                        <option value="monthly">{tx('monthly')}</option>
                       </select>
                     </div>
                   )}
 
                   <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
                     <div>
-                      <p className="font-medium text-gray-900">Push notifications</p>
-                      <p className="text-sm text-gray-600">Send real-time push notifications to users</p>
+                      <p className="font-medium text-gray-900">{tx('pushNotifications')}</p>
+                      <p className="text-sm text-gray-600">{tx('sendRealTimePushNotificationsTo')}</p>
                     </div>
-                    <Toggle checked={pushNotifications} onChange={(v) => { setPushNotifications(v); markChanged(); }} label="Push notifications" />
+                    <Toggle checked={pushNotifications} onChange={(v) => { setPushNotifications(v); markChanged(); }} label={tx('pushNotifications')} />
                   </div>
 
                   <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
                     <div>
-                      <p className="font-medium text-gray-900">SMS alerts</p>
-                      <p className="text-sm text-gray-600">Send alerts to members by text message</p>
+                      <p className="font-medium text-gray-900">{tx('smsAlerts')}</p>
+                      <p className="text-sm text-gray-600">{tx('sendAlertsToMembersByText')}</p>
                     </div>
-                    <Toggle checked={smsAlerts} onChange={(v) => { setSmsAlerts(v); markChanged(); }} label="SMS alerts" />
+                    <Toggle checked={smsAlerts} onChange={(v) => { setSmsAlerts(v); markChanged(); }} label={tx('smsAlerts')} />
                   </div>
 
                   <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
                     <div>
-                      <p className="font-medium text-gray-900">Webhook notifications</p>
-                      <p className="text-sm text-gray-600">Forward events to an external webhook endpoint</p>
+                      <p className="font-medium text-gray-900">{tx('webhookNotifications')}</p>
+                      <p className="text-sm text-gray-600">{tx('forwardEventsToAnExternalWebhook')}</p>
                     </div>
-                    <Toggle checked={webhookNotifications} onChange={(v) => { setWebhookNotifications(v); markChanged(); }} label="Webhook notifications" disabled />
+                    <Toggle checked={webhookNotifications} onChange={(v) => { setWebhookNotifications(v); markChanged(); }} label={tx('webhookNotifications')} disabled />
                   </div>
                   {webhookNotifications && (
-                    <p className="text-xs text-amber-800">Saved only: no webhook is sent from this setting yet.</p>
+                    <p className="text-xs text-amber-800">{tx('savedOnlyNoWebhookIsSent')}</p>
                   )}
 
                   {webhookNotifications && (
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">Webhook URL</label>
-                      <input type="url" value={webhookUrl} disabled aria-label="Webhook URL" placeholder="https://example.com/webhook"
+                      <label className="block text-sm font-medium text-gray-700 mb-2">{tx('webhookUrl')}</label>
+                      <input type="url" value={webhookUrl} disabled aria-label={tx('webhookUrl')} placeholder="https://example.com/webhook"
                         onChange={(e) => { setWebhookUrl(e.target.value); markChanged(); }}
                         className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent" />
                     </div>
@@ -407,23 +409,22 @@ export default function PlatformSettingsContent({ initialData }: { initialData: 
                 <div className="space-y-4">
                   {dbIntegrations === null && (
                     <div className="p-4 bg-gray-50 rounded-lg">
-                      <p className="text-sm text-gray-700">Platform service health is unavailable in this deployment.</p>
+                      <p className="text-sm text-gray-700">{tx('platformServiceHealthIsUnavailableIn')}</p>
                     </div>
                   )}
                   {dbIntegrations?.map((integ) => (
                     <div key={integ.label} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
                       <div>
                         <p className="font-medium text-gray-900">{integ.label}</p>
-                        <p className="text-sm text-gray-600">{integ.detail}</p>
                       </div>
                       <Badge className={STATUS_COLORS[integ.status] ?? "bg-gray-100 text-gray-700"}>
-                        {integ.status}
+                        {code('serviceStatus', integ.status)}
                       </Badge>
                     </div>
                   ))}
                   {featuresEnabled.length > 0 && (
                     <div className="p-4 bg-gray-50 rounded-lg">
-                      <p className="text-sm font-medium text-gray-700 mb-2">Enabled Features</p>
+                      <p className="text-sm font-medium text-gray-700 mb-2">{tx('enabledFeatures')}</p>
                       <div className="flex flex-wrap gap-2">
                         {featuresEnabled.map(f => (
                           <Badge key={f} variant="outline" className="capitalize">{f}</Badge>
@@ -434,7 +435,7 @@ export default function PlatformSettingsContent({ initialData }: { initialData: 
                   <div className="p-4 bg-blue-50 rounded-lg border border-blue-200">
                     <div className="flex items-start gap-2">
                       <Info size={16} className="text-blue-600 mt-0.5" />
-                      <p className="text-sm text-blue-700">Integration configuration is managed via environment variables. Contact DevOps to add or modify connections.</p>
+                      <p className="text-sm text-blue-700">{tx('integrationConfigurationIsManagedViaEnvironment')}</p>
                     </div>
                   </div>
                 </div>
@@ -445,37 +446,35 @@ export default function PlatformSettingsContent({ initialData }: { initialData: 
                 <div className="space-y-4">
                   <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
                     <div>
-                      <p className="font-medium text-gray-900">Voice grievance filing</p>
-                      <p className="text-sm text-gray-600">Allow members to submit grievances via voice recording</p>
+                      <p className="font-medium text-gray-900">{tx('voiceGrievanceFiling')}</p>
+                      <p className="text-sm text-gray-600">{tx('allowMembersToSubmitGrievancesVia')}</p>
                     </div>
-                    <Toggle checked={voiceGrievance} onChange={(v) => { setVoiceGrievance(v); markChanged(); }} label="Voice grievance filing" />
+                    <Toggle checked={voiceGrievance} onChange={(v) => { setVoiceGrievance(v); markChanged(); }} label={tx('voiceGrievanceFiling')} />
                   </div>
 
                   <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
                     <div>
-                      <p className="font-medium text-gray-900">AI clause analysis</p>
-                      <p className="text-sm text-gray-600">Enable AI-powered collective agreement clause analysis</p>
+                      <p className="font-medium text-gray-900">{tx('aiClauseAnalysis')}</p>
+                      <p className="text-sm text-gray-600">{tx('enableAiPoweredCollectiveAgreementClause')}</p>
                     </div>
-                    <Toggle checked={aiClauseAnalysis} onChange={(v) => { setAiClauseAnalysis(v); markChanged(); }} label="AI clause analysis" />
+                    <Toggle checked={aiClauseAnalysis} onChange={(v) => { setAiClauseAnalysis(v); markChanged(); }} label={tx('aiClauseAnalysis')} />
                   </div>
 
                   <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
                     <div>
-                      <p className="font-medium text-gray-900">Mobile app access</p>
-                      <p className="text-sm text-gray-600">Allow members to access the platform via mobile app</p>
+                      <p className="font-medium text-gray-900">{tx('mobileAppAccess')}</p>
+                      <p className="text-sm text-gray-600">{tx('allowMembersToAccessThePlatform')}</p>
                     </div>
-                    <Toggle checked={mobileAccess} onChange={(v) => { setMobileAccess(v); markChanged(); }} label="Mobile app access" />
+                    <Toggle checked={mobileAccess} onChange={(v) => { setMobileAccess(v); markChanged(); }} label={tx('mobileAppAccess')} />
                   </div>
 
                   <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
                     <div>
-                      <p className="font-medium text-gray-900">Cross-union analytics</p>
-                      <p className="text-sm text-gray-600">
-                        Enable aggregated analytics across organizations
-                        <span className="ml-2 inline-flex items-center px-2 py-0.5 bg-yellow-100 text-yellow-700 text-xs font-medium rounded-full">Beta</span>
+                      <p className="font-medium text-gray-900">{tx('crossUnionAnalytics')}</p>
+                      <p className="text-sm text-gray-600">{tx('enableAggregatedAnalyticsAcrossOrganizations')}<span className="ml-2 inline-flex items-center px-2 py-0.5 bg-yellow-100 text-yellow-700 text-xs font-medium rounded-full">{tx('beta')}</span>
                       </p>
                     </div>
-                    <Toggle checked={crossUnionAnalytics} onChange={(v) => { setCrossUnionAnalytics(v); markChanged(); }} label="Cross-union analytics" />
+                    <Toggle checked={crossUnionAnalytics} onChange={(v) => { setCrossUnionAnalytics(v); markChanged(); }} label={tx('crossUnionAnalytics')} />
                   </div>
                 </div>
               )}
@@ -484,30 +483,30 @@ export default function PlatformSettingsContent({ initialData }: { initialData: 
               {activeSection === "localization" && (
                 <div className="space-y-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Default language</label>
-                    <select value={defaultLanguage} onChange={(e) => { setDefaultLanguage(e.target.value); markChanged(); }}
+                    <label htmlFor="platform-settings-content-defaultlanguage" className="block text-sm font-medium text-gray-700 mb-2">{tx('defaultLanguage')}</label>
+                    <select id="platform-settings-content-defaultlanguage" value={defaultLanguage} onChange={(e) => { setDefaultLanguage(e.target.value); markChanged(); }}
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
-                      <option value="en">English (en)</option>
-                      <option value="fr">French (fr)</option>
+                      <option value="en">{tx('englishEn')}</option>
+                      <option value="fr">{tx('frenchFr')}</option>
                     </select>
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Date format</label>
-                    <select value={dateFormat} onChange={(e) => { setDateFormat(e.target.value); markChanged(); }}
+                    <label htmlFor="platform-settings-content-dateformat" className="block text-sm font-medium text-gray-700 mb-2">{tx('dateFormat')}</label>
+                    <select id="platform-settings-content-dateformat" value={dateFormat} onChange={(e) => { setDateFormat(e.target.value); markChanged(); }}
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
-                      <option value="YYYY-MM-DD">YYYY-MM-DD (ISO 8601)</option>
-                      <option value="DD/MM/YYYY">DD/MM/YYYY</option>
-                      <option value="MM/DD/YYYY">MM/DD/YYYY</option>
+                      <option value="YYYY-MM-DD">{tx('yyyyMmDdIso8601')}</option>
+                      <option value="DD/MM/YYYY">{tx('ddMmYyyy')}</option>
+                      <option value="MM/DD/YYYY">{tx('mmDdYyyy')}</option>
                     </select>
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Currency</label>
-                    <select value={currency} onChange={(e) => { setCurrency(e.target.value); markChanged(); }}
+                    <label htmlFor="platform-settings-content-currency" className="block text-sm font-medium text-gray-700 mb-2">{tx('currency')}</label>
+                    <select id="platform-settings-content-currency" value={currency} onChange={(e) => { setCurrency(e.target.value); markChanged(); }}
                       className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
-                      <option value="CAD">CAD — Canadian Dollar</option>
-                      <option value="USD">USD — US Dollar</option>
+                      <option value="CAD">{tx('cadCanadianDollar')}</option>
+                      <option value="USD">{tx('usdUsDollar')}</option>
                     </select>
                   </div>
                 </div>
@@ -522,7 +521,7 @@ export default function PlatformSettingsContent({ initialData }: { initialData: 
                         <p className="text-sm font-medium text-gray-700">{k.keyName}</p>
                         <div className="flex items-center gap-2">
                           <Badge className={STATUS_COLORS[k.status] ?? "bg-gray-100 text-gray-700"}>
-                            {k.status}
+                            {code('apiKeyStatus', k.status)}
                           </Badge>
                         </div>
                       </div>
@@ -533,30 +532,30 @@ export default function PlatformSettingsContent({ initialData }: { initialData: 
                         <button
                           onClick={() => setRevealedKeys((prev) => ({ ...prev, [k.id]: !prev[k.id] }))}
                           className="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
-                          aria-label={revealedKeys[k.id] ? "Hide key" : "Reveal key"}
+                          aria-label={revealedKeys[k.id] ? tx('hideKey') : tx('revealKey')}
                         >
                           {revealedKeys[k.id] ? <EyeOff size={18} /> : <Eye size={18} />}
                         </button>
                         <button
                           onClick={() => void handleCopyKey(k.id, k.keyPrefix)}
                           className="p-2 text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors"
-                          aria-label="Copy key prefix"
+                          aria-label={tx('copyKeyPrefix')}
                         >
                           {copiedKey === k.id ? <Check size={18} className="text-green-600" /> : <Copy size={18} />}
                         </button>
                       </div>
-                      {copyFailed && <p role="alert" className="text-xs text-destructive mb-2">The key prefix could not be copied.</p>}
+                      {copyFailed && <p role="alert" className="text-xs text-destructive mb-2">{tx('theKeyPrefixCouldNotBe')}</p>}
                       <div className="flex items-center gap-4 text-xs text-gray-500">
-                        <span>Scopes: {k.scopes.join(', ')}</span>
+                        <span>{tx('scopesScopes', { scopes: k.scopes.join(', ') })}</span>
                         <span>•</span>
-                        <span>{k.requestCount.toLocaleString()} requests</span>
+                        <span>{tx('requestcountRequests', { requestCount: k.requestCount.toLocaleString(uiLocale) })}</span>
                       </div>
                     </div>
                   ))}
                   <div className="p-4 bg-amber-50 rounded-lg border border-amber-200">
                     <div className="flex items-start gap-2">
                       <Info size={16} className="text-amber-600 mt-0.5" />
-                      <p className="text-sm text-amber-700">API keys are rotated via the platform CLI. Changing a key here does not regenerate it.</p>
+                      <p className="text-sm text-amber-700">{tx('apiKeysAreRotatedViaThe')}</p>
                     </div>
                   </div>
                 </div>
@@ -572,15 +571,13 @@ export default function PlatformSettingsContent({ initialData }: { initialData: 
           <Card className="px-6 py-4 shadow-xl border-2 border-blue-200 bg-white">
             <div className="flex items-center gap-4">
               <Info size={20} className="text-blue-600" />
-              <span className="text-sm font-medium text-gray-900">You have unsaved changes</span>
+              <span className="text-sm font-medium text-gray-900">{tx('youHaveUnsavedChanges')}</span>
               <div className="flex gap-2">
-                <button onClick={handleDiscard} className="px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-lg transition-colors">
-                  Discard
-                </button>
+                <button onClick={handleDiscard} className="px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-lg transition-colors">{tx('discard')}</button>
                 <button onClick={handleSave} disabled={saving}
                   className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors flex items-center gap-2 disabled:opacity-50">
                   {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
-                  {saving ? "Saving…" : "Save Changes"}
+                  {saving ? tx('saving') : tx('saveChanges')}
                 </button>
               </div>
             </div>

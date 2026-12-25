@@ -11,6 +11,9 @@ Element.prototype.scrollIntoView = Element.prototype.scrollIntoView ?? (() => {}
 Element.prototype.hasPointerCapture = Element.prototype.hasPointerCapture ?? (() => false);
 Element.prototype.releasePointerCapture = Element.prototype.releasePointerCapture ?? (() => {});
 
+const intl = vi.hoisted(() => ({ locale: 'en-CA' }));
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl(() => intl.locale));
+
 const toast = vi.hoisted(() => vi.fn());
 vi.mock('@/components/ui/use-toast', () => ({ useToast: () => ({ toast }) }));
 
@@ -53,6 +56,7 @@ const downloads: { name: string }[] = [];
 const files: string[] = [];
 
 beforeEach(() => {
+  intl.locale = 'en-CA';
   respond = ({ url }) => updated(url.split('/').pop() ?? '');
   calls = installFetch((call) => respond(call));
   toast.mockClear();
@@ -150,7 +154,7 @@ describe('BulkOperations: changing organizations', () => {
     await user.click(screen.getByRole('button', { name: /Activate/ }));
 
     await waitFor(() => expect(toast).toHaveBeenCalledTimes(1));
-    expect(toast).toHaveBeenCalledWith({ title: 'No organization was activated', description: 'Failed to fetch; Database unavailable', variant: 'destructive' });
+    expect(toast).toHaveBeenCalledWith({ title: 'No organization was activated', description: 'The request did not reach the server; The service is temporarily unavailable. Try again shortly.', variant: 'destructive' });
     expect(onSuccess).not.toHaveBeenCalled();
   });
 
@@ -270,6 +274,16 @@ describe('BulkOperations: exporting organizations', () => {
     };
   };
 
+  it('exports French headers and canonical organization values from the active locale', async () => {
+    intl.locale = 'fr-CA';
+    reads({ 'org-a': organization({ id: 'org-a', name: '=Formule', organization_type: 'region' }) });
+    render(<BulkOperations selectedIds={['org-a']} onSuccess={onSuccess} onClearSelection={onClearSelection} />);
+    await userEvent.setup().click(screen.getByRole('button', { name: /Export/ }));
+    await waitFor(() => expect(files).toHaveLength(1));
+    expect(files[0].split('\n')[0]).toBe('Identifiant,Nom,Type,Statut,Identifiant du parent,Identifiant textuel,Date de création');
+    expect(files[0]).toContain("org-a,'=Formule,Région,Actif,,local-1,2025-04-02T14:30:00.000Z");
+  });
+
   it('writes one file with a row per selected organization, escaped so that a comma or a quote stays in its column', async () => {
     reads({
       'org-a': organization({ id: 'org-a', name: 'Local 1, "East" Region', organization_type: 'local', parent_id: PARENT }),
@@ -300,7 +314,7 @@ describe('BulkOperations: exporting organizations', () => {
     await user.click(screen.getByRole('button', { name: /Export/ }));
 
     await waitFor(() => expect(toast).toHaveBeenCalledTimes(1));
-    expect(toast).toHaveBeenCalledWith({ title: '1 organization could not be read, so nothing was exported', description: 'Not found', variant: 'destructive' });
+    expect(toast).toHaveBeenCalledWith({ title: '1 organization could not be read, so nothing was exported', description: 'This item is no longer available.', variant: 'destructive' });
     expect(downloads).toEqual([]);
   });
 
@@ -318,7 +332,9 @@ describe('BulkOperations: exporting organizations', () => {
     await user.click(screen.getByRole('button', { name: /Export/ }));
 
     await waitFor(() => expect(toast).toHaveBeenCalledTimes(1));
-    expect(toast.mock.calls[0][0]).toMatchObject({ title: '1 organization could not be read, so nothing was exported', description: message, variant: 'destructive' });
+    expect(toast.mock.calls[0][0]).toMatchObject({ title: '1 organization could not be read, so nothing was exported', description: 'Something went wrong. Try again.', variant: 'destructive' });
+    // What was wrong with the body is for the log, never for the person.
+    expect(JSON.stringify(toast.mock.calls)).not.toContain(message);
     expect(downloads).toEqual([]);
   });
 });

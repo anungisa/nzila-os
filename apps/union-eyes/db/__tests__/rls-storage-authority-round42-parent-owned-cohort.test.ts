@@ -67,8 +67,8 @@ interface ClosedRow {
 }
 
 const CLOSED_COHORT: ClosedRow[] = [
-  { table: 'compliance_alerts', classification: 'TENANT_RLS_REQUIRED', runtime: ['SELECT'] },
-  { table: 'employer_reports', classification: 'PARENT_OWNED_RLS_REQUIRED', runtime: ['SELECT'] },
+  { table: 'compliance_alerts', classification: 'TENANT_RLS_REQUIRED', runtime: ['SELECT', 'INSERT', 'UPDATE'] },
+  { table: 'employer_reports', classification: 'PARENT_OWNED_RLS_REQUIRED', runtime: ['SELECT', 'INSERT'] },
   { table: 'ingestion_records', classification: 'PARENT_OWNED_RLS_REQUIRED', runtime: ['SELECT', 'INSERT', 'UPDATE'] },
   { table: 'newsletter_recipients', classification: 'PARENT_OWNED_RLS_REQUIRED', runtime: ['SELECT'] },
   { table: 'tentative_agreements', classification: 'PARENT_OWNED_RLS_REQUIRED', runtime: ['SELECT', 'INSERT'] },

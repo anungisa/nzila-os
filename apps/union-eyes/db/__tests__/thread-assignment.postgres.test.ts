@@ -16,7 +16,7 @@ import { seedMembership, seedUser, type Db } from './authority-kernel-harness'
 import type { RLSTx } from '@/lib/db/with-rls-context'
 import { assignThread, listTriageQueue } from '@/lib/messaging/thread-assignment'
 import { grantDesignation, revokeDesignation } from '@/lib/triage/designations'
-import { createMemberThread, findReadableThread, listThreads } from '@/lib/messaging/thread-access'
+import { createMemberThread, findReadableThread, threadPage } from '@/lib/messaging/thread-access'
 import { nativeActionUrl, installNativeBusinessContext, withNativeCanonicalActor } from '../../scripts/runtime/native-canonical-fixture'
 
 const URL = process.env.UE_AUTHORITY_COMBINED_URL
@@ -45,11 +45,11 @@ describe.skipIf(!URL)('conversation assignment on the combined deployed schema, 
     expect(error, 'expected the statement to be refused').not.toBeNull()
     expect(`${error!.message} ${error!.cause?.message ?? ''}`).toMatch(pattern)
   }
-  // Canonical V2 writes the hash-chained public.audit_logs; otherwise the same transaction writes audit_security.audit_logs.
+  // The current canonical service writes the hash-chained public.audit_logs sink.
   const audits = async (action: string, resourceId?: string) =>
     count(
-      `SELECT (SELECT count(*) FROM audit_security.audit_logs WHERE action = $1 AND organization_id = $2 AND ($3::text IS NULL OR resource_id::text = $3))
-            + (SELECT count(*) FROM public.audit_logs WHERE action = $1 AND organization_id = $2 AND ($3::text IS NULL OR resource_id = $3)) AS n`,
+      `SELECT count(*) AS n FROM public.audit_logs
+       WHERE action = $1 AND organization_id = $2 AND ($3::text IS NULL OR resource_id = $3)`,
       [action, ORG_A, resourceId ?? null],
     )
   const count = async (query: string, params: unknown[] = []) => Number((await admin.query(query, params)).rows[0].n)
@@ -57,6 +57,8 @@ describe.skipIf(!URL)('conversation assignment on the combined deployed schema, 
   beforeAll(async () => {
     admin = new pg.Client({ connectionString: URL })
     await admin.connect()
+    expect(process.env.UE_CANONICAL_BOOTSTRAP_V2).toBe('1')
+    expect((await admin.query("SELECT to_regclass('audit_security.audit_logs') AS legacy")).rows[0].legacy).toBeNull()
     const d = adapt(admin)
     for (const [org, slug] of [[ORG_A, id('msg-a')], [ORG_B, id('msg-b')]]) {
       await admin.query(
@@ -75,8 +77,8 @@ describe.skipIf(!URL)('conversation assignment on the combined deployed schema, 
     // Outside Canonical V2 a staff actor's live membership is read per request from the compatibility projection.
     for (const [user, org, role] of [[U.admin, ORG_A, 'admin'], [U.triager, ORG_A, 'steward'], [U.steward, ORG_A, 'steward'], [U.other, ORG_A, 'steward'], [U.member, ORG_A, 'member'], [U.foreign, ORG_B, 'steward']]) {
       await admin.query(
-        `INSERT INTO organization_members (id, created_at, updated_at, user_id, role, status, is_primary, organization_id, name, email)
-         VALUES (gen_random_uuid(), now(), now(), $1, $2, 'active', false, $3, $1, $1 || '@example.test')`,
+        `INSERT INTO organization_members (exempt_from_per_capita, id, created_at, updated_at, user_id, role, status, is_primary, organization_id, name, email)
+         VALUES (false, gen_random_uuid(), now(), now(), $1, $2, 'active', false, $3, $1, $1 || '@example.test')`,
         [user, role, org],
       )
     }
@@ -108,8 +110,8 @@ describe.skipIf(!URL)('conversation assignment on the combined deployed schema, 
 
     const result = await inOrg(ORG_A, U.triager, (tx) => assignThread(tx, actor(U.triager), { threadId: thread.id, action: 'assign', toStaffId: U.steward, reason: 'Scheduling' }, deps))
     expect(result).toEqual({ kind: 'ok', action: 'assign', staffId: U.steward })
-    expect(await inOrg(ORG_A, U.steward, (tx) => listThreads(tx, actor(U.steward)))).toHaveLength(1)
-    expect(await inOrg(ORG_A, U.other, (tx) => listThreads(tx, actor(U.other)))).toHaveLength(0)
+    expect((await inOrg(ORG_A, U.steward, (tx) => threadPage(tx, actor(U.steward)))).threads).toHaveLength(1)
+    expect((await inOrg(ORG_A, U.other, (tx) => threadPage(tx, actor(U.other)))).threads).toHaveLength(0)
     expect(await count(`SELECT count(*) AS n FROM message_thread_assignments WHERE thread_id=$1`, [thread.id])).toBe(1)
     expect(await audits('messages.thread.assign', thread.id)).toBe(1)
     expect(await count(`SELECT count(*) AS n FROM in_app_notifications WHERE user_id=$1`, [U.steward])).toBe(1)

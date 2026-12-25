@@ -23,6 +23,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { ScrollRegion } from "@/components/ui/scroll-region";
 
 // ─── Types ────────────────────────────────────────────────────
 
@@ -68,6 +69,7 @@ export function GrievanceTrendsChart({
   onTimeframeChange,
   className,
 }: GrievanceTrendsChartProps) {
+  const tx = useTranslations('screens.grievanceTrendsChart');
   const t = useTranslations("grievanceTrends");
   const maxVal = getMaxValue(data);
 
@@ -94,7 +96,7 @@ export function GrievanceTrendsChart({
           </div>
           {onTimeframeChange && (
             <Select value={timeframe} onValueChange={onTimeframeChange as (v: string) => void}>
-              <SelectTrigger className="h-7 w-[120px] text-xs">
+              <SelectTrigger aria-label={t("timeframe.label")} className="h-7 w-[120px] text-xs">
                 <Calendar className="h-3 w-3 mr-1" />
                 <SelectValue />
               </SelectTrigger>
@@ -116,10 +118,10 @@ export function GrievanceTrendsChart({
       ) : (
         <div className="space-y-4">
           {/* Bar chart */}
-          <div
+          <ScrollRegion
             className="flex items-end gap-1 h-[200px] overflow-x-auto pb-2"
             role="img"
-            aria-label="Grievance trends bar chart"
+            aria-label={tx('grievanceTrendsBarChart')}
           >
             {data.map((point) => (
               <div
@@ -148,7 +150,7 @@ export function GrievanceTrendsChart({
                 </span>
               </div>
             ))}
-          </div>
+          </ScrollRegion>
 
           {/* Category breakdown */}
           {categories.length > 0 && (

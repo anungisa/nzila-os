@@ -1,0 +1,237 @@
+{
+  "schemaVersion": 1,
+  "authority": "discovery-only",
+  "routes": [
+    {
+      "id": "platform",
+      "purpose": "Shared architecture and change impact",
+      "sources": [
+        "ARCHITECTURE.md",
+        "packages/platform-contracts/src/registry.ts",
+        "scripts/architecture-layer-check.ts"
+      ]
+    },
+    {
+      "id": "portfolio",
+      "purpose": "All products and engines; derive membership from canonical catalog",
+      "sources": [
+        "governance/portfolio/README.md",
+        "governance/portfolio/product-catalog.json",
+        "packages/platform-contracts/src/registry.ts"
+      ]
+    },
+    {
+      "id": "union-eyes",
+      "purpose": "Union Eyes engineering and gate context; preserve required read order",
+      "sources": [
+        "docs/union-eyes/README.md",
+        "docs/union-eyes/reality-remediation/25_UE_SAAS_OPERATIONAL_READINESS_RERUN.md",
+        "apps/union-eyes/lib/reality/capability-registry.ts"
+      ]
+    },
+    {
+      "id": "civic",
+      "purpose": "CIVIC and OCI positioning boundary",
+      "sources": [
+        "docs/CIVIC_OCI_ALIGNMENT.md",
+        "governance/portfolio/README.md",
+        "governance/portfolio/product-catalog.json"
+      ]
+    },
+    {
+      "id": "institutional-engineering",
+      "purpose": "Doctrine and controlled vocabulary",
+      "sources": [
+        "docs/institutional-engineering/README.md",
+        "docs/institutional-engineering/governance/IEBOK-0-series-charter.md",
+        "docs/institutional-engineering/governance/IEBOK-CORPUS-INVENTORY.md",
+        "docs/institutional-engineering/glossary/controlled-glossary.md",
+        "docs/institutional-engineering/governance/corpus-qualification-program.md"
+      ]
+    },
+    {
+      "id": "agent-governance",
+      "purpose": "Engineering skills, workflow and external tool trust",
+      "sources": [
+        ".agents/skills/README.md",
+        "docs/categories/platform-and-operations/ai-dev-agents/agent-operating-model.md",
+        "docs/architecture/AGENT_TOOL_FABRIC.md"
+      ]
+    },
+    {
+      "id": "context-convergence",
+      "purpose": "Convergence contract, status and acceptance",
+      "sources": [
+        "docs/context-architecture/CONTEXT.md",
+        "docs/context-architecture/qualification.md",
+        "docs/context-architecture/workstreams/README.md"
+      ]
+    },
+    {
+      "id": "nzila-doctrine",
+      "purpose": "Proprietary Nzila doctrine and separately governed implementation profile",
+      "sources": [
+        "docs/doctrine/DOCTRINE_GOVERNANCE.md",
+        "docs/doctrine/DOCTRINE.md",
+        "docs/nzila/institutional-engineering/nzila-implementation-profile.md"
+      ]
+    },
+    {
+      "id": "corpus-provenance",
+      "purpose": "Historical Seed Corpus and unresolved matters, without inferring adoption",
+      "sources": [
+        "docs/institutional-engineering/README.md",
+        "docs/institutional-engineering/governance/SEED-CORPUS-REGISTER.md",
+        "docs/institutional-engineering/registries/unresolved-matters.md"
+      ]
+    },
+    {
+      "id": "corporate-governance",
+      "purpose": "Discover corporate policies, business intelligence and controls; index is a historical discovery aid",
+      "sources": [
+        "governance/README.md",
+        "governance/docs/CORPORATE_INDEX.md"
+      ]
+    },
+    {
+      "id": "commercial-context",
+      "purpose": "Separate portfolio inventory, current commercial spine and product positioning",
+      "sources": [
+        "governance/portfolio/README.md",
+        "docs/CIVIC_OCI_ALIGNMENT.md",
+        "docs/categories/products-and-market/README.md"
+      ]
+    },
+    {
+      "id": "platform-operations",
+      "purpose": "Discover operational and governance documentation without assuming historical runbooks remain current",
+      "sources": [
+        "docs/categories/platform-and-operations/README.md",
+        "governance/README.md"
+      ]
+    },
+    {
+      "id": "portfolio-evidence",
+      "purpose": "Find existing generated evidence indexes; verify candidate and date before reliance",
+      "sources": [
+        "governance/portfolio/README.md",
+        "docs/proof-center/portfolio-proof-index.md"
+      ]
+    },
+    {
+      "id": "stakeholders",
+      "purpose": "Audience-specific context discovery; not approval for external disclosure",
+      "sources": [
+        "docs/categories/stakeholders/README.md"
+      ]
+    },
+    {
+      "id": "engineering-process",
+      "purpose": "Existing AI development workflow and runner",
+      "sources": [
+        "docs/categories/platform-and-operations/ai-dev-agents/agent-operating-model.md",
+        "scripts/ai-agent-runner.ts"
+      ]
+    },
+    {
+      "id": "tool-trust-process",
+      "purpose": "Governed provider discovery, trust evaluation and policy eligibility; execution remains separately controlled",
+      "sources": [
+        "docs/architecture/AGENT_TOOL_FABRIC.md",
+        ".agents/skills/nzila-tool-fabric-review/SKILL.md"
+      ]
+    },
+    {
+      "id": "union-eyes-demo",
+      "purpose": "Separate demo artifact and fixture isolation; historical status requires candidate-specific evidence",
+      "sources": [
+        "apps/union-eyes-demo/README.md",
+        "apps/union-eyes-demo/package.json"
+      ]
+    },
+    {
+      "id": "doctrine-traceability",
+      "purpose": "Declared doctrine and implementation mapping; no implementation claim",
+      "sources": [
+        "docs/doctrine/DOCTRINE_GOVERNANCE.md",
+        "docs/doctrine/DOCTRINE_TRACEABILITY.md",
+        "docs/nzila/institutional-engineering/INSTE-CLAIMS-BOUNDARY.md"
+      ]
+    },
+    {
+      "id": "corpus-lineage",
+      "purpose": "Ingestion and provenance; no adoption by ingestion",
+      "sources": [
+        "docs/institutional-engineering/governance/IEBOK-CORPUS-INVENTORY.md",
+        "docs/institutional-engineering/governance/provenance-register.md",
+        "docs/institutional-engineering/governance/ingestion-decision-record.md",
+        "docs/nzila/institutional-engineering/INSTE-CLAIMS-BOUNDARY.md"
+      ]
+    },
+    {
+      "id": "oci-method",
+      "purpose": "Canonical OCI method and supersession",
+      "sources": [
+        "docs/oci/OCI_METHOD.md",
+        "docs/oci/SUPERSEDED.md",
+        "docs/CIVIC_OCI_ALIGNMENT.md"
+      ]
+    },
+    {
+      "id": "ocra-method",
+      "purpose": "OCRA is Product 1 within OCI; preserve canonical method and supersession",
+      "sources": [
+        "docs/oci/OCI_METHOD.md",
+        "docs/oci/SUPERSEDED.md",
+        "docs/CIVIC_OCI_ALIGNMENT.md"
+      ]
+    },
+    {
+      "id": "clear-sage",
+      "purpose": "Method, design and source candidate; no launch claim",
+      "sources": [
+        "docs/CIVIC_OCI_ALIGNMENT.md",
+        "docs/public-service/clear-method-canonical.md",
+        "docs/public-service/sage-workspace-canonical.md",
+        "docs/public-service/sage-world-class-implementation-blueprint.md",
+        "packages/sage-core/package.json"
+      ]
+    },
+    {
+      "id": "public-service-operations",
+      "purpose": "Internal manual operating context; no external sharing",
+      "sources": [
+        "docs/public-service/operations/README.md",
+        "docs/public-service/clear-method-canonical.md",
+        "docs/public-service/sage-workspace-canonical.md"
+      ]
+    },
+    {
+      "id": "business-records",
+      "purpose": "Business and commercial records; verify dates and actuals",
+      "sources": [
+        "governance/README.md",
+        "governance/business/README.md",
+        "governance/portfolio/README.md"
+      ]
+    },
+    {
+      "id": "finance-records",
+      "purpose": "Finance and capital records; no audited actuals inferred",
+      "sources": [
+        "governance/README.md",
+        "governance/corporate/finance/README.md",
+        "governance/docs/CORPORATE_INDEX.md"
+      ]
+    },
+    {
+      "id": "operating-records",
+      "purpose": "Corporate operations and historical governance records",
+      "sources": [
+        "governance/README.md",
+        "governance/corporate/operations/README.md",
+        "governance/docs/CORPORATE_INDEX.md"
+      ]
+    }
+  ]
+}

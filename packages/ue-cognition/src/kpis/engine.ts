@@ -14,7 +14,7 @@
  */
 import type { CognitionSubject } from '@nzila/platform-cognition-core'
 import { ueCognitionKpiSnapshotSchema } from '../schemas'
-import { UE_COGNITION_VERSION, type UECognitionKpiSnapshot } from '../types'
+import { UE_COGNITION_VERSION, type CaseRiskSnapshot, type StewardWorkloadSnapshot, type UECognitionKpiSnapshot } from '../types'
 import {
   listCaseRiskSnapshots,
 } from '../case-risk/engine'
@@ -31,6 +31,7 @@ import {
   listRecords,
   makeId,
   nowISO,
+  ueCognitionStoreRoot,
   writeRecord,
 } from '../utils'
 
@@ -74,6 +75,11 @@ export interface KpiComputeInput {
   readonly observedAcceptedReassignments: number | null
   /** Steward count for the org (used for backlog-risk denominator). */
   readonly stewardCount: number
+  /** The scores just computed from the organization's own rows, for a caller that keeps no store. */
+  readonly evidence?: {
+    readonly caseRisks: readonly CaseRiskSnapshot[]
+    readonly stewards: readonly StewardWorkloadSnapshot[]
+  }
 }
 
 export function computeKpiSnapshot(input: KpiComputeInput): UECognitionKpiSnapshot {
@@ -90,7 +96,7 @@ export function computeKpiSnapshot(input: KpiComputeInput): UECognitionKpiSnapsh
     : null
 
   // ── Backlog risk (current = mean of latest case risk snapshots / 100) ──
-  const allRisks = listCaseRiskSnapshots().filter((s) => s.subject.orgId === orgId)
+  const allRisks = (input.evidence?.caseRisks ?? listCaseRiskSnapshots()).filter((s) => s.subject.orgId === orgId)
   const inWindow = allRisks.filter((s) => s.snapshotAt >= windowStart && s.snapshotAt <= windowEnd)
   const meanRiskNow = inWindow.length > 0
     ? inWindow.reduce((s, r) => s + r.riskProbability, 0) / inWindow.length
@@ -107,10 +113,12 @@ export function computeKpiSnapshot(input: KpiComputeInput): UECognitionKpiSnapsh
     : null
 
   // ── High-risk cases surfaced early ──
-  const highRiskSurfaced = inWindow.filter((s) => s.riskTier === 'high' || s.riskTier === 'critical').length
+  const highRiskSurfaced = inWindow.length > 0
+    ? inWindow.filter((s) => s.riskTier === 'high' || s.riskTier === 'critical').length
+    : null
 
   // ── Workload fairness ──
-  const stewardSnaps = latestWorkloadByOrg(orgId)
+  const stewardSnaps = input.evidence?.stewards ?? latestWorkloadByOrg(orgId)
   const fairness = stewardSnaps.length > 0
     ? computeWorkloadFairness(input.subject, stewardSnaps)
     : null
@@ -130,18 +138,20 @@ export function computeKpiSnapshot(input: KpiComputeInput): UECognitionKpiSnapsh
     : null
 
   // ── Precedent retrievals ──
-  const precedents = listPrecedentMatches().filter((m) => m.subject.orgId === orgId)
-  const precedentRetrievals = precedents.filter((m) => m.retrievedAt >= windowStart && m.retrievedAt <= windowEnd).length
-  const precedentHoursSaved = precedentRetrievals * KPI_ASSUMPTIONS.hoursSavedPerPrecedentRetrieval
+  // Counted from the store that records each search. Without one nobody counted them, which is not zero.
+  const precedentRetrievals = ueCognitionStoreRoot() === null
+    ? null
+    : listPrecedentMatches().filter((m) => m.subject.orgId === orgId && m.retrievedAt >= windowStart && m.retrievedAt <= windowEnd).length
+  const precedentHoursSaved = precedentRetrievals === null ? null : precedentRetrievals * KPI_ASSUMPTIONS.hoursSavedPerPrecedentRetrieval
 
   // ── Admin hours saved (composite) ──
   const reassignmentHours = (input.observedAcceptedReassignments ?? 0) * KPI_ASSUMPTIONS.hoursSavedPerReassignmentRecommendation
-  const earlyWarningHours = highRiskSurfaced * KPI_ASSUMPTIONS.hoursSavedPerEarlyWarning
-  const adminHoursSaved = precedentHoursSaved + reassignmentHours + earlyWarningHours
+  const earlyWarningHours = (highRiskSurfaced ?? 0) * KPI_ASSUMPTIONS.hoursSavedPerEarlyWarning
+  const adminHoursSaved = precedentHoursSaved === null ? null : precedentHoursSaved + reassignmentHours + earlyWarningHours
 
   // ── ROI ──
   const rate = input.loadedHourlyRateCad ?? KPI_ASSUMPTIONS.loadedHourlyRateCad
-  const estimatedRoiCad = adminHoursSaved * rate
+  const estimatedRoiCad = adminHoursSaved === null ? null : adminHoursSaved * rate
 
   const snapshot: UECognitionKpiSnapshot = {
     id: makeId('kpi'),

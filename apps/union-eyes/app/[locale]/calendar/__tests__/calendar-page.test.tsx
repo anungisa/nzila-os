@@ -5,10 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 
-vi.mock('next-intl', () => ({
-  useLocale: () => 'en-CA',
-  useTranslations: () => (key: string) => key,
-}));
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl());
 
 vi.mock('@/components/calendar/CalendarView', () => ({
   CalendarView: (props: {
@@ -110,7 +107,7 @@ describe('CalendarPage (jsdom, mocked server)', () => {
     render(<CalendarPage />);
     await screen.findByRole('button', { name: 'Hearing prep' });
 
-    fireEvent.click(screen.getByRole('button', { name: 'calendar.newEvent' }));
+    fireEvent.click(screen.getByRole('button', { name: 'New Event' }));
     await screen.findByRole('heading', { name: 'Create Event' });
     fireEvent.change(screen.getByLabelText('Title *'), { target: { value: '  Steward meeting ' } });
     fireEvent.change(screen.getByLabelText('Start Time *'), { target: { value: '2026-11-04T09:30' } });
@@ -146,7 +143,7 @@ describe('CalendarPage (jsdom, mocked server)', () => {
   it('does not offer attendees or recurrence, which no route stores', async () => {
     mockServer();
     render(<CalendarPage />);
-    fireEvent.click(await screen.findByRole('button', { name: 'calendar.newEvent' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'New Event' }));
     await screen.findByRole('heading', { name: 'Create Event' });
     expect(screen.queryByLabelText(/attendees/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/recurring/i)).not.toBeInTheDocument();
@@ -235,7 +232,8 @@ describe('CalendarPage (jsdom, mocked server)', () => {
   it('says the events could not be loaded rather than showing an empty calendar', async () => {
     mockServer({ [`GET /api/calendars/${CAL}/events`]: () => ({ status: 500, body: { code: 'INTERNAL_ERROR', message: 'Internal error' } }) });
     render(<CalendarPage />);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Internal error');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Events could not be loaded.');
+    expect(document.body).not.toHaveTextContent('Internal error');
     expect(screen.queryByRole('button', { name: 'Hearing prep' })).not.toBeInTheDocument();
   });
 
@@ -251,7 +249,7 @@ describe('CalendarPage: creating a calendar (jsdom, mocked server)', () => {
   const empty = { 'GET /api/calendars': () => ({ body: { success: true, data: { data: [] } } }) };
 
   async function fillCreateDialog(name = 'Team calendar') {
-    fireEvent.click(await screen.findByRole('button', { name: 'calendar.createFirstCalendar' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Create your first calendar' }));
     fireEvent.change(await screen.findByLabelText('Name'), { target: { value: name } });
   }
 
@@ -278,7 +276,7 @@ describe('CalendarPage: creating a calendar (jsdom, mocked server)', () => {
 
   it.each([
     [403, { code: 'INSUFFICIENT_PERMISSIONS', message: "Requires at least 'steward' role" }, "Requires at least 'steward' role"],
-    [500, {}, 'The calendar could not be created.'],
+    [500, {}, 'The service is temporarily unavailable. Try again shortly.'],
   ])('says why the calendar could not be created (%s) and keeps the dialog open with what was typed', async (status, answer, shown) => {
     const server = mockServer({ ...empty, 'POST /api/calendars': () => ({ status, body: answer }) });
     render(<CalendarPage />);
@@ -301,7 +299,7 @@ describe('CalendarPage: creating a calendar (jsdom, mocked server)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Create Calendar' })).not.toBeInTheDocument());
-    fireEvent.click(screen.getByRole('button', { name: 'calendar.createFirstCalendar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create your first calendar' }));
 
     await screen.findByRole('heading', { name: 'Create Calendar' });
     expect(screen.queryByText('Not allowed')).not.toBeInTheDocument();

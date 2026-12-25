@@ -103,13 +103,28 @@ describe('IntegrationFactory', () => {
     expect(IntegrationFactory.getInstance()).toBe(factory);
   });
 
-  it('getIntegration creates, caches, and reuses an instance', async () => {
-    push(enabledConfigRow());
+  it('getIntegration creates an instance and reuses it while its stored configuration is unchanged', async () => {
+    push(enabledConfigRow(), enabledConfigRow());
     const inst = await factory.getIntegration('org1', IntegrationProvider.WORKDAY);
     expect(inst).toBeInstanceOf(h.FakeAdapter);
-    // Second call returns cached instance without touching the DB
     const again = await factory.getIntegration('org1', IntegrationProvider.WORKDAY);
     expect(again).toBe(inst);
+  });
+
+  it('builds a new instance when another process changed the settings or rotated the credential', async () => {
+    push(enabledConfigRow(), enabledConfigRow({ settings: { region: 'ca' } }), enabledConfigRow({ settings: { region: 'ca' } }));
+    const first = await factory.getIntegration('org1', IntegrationProvider.WORKDAY);
+    const changed = await factory.getIntegration('org1', IntegrationProvider.WORKDAY);
+    expect(changed).not.toBe(first);
+    h.resolveCredentials.mockResolvedValue({ clientId: 'a', clientSecret: 'rotated', tenantId: 'c' });
+    expect(await factory.getIntegration('org1', IntegrationProvider.WORKDAY)).not.toBe(changed);
+  });
+
+  it('refuses a connection that was disabled or removed after the instance was built', async () => {
+    push(enabledConfigRow(), enabledConfigRow({ enabled: false }), []);
+    await factory.getIntegration('org1', IntegrationProvider.WORKDAY);
+    await expect(factory.getIntegration('org1', IntegrationProvider.WORKDAY)).rejects.toThrow();
+    await expect(factory.getIntegration('org1', IntegrationProvider.WORKDAY)).rejects.toThrow(/No configuration found/);
   });
 
   it('throws PROVIDER_UNAVAILABLE for unregistered provider', async () => {

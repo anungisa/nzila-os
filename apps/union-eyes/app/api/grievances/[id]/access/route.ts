@@ -7,6 +7,7 @@ import {
   standardErrorResponse,
   standardSuccessResponse,
 } from '@/lib/api/standardized-responses';
+import { CASE_ACCESS_PURPOSES } from '@/lib/cases/case-access-purpose';
 import { withRLSContext } from '@/lib/db/with-rls-context';
 import {
   grantCaseAccessGuarded,
@@ -20,6 +21,8 @@ import { auditCaseMutation, CaseAuditEvent } from '@/lib/audited-case-mutations'
 const accessInputSchema = z.object({
   userId: z.string().min(1).max(255),
   accessRole: z.enum(['secondary_lro', 'reviewer', 'read_only']),
+  /** Sharing a case needs a stated purpose; without one nothing is granted. */
+  purpose: z.enum(CASE_ACCESS_PURPOSES),
   expiresAt: z.string().datetime({ offset: true }).optional().nullable(),
   canComment: z.boolean().optional(),
   canUploadDocuments: z.boolean().optional(),
@@ -100,6 +103,7 @@ export const POST = withOrganizationAuth(async (request, context, params?: { id:
     userId: parsed.data.userId,
     grantedBy: userId,
     accessRole: parsed.data.accessRole,
+    purpose: parsed.data.purpose,
     expiresAt: parsed.data.expiresAt ? new Date(parsed.data.expiresAt) : null,
     canComment: parsed.data.canComment,
     canUploadDocuments: parsed.data.canUploadDocuments,

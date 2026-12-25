@@ -85,10 +85,12 @@ native('first-admin bootstrap against real PostgreSQL and the canonical V2 schem
 
     const stored = (
       await fixture.seed.query(
-        "SELECT password_hash, (SELECT secret_encrypted FROM user_management.mfa_totp WHERE user_id='ue-first-admin') AS totp FROM user_management.users WHERE user_id='ue-first-admin'",
+        "SELECT password_hash, two_factor_enabled, (SELECT secret_encrypted FROM user_management.mfa_totp WHERE user_id='ue-first-admin') AS totp FROM user_management.users WHERE user_id='ue-first-admin'",
       )
     ).rows[0]
     expect(stored.password_hash).toMatch(/^\$argon2/)
+    // Emailed links and invitations decide on this flag, so it must agree with the enrolment.
+    expect(stored.two_factor_enabled).toBe(true)
     expect(stored.password_hash).not.toContain('Correct-Horse')
     // The one-time provisioning secret matches the encrypted enrollment
     const secret = new URL(

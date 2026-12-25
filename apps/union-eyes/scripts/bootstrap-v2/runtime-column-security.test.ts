@@ -366,6 +366,23 @@ describe('source-specific native summary dispatch (pure receipt counterexamples)
       ),
     ).toBe(false)
   })
+
+  it('does not count generic role receipts as registry proof or accept a partial native denial receipt', () => {
+    const table = 'ue_decision_proof_obligations'
+    const rule = { table, runtimePrivileges: [] }
+    const cases = [
+      'TENANT_REGISTRY_ENVELOPE_READ_REFUSED',
+      'TENANT_REGISTRY_TRANSITION_REFUSED',
+      'TENANT_REGISTRY_DELETE_REFUSED',
+      'TENANT_REGISTRY_UNATTESTED_PARENT_REFUSED',
+      'SYSTEM_REGISTRY_ENVELOPE_REPLACEMENT_REFUSED',
+    ]
+    expect(runtimeActorClassReportComplete(rule, { table, status: 'PASS', cases })).toBe(true)
+    expect(runtimeActorClassReportComplete(rule, { table, status: 'PASS', cases: cases.slice(0, -1) })).toBe(false)
+    expect(runtimeActorClassReportComplete(rule, { table, status: 'PASS',
+      cases: COLUMN_ACTOR_CLASSES.map(actor => `${actor}:READONLY_OR_DENIED_FIXTURE_RETAINED`),
+    })).toBe(false)
+  })
 })
 
 /** Independent expected shape for the guarded native-summary consumer only;

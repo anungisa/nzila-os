@@ -69,6 +69,14 @@ function requirementOf(expression: ts.Expression): Requirement {
   return optional() ? 'optional' : 'unknown'
 }
 
+/** `schema.safeParse(body.settings ?? {})` checks one field of the body: its keys are not the keys the body may carry. */
+function isOneFieldOfBody(argument: ts.Expression | undefined): boolean {
+  if (!argument) return false
+  let value = unwrap(argument)
+  if (ts.isBinaryExpression(value) && value.operatorToken.kind === ts.SyntaxKind.QuestionQuestionToken) value = unwrap(value.left)
+  return ts.isPropertyAccessExpression(value) && ts.isIdentifier(value.expression) && /^(body|payload|json|rawBody)$/.test(value.expression.text)
+}
+
 export class RouteBodyReader {
   private readonly sources = new Map<string, ts.SourceFile | null>()
 
@@ -287,7 +295,7 @@ export class RouteBodyReader {
     const visit = (node: ts.Node): void => {
       if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && (node.expression.name.text === 'safeParse' || node.expression.name.text === 'parse' || node.expression.name.text === 'safeParseAsync' || node.expression.name.text === 'parseAsync')) {
         const owner = unwrap(node.expression.expression)
-        if (ts.isIdentifier(owner) && !parsed.has(owner.text)) parsed.set(owner.text, owner)
+        if (ts.isIdentifier(owner) && !parsed.has(owner.text) && !isOneFieldOfBody(node.arguments[0])) parsed.set(owner.text, owner)
       }
       if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'json' && /^(request|req)$/.test(node.expression.expression.getText())) {
         jsonReads += 1

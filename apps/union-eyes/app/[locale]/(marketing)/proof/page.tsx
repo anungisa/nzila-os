@@ -35,6 +35,7 @@ import {
   governanceOperationalWalkthroughs,
   governanceReviewSimulationLayers,
   institutionalContinuityEventWalkthroughs,
+  inLocale,
   institutionalBeforeAfterMap,
   institutionalMemoryDisruptionModels,
   institutionalRolloutSimulationFlow,
@@ -53,7 +54,7 @@ import { buildLocaleAlternates } from '@/lib/marketing-seo';
 
 const PROOF_COPY = {
   'en-CA': {
-    title: 'Proof | UnionEyes',
+    title: 'Proof',
     description:
       'Clear proof for rollout: walkthroughs, pilot simulations, executive scenarios, and governance evidence.',
     badge: 'Proof',
@@ -101,7 +102,9 @@ const PROOF_COPY = {
     stakeholdersLabel: 'Stakeholders',
     checkpointLabel: 'Checkpoint',
     pilotLabel: 'Pilot simulation artifacts',
-    pilotTitle: 'Real pilot examples',
+    pilotTitle: 'Illustrative pilot examples',
+    pilotNote:
+      'These examples are simulations, written to illustrate how a pilot could unfold. They do not describe pilots that took place.',
     continuityProfileLabel: 'Continuity profile',
     fragmentationIndicatorsLabel: 'Fragmentation indicators',
     governanceConcernsLabel: 'Governance concerns',
@@ -117,7 +120,7 @@ const PROOF_COPY = {
     rolloutGuidanceLabel: 'Rollout guidance',
     resilienceDirectionLabel: 'Resilience direction',
     scenarioLabel: 'Executive scenario modeling',
-    scenarioTitle: 'How this works in a real organization',
+    scenarioTitle: 'How this could work in an organization',
     stepWord: 'Step',
     maturityLabel: 'Maturity Snapshots',
     maturityTitle: 'Progress view without scoring people',
@@ -157,111 +160,113 @@ const PROOF_COPY = {
     stabilizeWithLabel: 'Stabilize with',
   },
   'fr-CA': {
-    title: 'Preuves organisationnelles | UnionEyes',
+    title: 'Preuves organisationnelles',
     description:
-      'Architecture de preuve organisationnelle pour les parcours de deploiement, les artefacts de simulation pilote et les revues de gouvernance.',
+      'Architecture de preuve organisationnelle pour les parcours de déploiement, les artefacts de simulation pilote et les revues de gouvernance.',
     badge: 'Preuves organisationnelles',
-    heroHeading: 'Des systemes de preuve organisationnelle pour un examen reel du deploiement.',
+    heroHeading: 'Des systèmes de preuve organisationnelle pour un examen réel du déploiement.',
     heroDescription:
-      'UnionEyes presente une architecture de preuves, des parcours organisationnels et des simulations afin que la modernisation soit examinee comme un changement reel de gouvernance.',
+      'UnionEyes présente une architecture de preuves, des parcours organisationnels et des simulations afin que la modernisation soit examinée comme un changement réel de gouvernance.',
     pilotCta: 'Demander un pilote',
     trustCta: 'Voir le centre de confiance',
-    tabOverview: 'Apercu',
+    tabOverview: 'Aperçu',
     tabSimulation: 'Simulations',
-    tabScenario: 'Scenarios',
-    tabContinuity: 'Continuite',
+    tabScenario: 'Scénarios',
+    tabContinuity: 'Continuité',
     tabProcurement: 'Achats',
-    briefingLabel: 'Briefings de continuite executive',
-    briefingTitle: 'Briefings de continuite utiles a la direction',
+    briefingLabel: 'Briefings de continuité exécutive',
+    briefingTitle: 'Briefings de continuité utiles à la direction',
     walkthroughLabel: 'Parcours de gouvernance',
     walkthroughTitle: 'Comment la modernisation fonctionne en pratique',
-    beforeAfterLabel: 'Carte avant/apres',
-    beforeAfterTitle: 'Comment la situation evolue dans le temps',
+    beforeAfterLabel: 'Carte avant/après',
+    beforeAfterTitle: 'Comment la situation évolue dans le temps',
     binderTitle: 'Dossier de preuve pour les achats',
     briefingIntro:
-      'Ces briefings sont pratiques, faciles a revoir, et faits pour les equipes de direction et de gouvernance.',
-    continuityOverviewTitle: 'Apercu de continuite',
+      'Ces briefings sont pratiques, faciles à revoir, et faits pour les équipes de direction et de gouvernance.',
+    continuityOverviewTitle: 'Aperçu de continuité',
     continuityOverviewDesc:
-      'Resume la continuite, l alignement de gouvernance, la stabilite operationnelle et la sante de la memoire.',
-    fragmentationVisibilityTitle: 'Visibilite de la fragmentation',
+      'Résume la continuité, l’alignement de gouvernance, la stabilité opérationnelle et la santé de la mémoire.',
+    fragmentationVisibilityTitle: 'Visibilité de la fragmentation',
     fragmentationVisibilityDesc:
-      'Montre les silos, les risques de transition, les ecarts de coordination et les points faibles d integration.',
+      'Montre les silos, les risques de transition, les écarts de coordination et les points faibles d’intégration.',
     governanceAlignmentTitle: 'Alignement de gouvernance',
     governanceAlignmentDesc:
-      'Montre le raisonnement clair, la preparation de supervision, la continuite de gouvernance et les parcours de revue.',
-    resilienceDirectionTitle: 'Orientation de resilience organisationnelle',
+      'Montre le raisonnement clair, la préparation de supervision, la continuité de gouvernance et les parcours de revue.',
+    resilienceDirectionTitle: 'Orientation de résilience organisationnelle',
     resilienceDirectionDesc:
-      'Propose des recommandations par phase et un ordre de modernisation pour stabiliser la continuite.',
+      'Propose des recommandations par phase et un ordre de modernisation pour stabiliser la continuité.',
     evidenceLabel: 'Architecture de preuve',
     evidenceTitle: 'Ensemble de preuves pour la direction et les achats',
     evidenceDesc:
-      'Chaque type de preuve soutient une etape de revue pour evaluer clairement le risque de deploiement.',
-    deploymentLabel: 'Parcours de deploiement',
-    deploymentTitle: 'A quoi ressemble concretement le deploiement',
+      'Chaque type de preuve soutient une étape de revue pour évaluer clairement le risque de déploiement.',
+    deploymentLabel: 'Parcours de déploiement',
+    deploymentTitle: 'À quoi ressemble concrètement le déploiement',
     phaseLabel: 'Phase',
     safeguardLabel: 'Garde-fou',
-    continuityLabel: 'Continuite',
-    visibilityLabel: 'Visibilite',
+    continuityLabel: 'Continuité',
+    visibilityLabel: 'Visibilité',
     stakeholdersLabel: 'Parties prenantes',
-    checkpointLabel: 'Point de controle',
+    checkpointLabel: 'Point de contrôle',
     pilotLabel: 'Artefacts de simulation pilote',
-    pilotTitle: 'Exemples de pilotes reels',
-    continuityProfileLabel: 'Profil de continuite',
+    pilotTitle: 'Exemples de pilotes, à titre d’illustration',
+    pilotNote:
+      'Ces exemples sont des simulations, rédigées pour illustrer le déroulement possible d’un pilote. Ils ne décrivent pas des pilotes qui ont eu lieu.',
+    continuityProfileLabel: 'Profil de continuité',
     fragmentationIndicatorsLabel: 'Indicateurs de fragmentation',
     governanceConcernsLabel: 'Enjeux de gouvernance',
-    rolloutScopeLabel: 'Perimetre de deploiement',
-    stabilizationOutcomesLabel: 'Resultats de stabilisation',
-    organizationalImprovementsLabel: 'Ameliorations organisationnelles',
-    operationalSimulationLabel: 'Artefacts de simulation de continuite',
+    rolloutScopeLabel: 'Périmètre de déploiement',
+    stabilizationOutcomesLabel: 'Résultats de stabilisation',
+    organizationalImprovementsLabel: 'Améliorations organisationnelles',
+    operationalSimulationLabel: 'Artefacts de simulation de continuité',
     operationalSimulationTitle: 'Sorties de simulation pour la direction',
-    continuityPostureLabel: 'Etat de continuite',
-    governanceObservationLabel: 'Note de maturite de gouvernance',
-    fragmentationOperationalLabel: 'Visibilite de la fragmentation',
-    memoryIndicatorLabel: 'Indicateur de memoire',
-    rolloutGuidanceLabel: 'Orientation de deploiement',
-    resilienceDirectionLabel: 'Orientation de resilience',
-    scenarioLabel: 'Modelisation de scenarios executives',
-    scenarioTitle: 'Comment l infrastructure organisationnelle agit dans une organisation reelle',
-    stepWord: 'Etape',
-    maturityLabel: 'Instantanes de maturite',
+    continuityPostureLabel: 'État de continuité',
+    governanceObservationLabel: 'Note de maturité de gouvernance',
+    fragmentationOperationalLabel: 'Visibilité de la fragmentation',
+    memoryIndicatorLabel: 'Indicateur de mémoire',
+    rolloutGuidanceLabel: 'Orientation de déploiement',
+    resilienceDirectionLabel: 'Orientation de résilience',
+    scenarioLabel: 'Modélisation de scénarios pour la direction',
+    scenarioTitle: 'Comment cela pourrait se passer dans une organisation',
+    stepWord: 'Étape',
+    maturityLabel: 'Instantanés de maturité',
     maturityTitle: 'Vue de progression sans classement de personnes',
     timelineLabel: 'Calendrier par phases',
-    timelineTitle: 'Un calendrier par phases facile a suivre',
-    rolloutSimulationTitle: 'Flux de simulation de deploiement',
-    briefingFlowsLabel: 'Flux de briefing executif',
-    briefingFlowsTitle: 'Des briefings qui se lisent comme des orientations operationnelles',
-    riskNarrativesTitle: 'Recits de risque de continuite',
+    timelineTitle: 'Un calendrier par phases facile à suivre',
+    rolloutSimulationTitle: 'Flux de simulation de déploiement',
+    briefingFlowsLabel: 'Flux de briefing exécutif',
+    briefingFlowsTitle: 'Des briefings qui se lisent comme des orientations opérationnelles',
+    riskNarrativesTitle: 'Récits de risque de continuité',
     riskNarrativeOne:
-      'La continuite depend trop de quelques personnes et de quelques parcours de coordination.',
+      'La continuité dépend trop de quelques personnes et de quelques parcours de coordination.',
     riskNarrativeTwo:
-      'La gouvernance devient plus solide quand les raisons de revue et les responsables sont clairs a chaque etape.',
+      'La gouvernance devient plus solide quand les raisons de revue et les responsables sont clairs à chaque étape.',
     riskNarrativeThree:
-      'L integration est plus stable quand les routines de transfert sont documentees avant l expansion.',
+      'L’intégration est plus stable quand les routines de transfert sont documentées avant l’expansion.',
     reviewLayersTitle: 'Couches de revue de gouvernance',
-    binderIntro: 'Ce dossier est concu pour la diligence raisonnable, pas comme support commercial.',
-    dashboardTitle: 'Signaux de continuite executive',
+    binderIntro: 'Ce dossier est conçu pour la diligence raisonnable, pas comme support commercial.',
+    dashboardTitle: 'Signaux de continuité exécutive',
     proofPackLabel: 'Orientation du dossier de preuves',
-    proofPackTitle: 'Des preuves qui aident a prendre une vraie decision',
+    proofPackTitle: 'Des preuves qui aident à prendre une vraie décision',
     proofPackDesc:
-      'Cette page reste pratique. Elle montre les preuves, la sequence de deploiement et les points de revue pour decider sur des faits.',
-    sectionTransitionPressure: 'Points de pression en transition et reponses concretes',
+      'Cette page reste pratique. Elle montre les preuves, la séquence de déploiement et les points de revue pour décider sur des faits.',
+    sectionTransitionPressure: 'Points de pression en transition et réponses concrètes',
     sectionFrictionFlows: 'Flux de simulation de friction de gouvernance',
-    sectionEventWalkthroughs: 'Parcours d evenements de continuite',
-    sectionContinuityStress: 'Modelisation du stress de continuite',
+    sectionEventWalkthroughs: 'Parcours d’événements de continuité',
+    sectionContinuityStress: 'Modélisation du stress de continuité',
     sectionOrgStabilization: 'Simulation de stabilisation',
-    sectionOnboardingIntel: 'Guidage de continuite pour l integration',
-    sectionFederationScale: 'Scenarios de continuite a l echelle federale',
-    sectionCommitteeCoord: 'Simulations de coordination de comites',
-    sectionMemoryStress: 'Modeles de stress de memoire',
-    sectionDecisionPathways: 'Parcours de decision executive',
-    sectionMultiStakeholder: 'Recits de gouvernance multi-parties prenantes',
-    sectionLongitudinal: 'Histoires de continuite dans le temps',
+    sectionOnboardingIntel: 'Guidage de continuité pour l’intégration',
+    sectionFederationScale: 'Scénarios de continuité à l’échelle fédérale',
+    sectionCommitteeCoord: 'Simulations de coordination de comités',
+    sectionMemoryStress: 'Modèles de stress de mémoire',
+    sectionDecisionPathways: 'Parcours de décision exécutive',
+    sectionMultiStakeholder: 'Récits de gouvernance multi-parties prenantes',
+    sectionLongitudinal: 'Histoires de continuité dans le temps',
     stabilizationMoveLabel: 'Geste de stabilisation',
-    manageThroughLabel: 'Gerer via',
+    manageThroughLabel: 'Gérer via',
     stabilizeWithLabel: 'Stabiliser avec',
   },
   it: {
-    title: 'Prove istituzionali | UnionEyes',
+    title: 'Prove istituzionali',
     description:
       'Architettura di prove operative per walkthrough di deployment, artefatti pilota e simulazioni di governance.',
     badge: 'Prove istituzionali',
@@ -309,7 +314,9 @@ const PROOF_COPY = {
     stakeholdersLabel: 'Stakeholder',
     checkpointLabel: 'Checkpoint',
     pilotLabel: 'Artefatti simulazione pilota',
-    pilotTitle: 'Esempi realistici di pilota istituzionale',
+    pilotTitle: 'Esempi illustrativi di pilota',
+    pilotNote:
+      'Questi esempi sono simulazioni, scritte per illustrare come potrebbe svolgersi un pilota. Non descrivono piloti realmente svolti.',
     continuityProfileLabel: 'Profilo continuita',
     fragmentationIndicatorsLabel: 'Indicatori di frammentazione',
     governanceConcernsLabel: 'Rischi di governance',
@@ -365,7 +372,7 @@ const PROOF_COPY = {
     stabilizeWithLabel: 'Stabilizzare con',
   },
   pt: {
-    title: 'Provas institucionais | UnionEyes',
+    title: 'Provas institucionais',
     description:
       'Arquitetura de prova operacional para walkthroughs de implantacao, artefatos de piloto e simulacoes de governanca.',
     badge: 'Provas institucionais',
@@ -413,7 +420,9 @@ const PROOF_COPY = {
     stakeholdersLabel: 'Partes interessadas',
     checkpointLabel: 'Ponto de controle',
     pilotLabel: 'Artefatos de simulacao de piloto',
-    pilotTitle: 'Exemplos realistas de piloto institucional',
+    pilotTitle: 'Exemplos ilustrativos de piloto',
+    pilotNote:
+      'Estes exemplos sao simulacoes, escritas para ilustrar como um piloto poderia decorrer. Nao descrevem pilotos que aconteceram.',
     continuityProfileLabel: 'Perfil de continuidade',
     fragmentationIndicatorsLabel: 'Indicadores de fragmentacao',
     governanceConcernsLabel: 'Preocupacoes de governanca',
@@ -471,9 +480,9 @@ const PROOF_COPY = {
 } as const;
 
 /**
- * Anonymized proof narratives.
+ * Illustrative narratives.
  *
- * These are anonymized examples based on the
+ * These are illustrations based on the
  * scenario archetypes already modeled in `@/lib/institutional-legitimacy`
  * (leadership transition, fragmented governance, onboarding instability).
  * They contain no real organization names, no real people, and no claims of
@@ -496,12 +505,12 @@ const ANONYMIZED_PROOF_NARRATIVES: Record<
   }
 > = {
   'en-CA': {
-    label: 'Anonymized proof narratives',
+    label: 'Illustrative narratives',
     title: 'How organizational continuity reads on the ground',
     intro:
-      'Three anonymized examples based on real continuity patterns seen in institutional reviews.',
+      'Three illustrations built from the scenarios modelled on this page.',
     disclaimer:
-      'These are anonymized composites for organizational review. They are not testimonials or claims about one specific organization. Real engagement evidence is shared under NDA in the proof pack.',
+      'These are composites written as illustrations. They are not testimonials, and they do not describe an engagement that took place with an organization. No engagement with a customer has been published.',
     items: [
       {
         archetype: 'Regional labour federation — mid-term executive transition',
@@ -533,39 +542,39 @@ const ANONYMIZED_PROOF_NARRATIVES: Record<
     ],
   },
   'fr-CA': {
-    label: 'Recits de preuve anonymises',
-    title: 'A quoi ressemble la continuite institutionnelle sur le terrain',
+    label: 'Récits illustratifs',
+    title: 'À quoi ressemble la continuité institutionnelle sur le terrain',
     intro:
-      'Trois exemples anonymises bases sur des modeles reels observes dans les revues de continuite.',
+      'Trois illustrations construites à partir des scénarios modélisés sur cette page.',
     disclaimer:
-      'Ces recits sont des composites anonymises pour la revue organisationnelle. Ce ne sont pas des temoignages ni des affirmations sur une organisation precise. Les preuves reelles sont remises sous NDA dans le dossier de preuves.',
+      'Ces récits sont des composites rédigés à titre d’illustration. Ce ne sont pas des témoignages, et ils ne décrivent pas un mandat réalisé auprès d’une organisation. Aucun mandat réalisé auprès d’un client n’a été publié.',
     items: [
       {
-        archetype: 'Federation syndicale regionale — transition executive en cours de mandat',
+        archetype: 'Fédération syndicale régionale — transition exécutive en cours de mandat',
         situation:
-          'Deux dirigeants de longue date sont partis en six mois. Les successeurs ont herite de griefs actifs, d un dossier de negociation en cours et d un calendrier avec peu de contexte de transfert.',
+          'Deux dirigeants de longue date sont partis en six mois. Les successeurs ont hérité de griefs actifs, d’un dossier de négociation en cours et d’un calendrier avec peu de contexte de transfert.',
         response:
-          'Une revue de continuite a ete faite avant tout nouvel outillage. L OCRA a montre que le risque principal etait la perte du raisonnement decisionnel sur trois dossiers actifs.',
+          'Une revue de continuité a été faite avant tout nouvel outillage. L’OCRA a montré que le risque principal était la perte du raisonnement décisionnel sur trois dossiers actifs.',
         observable:
-          'En soixante jours, le raisonnement de ces dossiers a ete reconstruit a partir des dossiers existants puis revise avec les nouveaux dirigeants dans un briefing unique. Aucun nouveau comite n a ete cree.',
+          'En soixante jours, le raisonnement de ces dossiers a été reconstruit à partir des dossiers existants puis révisé avec les nouveaux dirigeants dans un briefing unique. Aucun nouveau comité n’a été créé.',
       },
       {
-        archetype: 'Section locale de taille moyenne — operations de gouvernance fragmentees',
+        archetype: 'Section locale de taille moyenne — opérations de gouvernance fragmentées',
         situation:
-          'Les decisions operationnelles passaient par quatre canaux paralleles : fil executif, sous-comite finances, discussion de delegues et courriel personnel. Les membres ne savaient pas quel canal faisait foi.',
+          'Les décisions opérationnelles passaient par quatre canaux parallèles : fil exécutif, sous-comité finances, discussion de délégués et courriel personnel. Les membres ne savaient pas quel canal faisait foi.',
         response:
-          'La revue a cible la coordination, pas les outils. Recommandation : une seule surface de decisions de reference avec des points de revue clairs, sans supprimer les canaux existants.',
+          'La revue a ciblé la coordination, pas les outils. Recommandation : une seule surface de décisions de référence avec des points de revue clairs, sans supprimer les canaux existants.',
         observable:
-          'En un trimestre, la confusion sur les decisions suivies a baisse et deux nouveaux delegues ont ete integres sans la fenetre habituelle de six semaines d ambiguite.',
+          'En un trimestre, la confusion sur les décisions suivies a baissé et deux nouveaux délégués ont été intégrés sans la fenêtre habituelle de six semaines d’ambiguïté.',
       },
       {
-        archetype: 'Unite de negociation du secteur public — instabilite a l integration',
+        archetype: 'Unité de négociation du secteur public — instabilité à l’intégration',
         situation:
-          'Le roulement eleve au comite executif faisait que chaque nouveau membre passait des mois a reconstruire un contexte deja present mais peu lisible. La memoire organisationnelle se perdait a chaque rotation.',
+          'Le roulement élevé au comité exécutif faisait que chaque nouveau membre passait des mois à reconstruire un contexte déjà présent mais peu lisible. La mémoire organisationnelle se perdait à chaque rotation.',
         response:
-          'La lignee de memoire a ete cartographiee selon les responsabilites actives heritees. Le diagnostic a produit une routine de transfert de continuite, pas un programme de formation.',
+          'La lignée de mémoire a été cartographiée selon les responsabilités actives héritées. Le diagnostic a produit une routine de transfert de continuité, pas un programme de formation.',
         observable:
-          'Les deux cycles suivants se sont termines sans rejouer des decisions deja reglees. Les signaux de risque sur trois dependances sont restes dans les seuils.',
+          'Les deux cycles suivants se sont terminés sans rejouer des décisions déjà réglées. Les signaux de risque sur trois dépendances sont restés dans les seuils.',
       },
     ],
   },
@@ -594,122 +603,8 @@ const iconByTitle: Record<string, typeof FileText> = {
   'Trust-center evidence': ShieldCheck,
 };
 
+/** Italian and Portuguese words for the English tables; the tables hold their own French. */
 const DATA_TRANSLATIONS = {
-  'fr-CA': {
-    'Rollout pathways': 'Parcours de deploiement',
-    'Deployment realism': 'Realisme de deploiement',
-    'Shows how activation moves from assessment into controlled adoption.':
-      "Montre comment l activation passe de l evaluation a une adoption controlee.",
-    'Governance review flows': 'Flux de revue de gouvernance',
-    Explainability: 'Explicabilite',
-    'Surfaces the checkpoints where oversight remains visible and documented.':
-      'Met en evidence les points de controle ou la supervision reste visible et documentee.',
-    'Continuity assessments': 'Evaluations de continuite',
-    'Operational insight': 'Vision operationnelle',
-    'Keeps continuity risk and resilience direction readable to leadership.':
-      'Maintient la lisibilite des risques de continuite et de la direction de resilience pour la direction.',
-    'Pilot artifacts': 'Artefacts de pilote',
-    'Organizational safety': 'Securite organisationnelle',
-    'Frames simulation packs, boundaries, and stabilization notes as reviewable outputs.':
-      'Presente les simulations, limites et notes de stabilisation comme des livrables revisables.',
-    'Readiness summaries': 'Syntheses de preparation',
-    'Executive confidence': 'Confiance executive',
-    'Packages deployment direction in plain language for procurement and leadership.':
-      'Presente la direction de deploiement en langage clair pour les achats et la direction.',
-    'Trust-center evidence': 'Preuves du centre de confiance',
-    'Procurement reassurance': 'Assurance pour les achats',
-    'Keeps implementation safeguards, controls, and proof materials centrally visible.':
-      'Maintient visibles de facon centrale les garde-fous, controles et preuves d implementation.',
-    'Leadership transition': 'Transition de leadership',
-    'Continuity preservation': 'Preservation de la continuite',
-    'Maintains organizational memory and governance continuity during executive or committee turnover.':
-      'Maintient la memoire organisationnelle et la continuite de gouvernance pendant les transitions de leadership.',
-    'Governance review': 'Revue de gouvernance',
-    'Shows how decisions remain traceable through review checkpoints and rationale pathways.':
-      'Montre comment les decisions restent tracables via des points de controle et des parcours de justification.',
-    'Committee coordination': 'Coordination des comites',
-    'Operational coherence': 'Coherence operationnelle',
-    'Aligns committee roles and handoffs so operational decisions remain coordinated.':
-      'Aligne les roles des comites et les relais pour garder des decisions operationnelles coherentes.',
-    'Onboarding stabilization': 'Stabilisation de l integration',
-    'Organizational memory': 'Memoire organisationnelle',
-    'Preserves continuity context while new teams inherit active operating responsibilities.':
-      'Preserve le contexte de continuite pendant que de nouvelles equipes reprennent des responsabilites actives.',
-    'Fragmentation reduction': 'Reduction de la fragmentation',
-    Alignment: 'Alignement',
-    'Reduces siloed operations through shared governance language and review cadence.':
-      'Reduit les operations en silos grace a un langage de gouvernance partage et une cadence de revue.',
-    'Procurement review': 'Revue des achats',
-    'Governance trust': 'Confiance de gouvernance',
-    'Supports due diligence with implementation safeguards, boundaries, and evidence commitments.':
-      'Soutient la diligence raisonnable avec des garde-fous, limites et engagements de preuve.',
-    'Continuity Assessment': 'Evaluation de continuite',
-    'Governance Mapping': 'Cartographie de gouvernance',
-    'Pilot Alignment': 'Alignement du pilote',
-    'Controlled Rollout': 'Deploiement controle',
-    'Operational Stabilization': 'Stabilisation operationnelle',
-    'Mid-Sized Labour Organization Pilot': 'Pilote d organisation syndicale de taille moyenne',
-    'Multi-Jurisdiction Pilot': 'Pilote multi-juridiction',
-    'Regional Labour Organization Continuity Review': 'Revue de continuite d organisation syndicale regionale',
-    'Cross-Committee Continuity Stabilization Review': 'Revue inter-comites de stabilisation de continuite',
-    'Leadership Transition': 'Transition du leadership',
-    'Fragmented Governance Operations': 'Operations de gouvernance fragmentees',
-    'Onboarding Instability': 'Instabilite de l integration',
-    'Organizational Memory Loss': 'Perte de memoire organisationnelle',
-    'Multi-Committee Coordination': 'Coordination multi-comites',
-    'Governance Drift': 'Derive de gouvernance',
-    'Pilot timeline': 'Calendrier du pilote',
-    'Operational readiness': 'Preparation operationnelle',
-    'Governance rollout': 'Deploiement de gouvernance',
-    'Oversight sequencing': 'Sequencement de supervision',
-    'Continuity adoption': 'Adoption de la continuite',
-    'Organizational stabilization': 'Stabilisation organisationnelle',
-    'Organizational alignment': 'Alignement organisationnel',
-    'Change pacing': 'Rythme du changement',
-    'Maturity progression': 'Progression de maturite',
-    'Long-term resilience': 'Resilience a long terme',
-    Assessment: 'Evaluation',
-    'Governance Review': 'Revue de gouvernance',
-    'Pilot Stabilization': 'Stabilisation du pilote',
-    'Organizational Alignment': 'Alignement organisationnel',
-    'Long-Term Continuity': 'Continuite a long terme',
-    'Fragmented Governance': 'Gouvernance fragmentee',
-    'Continuity Visibility': 'Visibilite de la continuite',
-    'Explainable Coordination': 'Coordination explicable',
-    'Operational Alignment': 'Alignement operationnel',
-    'Organizational Stability': 'Stabilite organisationnelle',
-    'Organizational Resilience': 'Resilience organisationnelle',
-    Continuity: 'Continuite',
-    Stability: 'Stabilite',
-    Governance: 'Gouvernance',
-    Operations: 'Operations',
-    Coordination: 'Coordination',
-    Trust: 'Confiance',
-    Reviewability: 'Revisabilite',
-    'Organizational Memory': 'Memoire organisationnelle',
-    Preservation: 'Preservation',
-    'Implementation safeguards': "Garde-fous d implementation",
-    'Governance oversight structures': 'Structures de supervision de gouvernance',
-    'Explainability philosophy': 'Philosophie d explicabilite',
-    'Rollout sequencing': 'Sequencement du deploiement',
-    'Operational boundaries': 'Limites operationnelles',
-    'Continuity protection principles': 'Principes de protection de la continuite',
-    'Pilot governance safeguards': 'Garde-fous de gouvernance du pilote',
-    'Reviewability commitments': 'Engagements de revisabilite',
-    'Review checkpoints': 'Points de controle de revue',
-    'Explainability pathways': 'Parcours d explicabilite',
-    'Approval layers': 'Niveaux d approbation',
-    'Governance accountability': 'Responsabilite de gouvernance',
-    'Operational validation': 'Validation operationnelle',
-    'Continuity visibility': 'Visibilite de la continuite',
-    'Governance coherence': 'Coherence de gouvernance',
-    'Operational alignment': 'Alignement operationnel',
-    'Fragmentation awareness': 'Conscience de la fragmentation',
-    'Continuity risk summaries': 'Syntheses des risques de continuite',
-    'Governance resilience observations': 'Observations de resilience de gouvernance',
-    'Organizational coherence mapping': 'Cartographie de coherence organisationnelle',
-    'Organizational readiness guidance': 'Orientation de preparation organisationnelle',
-  },
   it: {
     'Rollout pathways': 'Percorsi di rollout',
     'Deployment realism': 'Realismo del deployment',
@@ -897,7 +792,7 @@ const DATA_TRANSLATIONS = {
 type DataLocale = keyof typeof DATA_TRANSLATIONS;
 
 function translateOperationalString(locale: keyof typeof PROOF_COPY, value: string): string {
-  if (locale === 'en-CA') {
+  if (!(locale in DATA_TRANSLATIONS)) {
     return value;
   }
 
@@ -931,36 +826,36 @@ export default async function ProofPage({
     governanceOperationalWalkthroughs[localeKey as keyof typeof governanceOperationalWalkthroughs] ??
     governanceOperationalWalkthroughs['en-CA']
   );
-  const localizedDeploymentWalkthrough = deploymentWalkthrough.map((item) => ({
+  const localizedDeploymentWalkthrough = inLocale(deploymentWalkthrough, localeKey).map((item) => ({
     ...item,
     stage: translateOperationalString(localeKey, item.stage),
   }));
-  const localizedPilotSimulationArtifacts = pilotSimulationArtifacts.map((item) => ({
+  const localizedPilotSimulationArtifacts = inLocale(pilotSimulationArtifacts, localeKey).map((item) => ({
     ...item,
     title: translateOperationalString(localeKey, item.title),
   }));
-  const localizedOperationalContinuitySimulationArtifacts = operationalContinuitySimulationArtifacts.map((item) => ({
+  const localizedOperationalContinuitySimulationArtifacts = inLocale(operationalContinuitySimulationArtifacts, localeKey).map((item) => ({
     ...item,
     title: translateOperationalString(localeKey, item.title),
   }));
-  const localizedExecutiveScenarioModels = executiveScenarioModels.map((item) => ({
+  const localizedExecutiveScenarioModels = inLocale(executiveScenarioModels, localeKey).map((item) => ({
     ...item,
     title: translateOperationalString(localeKey, item.title),
   }));
-  const localizedInstitutionalBeforeAfterMap = institutionalBeforeAfterMap.map((item) =>
+  const localizedInstitutionalBeforeAfterMap = inLocale(institutionalBeforeAfterMap, localeKey).map((item) =>
     translateOperationalString(localeKey, item)
   );
-  const localizedOrganizationalMaturitySnapshots = organizationalMaturitySnapshots.map((item) => ({
+  const localizedOrganizationalMaturitySnapshots = inLocale(organizationalMaturitySnapshots, localeKey).map((item) => ({
     ...item,
     focus: translateOperationalString(localeKey, item.focus),
     dimension: translateOperationalString(localeKey, item.dimension),
   }));
-  const localizedDeploymentTimelines = deploymentTimelines.map((item) => ({
+  const localizedDeploymentTimelines = inLocale(deploymentTimelines, localeKey).map((item) => ({
     ...item,
     title: translateOperationalString(localeKey, item.title),
     purpose: translateOperationalString(localeKey, item.purpose),
   }));
-  const localizedInstitutionalRolloutSimulationFlow = institutionalRolloutSimulationFlow.map((item) =>
+  const localizedInstitutionalRolloutSimulationFlow = inLocale(institutionalRolloutSimulationFlow, localeKey).map((item) =>
     translateOperationalString(localeKey, item)
   );
   const localizedExecutiveBriefingFlows = (
@@ -975,7 +870,7 @@ export default async function ProofPage({
     procurementEvidenceBinder[localeKey as keyof typeof procurementEvidenceBinder] ??
     procurementEvidenceBinder['en-CA']
   );
-  const localizedExecutiveDashboardSignals = executiveDashboardSignals.map((item) => ({
+  const localizedExecutiveDashboardSignals = inLocale(executiveDashboardSignals, localeKey).map((item) => ({
     ...item,
     title: translateOperationalString(localeKey, item.title),
   }));
@@ -1080,7 +975,7 @@ export default async function ProofPage({
                       </div>
                       <p className="text-sm leading-relaxed text-slate-700">{item.situation}</p>
                       <p className="text-sm leading-relaxed text-slate-700">
-                        <span className="font-semibold text-navy">{localeKey === 'fr-CA' ? 'Reponse. ' : 'Response. '}</span>
+                        <span className="font-semibold text-navy">{localeKey === 'fr-CA' ? 'Réponse. ' : 'Response. '}</span>
                         {item.response}
                       </p>
                       <p className="text-sm leading-relaxed text-slate-700">
@@ -1099,7 +994,7 @@ export default async function ProofPage({
         })()
       ) : null}
 
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <Tabs defaultValue="overview" className="space-y-8">
           <div className="sticky top-0 z-20 border-b border-slate-200/70 bg-white/95 backdrop-blur-sm">
             <TabsList className="grid h-auto w-full grid-cols-2 md:grid-cols-5 gap-2 bg-transparent p-0 my-3">
@@ -1154,7 +1049,7 @@ export default async function ProofPage({
                       <div className="w-10 h-10 rounded-xl bg-electric/10 flex items-center justify-center mb-4">
                         <Icon className="h-5 w-5 text-electric" />
                       </div>
-                      <p className="text-xs font-semibold uppercase tracking-widest text-gray-400 mb-2">{item.purpose}</p>
+                      <p className="text-xs font-semibold uppercase tracking-widest text-gray-500 mb-2">{item.purpose}</p>
                       <h3 className="text-base font-bold text-navy mb-2">{item.title}</h3>
                       <p className="text-sm text-gray-600 leading-relaxed">{item.note}</p>
                     </article>
@@ -1167,7 +1062,7 @@ export default async function ProofPage({
               <div className="grid md:grid-cols-2 gap-4 mb-8">
                 {localizedGovernanceOperationalWalkthroughs.map((walkthrough) => (
                   <article key={walkthrough.type} className="p-5 rounded-2xl border border-gray-100 bg-white">
-                    <p className="text-[11px] uppercase tracking-widest text-gray-400 mb-2">{walkthrough.focus}</p>
+                    <p className="text-[11px] uppercase tracking-widest text-gray-500 mb-2">{walkthrough.focus}</p>
                     <h3 className="text-base font-bold text-navy mb-2">{walkthrough.type}</h3>
                     <p className="text-sm text-gray-600 leading-relaxed">{walkthrough.narrative}</p>
                   </article>
@@ -1185,7 +1080,7 @@ export default async function ProofPage({
                         <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-electric/10 text-electric text-xs font-bold">
                           {index + 1}
                         </span>
-                        <p className="text-[11px] uppercase tracking-widest text-gray-400">{copy.phaseLabel}</p>
+                        <p className="text-[11px] uppercase tracking-widest text-gray-500">{copy.phaseLabel}</p>
                       </div>
                       <h3 className="text-sm font-bold text-navy mb-3 leading-tight">{stage.stage}</h3>
                       <div className="space-y-2 text-sm text-gray-600">
@@ -1203,7 +1098,10 @@ export default async function ProofPage({
           </TabsContent>
 
           <TabsContent value="simulation" className="space-y-12">
-            <section>          <h2 className="text-3xl font-bold text-navy mb-3">{copy.pilotTitle}</h2>
+            <section>
+          <p className="text-xs font-semibold uppercase tracking-widest text-gray-500 mb-2">{copy.pilotLabel}</p>
+          <h2 className="text-3xl font-bold text-navy mb-3">{copy.pilotTitle}</h2>
+          <p className="text-gray-600 max-w-3xl mb-6">{copy.pilotNote}</p>
           <div className="grid lg:grid-cols-2 gap-6">
             {localizedPilotSimulationArtifacts.map((artifact) => (
               <article key={artifact.title} className="p-6 rounded-2xl bg-gray-50 border border-gray-100">
@@ -1281,7 +1179,7 @@ export default async function ProofPage({
               <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
                 {localizedLeadershipTransitionContinuityScenarios.map((item) => (
                   <article key={item.scenario} className="p-5 rounded-2xl bg-white border border-gray-100 shadow-sm">
-                    <p className="text-xs font-semibold uppercase tracking-widest text-gray-400 mb-2">{item.focus}</p>
+                    <p className="text-xs font-semibold uppercase tracking-widest text-gray-500 mb-2">{item.focus}</p>
                     <h3 className="text-base font-bold text-navy mb-2">{item.scenario}</h3>
                     <p className="text-sm text-gray-600 mb-2">{item.livedSignal}</p>
                     <p className="text-sm text-navy"><span className="font-semibold">{copy.stabilizationMoveLabel}: </span>{item.stabilizationMove}</p>
@@ -1308,7 +1206,7 @@ export default async function ProofPage({
                 <div className="space-y-3">
                   {localizedInstitutionalContinuityEventWalkthroughs.map((item) => (
                     <article key={item.event} className="p-4 rounded-xl border border-gray-100 bg-gray-50">
-                      <p className="text-xs uppercase tracking-widest text-gray-400 mb-1">{item.continuityFocus}</p>
+                      <p className="text-xs uppercase tracking-widest text-gray-500 mb-1">{item.continuityFocus}</p>
                       <h4 className="text-sm font-bold text-navy mb-1">{item.event}</h4>
                       <p className="text-sm text-gray-600">{item.livedWalkthrough}</p>
                     </article>
@@ -1323,7 +1221,7 @@ export default async function ProofPage({
                 <div className="space-y-3">
                   {localizedOperationalDisruptionModels.map((item) => (
                     <article key={item.area} className="p-4 rounded-xl border border-gray-100 bg-white">
-                      <p className="text-xs uppercase tracking-widest text-gray-400 mb-1">{item.focus}</p>
+                      <p className="text-xs uppercase tracking-widest text-gray-500 mb-1">{item.focus}</p>
                       <h4 className="text-sm font-bold text-navy mb-1">{item.area}</h4>
                       <p className="text-sm text-gray-600 mb-1">{item.signal}</p>
                       <p className="text-xs text-gray-700"><span className="font-semibold">{copy.stabilizeWithLabel}: </span>{item.mitigation}</p>
@@ -1347,7 +1245,7 @@ export default async function ProofPage({
                 <div className="space-y-3">
                   {localizedOnboardingContinuityIntelligenceScenarios.map((item) => (
                     <article key={item.scenario} className="p-4 rounded-xl border border-gray-100 bg-white">
-                      <p className="text-xs uppercase tracking-widest text-gray-400 mb-1">{item.focus}</p>
+                      <p className="text-xs uppercase tracking-widest text-gray-500 mb-1">{item.focus}</p>
                       <h4 className="text-sm font-bold text-navy mb-1">{item.scenario}</h4>
                       <p className="text-sm text-gray-600">{item.continuityGuide}</p>
                     </article>
@@ -1362,7 +1260,7 @@ export default async function ProofPage({
                 <div className="space-y-3">
                   {localizedFederationScaleContinuityScenarios.map((item) => (
                     <article key={item.area} className="p-4 rounded-xl border border-gray-100 bg-white">
-                      <p className="text-xs uppercase tracking-widest text-gray-400 mb-1">{item.focus}</p>
+                      <p className="text-xs uppercase tracking-widest text-gray-500 mb-1">{item.focus}</p>
                       <h4 className="text-sm font-bold text-navy mb-1">{item.area}</h4>
                       <p className="text-sm text-gray-600">{item.realism}</p>
                     </article>
@@ -1386,7 +1284,7 @@ export default async function ProofPage({
                 <div className="space-y-3">
                   {localizedInstitutionalMemoryDisruptionModels.map((item) => (
                     <article key={item.area} className="p-4 rounded-xl border border-gray-100 bg-white">
-                      <p className="text-xs uppercase tracking-widest text-gray-400 mb-1">{item.focus}</p>
+                      <p className="text-xs uppercase tracking-widest text-gray-500 mb-1">{item.focus}</p>
                       <h4 className="text-sm font-bold text-navy mb-1">{item.area}</h4>
                       <p className="text-sm text-gray-600">{item.awareness}</p>
                     </article>
@@ -1397,7 +1295,7 @@ export default async function ProofPage({
                 <div className="space-y-3">
                   {localizedExecutiveDecisionPathwaySystems.map((item) => (
                     <article key={item.decision} className="p-4 rounded-xl border border-gray-100 bg-gray-50">
-                      <p className="text-xs uppercase tracking-widest text-gray-400 mb-1">{item.continuityFocus}</p>
+                      <p className="text-xs uppercase tracking-widest text-gray-500 mb-1">{item.continuityFocus}</p>
                       <h4 className="text-sm font-bold text-navy mb-1">{item.decision}</h4>
                       <p className="text-sm text-gray-600">{item.pathway}</p>
                     </article>
@@ -1439,7 +1337,7 @@ export default async function ProofPage({
               {localizedInstitutionalBeforeAfterMap.map((item, index) => (
                 <div key={item} className="flex items-center justify-between p-3 rounded-xl border border-gray-100 bg-gray-50">
                   <span className="text-sm font-semibold text-navy">{item}</span>
-                  <span className="text-xs text-gray-400">{copy.stepWord} {index + 1}</span>
+                  <span className="text-xs text-gray-500">{copy.stepWord} {index + 1}</span>
                 </div>
               ))}
             </div>
@@ -1449,7 +1347,7 @@ export default async function ProofPage({
             <div className="space-y-3">
               {localizedOrganizationalMaturitySnapshots.map((snapshot) => (
                 <article key={snapshot.dimension} className="p-4 rounded-xl border border-gray-100 bg-white">
-                  <p className="text-[11px] uppercase tracking-widest text-gray-400 mb-1">{snapshot.focus}</p>
+                  <p className="text-[11px] uppercase tracking-widest text-gray-500 mb-1">{snapshot.focus}</p>
                   <h3 className="text-sm font-bold text-navy mb-1">{snapshot.dimension}</h3>
                   <p className="text-sm text-gray-600">{snapshot.snapshot}</p>
                 </article>
@@ -1466,7 +1364,7 @@ export default async function ProofPage({
                   <div className="flex items-start justify-between gap-4">
                     <div>
                       <h3 className="text-sm font-bold text-navy mb-1">{timeline.title}</h3>
-                      <p className="text-xs uppercase tracking-widest text-gray-400">{timeline.purpose}</p>
+                      <p className="text-xs uppercase tracking-widest text-gray-500">{timeline.purpose}</p>
                     </div>
                     <Clock3 className="h-4 w-4 text-gray-300 shrink-0" />
                   </div>
@@ -1570,7 +1468,7 @@ export default async function ProofPage({
             </section>
           </TabsContent>
         </Tabs>
-      </main>
+      </div>
     </div>
   );
 }

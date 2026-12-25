@@ -10,6 +10,7 @@
  * This is organizational governance resilience analysis — not policy enforcement.
  */
 
+import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
 export interface GovernanceNode {
@@ -27,11 +28,6 @@ export interface GovernanceNode {
 }
 
 export type EvidenceTierLabel = 'system_resolved_document' | 'human_attested_external';
-
-const TIER_LABELS: Record<EvidenceTierLabel, string> = {
-  system_resolved_document: 'stored document',
-  human_attested_external: 'external source, reviewer-attested',
-};
 
 export interface GovernanceImpactData {
   totalGovernanceProcesses: number;
@@ -68,16 +64,20 @@ const RISK_COLORS: Record<string, string> = {
   low: '#10b981',
 };
 
-const TYPE_LABELS: Record<string, string> = {
-  compliance: 'Compliance',
-  governance: 'Governance',
-};
-
 interface Props {
   data: GovernanceImpactData;
 }
 
 export function GovernanceImpactExplorer({ data }: Props) {
+  const tx = useTranslations('screens.governanceImpactExplorer');
+  const tierLabels: Record<EvidenceTierLabel, string> = {
+    system_resolved_document: tx('storedDocument'),
+    human_attested_external: tx('externalSourceReviewerAttested'),
+  };
+  const typeLabels: Record<string, string> = {
+    compliance: tx('compliance'),
+    governance: tx('governance'),
+  };
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [filterType, setFilterType] = useState<string | null>(null);
   const [showSingleSourceOnly, setShowSingleSourceOnly] = useState(false);
@@ -100,28 +100,28 @@ export function GovernanceImpactExplorer({ data }: Props) {
       <div className="grid grid-cols-3 gap-3">
         <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 text-center">
           <div className="text-2xl font-semibold text-slate-800">{data.totalGovernanceProcesses}</div>
-          <div className="text-xs text-slate-500">Governance Processes</div>
+          <div className="text-xs text-slate-500">{tx('governanceProcesses')}</div>
         </div>
         <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-center">
           <div className="text-2xl font-semibold text-amber-700">{data.singleSourceProcesses}</div>
-          <div className="text-xs text-amber-600">Single-Source ({concentrationPct}%)</div>
+          <div className="text-xs text-amber-600">{tx('singleSourceConcentrationpct', { concentrationPct })}</div>
         </div>
         <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-center">
           <div className="text-2xl font-semibold text-red-700">{data.governanceGapsWithVerifiedCascade.length}</div>
-          <div className="text-xs text-red-600">Gaps With a Verified Cascade</div>
+          <div className="text-xs text-red-600">{tx('gapsWithAVerifiedCascade')}</div>
         </div>
       </div>
 
       {/* Evidence-basis disclosure: what is confirmed vs. inferred from exit-interview tag co-occurrence */}
       <div className="text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
-        {data.verifiedEvidenceCoverage.cascadesWithVerifiedChain} of {data.verifiedEvidenceCoverage.totalCascades} governance cascades reach at least one area through a chain of currently-verified dependencies; everything else, and every severity, is exploratory signal only. {data.methodologyNote}
+        {tx('cascadeswithverifiedchainOfTotalcascadesGovernanceCascadesReach', { cascadesWithVerifiedChain: data.verifiedEvidenceCoverage.cascadesWithVerifiedChain, totalCascades: data.verifiedEvidenceCoverage.totalCascades, methodologyNote: data.methodologyNote })}
       </div>
 
       {/* Critical governance gaps: confirmed (verified evidence) and exploratory (hypothesis) are rendered in
           clearly separate sections - never merged into one list a caller might mistake as all confirmed. */}
       {data.governanceGapsWithVerifiedCascade.length > 0 && (
         <div className="bg-red-50 border border-red-200 rounded-lg p-3">
-          <div className="text-xs font-semibold text-red-700 mb-1">Governance Gaps With a Verified Cascade (severity inferred)</div>
+          <div className="text-xs font-semibold text-red-700 mb-1">{tx('governanceGapsWithAVerifiedCascade')}</div>
           <div className="flex flex-wrap gap-1.5">
             {data.governanceGapsWithVerifiedCascade.map((gap) => (
               <span key={gap} className="text-xs bg-red-100 text-red-700 border border-red-200 rounded px-2 py-0.5">{gap}</span>
@@ -131,7 +131,7 @@ export function GovernanceImpactExplorer({ data }: Props) {
       )}
       {data.criticalGovernanceGaps.length > 0 && (
         <div className="bg-slate-50 border border-slate-200 rounded-lg p-3">
-          <div className="text-xs font-semibold text-slate-600 mb-1">Exploratory: Critical Governance Continuity Hypotheses (not yet verified)</div>
+          <div className="text-xs font-semibold text-slate-600 mb-1">{tx('exploratoryCriticalGovernanceContinuityHypothesesNot')}</div>
           <div className="flex flex-wrap gap-1.5">
             {data.criticalGovernanceGaps.map((gap) => (
               <span key={gap} className="text-xs bg-slate-100 text-slate-600 border border-slate-200 rounded px-2 py-0.5">{gap}</span>
@@ -142,7 +142,7 @@ export function GovernanceImpactExplorer({ data }: Props) {
 
       {/* Filters */}
       <div className="flex flex-wrap gap-2 items-center">
-        <span className="text-xs text-slate-500">Filter:</span>
+        <span className="text-xs text-slate-500">{tx('filter')}</span>
         {['compliance', 'governance'].map((t) => (
           <button
             key={t}
@@ -153,7 +153,7 @@ export function GovernanceImpactExplorer({ data }: Props) {
                 : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'
             }`}
           >
-            {TYPE_LABELS[t]}
+            {typeLabels[t]}
           </button>
         ))}
         <button
@@ -163,15 +163,13 @@ export function GovernanceImpactExplorer({ data }: Props) {
               ? 'bg-amber-50 border-amber-300 text-amber-700'
               : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'
           }`}
-        >
-          Single-source only
-        </button>
+        >{tx('singleSourceOnly')}</button>
       </div>
 
       {/* Governance process list */}
       <div className="space-y-1.5 max-h-72 overflow-y-auto pr-1">
         {filteredNodes.length === 0 && (
-          <div className="text-sm text-slate-400 text-center py-6">No governance processes match filters</div>
+          <div className="text-sm text-slate-400 text-center py-6">{tx('noGovernanceProcessesMatchFilters')}</div>
         )}
         {filteredNodes.map((node) => (
           <button
@@ -192,9 +190,9 @@ export function GovernanceImpactExplorer({ data }: Props) {
                 <span className="text-sm font-medium text-slate-800">{node.name}</span>
               </div>
               <div className="flex items-center gap-1.5">
-                <span className="text-xs text-slate-500">{TYPE_LABELS[node.type]}</span>
+                <span className="text-xs text-slate-500">{typeLabels[node.type]}</span>
                 {node.isSingleSource && (
-                  <span className="text-xs bg-amber-50 text-amber-600 border border-amber-200 rounded px-1.5">single</span>
+                  <span className="text-xs bg-amber-50 text-amber-600 border border-amber-200 rounded px-1.5">{tx('single')}</span>
                 )}
                 <span className="text-xs rounded px-1.5 border bg-slate-100 text-slate-500 border-slate-200">{node.evidenceBasis}</span>
               </div>
@@ -212,11 +210,11 @@ export function GovernanceImpactExplorer({ data }: Props) {
               style={{ background: RISK_COLORS[selectedNode.riskLevel] }}
             />
             <h4 className="font-medium text-slate-800">{selectedNode.name}</h4>
-            <span className="text-xs text-slate-500 ml-auto">{TYPE_LABELS[selectedNode.type]}</span>
+            <span className="text-xs text-slate-500 ml-auto">{typeLabels[selectedNode.type]}</span>
           </div>
           {selectedNode.downstreamProcesses.length > 0 && (
             <div>
-              <div className="text-xs font-medium text-slate-700 mb-1">Downstream processes affected if this fails</div>
+              <div className="text-xs font-medium text-slate-700 mb-1">{tx('downstreamProcessesAffectedIfThisFails')}</div>
               <div className="flex flex-wrap gap-1.5">
                 {selectedNode.downstreamProcesses.map((p) => (
                   <span key={p} className="text-xs bg-slate-100 text-slate-600 rounded px-2 py-0.5">{p}</span>
@@ -226,7 +224,7 @@ export function GovernanceImpactExplorer({ data }: Props) {
           )}
           {selectedNode.dependsOn.length > 0 && (
             <div>
-              <div className="text-xs font-medium text-slate-700 mb-1">Depends on</div>
+              <div className="text-xs font-medium text-slate-700 mb-1">{tx('dependsOn')}</div>
               <div className="flex flex-wrap gap-1.5">
                 {selectedNode.dependsOn.map((d) => (
                   <span key={d} className="text-xs bg-blue-50 text-blue-600 rounded px-2 py-0.5">{d}</span>
@@ -240,13 +238,13 @@ export function GovernanceImpactExplorer({ data }: Props) {
       {/* Cascade risks */}
       {data.cascadeRisks.length > 0 && (
         <div>
-          <h4 className="text-xs font-semibold text-slate-700 mb-2">Governance Cascade Risks</h4>
+          <h4 className="text-xs font-semibold text-slate-700 mb-2">{tx('governanceCascadeRisks')}</h4>
           <div className="space-y-2">
             {data.cascadeRisks.map((risk, idx) => (
               <div key={idx} className="border border-slate-200 rounded-lg p-3 bg-slate-50">
                 <div className="flex items-center gap-2 mb-1">
-                  <span className="text-xs font-medium text-slate-800">Trigger: {risk.triggerNode}</span>
-                  <span className="text-xs text-slate-500">→ {risk.cascadedProcesses.length} downstream</span>
+                  <span className="text-xs font-medium text-slate-800">{tx('triggerTriggernode', { triggerNode: risk.triggerNode })}</span>
+                  <span className="text-xs text-slate-500">{tx('countDownstream', { count: risk.cascadedProcesses.length })}</span>
                   <span className={`text-xs rounded px-1.5 border ${risk.evidenceBasis === 'verified' ? 'bg-emerald-50 text-emerald-600 border-emerald-200' : 'bg-slate-100 text-slate-500 border-slate-200'}`}>
                     {risk.evidenceBasis}
                   </span>
@@ -256,17 +254,14 @@ export function GovernanceImpactExplorer({ data }: Props) {
                     'bg-amber-50 text-amber-600'
                   }`}>{risk.severity}</span>
                 </div>
-                <p className="text-xs text-slate-500">
-                  Cascade depth {risk.cascadeDepth}
-                  {risk.cascadedProcesses.length > 0 ? ` · affects ${risk.cascadedProcesses.join(', ')} (inferred)` : ''}
-                  {' · severity inferred'}
+                <p className="text-xs text-slate-500">{tx('cascadeDepth')}{' '}{risk.cascadeDepth}
+                  {risk.cascadedProcesses.length > 0 ? tx('affectsProcessesInferred', { processes: risk.cascadedProcesses.join(', ') }) : ''}
+                  {tx('severityInferred')}
                 </p>
                 {risk.confirmedCascadedProcesses.length > 0 && (
                   <ul className="mt-1 space-y-0.5">
                     {risk.confirmedCascadedProcesses.map((process) => (
-                      <li key={process.name} className="text-xs text-emerald-700">
-                        Verified: {process.chain.join(' → ')} ({TIER_LABELS[process.evidenceTier]})
-                      </li>
+                      <li key={process.name} className="text-xs text-emerald-700">{tx('verifiedChainEvidencetier', { chain: process.chain.join(' → '), evidenceTier: tierLabels[process.evidenceTier] })}</li>
                     ))}
                   </ul>
                 )}

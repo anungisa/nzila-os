@@ -2,7 +2,7 @@
  * Representation Protocol Admin API
  *
  * GET  /api/admin/representation-protocol  — Read the current protocol
- * PUT  /api/admin/representation-protocol  — Save (upsert) the protocol as pending approval
+ * PUT  /api/admin/representation-protocol  — Save the protocol as a NEW version pending approval (the approved version stays in force)
  * POST /api/admin/representation-protocol  — Approve the pending protocol (must not be its author)
  */
 
@@ -15,6 +15,7 @@ import {
   saveRepresentationProtocol,
   approveRepresentationProtocol,
   submitLegacyRepresentationProtocolForApproval,
+  representationProtocolVersions,
 } from "@/lib/representation/protocol-service";
 import {
   ErrorCode,
@@ -69,6 +70,7 @@ export const GET = withApi(
 
   const resolution = await resolveRepresentationProtocol(organizationId);
   const protocol = resolution.protocol;
+  const versions = await representationProtocolVersions(organizationId);
 
   logApiAuditEvent({
     timestamp: new Date().toISOString(),
@@ -89,6 +91,7 @@ export const GET = withApi(
       reason: resolution.executable ? null : resolution.reason,
       approval: protocol.approval ?? null,
     },
+    versions,
   });
   },
 );
@@ -123,7 +126,7 @@ export const PUT = withApi(
     );
   }
 
-  await saveRepresentationProtocol(organizationId, parsed.data.protocol, userId);
+  const saved = await saveRepresentationProtocol(organizationId, parsed.data.protocol, userId);
 
   logApiAuditEvent({
     timestamp: new Date().toISOString(),
@@ -140,7 +143,9 @@ export const PUT = withApi(
   return NextResponse.json({
     ok: true,
     protocol: parsed.data.protocol,
+    // This version awaits approval; any previously approved version stays in force until it is approved.
     execution: { status: "pending_approval", executable: false },
+    version: saved,
   });
   },
 );
@@ -159,20 +164,18 @@ export const POST = withApi(
     return standardErrorResponse(ErrorCode.VALIDATION_ERROR, "Organization and user context required");
   }
 
-  // No body approves the pending protocol, and a body names its action. A body that is not JSON, or names an action this route does not
-  // have, is a client error: it is never read as an approval.
+  // A body names its action. One that is missing, is not JSON, or names an action this route does not have is a client error: it is
+  // never read as an approval.
   const text = await request.text();
-  let body: { action?: unknown } = {};
-  if (text.trim() !== "") {
-    try {
-      const parsed = JSON.parse(text);
-      body = typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? parsed : { action: "invalid" };
-    } catch {
-      return standardErrorResponse(ErrorCode.VALIDATION_ERROR, "Invalid JSON in request body");
-    }
+  let body: { action?: unknown; versionId?: unknown };
+  try {
+    const parsed = JSON.parse(text);
+    body = typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return standardErrorResponse(ErrorCode.VALIDATION_ERROR, "Invalid JSON in request body");
   }
-  if (body.action !== undefined && body.action !== "approve" && body.action !== "submit_legacy") {
-    return standardErrorResponse(ErrorCode.VALIDATION_ERROR, "Unknown action: use submit_legacy, or send no action to approve");
+  if (body.action !== "approve" && body.action !== "submit_legacy") {
+    return standardErrorResponse(ErrorCode.VALIDATION_ERROR, "Unknown action: use approve or submit_legacy");
   }
   if (body.action === "submit_legacy") {
     const submitted = await submitLegacyRepresentationProtocolForApproval(organizationId, userId);
@@ -191,7 +194,12 @@ export const POST = withApi(
     return NextResponse.json({ ok: true, execution: { status: "pending_approval", executable: false } });
   }
 
-  const result = await approveRepresentationProtocol(organizationId, userId);
+  // The approver names the version they read, and approves that version or nothing. `null` names the protocol stored before versions
+  // were recorded, which has no version to name.
+  if (body.versionId !== null && !z.guid().safeParse(body.versionId).success) {
+    return standardErrorResponse(ErrorCode.VALIDATION_ERROR, "versionId must be the id of the version to approve");
+  }
+  const result = await approveRepresentationProtocol(organizationId, userId, body.versionId as string | null);
 
   logApiAuditEvent({
     timestamp: new Date().toISOString(),

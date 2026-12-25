@@ -4,7 +4,7 @@
  * Enterprise identity management with SAML/OIDC SSO and SCIM 2.0 provisioning
  */
 
-import { pgTable, uuid, varchar, text, timestamp, jsonb, boolean, integer, uniqueIndex } from "drizzle-orm/pg-core";
+import { pgTable, uuid, varchar, text, timestamp, jsonb, boolean, integer, uniqueIndex, check } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { organizations } from "../schema-organizations";
 
@@ -71,6 +71,8 @@ export const ssoProviders = pgTable("sso_providers", {
 }, (table) => [
   uniqueIndex("sso_providers_org_saml_entity_idx").on(table.organizationId, table.samlEntityId).where(sql`${table.samlEntityId} IS NOT NULL`),
   uniqueIndex("sso_providers_org_oidc_issuer_client_idx").on(table.organizationId, table.oidcIssuer, table.oidcClientId).where(sql`${table.oidcIssuer} IS NOT NULL`),
+  // Platform 0048: a provider is exactly one of the two protocols the routes implement.
+  check('sso_providers_provider_type_check', sql`${table.providerType} IN ('saml', 'oidc')`),
 ]);
 
 export const ssoProviderVersions = pgTable("sso_provider_versions", {
@@ -98,6 +100,24 @@ export const ssoOidcAttempts = pgTable("sso_oidc_attempts", {
   consumedAt: timestamp("consumed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
+
+/** Durable completion authority, independent of cookie delivery and auth-DB
+ * commit acknowledgements. Identity columns and completed facts are immutable;
+ * a later failure can only revoke the exact session. No bearer is retained. */
+export const ssoSessionAuthorizations = pgTable('ue_sso_session_authorizations', {
+  sessionId: uuid('session_id').primaryKey(),
+  attemptId: uuid('attempt_id').notNull().unique(),
+  organizationId: uuid('organization_id').notNull(),
+  providerId: uuid('provider_id').notNull(),
+  providerVersion: integer('provider_version').notNull(),
+  userId: text('user_id').notNull(),
+  completedAt: timestamp('completed_at', { withTimezone: true }).default(sql`statement_timestamp()`).notNull(),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+}, table => [
+  check('ue_sso_session_authorizations_version_positive', sql`${table.providerVersion}>0`),
+  check('ue_sso_session_authorizations_completed_finite', sql`isfinite(${table.completedAt})`),
+  check('ue_sso_session_authorizations_revoked_finite', sql`${table.revokedAt} IS NULL OR (isfinite(${table.revokedAt}) AND ${table.revokedAt}>=${table.completedAt})`),
+]);
 
 /**
  * SCIM Configuration Table
@@ -147,7 +167,14 @@ export const scimConfigurations = pgTable("scim_configurations", {
   
   // Metadata
   metadata: jsonb("metadata").default(sql`'{}'::jsonb`),
-});
+}, (table) => [
+  check('scim_configurations_deprovision_check', sql`${table.deprovisionAction} IN ('suspend', 'delete', 'archive')`),
+  // Platform 0048: only a SHA-256 of the bearer token is held; a presented token resolves to at most one configuration,
+  // and an organization has one SCIM configuration.
+  check('scim_configurations_token_hash_check', sql`${table.tokenHash} IS NULL OR ${table.tokenHash} ~ '^[0-9a-f]{64}$'`),
+  uniqueIndex('scim_configurations_token_hash_uq').on(table.tokenHash).where(sql`${table.tokenHash} IS NOT NULL`),
+  uniqueIndex('scim_configurations_organization_uq').on(table.organizationId),
+]);
 
 /**
  * SSO Sessions Table
@@ -268,6 +295,15 @@ export const scimProvisionedUsers = pgTable("scim_provisioned_users", {
 }, (table) => ({
   userNameUq: uniqueIndex("scim_provisioned_users_user_name_uq").on(table.organizationId, table.userNameKey).where(sql`${table.deletedAt} IS NULL`),
   externalIdUq: uniqueIndex("scim_provisioned_users_external_id_uq").on(table.organizationId, table.externalId).where(sql`${table.deletedAt} IS NULL AND ${table.externalId} IS NOT NULL`),
+  integrity0: check("scim_provisioned_users_user_name_check", sql`length(btrim(user_name)) BETWEEN 1 AND 320`),
+  integrity1: check("scim_provisioned_users_key_check", sql`user_name_key = lower(user_name)`),
+  integrity2: check("scim_provisioned_users_external_id_check", sql`external_id IS NULL OR length(btrim(external_id)) BETWEEN 1 AND 255`),
+  integrity3: check("scim_provisioned_users_display_name_check", sql`display_name IS NULL OR length(display_name) <= 400`),
+  integrity4: check("scim_provisioned_users_status_check", sql`status IN ('pending', 'suspended', 'inactive', 'revoked')`),
+  integrity5: check("scim_provisioned_users_action_check", sql`deprovisioned_action IS NULL OR deprovisioned_action IN ('suspend', 'archive', 'delete')`),
+  integrity6: check("scim_provisioned_users_by_check", sql`deprovisioned_by IS NULL OR deprovisioned_by IN ('scim', 'organization')`),
+  integrity7: check("scim_provisioned_users_via_check", sql`deprovisioned_via IS NULL OR deprovisioned_via IN ('patch', 'put', 'delete')`),
+  integrity8: check("scim_provisioned_users_deprovision_check", sql`(status = 'pending' AND deprovisioned_at IS NULL) OR (status <> 'pending' AND deprovisioned_at IS NOT NULL AND deprovisioned_by IS NOT NULL)`),
 }));
 
 /**

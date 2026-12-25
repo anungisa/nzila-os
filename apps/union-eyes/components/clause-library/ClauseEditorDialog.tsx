@@ -7,6 +7,8 @@
  * refuses, and that message is shown here. A new clause is private to the organization until the sharing controls say otherwise.
  */
 
+import { useLocale, useTranslations } from 'next-intl';
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -15,7 +17,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { CLAUSE_TYPES } from "@/components/clause-library/clause-types";
-import { readApiError } from "@/lib/client/api-envelope";
+import { failureLanguage, readApiFailure, userFailureText } from "@/lib/client/api-envelope";
 
 export interface EditableClause {
   id: string;
@@ -35,6 +37,9 @@ interface ClauseEditorDialogProps {
 }
 
 export function ClauseEditorDialog({ open, onOpenChange, clause, onSaved }: ClauseEditorDialogProps) {
+  const tx = useTranslations('screens.clauseEditorDialog');
+  const code = useCodeLabel();
+  const locale = useLocale();
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
   const [type, setType] = useState<string>("other");
@@ -65,13 +70,13 @@ export function ClauseEditorDialog({ open, onOpenChange, clause, onSaved }: Clau
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ clauseTitle: title.trim(), clauseText: text.trim(), clauseType: type, clauseNumber: number.trim() || null }),
       });
-      if (!response.ok) throw new Error(await readApiError(response, "The clause could not be saved."));
+      if (!response.ok) throw await readApiFailure(response, tx('theClauseCouldNotBeSaved2'));
       const body: unknown = await response.json().catch(() => null);
       const saved = (body as { data?: { clause?: { id?: unknown } } } | null)?.data?.clause?.id;
       onSaved(typeof saved === "string" ? saved : (clause?.id ?? null));
       onOpenChange(false);
     } catch (failure) {
-      setError(failure instanceof TypeError ? "The clause could not be saved. Check the connection and try again." : failure instanceof Error ? failure.message : "The clause could not be saved.");
+      setError(failure instanceof TypeError ? tx('theClauseCouldNotBeSaved') : userFailureText(failure, tx('theClauseCouldNotBeSaved2'), failureLanguage(locale)));
     } finally {
       setSaving(false);
     }
@@ -82,20 +87,20 @@ export function ClauseEditorDialog({ open, onOpenChange, clause, onSaved }: Clau
       <DialogContent className="max-w-2xl">
         <form onSubmit={save} className="space-y-4">
           <DialogHeader>
-            <DialogTitle>{clause ? "Edit clause" : "Add clause"}</DialogTitle>
+            <DialogTitle>{clause ? tx('editClause') : tx('addClause')}</DialogTitle>
             <DialogDescription>
-              {clause ? "Changing a clause records the earlier wording as a version." : "A new clause is private to your organization until you share it."}
+              {clause ? tx('changingAClauseRecordsTheEarlier') : tx('aNewClauseIsPrivateTo')}
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-2">
-            <Label htmlFor="clause-title">Title</Label>
+            <Label htmlFor="clause-title">{tx('title')}</Label>
             <Input id="clause-title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={500} required />
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="clause-type">Type</Label>
+              <Label htmlFor="clause-type">{tx('type')}</Label>
               <select
                 id="clause-type"
                 value={type}
@@ -103,20 +108,20 @@ export function ClauseEditorDialog({ open, onOpenChange, clause, onSaved }: Clau
                 className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
               >
                 {CLAUSE_TYPES.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
+                  <option key={option} value={option}>
+                    {code('clauseType', option)}
                   </option>
                 ))}
               </select>
             </div>
             <div className="space-y-2">
-              <Label htmlFor="clause-number">Clause number (optional)</Label>
+              <Label htmlFor="clause-number">{tx('clauseNumberOptional')}</Label>
               <Input id="clause-number" value={number} onChange={(e) => setNumber(e.target.value)} maxLength={50} />
             </div>
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="clause-text">Clause text</Label>
+            <Label htmlFor="clause-text">{tx('clauseText')}</Label>
             <Textarea id="clause-text" value={text} onChange={(e) => setText(e.target.value)} rows={10} maxLength={100000} required />
           </div>
 
@@ -127,11 +132,9 @@ export function ClauseEditorDialog({ open, onOpenChange, clause, onSaved }: Clau
           )}
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
-              Cancel
-            </Button>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>{tx('cancel')}</Button>
             <Button type="submit" disabled={!valid || saving}>
-              {saving ? "Saving..." : clause ? "Save changes" : "Add clause"}
+              {saving ? tx('saving') : clause ? tx('saveChanges') : tx('addClause')}
             </Button>
           </DialogFooter>
         </form>

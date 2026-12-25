@@ -66,6 +66,13 @@ describe('default database configuration is read only when its client is used', 
     assert.equal(typeof mod.db.select, 'function');
     await mod.client.end({timeout:1});
   `))
+  it.each([['false', 9], ['true', 5]] as const)('reads PLAYWRIGHT_TEST_AUTH=%s by its value when sizing the pool', (flag, size) =>
+    execute(`
+    process.env.DATABASE_URL=${JSON.stringify(firstUrl)};process.env.DB_POOL_MAX='9';
+    process.env.PLAYWRIGHT_TEST_AUTH=${JSON.stringify(flag)};
+    assert.equal(mod.client.options.max,${size});
+    await mod.client.end({timeout:1});
+  `))
   it('loads the real local-file fallback at first default use, never during import', () =>
     execute(
       `

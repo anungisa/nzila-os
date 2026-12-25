@@ -134,6 +134,8 @@ export type EnforceDecisionRequest = {
   proofAdapter?: DecisionProofAdapter
   unregisteredEnforcementLevel?: DecisionEnforcementLevel
   now?: string
+  /** A caller-supplied stable decision id, so an idempotent proof ledger can admit one record per governed act. */
+  decisionId?: string
 }
 
 export type ReplayDecisionRequest = {

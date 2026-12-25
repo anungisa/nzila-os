@@ -67,6 +67,22 @@ describe('council elections: certified results and atomic audit (UE-CONV-K-009)'
     expect(m.persistAtomicAudit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ action: 'governance.council_election.update', resourceId: 'e1', userId: 'user_1' }));
   });
 
+  it('reports a committed election as saved even when its evidence pack cannot be sealed', async () => {
+    vi.stubEnv('UE_CANONICAL_BOOTSTRAP_V2', '1');
+    const { buildUnionEvidencePack } = await import('@/lib/evidence');
+    vi.mocked(buildUnionEvidencePack).mockRejectedValue(new Error('SEAL_UNAVAILABLE'));
+    try {
+      const created = await call((await collection()).POST as never, 'POST', { electionYear: 2026, electionDate: '2026-10-01', positionsAvailable: 3 });
+      expect(created.status).toBe(201);
+      expect((await call((await item()).PATCH as never, 'PATCH', { totalVotes: 120 })).status).toBe(200);
+      const { logger } = await import('@/lib/logger');
+      expect(logger.warn).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.mocked(buildUnionEvidencePack).mockResolvedValue(undefined as never);
+      vi.unstubAllEnvs();
+    }
+  });
+
   it.each([{ verifiedBy: 'Independent Auditor' }, { verificationDate: '2026-10-01' }])('refuses to rewrite the results of a certified election (%j)', async (certified) => {
     m.existing.current = { id: 'e1', ...certified };
     const { PATCH } = await item();

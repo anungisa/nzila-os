@@ -9,6 +9,7 @@
  */
 import { mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
+import { loadCanonicalCreationEvidence, registeredPlatformMigrationFiles } from './bootstrap-v2/canonical-creation-lineage'
 import {
   storageAuthorityManifest,
   type StorageAuthorityEntry,
@@ -34,6 +35,7 @@ const RLS_REQUIRED_CLASSIFICATIONS = new Set([
 const FROZEN_DJANGO_DIGEST = 'f60040e62c1253d0e3aa6476e993241c331f8e02b10a16015ec83c2577a73c47'
 
 type LineageKind =
+  | 'CANONICAL_V2_SOURCE'
   | 'DJANGO_MIGRATIONS'
   | 'UNION_EYES_LEGACY_SQL'
   | 'UNION_EYES_SCOPED_SQL'
@@ -47,6 +49,7 @@ type LineageKind =
   | 'SERVICE_SQL'
 
 type CreationLineage =
+  | 'CANONICAL_V2_CONSTRUCTOR_SOURCE'
   | 'DJANGO_CANONICAL_LINEAGE'
   | 'ACTIVE_SQL_PLATFORM_LINEAGE'
   | 'OTHER_GOVERNED_LINEAGE'
@@ -54,6 +57,7 @@ type CreationLineage =
   | 'EXTERNAL_OR_NONLOCAL_STORAGE'
 
 type SchemaOwner =
+  | 'CANONICAL_V2_SOURCE_OWNED'
   | 'DJANGO_OWNED'
   | 'PLATFORM_SQL_OWNED'
   | 'SCOPED_AUTHORITY_OWNED'
@@ -83,6 +87,7 @@ export interface CreationEvidence {
   match: string
   historicalOrder: number
   currentBootstrapStatus: LineageSource['currentBootstrapStatus']
+  sourceBinding?: import('./bootstrap-v2/canonical-creation-lineage').CanonicalCreationEvidence['binding']
 }
 
 interface RuntimeSchemaRecord {
@@ -96,6 +101,7 @@ interface RuntimeSchemaRecord {
   djangoCreatingMigration: string | null
   sqlCreatingMigration: string | null
   otherCreatingMigration: string | null
+  canonicalConstructorSource: string | null
   activeRuntimeReaders: string[]
   activeRuntimeWriters: string[]
   presentInF60040: 'UNKNOWN_NOT_MEASURED'
@@ -123,12 +129,14 @@ export interface RuntimeSchemaOracle {
     rlsRequiredTables: number
     runtimeTablesWithExistingCreationMigration: number
     runtimeTablesWithoutCreationMigration: number
+    runtimeTablesWithBoundConstructorSource: number
     runtimeTablesWithOwner: number
     runtimeTablesWithoutSchemaOwner: number
     runtimeTablesWithMultipleSchemaOwners: number
     bootstrapParticipatingCreationTables: number
     bootstrapMissingCreationTables: number
   }
+  canonicalSourceBinding: { authority: 'SOURCE_ONLY_NOT_EXECUTION_OR_QUALIFICATION'; violations: string[] }
   requiredFollowUp: string[]
   records: RuntimeSchemaRecord[]
 }
@@ -139,6 +147,13 @@ interface SourceFile {
 }
 
 const LINEAGES: LineageSource[] = [
+  {
+    lineage: 'CANONICAL_V2_SOURCE', owner: 'CANONICAL_V2_SOURCE_OWNED',
+    directory: 'Exact source-owned followon producer declarations; not a migration directory',
+    executionMechanism: 'Source-bound canonical V2 constructor; execution/admission require separate receipts',
+    currentBootstrapStatus: 'NOT_EXECUTED_BY_FRESH_BOOTSTRAP', rlsOrSecurityOnly: false,
+    historicalOrder: 100, files: [],
+  },
   {
     lineage: 'DJANGO_MIGRATIONS',
     owner: 'DJANGO_OWNED',
@@ -328,6 +343,9 @@ function populateLineageFiles(): LineageSource[] {
   return LINEAGES.map((lineage) => {
     let baseFiles: string[] = []
     switch (lineage.lineage) {
+      case 'CANONICAL_V2_SOURCE':
+        // Only the compiler/declaration/plan validator may supply this evidence.
+        break
       case 'DJANGO_MIGRATIONS':
         baseFiles = walkFiles(
           join(APP_ROOT, 'backend'),
@@ -343,9 +361,7 @@ function populateLineageFiles(): LineageSource[] {
         )
         break
       case 'UNION_EYES_PLATFORM_SQL':
-        baseFiles = walkFiles(join(APP_ROOT, 'db', 'migrations-platform'), (file) =>
-          file.endsWith('.sql') && !file.includes('.rollback.'),
-        )
+        baseFiles = registeredPlatformMigrationFiles(REPO_ROOT).map(file => join(REPO_ROOT, file))
         break
       case 'UNION_EYES_AUDIT_SQL':
         baseFiles = walkFiles(join(APP_ROOT, 'db', 'migrations-audit'), (file) =>
@@ -532,6 +548,7 @@ function inferOwner(evidence: CreationEvidence[], entry: StorageAuthorityEntry):
   }
   if (evidence.some((item) => item.lineage === 'QA_BASELINE_SQL')) return 'QA_BASELINE_ONLY'
   if (evidence.some((item) => item.lineage === 'SCRIPTED_SQL')) return 'SCRIPTED_OR_STUB_ONLY'
+  if (evidence.some(item => item.lineage === 'CANONICAL_V2_SOURCE')) return 'CANONICAL_V2_SOURCE_OWNED'
   return 'UNKNOWN'
 }
 
@@ -551,6 +568,7 @@ function inferCreationLineage(
   ) {
     return 'ACTIVE_SQL_PLATFORM_LINEAGE'
   }
+  if (evidence.some(item => item.lineage === 'CANONICAL_V2_SOURCE')) return 'CANONICAL_V2_CONSTRUCTOR_SOURCE'
   if (evidence.length > 0) return 'OTHER_GOVERNED_LINEAGE'
   return 'PROJECTED_OR_RUNTIME_USED_WITHOUT_CREATION_LINEAGE'
 }
@@ -560,12 +578,19 @@ function schemaDomain(declaration: Declaration | undefined): string {
   return declaration.modulePath
 }
 
-export function buildRuntimeSchemaOracle(): RuntimeSchemaOracle {
+export async function buildRuntimeSchemaOracle(): Promise<RuntimeSchemaOracle> {
   const lineages = populateLineageFiles()
   const declarations = mergeDeclarations()
   const runtimeSources = buildRuntimeSourceIndex()
   const djangoModelsByTable = buildDjangoModelIndex()
   const creationEvidenceByTable = buildCreationEvidenceIndex(lineages)
+  const canonicalSource = await loadCanonicalCreationEvidence(REPO_ROOT)
+  for (const item of canonicalSource.evidence) {
+    const evidence = creationEvidenceByTable.get(item.table) ?? []
+    evidence.push({ lineage: 'CANONICAL_V2_SOURCE', file: item.file, match: item.match,
+      historicalOrder: 100, currentBootstrapStatus: 'NOT_EXECUTED_BY_FRESH_BOOTSTRAP', sourceBinding: item.binding })
+    creationEvidenceByTable.set(item.table, evidence)
+  }
   const records: RuntimeSchemaRecord[] = []
 
   for (const entry of storageAuthorityManifest
@@ -580,7 +605,7 @@ export function buildRuntimeSchemaOracle(): RuntimeSchemaOracle {
         (item) =>
           item.lineage !== 'DJANGO_MIGRATIONS' &&
           item.lineage !== 'QA_BASELINE_SQL' &&
-          item.lineage !== 'SCRIPTED_SQL',
+          item.lineage !== 'SCRIPTED_SQL' && item.lineage !== 'CANONICAL_V2_SOURCE',
       ) ?? null
     const otherEvidence =
       evidence.find(
@@ -607,6 +632,7 @@ export function buildRuntimeSchemaOracle(): RuntimeSchemaOracle {
       djangoCreatingMigration: djangoEvidence?.file ?? null,
       sqlCreatingMigration: sqlEvidence?.file ?? null,
       otherCreatingMigration: otherEvidence?.file ?? null,
+      canonicalConstructorSource: evidence.find(item => item.lineage === 'CANONICAL_V2_SOURCE')?.file ?? null,
       activeRuntimeReaders: readers,
       activeRuntimeWriters: writers,
       presentInF60040: 'UNKNOWN_NOT_MEASURED',
@@ -622,7 +648,7 @@ export function buildRuntimeSchemaOracle(): RuntimeSchemaOracle {
     })
   }
 
-  const withoutCreation = records.filter((record) => record.creationEvidence.length === 0)
+  const withoutMigration = records.filter(record => !record.creationEvidence.some(item => item.lineage !== 'CANONICAL_V2_SOURCE'))
   const withoutOwner = records.filter(
     (record) => record.schemaOwner === 'UNKNOWN' && !record.scopeDisposition,
   )
@@ -649,7 +675,7 @@ export function buildRuntimeSchemaOracle(): RuntimeSchemaOracle {
       f60040Schema: 'PARTIAL_RUNTIME_SCHEMA',
       previousRuntimeContractCompleteness: 'INSUFFICIENT',
       canonicalSchemaAuthorityClosure:
-        withoutOwner.length === 0 ? 'READY_FOR_BOOTSTRAP_PROOF' : 'BLOCKED',
+        withoutOwner.length === 0 && canonicalSource.violations.length === 0 ? 'READY_FOR_BOOTSTRAP_PROOF' : 'BLOCKED',
       preCompleteRuntimeSchemaDigest: FROZEN_DJANGO_DIGEST,
     },
     lineageMap: lineages.map(({ files: _files, ...lineage }) => lineage),
@@ -663,15 +689,19 @@ export function buildRuntimeSchemaOracle(): RuntimeSchemaOracle {
         (record) => record.runtimePrivileges.length > 0,
       ).length,
       rlsRequiredTables: records.filter((record) => record.rlsRequired).length,
-      runtimeTablesWithExistingCreationMigration: records.length - withoutCreation.length,
-      runtimeTablesWithoutCreationMigration: withoutCreation.length,
+      runtimeTablesWithExistingCreationMigration: records.length - withoutMigration.length,
+      runtimeTablesWithoutCreationMigration: withoutMigration.length,
+      runtimeTablesWithBoundConstructorSource: records.filter(record => record.creationEvidence.some(item => item.lineage === 'CANONICAL_V2_SOURCE')).length,
       runtimeTablesWithOwner: records.length - withoutOwner.length,
       runtimeTablesWithoutSchemaOwner: withoutOwner.length,
       runtimeTablesWithMultipleSchemaOwners: multipleOwners.length,
       bootstrapParticipatingCreationTables: bootstrapCreation.length,
       bootstrapMissingCreationTables: records.length - bootstrapCreation.length,
     },
+    canonicalSourceBinding: { authority: 'SOURCE_ONLY_NOT_EXECUTION_OR_QUALIFICATION', violations: canonicalSource.violations },
     requiredFollowUp: [
+      ...canonicalSource.violations,
+      'Canonical V2 constructor declarations are source-only; no migration registration, legacy fresh-bootstrap participation or actual execution receipt is inferred.',
       'Measure presentInF60040 against the accepted f60040 physical schema snapshot instead of inferring it from source.',
       'Promote or explicitly exclude every UNKNOWN owner before claiming canonical schema authority closure.',
       'Derive and prove a complete local PostgreSQL 16 bootstrap before any Azure mutation.',
@@ -764,8 +794,8 @@ function writeReports(oracle: RuntimeSchemaOracle): void {
   writeFileSync(resolve(OUT_DIR, 'union-eyes-runtime-schema-authority-oracle.md'), md.join('\n'))
 }
 
-function main(): void {
-  const oracle = buildRuntimeSchemaOracle()
+async function main(): Promise<void> {
+  const oracle = await buildRuntimeSchemaOracle()
   writeReports(oracle)
   console.log(`Runtime universe tables: ${oracle.counts.runtimeUniverseTables}`)
   console.log(
@@ -780,7 +810,7 @@ function main(): void {
 }
 
 if (require.main === module) {
-  main()
+  void main().catch(() => { console.error('UE_RUNTIME_SCHEMA_AUTHORITY_ORACLE_FAILED'); process.exitCode = 1 })
 }
 
 export { FROZEN_DJANGO_DIGEST }

@@ -17,6 +17,17 @@ on:
       - 'tooling/scripts/lib/ue-managed-pg16-catalog*'
       - '.github/workflows/ue-bootstrap-v2-provenance.yml'
   workflow_dispatch:
+    inputs:
+      regenerate_source_artifacts:
+        description: Generate reviewable current source plan/catalog/SQL only; no qualification or deployment.
+        required: false
+        type: boolean
+        default: false
+      author_ocr_dependencies:
+        description: Generate the exact two bundled OCR model dependencies and lock for source review only.
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -30,7 +41,15 @@ env:
   UE_V2_PYTHON_IMAGE: python:3.11-slim@sha256:e88e9763f943ec1834f992a4b51e0f24500486803e8bc534e5767af9ea65f6ce
 
 jobs:
+  invalid-source-mode:
+    name: Refuse conflicting source-authoring modes
+    if: github.event_name == 'workflow_dispatch' && inputs.regenerate_source_artifacts && inputs.author_ocr_dependencies
+    runs-on: ubuntu-24.04
+    steps:
+      - run: exit 1
+
   provenance:
+    if: github.event_name != 'workflow_dispatch' || (!inputs.regenerate_source_artifacts && !inputs.author_ocr_dependencies)
     name: V2 source plan and SYSTEM mutation provenance
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -41,6 +60,11 @@ jobs:
           persist-credentials: false
 
       - uses: ./.github/actions/setup-monorepo
+
+      - name: Verify frozen Step 2 planning and evidence-view source contracts
+        run: |
+          node tooling/scripts/ue-step2-plan-validate.mjs
+          node --test tooling/scripts/lib/ue-step2-plan-model.test.mjs tooling/scripts/lib/ue-step2-claim-map.test.mjs tooling/scripts/lib/ue-source-artifact-contract.test.mjs tooling/scripts/lib/ue-canonical-oracle-source-regression.test.mjs tooling/scripts/lib/ue-private-qualification-environment.test.mjs tooling/scripts/prepare-ue-hosted-capacity.test.mjs
 
       - name: Typecheck canonical bootstrap and current security upgrade producers
         env:
@@ -70,8 +94,8 @@ jobs:
         env:
           DOCKER_DEFAULT_PLATFORM: linux/amd64
         run: |
-          pnpm exec tsx scripts/bootstrap-v2/plan.ts --self-test --check
-          pnpm exec tsx ../../tooling/scripts/write-union-eyes-current-catalog.ts
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx scripts/bootstrap-v2/plan.ts --self-test --check
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx ../../tooling/scripts/write-union-eyes-current-catalog.ts
 
       - name: Source-bound SYSTEM mutation contracts and plan compiler boundaries
         env:
@@ -83,6 +107,9 @@ jobs:
           apps/union-eyes/scripts/bootstrap-v2/bootstrap-v2.test.ts
           apps/union-eyes/scripts/bootstrap-v2/catalog-normalization.test.ts
           apps/union-eyes/scripts/bootstrap-v2/enum-types.test.ts
+          apps/union-eyes/scripts/bootstrap-v2/minimum-installer.test.ts
+          apps/union-eyes/scripts/bootstrap-v2/current-finance-boundary.test.ts
+          apps/union-eyes/scripts/bootstrap-v2/workflow-source-families.test.ts
 
       # audit-chain-native verifies the chain with the backend's own rule (stdlib only) through `python`.
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
@@ -97,14 +124,26 @@ jobs:
       - name: Pull the pinned PostgreSQL image the native fixture runs with --pull never
         run: docker pull pgvector/pgvector:0.8.1-pg16@sha256:33198da2828a14c30348d2ccb4750833d5ed9a44c88d840a0e523d7417120337
 
+      - name: Native case-decision concurrency and atomic rollback (all three, none skipped)
+        working-directory: apps/union-eyes
+        run: pnpm run qualification:native-case-decisions --out "$RUNNER_TEMP/ue-native-case-decisions"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ue-native-case-decisions-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ${{ runner.temp }}/ue-native-case-decisions
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Qualify the managed PostgreSQL 16 restore and restricted login boundary
         working-directory: apps/union-eyes
         env:
           DOCKER_DEFAULT_PLATFORM: linux/amd64
         run: |
           set -euo pipefail
-          pnpm exec tsx ../../tooling/scripts/export-ue-v2-staging-schema.cts --out "$RUNNER_TEMP/ue-managed-reference"
-          pnpm exec tsx ../../tooling/scripts/qualify-ue-managed-pg16-restore.cts --export "$RUNNER_TEMP/ue-managed-reference" --receipt "$RUNNER_TEMP/ue-managed-pg16-proof.json"
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx ../../tooling/scripts/export-ue-v2-staging-schema.cts --out "$RUNNER_TEMP/ue-managed-reference"
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx ../../tooling/scripts/qualify-ue-managed-pg16-restore.cts --export "$RUNNER_TEMP/ue-managed-reference" --receipt "$RUNNER_TEMP/ue-managed-pg16-proof.json"
 
       - name: Preserve the measured managed-role qualification receipt
         uses: actions/upload-artifact@v4
@@ -119,15 +158,27 @@ jobs:
       - name: Native SYSTEM mutation, audit chain, launch-defect, organization-selection and manifest proofs
         env:
           UE_V2_NATIVE_MANIFEST: '1'
+          UE_V2_KEY_AUTHORITY_TEST_EVIDENCE_DIR: ${{ runner.temp }}/ue-v2-key-authority-evidence
           NODE_OPTIONS: --max-old-space-size=6144
         run: >-
           pnpm exec vitest run --project union-eyes-heavy
           apps/union-eyes/scripts/bootstrap-v2/system-mutation-native.test.ts
           apps/union-eyes/scripts/bootstrap-v2/audit-chain-native.test.ts
           apps/union-eyes/scripts/bootstrap-v2/launch-defects-native.test.ts
+          apps/union-eyes/scripts/production/first-admin-native.test.ts
           apps/union-eyes/scripts/bootstrap-v2/local-vault-fixture.test.ts
+          apps/union-eyes/scripts/bootstrap-v2/production-key-authority.test.ts
           apps/union-eyes/scripts/bootstrap-v2/organization-selection-native.test.ts
           apps/union-eyes/scripts/bootstrap-v2/manifest-native.test.ts
+
+      - name: Preserve fresh local encryption authority receipts outside the checkout
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ue-local-key-authority-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ${{ runner.temp }}/ue-v2-key-authority-evidence
+          if-no-files-found: error
+          retention-days: 90
 
       - name: Native correspondence delivery and daily audit seals (none skipped)
         env:
@@ -149,21 +200,13 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-      # local-vault-fixture.test.ts unconditionally rewrites its 5 ue-v2-local-vault-*.json /
-      # ue-v2-production-key-authority-*.json evidence files on every run, as genuine (not
-      # fabricated) proof of that run's own child-process network observations - their pid/port
-      # fields are OS-assigned per process and can never be the same between two runs, including
-      # two runs of the identical commit. A literal `git diff --exit-code` over the whole tree is
-      # structurally incompatible with that: it would fail here forever, on every PR, regardless
-      # of source changes. Excluded only these 5 known-volatile paths; everything else the native
-      # suite could have touched is still caught.
+      # Fresh process receipts live in runner.temp and are preserved above.
+      # Every tracked source and historical proof file must remain unchanged.
       - name: The checks left the tracked tree unchanged
-        run: >-
-          git diff --exit-code -- .
-          ':(exclude)artifacts/ue-v2-local-vault-*.json'
-          ':(exclude)artifacts/ue-v2-production-key-authority-*.json'
+        run: git diff --exit-code
 
   invitation-concurrency:
+    if: github.event_name != 'workflow_dispatch' || (!inputs.regenerate_source_artifacts && !inputs.author_ocr_dependencies)
     name: Native invitation redemption and revocation races
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -186,7 +229,7 @@ jobs:
       - name: Run the real empty-database invitation concurrency fixture
         env:
           UE_AUTH_CONCURRENCY_PROOF: '1'
-          UE_AUTH_OWNER_PORT: ${{ job.services.postgres.ports[5432] }}
+          UE_AUTH_OWNER_PORT: ${{ job.services.postgres.ports['5432'] }}
           UE_AUTH_FIXTURE_PASSWORD: synthetic-${{ github.run_id }}-${{ github.run_attempt }}
           NODE_OPTIONS: --max-old-space-size=3072
         run: |
@@ -204,17 +247,42 @@ jobs:
           process.exit(result.status ?? 1);
           NODE
           node -e 'const r=require(process.argv[1]); if (!r.success || r.numFailedTests || r.numPendingTests || !r.numPassedTests) process.exit(1)' "$RUNNER_TEMP/ue-native-invitation-concurrency.json"
+      - name: Run the automatic-assignment capacity races on a second empty database
+        env:
+          UE_ASSIGNMENT_NATIVE: '1'
+          UE_ASSIGNMENT_PORT: ${{ job.services.postgres.ports['5432'] }}
+          UE_ASSIGNMENT_PASSWORD: synthetic-${{ github.run_id }}-${{ github.run_attempt }}
+          NODE_OPTIONS: --max-old-space-size=3072
+        run: |
+          set -euo pipefail
+          docker exec '${{ job.services.postgres.id }}' createdb -U postgres ue_assignment_native
+          node --input-type=module <<'NODE'
+          import { spawnSync } from 'node:child_process';
+          const target = new URL('postgresql://127.0.0.1/ue_assignment_native');
+          target.username = 'postgres';
+          target.password = process.env.UE_ASSIGNMENT_PASSWORD;
+          target.port = process.env.UE_ASSIGNMENT_PORT;
+          const result = spawnSync('pnpm', ['exec', 'vitest', 'run', '--project', 'union-eyes-heavy', '--maxWorkers=1',
+            'apps/union-eyes/scripts/bootstrap-v2/automatic-assignment.native.test.ts',
+            '--reporter=default', '--reporter=json', '--outputFile=' + process.env.RUNNER_TEMP + '/ue-native-assignment-concurrency.json'],
+            { stdio: 'inherit', env: { ...process.env, UE_ASSIGNMENT_OWNER_URL: target.toString() } });
+          process.exit(result.status ?? 1);
+          NODE
+          node -e 'const r=require(process.argv[1]); if (!r.success || r.numFailedTests || r.numPendingTests || !r.numPassedTests) process.exit(1)' "$RUNNER_TEMP/ue-native-assignment-concurrency.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ue-native-invitation-concurrency-${{ github.event.pull_request.head.sha || github.sha }}
-          path: ${{ runner.temp }}/ue-native-invitation-concurrency.json
+          path: |
+            ${{ runner.temp }}/ue-native-invitation-concurrency.json
+            ${{ runner.temp }}/ue-native-assignment-concurrency.json
           if-no-files-found: warn
           retention-days: 30
 
   # Run the complete matrix alongside the component proofs on every relevant PR.
   # Check out the candidate head explicitly so the result qualifies those source bytes.
   runtime-security-native:
+    if: github.event_name != 'workflow_dispatch' || (!inputs.regenerate_source_artifacts && !inputs.author_ocr_dependencies)
     name: Native runtime security matrix
     runs-on: ubuntu-24.04 # same image as the other native PostgreSQL jobs
     timeout-minutes: 120
@@ -283,3 +351,255 @@ jobs:
           path: ${{ runner.temp }}/ue-runtime-security-native/results.json
           retention-days: 90
           if-no-files-found: warn
+
+  source-artifacts:
+    name: Reviewable current source artifacts only
+    if: github.event_name == 'workflow_dispatch' && inputs.regenerate_source_artifacts && !inputs.author_ocr_dependencies
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Measure and prepare authenticated disposable runner capacity
+        run: node tooling/scripts/prepare-ue-hosted-capacity.mjs --apply
+
+      - uses: ./.github/actions/setup-monorepo
+
+      - name: Verify source-preparation controls
+        run: |
+          node tooling/scripts/ue-step2-plan-validate.mjs
+          node --test tooling/scripts/lib/ue-step2-plan-model.test.mjs tooling/scripts/lib/ue-step2-claim-map.test.mjs tooling/scripts/lib/ue-source-artifact-contract.test.mjs tooling/scripts/lib/ue-canonical-oracle-source-regression.test.mjs
+
+      - name: Build the same hash-locked pinned Linux collector wheelhouse
+        shell: bash
+        run: |
+          set -euo pipefail
+          wheelhouse="$RUNNER_TEMP/ue-v2-source-wheelhouse"
+          mkdir -p "$wheelhouse"
+          docker run --rm --platform linux/amd64 --memory 1536m --cpus 2 \
+            -v "$GITHUB_WORKSPACE/apps/union-eyes/backend/requirements.lock:/req/requirements.lock:ro" \
+            -v "$wheelhouse:/wheels" \
+            "$UE_V2_PYTHON_IMAGE" \
+            python -m pip download --quiet --disable-pip-version-check --no-cache-dir \
+              --require-hashes --no-deps --only-binary=:all: \
+              -r /req/requirements.lock -d /wheels
+          diff <(grep -o 'sha256:[0-9a-f]*' apps/union-eyes/backend/requirements.lock | cut -d: -f2 | sort) \
+               <(sha256sum "$wheelhouse"/*.whl | awk '{print $1}' | sort)
+          echo "UE_V2_WHEELHOUSE=$wheelhouse" >> "$GITHUB_ENV"
+
+      - name: Pull the exact current native source constructor image
+        env:
+          TSX_TSCONFIG_PATH: ${{ github.workspace }}/apps/union-eyes/tsconfig.json
+        shell: bash
+        run: |
+          set -euo pipefail
+          image="$(node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx -e "process.stdout.write(require('./apps/union-eyes/scripts/bootstrap-v2/native-postgres-image.ts').nativePostgres16Image())")"
+          docker pull "$image"
+
+      - name: Materialize the existing reviewed managed predecessor source
+        env:
+          TSX_TSCONFIG_PATH: ${{ github.workspace }}/apps/union-eyes/tsconfig.json
+          UE_V2_REVIEWED_BASELINE_CI_INPUT: ${{ secrets.UE_V2_REVIEWED_BASELINE_CI_INPUT }}
+        run: |
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --import tsx tooling/scripts/prepare-ue-v2-reviewed-forward-baseline.cts \
+            --archive "$GITHUB_WORKSPACE/tooling/fixtures/union-eyes/v2-source-baseline-6a60c95c9d/source-inputs.zip" \
+            --out "$RUNNER_TEMP/ue-source-reviewed-baseline"
+
+      - name: Recheck authenticated disposable runner capacity after dependencies and images
+        run: node tooling/scripts/prepare-ue-hosted-capacity.mjs --apply
+
+      - name: Generate and independently recheck source artifacts
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+          UE_V2_SOURCE_BASELINE_BINDING: ${{ runner.temp }}/ue-source-reviewed-baseline/binding.json
+        run: node tooling/scripts/prepare-ue-current-source-artifacts.mjs --out "$RUNNER_TEMP/ue-current-source-artifacts"
+
+      - name: Verify SSO single-producer source and component regressions
+        working-directory: apps/union-eyes
+        env:
+          UE_AUTHORITY_KERNEL_NATIVE: '0'
+        run: |
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" ../../node_modules/vitest/vitest.mjs run db/auth/sso-provider-current.pglite.test.ts --config vitest.config.ts --root . --maxWorkers=1 --reporter=json --outputFile="$RUNNER_TEMP/ue-sso-source-component.json"
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" ../../node_modules/vitest/vitest.mjs run scripts/bootstrap-v2/sso-provider-constructor-source.test.ts --config vitest.heavy.config.ts --root . --maxWorkers=1 --reporter=json --outputFile="$RUNNER_TEMP/ue-sso-source-constructor.json"
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+          for (const [name, expected] of [['component', 6], ['constructor', 2]]) {
+            const result = JSON.parse(readFileSync(`${process.env.RUNNER_TEMP}/ue-sso-source-${name}.json`, 'utf8'));
+            if (!result.success || result.numFailedTests || result.numPendingTests || result.numTodoTests || result.numPassedTests !== expected || result.numTotalTests !== expected) throw new Error('SSO_SOURCE_REGRESSION_INCOMPLETE');
+          }
+          NODE
+
+      - name: Preserve scoped SSO source regression reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ue-sso-source-regressions-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/ue-sso-source-component.json
+            ${{ runner.temp }}/ue-sso-source-constructor.json
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Require full constructor-lineage closure against the actual generated source
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" --test tooling/scripts/lib/ue-canonical-oracle-source-regression.test.mjs
+          node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" tooling/scripts/lib/ue-canonical-oracle-source-regression.mjs
+
+      - name: Preserve only the bounded source-only constructor-lineage receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ue-canonical-oracle-source-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ue-canonical-oracle-source-safe/receipt.json
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Preserve source artifacts and diagnostic steps
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ue-current-source-artifacts-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/ue-current-source-artifacts/files/
+            ${{ runner.temp }}/ue-current-source-artifacts/source-artifact-receipt.json
+            ${{ runner.temp }}/ue-current-source-artifacts/source-generation-steps.json
+            ${{ runner.temp }}/ue-current-source-artifacts/predecessor-source-first/complete-predecessor-source-authoring-receipt.json
+            ${{ runner.temp }}/ue-current-source-artifacts/predecessor-source-first/complete-predecessor-source-authoring-failure.json
+            ${{ runner.temp }}/ue-current-source-artifacts/predecessor-source-first/complete-predecessor-owned-cleanup.json
+            ${{ runner.temp }}/ue-current-source-artifacts/predecessor-source-first/managed-complete-predecessor-table-geometry-contract.json
+            ${{ runner.temp }}/ue-current-source-artifacts/predecessor-source-second/complete-predecessor-source-authoring-receipt.json
+            ${{ runner.temp }}/ue-current-source-artifacts/predecessor-source-second/complete-predecessor-source-authoring-failure.json
+            ${{ runner.temp }}/ue-current-source-artifacts/predecessor-source-second/complete-predecessor-owned-cleanup.json
+            ${{ runner.temp }}/ue-current-source-artifacts/predecessor-source-second/managed-complete-predecessor-table-geometry-contract.json
+            ${{ runner.temp }}/ue-current-source-artifacts/native-source-first/source-authoring-receipt.json
+            ${{ runner.temp }}/ue-current-source-artifacts/native-source-first/source-authoring-failure.json
+            ${{ runner.temp }}/ue-current-source-artifacts/native-source-first/owned-cleanup.json
+            ${{ runner.temp }}/ue-current-source-artifacts/native-source-second/source-authoring-receipt.json
+            ${{ runner.temp }}/ue-current-source-artifacts/native-source-second/source-authoring-failure.json
+            ${{ runner.temp }}/ue-current-source-artifacts/native-source-second/owned-cleanup.json
+          retention-days: 30
+          if-no-files-found: error
+  source-regressions:
+    name: Full UE typecheck, lint and closed161 source/component regressions only
+    if: github.event_name == 'workflow_dispatch' && inputs.regenerate_source_artifacts && !inputs.author_ocr_dependencies
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Refuse private diagnostic and loader overrides before dependency setup
+        run: node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" -e "void 0"
+      - uses: ./.github/actions/setup-monorepo
+        id: setup
+        with:
+          node-version: '24'
+      - name: Prepare source-bound private regression evidence
+        id: prepare
+        run: node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" tooling/scripts/lib/ue-source-regression-results.mjs --prepare
+      - name: Run closed source check typecheck independently
+        id: source_typecheck
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && steps.prepare.outcome == 'success' }}
+        continue-on-error: true
+        run: node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" tooling/scripts/lib/ue-source-regression-results.mjs --run typecheck
+
+      - name: Run closed source check lint independently
+        id: source_lint
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && steps.prepare.outcome == 'success' }}
+        continue-on-error: true
+        run: node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" tooling/scripts/lib/ue-source-regression-results.mjs --run lint
+
+      - name: Run closed source check A independently
+        id: source_a
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && steps.prepare.outcome == 'success' }}
+        continue-on-error: true
+        run: node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" tooling/scripts/lib/ue-source-regression-results.mjs --run A
+
+      - name: Run closed source check B independently
+        id: source_b
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && steps.prepare.outcome == 'success' }}
+        continue-on-error: true
+        run: node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" tooling/scripts/lib/ue-source-regression-results.mjs --run B
+
+      - name: Run closed source check C independently
+        id: source_c
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && steps.prepare.outcome == 'success' }}
+        continue-on-error: true
+        run: node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" tooling/scripts/lib/ue-source-regression-results.mjs --run C
+
+      - name: Run closed source check D independently
+        id: source_d
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && steps.prepare.outcome == 'success' }}
+        continue-on-error: true
+        run: node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" tooling/scripts/lib/ue-source-regression-results.mjs --run D
+
+      - name: Run closed source check E independently
+        id: source_e
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' && steps.prepare.outcome == 'success' }}
+        continue-on-error: true
+        run: node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" tooling/scripts/lib/ue-source-regression-results.mjs --run E
+
+      - name: Require every actual check and preserve failure truth
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        env:
+          UE_SOURCE_REGRESSION_OUTCOME_TYPECHECK: ${{ steps.source_typecheck.outcome }}
+          UE_SOURCE_REGRESSION_OUTCOME_LINT: ${{ steps.source_lint.outcome }}
+          UE_SOURCE_REGRESSION_OUTCOME_A: ${{ steps.source_a.outcome }}
+          UE_SOURCE_REGRESSION_OUTCOME_B: ${{ steps.source_b.outcome }}
+          UE_SOURCE_REGRESSION_OUTCOME_C: ${{ steps.source_c.outcome }}
+          UE_SOURCE_REGRESSION_OUTCOME_D: ${{ steps.source_d.outcome }}
+          UE_SOURCE_REGRESSION_OUTCOME_E: ${{ steps.source_e.outcome }}
+        run: node --require "$GITHUB_WORKSPACE/tooling/scripts/lib/ue-private-qualification-preload.cjs" tooling/scripts/lib/ue-source-regression-results.mjs --finalize
+      - name: Preserve only the bounded source-only regression receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ue-source-regressions-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ue-source-regressions-safe/receipt.json
+          if-no-files-found: warn
+          retention-days: 30
+
+  ocr-dependency-source:
+    name: Reviewable bundled OCR dependency source only
+    if: github.event_name == 'workflow_dispatch' && inputs.author_ocr_dependencies && !inputs.regenerate_source_artifacts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Refuse diagnostic and package-loader environment overrides before package-manager setup
+        run: node --require ./tooling/scripts/lib/ue-private-qualification-preload.cjs -e "void 0"
+      - uses: ./.github/actions/setup-monorepo
+        with:
+          install: 'false'
+      - name: Generate and validate the closed dependency source increment
+        run: |
+          node --test tooling/scripts/lib/ue-ocr-dependency-source.test.mjs
+          node tooling/scripts/prepare-ue-ocr-dependency-source.mjs --out "$RUNNER_TEMP/ue-ocr-dependency-source"
+      - name: Preserve only reviewable dependency source and receipt
+        uses: actions/upload-artifact@v4
+        with:
+          name: ue-ocr-dependency-source-${{ github.sha }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/ue-ocr-dependency-source/files/apps/union-eyes/package.json
+            ${{ runner.temp }}/ue-ocr-dependency-source/files/pnpm-lock.yaml
+            ${{ runner.temp }}/ue-ocr-dependency-source/dependency-source.diff
+            ${{ runner.temp }}/ue-ocr-dependency-source/package-manager-generated.diff
+            ${{ runner.temp }}/ue-ocr-dependency-source/dependency-source-receipt.json
+          retention-days: 30
+          if-no-files-found: error

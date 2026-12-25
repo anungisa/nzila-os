@@ -5,7 +5,7 @@
  * in authority-kernel-storage.postgres.test.ts. Not a staging isolation pass.
  */
 import { beforeAll, describe, expect, it } from 'vitest'
-import { newUuid, ORG, ORG_B, U } from './authority-kernel-harness'
+import { newUuid, ORG, ORG_B, read, U } from './authority-kernel-harness'
 import { daysAhead, freshDb, kit, minutesAgo } from './authority-kernel-testkit'
 import { enforceAuthority } from '../../lib/authority/store/enforce'
 import {
@@ -41,6 +41,16 @@ const readCase = (user: string) =>
 beforeAll(async () => {
   db = await freshDb()
   k = kit(db)
+  // This lifecycle fixture predates proof recovery. Apply the exact later
+  // constraint amendment, independently of the TypeScript action list tested below.
+  const nondelegation = read('db/migrations-platform/0133_decision_proof_recovery.sql')
+    .split('--> statement-breakpoint')
+    .map(statement => statement.trim())
+    .filter(statement => /^ALTER TABLE public\.ue_authority_delegations (?:DROP|ADD) CONSTRAINT ue_authority_deleg_nondelegable_chk\b/.test(statement))
+  expect(nondelegation).toHaveLength(2)
+  expect(nondelegation[0]).toMatch(/^ALTER TABLE public\.ue_authority_delegations DROP CONSTRAINT/)
+  expect(nondelegation[1]).toMatch(/^ALTER TABLE public\.ue_authority_delegations ADD CONSTRAINT/)
+  await k.asAdmin(() => db.exec(nondelegation.join('\n')))
   await k.asAdmin(() => db.query(`INSERT INTO public.grievances (id, organization_id, created_by) VALUES ($1,$2,$3)`, [CASE, ORG, U.member]))
 })
 
@@ -185,6 +195,10 @@ describe('mandate issuance, approval and acceptance', () => {
     await expect(k.as(U.president)((t) => acceptInstrument(t, { organizationId: ORG, instrumentType: 'mandate', instrumentId: mandateId, holderUserId: U.president }))).rejects.toThrow(/ONLY_THE_HOLDER/)
     await k.as(U.vp)((t) => acceptInstrument(t, { organizationId: ORG, instrumentType: 'mandate', instrumentId: mandateId, holderUserId: U.vp }))
     await expect(k.as(U.vp)((t) => acceptInstrument(t, { organizationId: ORG, instrumentType: 'mandate', instrumentId: mandateId, holderUserId: U.vp }))).rejects.toThrow(/accept_once_uq/)
+    // One live mandate per instrument text, said before anyone is asked to approve; citing the decision that grants another makes it its own instrument.
+    const ask = (sourceInstrument: string) => k.as(U.president)((t) => requestIssuanceApproval(t, k.deps, { ...input, sourceInstrument, instrumentId: newUuid(), namedApproverIds: [U.treasurer] }))
+    await expect(ask('Constitution art. 9')).rejects.toThrow(/INSTRUMENT_ALREADY_HELD/)
+    await expect(ask('Constitution art. 9; decision 14')).resolves.toBeTruthy()
   })
 
   it('an approval bound to one instrument cannot be reused for another', async () => {

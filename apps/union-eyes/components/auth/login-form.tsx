@@ -1,14 +1,14 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { usePathname, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 import { signInWithEntra } from '@nzila/platform-auth/entra/client';
 import { defaultLocale, locales } from '@/i18n/config';
 import { organizationChoicesResponse, organizationSwitchResponse } from '@/lib/client/organization-selection-response';
-import { getJson, localeOfPath, postJson, NETWORK_MESSAGE, UNEXPECTED_MESSAGE } from './auth-client';
+import { getJson, localeOfPath, postJson, NETWORK_MESSAGE, UNEXPECTED_MESSAGE, untranslatedRefusal, type AuthRefusal } from './auth-client';
 
 type Mode = 'password' | 'magic-link' | 'sso';
 
@@ -28,6 +28,25 @@ const DEFAULT_METHODS: MethodAvailability = {
   passwordReset: true,
   ssoRequired: false,
   inviteRequired: false,
+};
+
+/** The auth routes state their refusals in English; each one we know is shown in the page language. */
+const SERVER_REFUSALS: Readonly<Record<string, 'invalidCredentials' | 'accountDeactivated' | 'accountLocked' | 'socialLoginOnly' | 'tooManyRequests' | 'tooManyMfaAttempts' | 'tooManyLinkAttempts' | 'softLockout' | 'codeRequired' | 'mfaNotEnabled' | 'linkInvalid' | 'challengeExpired' | 'invalidEmailAddress' | 'passwordRequired'>> = {
+  'Invalid email or password': 'invalidCredentials',
+  'Account is deactivated. Contact support.': 'accountDeactivated',
+  'Account is temporarily locked. Try again later.': 'accountLocked',
+  'This account uses social login. Please sign in with your provider.': 'socialLoginOnly',
+  'Too many requests. Please try again later.': 'tooManyRequests',
+  'Too many attempts — request a new sign-in': 'tooManyMfaAttempts',
+  'Too many attempts — request a new link': 'tooManyLinkAttempts',
+  'Invalid or expired challenge': 'challengeExpired',
+  'Invalid email address': 'invalidEmailAddress',
+  'Password is required': 'passwordRequired',
+  'For your security, please try again in a few minutes or contact support.': 'softLockout',
+  'Code or recovery code required': 'codeRequired',
+  'Challenge token missing': 'challengeExpired',
+  'MFA not enabled for this account': 'mfaNotEnabled',
+  'Invalid or expired link': 'linkInvalid',
 };
 
 const METHOD_KEYS = Object.keys(DEFAULT_METHODS) as (keyof MethodAvailability)[];
@@ -66,6 +85,8 @@ function offeredOrganizations(data: Record<string, unknown>): OrganizationChoice
 }
 
 export function LoginForm({ postLoginPath: configuredPostLoginPath }: LoginFormProps) {
+  const tx = useTranslations('screens.loginForm');
+  const locale = useLocale();
   const t = useTranslations('loginForm');
   const auth = useTranslations('auth');
   const router = useRouter();
@@ -92,14 +113,15 @@ export function LoginForm({ postLoginPath: configuredPostLoginPath }: LoginFormP
   const [organizations, setOrganizations] = useState<OrganizationChoice[] | null>(null);
   const [organizationId, setOrganizationId] = useState('');
 
-  const localizeMessage = useCallback((message: string) =>
+  const localizeMessage = useCallback(({ message, ...refusal }: AuthRefusal) =>
     message === NETWORK_MESSAGE ? t('networkError') : message === UNEXPECTED_MESSAGE ? t('unexpectedError') :
       message === 'Invalid code' ? t('invalidCode') :
-        message === 'Organization authority denied' ? t('organizationAccessChanged') : message, [t]);
+        message === 'Organization authority denied' ? t('organizationAccessChanged') :
+          SERVER_REFUSALS[message] ? t(SERVER_REFUSALS[message]) : untranslatedRefusal({ message, ...refusal }, locale), [t, locale]);
 
   async function bindOrganization(id: string) {
     const answer = await postJson('/api/organizations/switch', { organizationId: id }, t('organizationSelectionFailed'));
-    if (!answer.ok) { setError(localizeMessage(answer.message)); return; }
+    if (!answer.ok) { setError(localizeMessage(answer)); return; }
     const selected = organizationSwitchResponse.safeParse(answer.data);
     if (!selected.success || selected.data.activeOrganizationId !== id ||
         selected.data.organization.id !== id) { setError(t('unexpectedError')); return; }
@@ -110,7 +132,7 @@ export function LoginForm({ postLoginPath: configuredPostLoginPath }: LoginFormP
     setAuthenticationComplete(true); setMfaChallengeToken(null); setMfaCode(''); setInfo(null);
     setOrganizations(null); setOrganizationId('');
     const answer = await getJson('/api/users/me/organizations', t('organizationLookupFailed'));
-    if (!answer.ok) { setError(localizeMessage(answer.message)); return; }
+    if (!answer.ok) { setError(localizeMessage(answer)); return; }
     const choices = offeredOrganizations(answer.data);
     if (!choices) { setError(t('unexpectedError')); return; }
     if (typeof answer.data.activeOrganizationId === 'string') { router.push(postLoginPath); return; }
@@ -145,7 +167,7 @@ export function LoginForm({ postLoginPath: configuredPostLoginPath }: LoginFormP
     if (available === null) {
       // The standard options stay on offer, and the person is told they are not the result of a check for this address.
       setMethods(DEFAULT_METHODS);
-      setMethodsNote(t('methodsFallback', { reason: answer.ok ? t('unexpectedError') : localizeMessage(answer.message) }));
+      setMethodsNote(t('methodsFallback', { reason: answer.ok ? t('unexpectedError') : localizeMessage(answer) }));
       return;
     }
     setMethodsNote(null);
@@ -167,7 +189,7 @@ export function LoginForm({ postLoginPath: configuredPostLoginPath }: LoginFormP
     try {
       const answer = await postJson('/api/auth/login', { email, password }, t('loginFailed'));
       if (!answer.ok) {
-        setError(localizeMessage(answer.message));
+        setError(localizeMessage(answer));
         return;
       }
       const { data } = answer;
@@ -204,7 +226,7 @@ export function LoginForm({ postLoginPath: configuredPostLoginPath }: LoginFormP
         : { challengeToken: mfaChallengeToken, code: mfaCode.trim() };
       const answer = await postJson('/api/auth/mfa/challenge', body, t('verificationFailed'));
       if (!answer.ok) {
-        setError(localizeMessage(answer.message));
+        setError(localizeMessage(answer));
         return;
       }
       if (answer.data.ok !== true) {
@@ -223,9 +245,9 @@ export function LoginForm({ postLoginPath: configuredPostLoginPath }: LoginFormP
     setInfo(null);
     setLoading(true);
     try {
-      const answer = await postJson('/api/auth/magic-link/request', { email }, t('linkFailed'));
+      const answer = await postJson('/api/auth/magic-link/request', { email }, t('linkFailed'), locale);
       if (!answer.ok) {
-        setError(localizeMessage(answer.message));
+        setError(localizeMessage(answer));
         return;
       }
       const { data } = answer;
@@ -259,7 +281,7 @@ export function LoginForm({ postLoginPath: configuredPostLoginPath }: LoginFormP
       <div className="space-y-4">
         <Image
           src="/UnionEyes-LO-FF.png"
-          alt="UnionEyes logo"
+          alt={tx('unioneyesLogo')}
           width={200}
           height={62}
           className="h-10 w-auto object-contain"
@@ -386,7 +408,7 @@ export function LoginForm({ postLoginPath: configuredPostLoginPath }: LoginFormP
               value={mfaCode}
               onChange={(e) => setMfaCode(e.target.value)}
               className="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:border-electric focus:ring-2 focus:ring-electric/20 outline-none transition-colors tracking-widest"
-              placeholder={mfaUseRecovery ? 'XXXX-XXXX-XX' : '123456'}
+              placeholder={mfaUseRecovery ? tx('xxxxXxxxXx') : '123456'}
               maxLength={mfaUseRecovery ? 12 : 6}
             />
           </div>
@@ -498,7 +520,7 @@ export function LoginForm({ postLoginPath: configuredPostLoginPath }: LoginFormP
               <div className="w-full border-t border-gray-200" />
             </div>
             <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-white px-2 text-gray-400">{t('or')}</span>
+              <span className="bg-white px-2 text-gray-500">{t('or')}</span>
             </div>
           </div>
           <button

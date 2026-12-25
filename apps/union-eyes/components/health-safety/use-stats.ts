@@ -8,14 +8,15 @@
 "use client";
 
 import * as React from "react";
+import { useLocale } from "next-intl";
 import { logger } from "@/lib/logger";
-import { envelopeData, readApiError } from "@/lib/client/api-envelope";
+import { envelopeData, failureLanguage, readApiFailure, userFailureText } from "@/lib/client/api-envelope";
 
 export type StatsOutcome<T> = { kind: "ready"; stats: T } | { kind: "error"; message: string };
 
 async function readStats<T>(path: string, parse: (data: Record<string, unknown>) => T): Promise<T> {
   const response = await fetch(path);
-  if (!response.ok) throw new Error(await readApiError(response, `The statistics could not be loaded (status ${response.status}).`));
+  if (!response.ok) throw await readApiFailure(response);
   return parse(envelopeData(await response.json()));
 }
 
@@ -24,6 +25,7 @@ async function readStats<T>(path: string, parse: (data: Record<string, unknown>)
  * `scope` is whatever the figures belong to besides the route (the organization); with `enabled` false nothing is read.
  */
 export function useStats<T>(path: string, parse: (data: Record<string, unknown>) => T, scope: string, enabled: boolean) {
+  const locale = useLocale();
   const [attempt, setAttempt] = React.useState(0);
   const [loaded, setLoaded] = React.useState<{ key: string; outcome: StatsOutcome<T> } | null>(null);
   const key = `${scope}|${path}|${attempt}`;
@@ -37,13 +39,13 @@ export function useStats<T>(path: string, parse: (data: Record<string, unknown>)
       },
       (error: unknown) => {
         logger.error(`Failed to read ${path}`, error);
-        if (current) setLoaded({ key, outcome: { kind: "error", message: error instanceof Error ? error.message : "The statistics could not be loaded." } });
+        if (current) setLoaded({ key, outcome: { kind: "error", message: userFailureText(error, null, failureLanguage(locale)) ?? "" } });
       },
     );
     return () => {
       current = false;
     };
-  }, [enabled, key, path, parse]);
+  }, [enabled, key, path, parse, locale]);
 
   const reload = React.useCallback(() => setAttempt((count) => count + 1), []);
   return { outcome: loaded?.key === key ? loaded.outcome : null, reload };

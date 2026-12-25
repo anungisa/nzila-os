@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from 'next-intl';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
@@ -24,6 +25,7 @@ interface StrategicPlanningBoardProps {
 
 /** Renders recorded strategic goals only. Nothing is fetched, defaulted or invented here. */
 export default function StrategicPlanningBoard({ goals }: StrategicPlanningBoardProps) {
+  const tx = useTranslations('screens.strategicPlanningBoard');
   const activeGoals = goals;
 
   const getCategoryIcon = (category: string) => {
@@ -49,17 +51,13 @@ export default function StrategicPlanningBoard({ goals }: StrategicPlanningBoard
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <Target className="h-5 w-5" />
-          Strategic Planning Board
-        </CardTitle>
-        <CardDescription>
-          Track progress on organizational goals and initiatives
-        </CardDescription>
+          <Target className="h-5 w-5" />{tx('strategicPlanningBoard')}</CardTitle>
+        <CardDescription>{tx('trackProgressOnOrganizationalGoalsAnd')}</CardDescription>
       </CardHeader>
       <CardContent>
         <div className="space-y-4">
           {activeGoals.length === 0 && (
-            <p className="text-sm text-muted-foreground">No strategic goals are recorded for this organization.</p>
+            <p className="text-sm text-muted-foreground">{tx('noStrategicGoalsAreRecordedFor')}</p>
           )}
           {activeGoals.map((goal) => (
             <Card key={goal.id} className="border-l-4 border-l-primary">
@@ -86,7 +84,7 @@ export default function StrategicPlanningBoard({ goals }: StrategicPlanningBoard
                 {/* Progress Bar */}
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Progress</span>
+                    <span className="text-muted-foreground">{tx('progress')}</span>
                     <span className="font-medium">{goal.progress}%</span>
                   </div>
                   <Progress value={goal.progress} className="h-2" />
@@ -97,11 +95,11 @@ export default function StrategicPlanningBoard({ goals }: StrategicPlanningBoard
                   <div className="flex items-center gap-4 text-muted-foreground">
                     <div className="flex items-center gap-1">
                       <Calendar className="h-3 w-3" />
-                      <span>Due: {goal.dueDate ? formatDay(goal.dueDate, undefined, "numeric") : "no due date recorded"}</span>
+                      <span>{tx('due')}{' '}{goal.dueDate ? formatDay(goal.dueDate, undefined, "numeric") : tx('noDueDateRecorded')}</span>
                     </div>
                     <div className="flex items-center gap-1">
                       <Users className="h-3 w-3" />
-                      <span>{goal.owner ?? "no owner recorded"}</span>
+                      <span>{goal.owner ?? tx('noOwnerRecorded')}</span>
                     </div>
                   </div>
                 </div>

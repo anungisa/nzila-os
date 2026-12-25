@@ -3,14 +3,14 @@
  * registration. A generic free-form insert could forge verification.
  */
 import { and, eq, isNull } from 'drizzle-orm';
-import { crudRoutes, queryIdMutations, type CrudOptions } from '@/lib/api/crud-factory';
+import { crudRoutes, type CrudOptions } from '@/lib/api/crud-factory';
 import { ApiError } from '@/lib/api/errors';
 import { db } from '@/db/db';
 import { memberCertifications, courseRegistrations, trainingCourses } from '@/db/schema';
 
 export const dynamic = 'force-dynamic';
 
-const certificationCrudOptions: CrudOptions & { itemRoute?: false } = {
+const { GET, POST } = crudRoutes({
   table: memberCertifications,
   pk: 'id',
   tags: ['Scheduling'],
@@ -77,14 +77,7 @@ const certificationCrudOptions: CrudOptions & { itemRoute?: false } = {
       verificationDate: null,
     };
   },
-};
-
-// `table` is re-stated as a direct property (not just spread) on both calls below so the
-// frontend response-shape census (which reads a `crudRoutes({ table, ... })` call's own
-// literal, not an indirection through a shared variable) can still resolve the row shape.
-const { GET, POST } = crudRoutes({ ...certificationCrudOptions, table: memberCertifications });
-// No [id]/route.ts exists for certifications; the admin screens submit edits and deletes with
-// `?id=` on this collection URL instead, so the item-mode handlers (same options, same
-// authorization) are exposed here rather than under a path segment.
-const { PATCH, DELETE } = queryIdMutations(crudRoutes({ ...certificationCrudOptions, table: memberCertifications, itemRoute: true }));
-export { GET, POST, PATCH, DELETE };
+} satisfies CrudOptions & { itemRoute?: false });
+// A certification on record is not edited or deleted through this route: it holds no client-owned field, and the application role may
+// only read and add rows.
+export { GET, POST };

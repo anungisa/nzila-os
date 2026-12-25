@@ -9,6 +9,9 @@
  *
  * Fail closed: a missing case, an unloadable fact, absent kernel storage or any contradiction yields no access.
  */
+import { CASE_ACCESS_PURPOSES, type CaseAccessPurpose } from '@/lib/cases/case-access-purpose'
+import {assignmentDeadlineParentIn,enqueueAssignmentDeadlineConvergenceIn} from '@/lib/cases/assignment-deadline-convergence'
+import type {ProcedureCaseKind} from '@/lib/procedural-rules/case-source'
 import { and, eq } from 'drizzle-orm'
 import { withRLSContext, type RLSTx } from '@/lib/db/with-rls-context'
 import { grievances } from '@/db/schema/domains/claims/grievances'
@@ -18,7 +21,7 @@ import { AuthorityStoreError, isUuid } from '@/lib/authority/store/executor'
 import { assignCase, reassignCase, revokeCaseAssignment } from '@/lib/authority/store/lifecycle'
 import { decideCase, drizzleExecutor, kernelDeps } from '@/lib/authority/store/route-adapter'
 import type { Action } from '@/lib/authority/ontology'
-import { lockAssignmentScope, requireRepresentativeCapacity, refreshRepresentativeWorkloads } from '@/lib/cases/assignment-capacity'
+import { prelockProductAssignmentIn, requireRepresentativeCapacity, refreshRepresentativeWorkloads } from '@/lib/cases/assignment-capacity'
 
 export interface CaseAccessScopeInput {
   canComment?: boolean
@@ -36,6 +39,8 @@ export interface GrantCaseAccessInput extends CaseAccessScopeInput {
   userId: string
   grantedBy: string
   accessRole: CaseAccessRole
+  /** Why the case is shared; kept in the grant's audit record. */
+  purpose: CaseAccessPurpose
   expiresAt?: Date | null
 }
 
@@ -72,7 +77,7 @@ export type CaseAccessMutationFailure = {
     | 'CASE_NOT_FOUND'
     | 'CASE_MANAGEMENT_AUTHORITY_REQUIRED'
     | 'GRANTEE_INELIGIBLE'
-    | 'SELF_GRANT_FORBIDDEN'
+    | 'SELF_GRANT_FORBIDDEN' | 'GRANT_PURPOSE_REQUIRED'
     | 'PRIMARY_OWNER_GRANT_FORBIDDEN'
     | 'INVALID_EXPIRY'
     | 'EXPIRY_REQUIRED'
@@ -331,10 +336,12 @@ export async function grantCaseAccessGuarded(
   input: GrantCaseAccessInput,
 ): Promise<{ ok: true; access: CaseCollaborator } | CaseAccessMutationFailure> {
   if (input.userId === input.grantedBy) return failure(403, 'SELF_GRANT_FORBIDDEN', 'A case access grant cannot target the grantor.')
+  if (!CASE_ACCESS_PURPOSES.includes(input.purpose)) return failure(400, 'GRANT_PURPOSE_REQUIRED', 'State why this case is being shared.')
   const terms = validateCaseAccessGrantTerms(input)
   if (terms) return terms
   try {
     return await withRLSContext({ organizationId: input.organizationId }, async (tx) => {
+      await prelockProductAssignmentIn(tx,{organizationId:input.organizationId,userId:input.grantedBy,caseId:input.grievanceId,assigneeId:input.userId})
       const [found] = await tx
         .select({ id: grievances.id })
         .from(grievances)
@@ -354,7 +361,7 @@ export async function grantCaseAccessGuarded(
         permissions: collaboratorPermissions(input),
         effectiveAt: new Date(Date.now() - 1000),
         expiresAt: input.expiresAt ?? null,
-        auditDetails: { accessRole: input.accessRole },
+        auditDetails: { accessRole: input.accessRole, purpose: input.purpose },
       })
       const granted = (await listCaseCollaborators(tx, input.organizationId, input.grievanceId)).find((c) => c.id === id)
       if (!granted) throw new AuthorityStoreError('PRECONDITION', 'the grant was recorded but is not live')
@@ -375,6 +382,7 @@ export async function revokeCaseAccessGuarded(params: {
 }): Promise<{ ok: true; before: CaseCollaborator; updated: CaseCollaborator } | CaseAccessMutationFailure> {
   try {
     return await withRLSContext({ organizationId: params.organizationId }, async (tx) => {
+      await prelockProductAssignmentIn(tx,{organizationId:params.organizationId,userId:params.actorId,caseId:params.grievanceId})
       const before = (await listCaseCollaborators(tx, params.organizationId, params.grievanceId)).find(
         (c) => c.id === params.assignmentId && c.relation === 'collaborator',
       )
@@ -402,13 +410,15 @@ export async function revokeCaseAccessGuarded(params: {
  */
 export async function assignPrimaryRepresentative(
   tx: RLSTx,
-  params: { organizationId: string; grievanceId: string; issuerUserId: string; assigneeUserId: string },
-): Promise<{ previousUserId: string | null }> {
-  await lockAssignmentScope(tx, params.organizationId)
+  params: { organizationId: string; grievanceId: string; issuerUserId: string; assigneeUserId: string; caseKind?: ProcedureCaseKind },
+): Promise<{ previousUserId: string | null; convergenceTaskId: string | null }> {
+  await prelockProductAssignmentIn(tx,{organizationId:params.organizationId,userId:params.issuerUserId,caseId:params.grievanceId,assigneeId:params.assigneeUserId})
+  const parent=await assignmentDeadlineParentIn(tx,{organizationId:params.organizationId,caseId:params.grievanceId,caseKind:params.caseKind})
+  const enqueue=(previousUserId:string|null)=>enqueueAssignmentDeadlineConvergenceIn(tx,{organizationId:params.organizationId,caseId:parent.id,caseKind:parent.kind,issuerUserId:params.issuerUserId,previousUserId,newUserId:params.assigneeUserId})
   const exec = drizzleExecutor(tx)
   const current = (await listCaseCollaborators(tx, params.organizationId, params.grievanceId)).filter((c) => c.relation !== 'collaborator')
   const holders = [...new Set(current.map((c) => c.userId))]
-  if (holders.length === 1 && holders[0] === params.assigneeUserId) return { previousUserId: params.assigneeUserId }
+  if (holders.length === 1 && holders[0] === params.assigneeUserId) return { previousUserId: params.assigneeUserId,convergenceTaskId:null }
   await requireRepresentativeCapacity(tx, params.organizationId, params.assigneeUserId, params.grievanceId)
   const effectiveAt = new Date(Date.now() - 1000)
   const permissions = ['read', 'read_internal', 'comment', 'write_notes', 'draft_action', 'upload_evidence', 'modify_document', 'process_ocr']
@@ -418,7 +428,7 @@ export async function assignPrimaryRepresentative(
       assigneeUserId: params.assigneeUserId, permissions, effectiveAt,
     })
     await refreshRepresentativeWorkloads(tx, params.organizationId, [params.assigneeUserId])
-    return { previousUserId: null }
+    return { previousUserId: null,convergenceTaskId:await enqueue(null) }
   }
   const [first, ...others] = holders
   await reassignCase(exec, kernelDeps, {
@@ -431,5 +441,5 @@ export async function assignPrimaryRepresentative(
     }
   }
   await refreshRepresentativeWorkloads(tx, params.organizationId, [...holders, params.assigneeUserId])
-  return { previousUserId: first }
+  return { previousUserId: first,convergenceTaskId:await enqueue(first) }
 }

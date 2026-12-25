@@ -8,12 +8,10 @@
 
 export const dynamic = 'force-dynamic';
 
-import { redirect } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
-import { requireUser, isSystemAdmin } from '@/lib/api-auth-guard';
-import { withSystemContext } from '@/lib/db/with-rls-context';
+import { readPlatformPage } from '@/lib/platform/platform-page';
 import {
   loadNpsSurveys,
   loadOnboarding,
@@ -22,11 +20,11 @@ import {
   type OnboardingRow,
 } from '@/lib/customer-success/dashboard-data';
 import Link from 'next/link';
+import { TenantContentNotice } from '@/components/platform/tenant-content-notice';
 import { UsageTelemetryNotice } from '@/components/platform/usage-telemetry-notice';
 import {
   Heart,
   Users,
-  Zap,
   ThumbsUp,
   MessageSquare,
   CheckCircle2,
@@ -34,7 +32,7 @@ import {
   BarChart3,
   Clipboard,
 } from 'lucide-react';
-import { getTranslations } from 'next-intl/server';
+import { getLocale, getTranslations } from 'next-intl/server';
 
 /* ── Helpers ── */
 const TAB_KEYS = ['overview', 'health', 'onboarding', 'feedback'] as const;
@@ -60,20 +58,12 @@ export default async function CustomerSuccessDashboard({
 }) {
   const { locale: routeLocale } = await paramsPromise;
   const t = await getTranslations('customerSuccessPage');
-  await requireUser();
-
-  // Cross-organization data (every tenant's success metrics) requires
-  // genuine platform-staff authority, not an ordinary per-org role name.
-  const hasAccess = await isSystemAdmin();
-  if (!hasAccess) {
-    redirect(`/${routeLocale}/dashboard`);
-  }
-
+  const uiLocale = await getLocale();
   const params = await searchParams;
   const tab = TAB_KEYS.find((key) => key === params.tab) ?? 'overview';
 
   const [overview, orgHealth, onboarding, npsSurveys] =
-    await withSystemContext(() =>
+    await readPlatformPage({ name: 'customer_success', capability: 'platform.stats.read', locale: routeLocale }, () =>
       Promise.all([
         loadOverview(),
         loadOrgHealth(),
@@ -124,7 +114,8 @@ export default async function CustomerSuccessDashboard({
       {/* ───────── OVERVIEW TAB ───────── */}
       {tab === 'overview' && (
         <>
-          <UsageTelemetryNotice />
+          <TenantContentNotice />
+        <UsageTelemetryNotice />
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             <Link href="?tab=health">
               <Card className="hover:shadow-md transition-shadow cursor-pointer">
@@ -137,7 +128,7 @@ export default async function CustomerSuccessDashboard({
                 <CardContent>
                   <div className="text-2xl font-bold">{overview.totalOrgs}</div>
                   <p className="text-xs text-muted-foreground">
-                    {t('activeMembersLabel', { active: overview.activeOrgs, members: overview.totalMembers })}
+                    {t('activeOrganizationsLabel', { count: overview.activeOrgs })}
                   </p>
                 </CardContent>
               </Card>
@@ -212,9 +203,6 @@ export default async function CustomerSuccessDashboard({
                       <div className="flex items-center justify-between">
                         <div>
                           <p className="text-sm font-medium">{org.name}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {t('orgMembersLabel', { members: org.memberCount })}
-                          </p>
                         </div>
                         <div className="flex items-center gap-2">
                           <span className={`text-sm font-bold ${healthColor(org.healthScore)}`}>
@@ -234,49 +222,6 @@ export default async function CustomerSuccessDashboard({
               </CardContent>
             </Card>
 
-            {/* Platform adoption summary */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Zap className="h-5 w-5" />
-                  {t('platformAdoptionTitle')}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <p className="text-sm text-muted-foreground">{t('cbasTitle')}</p>
-                    <p className="text-lg font-bold">{overview.totalCBAs}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {t('activeNegotiatingLabel', { active: overview.activeCBAs, negotiating: overview.negotiatingCBAs })}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-sm text-muted-foreground">{t('grievancesTitle')}</p>
-                    <p className="text-lg font-bold">{overview.totalGrievances}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {t('openResolvedLabel', { open: overview.openGrievances, resolved: overview.resolvedGrievances })}
-                    </p>
-                  </div>
-                </div>
-                <div className="border-t pt-4">
-                  <p className="text-sm font-medium mb-2">{t('cbaHealthTitle')}</p>
-                  <div className="space-y-1">
-                    {[
-                      { label: t('statusActive'), count: overview.activeCBAs, color: 'bg-green-500' },
-                      { label: t('statusNegotiating'), count: overview.negotiatingCBAs, color: 'bg-blue-500' },
-                      { label: t('statusExpired'), count: overview.expiredCBAs, color: 'bg-red-500' },
-                    ].map((item) => (
-                      <div key={item.label} className="flex items-center gap-2">
-                        <div className={`h-2 w-2 rounded-full ${item.color}`} />
-                        <span className="text-sm">{item.label}</span>
-                        <span className="text-sm font-bold ml-auto">{item.count}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
           </div>
         </>
       )}
@@ -284,6 +229,7 @@ export default async function CustomerSuccessDashboard({
       {/* ───────── CUSTOMER HEALTH TAB ───────── */}
       {tab === 'health' && (
         <>
+        <TenantContentNotice />
         <UsageTelemetryNotice />
         <Card>
           <CardHeader>
@@ -300,12 +246,9 @@ export default async function CustomerSuccessDashboard({
                     <th className="pb-2 font-medium">{t('tableOrganization')}</th>
                     <th className="pb-2 font-medium">{t('tableType')}</th>
                     <th className="pb-2 font-medium text-right">{t('tableHealth')}</th>
-                    <th className="pb-2 font-medium text-right">{t('tableMembers')}</th>
                     <th className="pb-2 font-medium text-right">{t('tableOpenTickets')}</th>
                     <th className="pb-2 font-medium text-right">{t('tableSatisfaction')}</th>
                     <th className="pb-2 font-medium text-right">{t('tableNps')}</th>
-                    <th className="pb-2 font-medium text-right">{t('tableGrievances')}</th>
-                    <th className="pb-2 font-medium text-right">{t('tableCbas')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -323,7 +266,6 @@ export default async function CustomerSuccessDashboard({
                           {org.healthScore}%
                         </span>
                       </td>
-                      <td className="py-3 text-right">{org.activeMemberCount}/{org.memberCount}</td>
                       <td className="py-3 text-right">{org.openTickets}</td>
                       <td className="py-3 text-right">
                         {org.avgTicketSatisfaction ? `${org.avgTicketSatisfaction}/5` : t('emptyDash')}
@@ -331,17 +273,6 @@ export default async function CustomerSuccessDashboard({
                       <td className="py-3 text-right">
                         {org.npsAvg ? org.npsAvg.toFixed(1) : t('emptyDash')}
                       </td>
-                      <td className="py-3 text-right">
-                        {org.openGrievances > 0 && (
-                          <span className="text-yellow-600">{t('openCount', { count: org.openGrievances })}</span>
-                        )}
-                        {org.openGrievances > 0 && org.resolvedGrievances > 0 && ' / '}
-                        {org.resolvedGrievances > 0 && (
-                          <span className="text-green-600">{t('resolvedCount', { count: org.resolvedGrievances })}</span>
-                        )}
-                        {org.openGrievances === 0 && org.resolvedGrievances === 0 && t('emptyDash')}
-                      </td>
-                      <td className="py-3 text-right">{org.totalCBAs}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -499,7 +430,7 @@ export default async function CustomerSuccessDashboard({
                           <Badge variant="outline" className="text-xs capitalize">{s.category}</Badge>
                         )}
                         <span className="text-xs text-muted-foreground">
-                          {new Date(s.submittedAt).toLocaleDateString()}
+                          {new Date(s.submittedAt).toLocaleDateString(uiLocale)}
                         </span>
                       </div>
                     </div>

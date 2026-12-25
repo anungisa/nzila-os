@@ -3,8 +3,8 @@
  * threshold.
  *
  * The list names every enrolled member with their plan, years of service and vesting, so it is a pension
- * administrator's record, not a member's: it was open at the member floor and returned whole rows. It now needs an
- * officer, returns an allow-listed projection, validates and bounds its inputs, runs in the tenant context, and records
+ * administrator's record, not a member's: it was open at the member floor and returned whole rows. It now needs the
+ * pension administration role the other organization-wide pension lists need (an office title is not that authority), returns an allow-listed projection, validates and bounds its inputs, runs in the tenant context, and records
  * who read it in the same transaction.
  *
  * It applies no eligibility rule: no plan in the source defines one. The caller must name the years-of-service threshold (the earlier
@@ -15,6 +15,7 @@ import { pensionMembers } from '@/db/schema';
 import { withApi, ApiError, z } from '@/lib/api/framework';
 import { withRLSContext } from '@/lib/db/with-rls-context';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
+import { isPensionAdministrator } from '@/lib/pension/pension-authority';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,8 +30,9 @@ export const GET = withApi(
     auth: { required: true, minRole: 'officer' },
     openapi: { tags: ['Pension'], summary: 'List pension members at or above a years-of-service threshold', description: 'A years-of-service filter the caller parameterizes; it does not determine retirement eligibility' },
   },
-  async ({ request, organizationId, userId }) => {
+  async ({ request, organizationId, userId, user }) => {
     if (!organizationId || !userId) throw ApiError.badRequest('Organization context required');
+    if (!isPensionAdministrator(user?.role)) throw ApiError.forbidden('Pension administration authority is required');
     const raw = new URL(request.url).searchParams.get('threshold');
     const parsed = querySchema.safeParse({ threshold: raw ?? undefined });
     if (!parsed.success) throw ApiError.badRequest('threshold (years of service) is required and must be a number between 1 and 60');

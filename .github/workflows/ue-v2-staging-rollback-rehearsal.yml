@@ -15,7 +15,7 @@ concurrency:
 jobs:
   plan:
     name: UE V2 rollback rehearsal — reviewed plan
-    if: github.repository == 'anungis437/nzila-os' && github.ref == 'refs/heads/main'
+    if: github.repository == 'anungisa/nzila-os' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: ue-staging-plan
     timeout-minutes: 10
@@ -44,7 +44,7 @@ jobs:
   rehearse:
     name: UE V2 rollback rehearsal — failed revision and recovery
     needs: plan
-    if: github.repository == 'anungis437/nzila-os' && github.ref == 'refs/heads/main'
+    if: github.repository == 'anungisa/nzila-os' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: ue-staging
     timeout-minutes: 35

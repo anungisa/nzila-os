@@ -11,6 +11,7 @@ import { getCaseActor } from '@/lib/cases/case-authorization';
 export const dynamic = 'force-dynamic';
 
 interface MembershipRow extends Record<string, unknown> {
+  id: string;
   status: string | null;
   membership_number: string | null;
   member_category: string | null;
@@ -29,7 +30,7 @@ export const GET = withApi(
     const actor = await getCaseActor();
     const rows = await withRLSContext(async (tx) =>
       tx.execute<MembershipRow>(sql`
-        SELECT m.status, m.membership_number, m.member_category, m.joined_at, m.union_join_date,
+        SELECT m.id, m.status, m.membership_number, m.member_category, m.joined_at, m.union_join_date,
                m.department, m.position, COALESCE(o.display_name, o.name) AS organization_name
         FROM organization_members m
         JOIN organizations o ON o.id = m.organization_id
@@ -41,6 +42,7 @@ export const GET = withApi(
     if (!row) return { membership: null };
     return {
       membership: {
+        memberId: row.id,
         organizationName: row.organization_name,
         status: row.status,
         membershipNumber: row.membership_number,

@@ -7,6 +7,7 @@ import { AUTHORITY_PHYSICAL_GUARDS } from '../../db/auth/authority-physical-guar
 import { REWARD_NOMINATION_GUARDS } from '../../db/auth/reward-nomination-guards'
 import { sourcePhysicalTriggers } from '../../db/auth/physical-guard-catalog'
 import { compileQueuedCaseMailSql, QUEUED_CASE_MAIL_OPERATION } from '../../db/auth/queued-case-mail'
+import { compileDeadlineReminderAuthoritySql, DEADLINE_REMINDER_OPERATION } from '../../db/auth/deadline-reminder-authority'
 import { projectSourcePhysicalTriggers } from './physical-trigger-source'
 import type { V2Plan } from './source'
 import { currentSecurityPrograms, CURRENT_CASE_GUARDS } from '../../../../tooling/scripts/lib/union-eyes-current-security-programs'
@@ -45,6 +46,30 @@ describe('complete current trigger source projection', () => {
     })
   })
 
+  it('projects the complete six deadline capability/source-lock attachments with exact ledger purpose',async()=>{
+    const triggers=await projectSourcePhysicalTriggers([], [compileDeadlineReminderAuthoritySql()],owners)
+    expect(triggers.map(trigger=>`${trigger.table_name}|${trigger.name}`).sort()).toEqual([
+      'claim_deadlines|ue_lock_deadline_mail_source',
+      'deadline_reminders|ue_deadline_intent_guard',
+      'grievance_deadlines|ue_lock_deadline_mail_source',
+      'grievance_procedural_exceptions|ue_lock_deadline_exception_source',
+      'ue_authority_requests|ue_deadline_capability_guard',
+      'ue_authority_requests|ue_record_deadline_capability',
+    ])
+    expect(triggers.find(trigger=>trigger.name==='ue_record_deadline_capability')).toMatchObject({
+      function_name:'ue_authority_record_event',tgtype:5,
+      condition:{kind:'text-equality',row:'new',column:'operation',value:DEADLINE_REMINDER_OPERATION},
+    })
+    expect(triggers.find(trigger=>trigger.name==='ue_lock_deadline_exception_source')).toMatchObject({
+      function_name:'ue_lock_queued_mail_authority',tgtype:31,
+      args_hex:Buffer.from('resource\0claim_id\0grievance_id\0').toString('hex'),
+    })
+    for(const table of ['claim_deadlines','grievance_deadlines'])
+      expect(triggers.find(trigger=>trigger.table_name===table)).toMatchObject({
+        function_name:'ue_lock_deadline_source',tgtype:31,args_hex:'',
+      })
+  })
+
   it('projects the actual complete flattened compiler programs, including every external and messaging trigger',async()=>{
     const programs=currentSecurityPrograms(plan,{postgresMajor:15})
     const sourcePrograms=[...compileSecurity(plan).statements,...programs.auth,programs.framework,
@@ -59,9 +84,15 @@ describe('complete current trigger source projection', () => {
       expect(identities.has(`public.${trigger.table}|${trigger.name}`),trigger.name).toBe(true)
     expect(triggers.filter(trigger=>trigger.schema==='user_management').map(trigger=>`${trigger.table_name}|${trigger.name}`).sort())
       .toEqual([
+        // Institution-exit freeze/closed-scope and SSO session-tag guards extend the auth relations.
+        'org_auth_policies|zz_ue_exit_source_freeze',
+        'organization_users|aa_ue_exit_closed_scope',
         'organization_users|auth_revoke_invites_on_membership_change',
         'organization_users|ue_lock_queued_mail_authority',
+        'organization_users|zz_ue_exit_source_freeze',
+        'user_sessions|aa_ue_exit_closed_scope',
         'user_sessions|ue_lock_queued_mail_authority',
+        'user_sessions|ue_sso_session_tag_immutable',
         'users|auth_revoke_invites_on_user_change',
         'users|ue_lock_queued_mail_authority',
       ])

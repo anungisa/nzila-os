@@ -3,7 +3,7 @@
  *
  * Covers getVotingSessionById, listVotingSessions, createVotingSession,
  * updateVotingSession, deleteVotingSession, addVotingOption, updateVotingOption,
- * deleteVotingOption, addVoterEligibility, bulkAddVoterEligibility,
+ * deleteVotingOption,
  * checkVoterEligibility, updateVoterEligibility, castVote, hasVoted,
  * calculateResults, calculateRankedChoiceResults, setProxyVoter,
  * removeProxyVoter, getSessionStatistics.
@@ -67,7 +67,8 @@ vi.mock('@/db/schema', () => ({
   votingSessions: { id: 'id', organizationId: 'orgId', status: 'status', type: 'type', startTime: 'startTime' },
   votingOptions: { id: 'id', sessionId: 'sessionId', orderIndex: 'orderIndex' },
   votes: { id: 'id', sessionId: 'sessionId', voterId: 'voterId', optionId: 'optionId', castAt: 'castAt', voterMetadata: 'voterMetadata' },
-  voterEligibility: { id: 'id', sessionId: 'sessionId', memberId: 'memberId' },
+  voterEligibility: { id: 'id', sessionId: 'sessionId', memberId: 'memberId', createdAt: 'createdAt' },
+  organizationMembers: { id: 'rosterId', userId: 'userId', organizationId: 'orgId', deletedAt: 'deletedAt' },
 }));
 
 vi.mock('drizzle-orm', () => ({
@@ -76,6 +77,7 @@ vi.mock('drizzle-orm', () => ({
   desc: vi.fn((a: any) => a),
   asc: vi.fn((a: any) => a),
   inArray: vi.fn((...a: any[]) => a),
+  isNull: vi.fn((...a: any[]) => a),
   count: vi.fn(() => 'count_fn'),
   gte: vi.fn((...a: any[]) => a),
   lte: vi.fn((...a: any[]) => a),
@@ -116,8 +118,6 @@ import {
   addVotingOption,
   updateVotingOption,
   deleteVotingOption,
-  addVoterEligibility,
-  bulkAddVoterEligibility,
   checkVoterEligibility,
   updateVoterEligibility,
   castVote,
@@ -261,7 +261,13 @@ describe('VotingService', () => {
 
     it('throws on error', async () => {
       mocks.mockInsertReturning.mockRejectedValue(new Error('constraint'));
-      await expect(createVotingSession({} as never)).rejects.toThrow('Failed to create');
+      await expect(createVotingSession(baseSession as never)).rejects.toThrow('Failed to create');
+    });
+
+    it('refuses an invalid title before any insert', async () => {
+      mocks.mockInsertReturning.mockClear();
+      await expect(createVotingSession({} as never)).rejects.not.toThrow('Failed to create');
+      expect(mocks.mockInsertReturning).not.toHaveBeenCalled();
     });
   });
 
@@ -366,49 +372,12 @@ describe('VotingService', () => {
     });
   });
 
-  // ── addVoterEligibility ───────────────────────────────────────────
-  describe('addVoterEligibility', () => {
-    it('inserts and returns eligibility', async () => {
-      queueSelects(draftSession);
-      mocks.mockInsertReturning.mockResolvedValue([baseEligibility]);
-      const r = await addVoterEligibility(baseEligibility as never, 'org-1');
-      expect(r.memberId).toBe('member-1');
-    });
-
-    it('throws on error', async () => {
-      queueSelects(draftSession);
-      mocks.mockInsertReturning.mockRejectedValue(new Error('DB'));
-      await expect(addVoterEligibility(baseEligibility as never, 'org-1')).rejects.toThrow('Failed to add voter eligibility');
-    });
-
-    it('refuses an opened session and does not insert', async () => {
-      queueSelects([baseSession]);
-      await expect(addVoterEligibility(baseEligibility as never, 'org-1')).rejects.toThrow('cannot change once the session has opened');
-      expect(mocks.mockInsertReturning).not.toHaveBeenCalled();
-    });
-  });
-
-  // ── bulkAddVoterEligibility ───────────────────────────────────────
-  describe('bulkAddVoterEligibility', () => {
-    it('inserts multiple and returns count', async () => {
-      queueSelects(draftSession);
-      mocks.mockInsertReturning.mockResolvedValue([{ id: '1' }, { id: '2' }, { id: '3' }]);
-      const count = await bulkAddVoterEligibility('session-1', ['m1', 'm2', 'm3'], 'org-1');
-      expect(count).toBe(3);
-    });
-
-    it('throws on error', async () => {
-      queueSelects(draftSession);
-      mocks.mockInsertReturning.mockRejectedValue(new Error('DB'));
-      await expect(bulkAddVoterEligibility('session-1', ['m'], 'org-1')).rejects.toThrow('Failed to bulk add');
-    });
-
-    it('refuses an opened session and does not insert', async () => {
-      queueSelects([baseSession]);
-      await expect(bulkAddVoterEligibility('session-1', ['m'], 'org-1')).rejects.toThrow('cannot change once the session has opened');
-      expect(mocks.mockInsertReturning).not.toHaveBeenCalled();
-    });
-  });
+  // Voter eligibility has one writer, the adopted-policy snapshot (lib/voting/eligibility-snapshot.ts); the service keeps no add path.
+  it('exposes no eligibility add path that could presume eligibility', async () => {
+    const service = await import('../voting-service')
+    expect('addVoterEligibility' in service).toBe(false)
+    expect('bulkAddVoterEligibility' in service).toBe(false)
+  })
 
   // ── checkVoterEligibility ─────────────────────────────────────────
   describe('checkVoterEligibility', () => {
@@ -457,6 +426,36 @@ describe('VotingService', () => {
 
   // ── castVote ──────────────────────────────────────────────────────
   describe('castVote', () => {
+    const openSession = (window: { startTime?: Date | null; endTime?: Date | null; status?: string } = {}) =>
+      [{ ...baseSession, startTime: new Date(Date.now() - 3_600_000), endTime: new Date(Date.now() + 3_600_000), ...window }];
+    beforeEach(() => queueSelects(openSession()));
+
+    it.each([
+      ['before the window opens', { startTime: new Date(Date.now() + 60_000) }, 'outside the voting window'],
+      ['after the window closed', { endTime: new Date(Date.now() - 1) }, 'outside the voting window'],
+      ['while the session is paused', { status: 'paused' }, 'not open'],
+    ])('refuses a ballot %s and stores nothing', async (_name, window, message) => {
+      mocks.mockSelect.mockReset();
+      mocks.mockSelect.mockReturnValue(chain([]));
+      queueSelects(openSession(window));
+      await expect(castVote('session-1', 'opt-1', 'user-1')).rejects.toThrow(message);
+      expect(mocks.mockInsertReturning).not.toHaveBeenCalled();
+    });
+
+    it('looks the voter up by their roster record, not by their account id', async () => {
+      const { eq } = await import('drizzle-orm');
+      vi.mocked(eq).mockClear();
+      mocks.mockInsertReturning.mockResolvedValue([{ id: 'vote-1' }]);
+      await castVote('session-1', 'opt-1', 'user-1');
+      expect(vi.mocked(eq).mock.calls).toContainEqual(['userId', 'user-1']);
+      expect(vi.mocked(eq).mock.calls).not.toContainEqual(['memberId', 'user-1']);
+    });
+
+    it('answers a ballot that lost a race as already cast', async () => {
+      mocks.mockInsertReturning.mockRejectedValue(Object.assign(new Error('Failed query'), { cause: { code: '23505' } }));
+      await expect(castVote('session-1', 'opt-1', 'user-1')).rejects.toThrow('already cast');
+    });
+
     it('casts vote for eligible voter', async () => {
       const vote = { id: 'vote-1', sessionId: 'session-1', optionId: 'opt-1' };
       mocks.mockInsertReturning.mockResolvedValue([vote]);
@@ -501,7 +500,7 @@ describe('VotingService', () => {
       spy.mockClear();
       mocks.mockInsertReturning.mockResolvedValue([{ id: 'vote-1' }]);
       await castVote('session-1', 'opt-1', 'member-1');
-      const ids = spy.mock.calls.find((c) => Array.isArray(c[1]))?.[1] as string[];
+      const ids = spy.mock.calls.find((c) => (c[0] as unknown) === 'voterId')?.[1] as string[];
       expect(ids).toHaveLength(2);
       expect(ids).toContain('member-1');
       expect(ids.some((i) => i !== 'member-1')).toBe(true);
@@ -542,6 +541,7 @@ describe('VotingService', () => {
       const insertedVoterIds: string[] = [];
       vi.doMock('@/db/db', () => ({
         db: {
+          select: vi.fn(() => chain(openSession())),
           query: {
             votingSessions: { findFirst: vi.fn() },
             votes: { findFirst: vi.fn(async () => null) },

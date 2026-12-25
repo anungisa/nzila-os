@@ -6,7 +6,7 @@ import '@testing-library/jest-dom/vitest'
 
 const push = vi.hoisted(() => vi.fn())
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }), useSearchParams: () => new URLSearchParams() }))
-vi.mock('next-intl', () => ({ useLocale: () => 'en-CA', useTranslations: () => (key: string) => key }))
+vi.mock('next-intl', async () => ({ useLocale: () => 'en-CA', useTranslations: (await import('@/tests/support/catalog-next-intl')).withCodeLabels(() => (key: string) => key) }))
 vi.mock('@/contexts/pilot-mode-context', () => ({ usePilotMode: () => ({ isPilotMode: true }) }))
 vi.mock('@/components/onboarding/action-hint', () => ({ ActionHint: () => null }))
 
@@ -89,7 +89,7 @@ function stubFetch(routes: { overdue?: Reply; upcoming?: Reply; grievances?: Rep
   const empty = { body: deadlineList([]) }
   const fetchMock = vi.fn(async (input: string) => {
     const url = new URL(input, 'http://localhost')
-    const reply =
+    const reply: Reply =
       url.pathname === '/api/deadlines/overdue' ? (routes.overdue ?? empty)
       : url.pathname === '/api/deadlines/upcoming' ? (routes.upcoming ?? empty)
       : url.pathname === '/api/grievances' ? (routes.grievances ?? { body: grievancesBody([]) })
@@ -161,11 +161,11 @@ describe('priorities console', () => {
     expect(screen.getByText('Due in 10 days')).toBeInTheDocument()
     expect(screen.getByText('Due tomorrow')).toBeInTheDocument()
     expect(screen.getByText('Due today')).toBeInTheDocument()
-    expect(screen.getByText('Status: arbitration')).toBeInTheDocument()
-    expect(screen.getByText('Status: filed')).toBeInTheDocument()
-    expect(screen.getAllByText('critical')).toHaveLength(3)
-    expect(screen.getAllByText('high')).toHaveLength(2)
-    expect(screen.getAllByText('normal')).toHaveLength(4)
+    expect(screen.getByText('Status: Arbitration')).toBeInTheDocument()
+    expect(screen.getByText('Status: Filed')).toBeInTheDocument()
+    expect(screen.getAllByText('Critical')).toHaveLength(3)
+    expect(screen.getAllByText('High')).toHaveLength(2)
+    expect(screen.getAllByText('Normal')).toHaveLength(4)
 
     // Claims carry no deadline, so they are not read; the active grievances are asked for by status.
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
@@ -178,8 +178,8 @@ describe('priorities console', () => {
   it("offers staff their permitted work area, and a member nothing: no organization-wide deadline is requested on a member's behalf", async () => {
     stubFetch({ overdue: { body: deadlineList([deadline({ deadlineName: 'Step 1 response', dueDate: at(-DAY), claimId: 'c0000000-0000-4000-8000-0000000000aa' })]) } })
     const staff = render(<PrioritiesConsole role="steward" />)
-    await userEvent.click(await screen.findByRole('button', { name: 'Open my work area' }))
-    expect(push).toHaveBeenCalledWith('/en-CA/dashboard/workbench')
+    await userEvent.click(await screen.findByRole('button', { name: 'Open' }))
+    expect(push).toHaveBeenCalledWith('/en-CA/dashboard/claims/c0000000-0000-4000-8000-0000000000aa')
     staff.unmount()
 
     const fetchMock = stubFetch({ overdue: { body: deadlineList([deadline()]) } })
@@ -218,7 +218,8 @@ describe('priorities console', () => {
 
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('Priorities could not be loaded. Retry to see their current state.')
-    expect(within(alert).getByText('Overdue deadlines: Deadlines could not be read')).toBeInTheDocument()
+    expect(within(alert).getByText(/The service is temporarily unavailable\. Try again shortly\./)).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent('Overdue deadlines: Deadlines could not be read');
     expect(within(alert).getByText('Upcoming deadlines: Unexpected response from the server')).toBeInTheDocument()
     expect(within(alert).getByText('Grievances: Network error')).toBeInTheDocument()
     expect(screen.queryByText('Nothing urgent right now')).not.toBeInTheDocument()

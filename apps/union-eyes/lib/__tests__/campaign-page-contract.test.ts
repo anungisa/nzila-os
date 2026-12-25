@@ -47,7 +47,7 @@ describe('campaign detail page', () => {
 
   it('says that sending is unavailable by an id the capability registry holds', () => {
     expect(source).toContain('capability="UE-ACTION-CAMPAIGN-SEND"')
-    expect(getCapability('UE-ACTION-CAMPAIGN-SEND')?.state).toBe('NOT_IMPLEMENTED')
+    expect(getCapability('UE-ACTION-CAMPAIGN-SEND')?.state).toBe('LIMITED')
   })
 
   it.each(LOCALES)('has every message it asks for, and a word for every status, type and channel the table can hold (%s)', (locale) => {
@@ -71,7 +71,7 @@ describe('campaign wizard', () => {
 
   it('says that sending is unavailable by an id the capability registry holds', () => {
     expect(source).toContain('capability="UE-ACTION-CAMPAIGN-SEND"')
-    expect(getCapability('UE-ACTION-CAMPAIGN-SEND')?.state).toBe('NOT_IMPLEMENTED')
+    expect(getCapability('UE-ACTION-CAMPAIGN-SEND')?.state).toBe('LIMITED')
   })
 
   it.each(LOCALES)('has every message it asks for and none of the scheduling or test-mode ones it dropped (%s)', (locale) => {

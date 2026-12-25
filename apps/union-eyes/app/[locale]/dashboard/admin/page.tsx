@@ -15,11 +15,13 @@ export const dynamic = 'force-dynamic';
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from 'next-intl';
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { motion } from "framer-motion";
 import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
 import { CapabilityUnavailable } from "@/components/system/capability-unavailable";
-import { ApiShapeError, envelopeData, isRecord, readApiError } from "@/lib/client/api-envelope";
+import { useMayOpen } from "@/components/dashboard/dashboard-role";
+import { ApiShapeError, envelopeData, failureDetail, failureLanguage, isRecord, readApiFailure, type FailureLanguage, apiFailureFrom } from "@/lib/client/api-envelope";
 import {
   Users,
   Settings,
@@ -36,6 +38,7 @@ import {
   Loader2,
   AlertCircle,
 } from "lucide-react";
+import { ScrollRegion } from '@/components/ui/scroll-region';
 
 type AdminSection =
   | "overview"
@@ -156,7 +159,11 @@ const count = (value: unknown): number | null => {
   const n = typeof value === "string" && value.trim() !== "" ? Number(value) : value;
   return typeof n === "number" && Number.isFinite(n) ? n : null;
 };
-const errorText = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+/** What a person can be told about a failed call: the reason the route states, in the page language where one is held, else nothing. */
+const reasonSuffix = (error: unknown, language: FailureLanguage): string => {
+  const detail = failureDetail(error, language);
+  return detail ? `: ${detail}` : "";
+};
 
 /** The rows of a list route: withApi answers { success, data: rows }. */
 function rowsOf(body: unknown): Record<string, unknown>[] {
@@ -240,7 +247,7 @@ interface Remote<T> {
 }
 
 /** Reads `url` (when there is one) and keeps the outcome: the data, the failure, or neither while it loads. */
-function useRemote<T>(url: string | null, read: (body: unknown) => T, reload: number): Remote<T> {
+function useRemote<T>(url: string | null, read: (body: unknown) => T, reload: number, language: FailureLanguage): Remote<T> {
   const [state, setState] = useState<Remote<T>>({ loading: url !== null, error: null, data: null });
   useEffect(() => {
     if (url === null) return;
@@ -249,16 +256,16 @@ function useRemote<T>(url: string | null, read: (body: unknown) => T, reload: nu
       setState({ loading: true, error: null, data: null });
       try {
         const response = await fetch(url, { signal: controller.signal });
-        if (!response.ok) throw new Error(await readApiError(response, `HTTP ${response.status}`));
+        if (!response.ok) throw await readApiFailure(response, `Request failed with status ${response.status}`);
         setState({ loading: false, error: null, data: read(await response.json()) });
       } catch (error) {
         if (controller.signal.aborted) return;
-        setState({ loading: false, error: errorText(error), data: null });
+        setState({ loading: false, error: failureDetail(error, language) ?? "", data: null });
       }
     };
     load();
     return () => controller.abort();
-  }, [url, read, reload]);
+  }, [url, read, reload, language]);
   return state;
 }
 
@@ -269,7 +276,7 @@ function LoadFailure({ title, detail, retryLabel, onRetry }: { title: string; de
         <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
         <div className="space-y-2">
           <p className="font-semibold">{title}</p>
-          <p>{detail}</p>
+          {detail !== "" && <p>{detail}</p>}
           <button onClick={onRetry} className="rounded border border-red-300 bg-white px-3 py-1 font-medium hover:bg-red-100">
             {retryLabel}
           </button>
@@ -285,14 +292,19 @@ type CallState =
   | { kind: "idle" }
   | { kind: "running"; label: string }
   | { kind: "done"; status: number; ok: boolean; text: string }
-  | { kind: "failed"; message: string };
+  | { kind: "failed" };
 
 function useEndpointCall() {
-  const [state, setState] = useState<CallState>({ kind: "idle" });
+  const language = failureLanguage(useLocale());
   const run = async (label: string, request: () => Promise<Response>) => {
     setState({ kind: "running", label });
     try {
       const response = await request();
+      if (!response.ok) {
+        const failure = await readApiFailure(response);
+        setState({ kind: "done", status: response.status, ok: false, text: failureDetail(failure, language) ?? "" });
+        return;
+      }
       const raw = await response.text();
       let shown = raw;
       try {
@@ -300,11 +312,12 @@ function useEndpointCall() {
       } catch {
         // Not JSON: the answer is shown exactly as received.
       }
-      setState({ kind: "done", status: response.status, ok: response.ok, text: shown });
-    } catch (error) {
-      setState({ kind: "failed", message: errorText(error) });
+      setState({ kind: "done", status: response.status, ok: true, text: shown });
+    } catch {
+      setState({ kind: "failed" });
     }
   };
+  const [state, setState] = useState<CallState>({ kind: "idle" });
   return [state, run] as const;
 }
 
@@ -316,20 +329,20 @@ function ResultPanel({ state }: { state: CallState }) {
   }
   if (state.kind === "failed") {
     return (
-      <pre role="alert" className="mt-4 max-h-64 overflow-auto rounded-lg border border-red-200 bg-red-50 p-4 font-mono text-xs">
-        {`${t("ai.networkError")}\n\n${state.message}`}
-      </pre>
+      <ScrollRegion as="pre" role="alert" className="mt-4 max-h-64 overflow-auto rounded-lg border border-red-200 bg-red-50 p-4 font-mono text-xs">
+        {t("ai.networkError")}
+      </ScrollRegion>
     );
   }
   return (
-    <pre
+    <ScrollRegion as="pre"
       role={state.ok ? "status" : "alert"}
       className={`mt-4 max-h-64 overflow-auto rounded-lg border p-4 font-mono text-xs ${
         state.ok ? "border-green-200 bg-green-50" : "border-red-200 bg-red-50"
       }`}
     >
       {`${state.ok ? t("ai.ok") : t("ai.error")} (${state.status})\n\n${state.text}`}
-    </pre>
+    </ScrollRegion>
   );
 }
 
@@ -461,8 +474,11 @@ function AiEndpointTester({ title, body }: { title: string; body: string }) {
 
 export default function AdminPage() {
   const t = useTranslations();
+  const code = useCodeLabel();
   const locale = useLocale();
   const copy = useCopy();
+  const mayOpen = useMayOpen();
+  const language = failureLanguage(locale);
   const numberLocale = locale.toLowerCase().startsWith("fr") ? "fr-CA" : "en-CA";
   const [activeSection, setActiveSection] = useState<AdminSection>("overview");
   const [searchQuery, setSearchQuery] = useState("");
@@ -483,21 +499,21 @@ export default function AdminPage() {
   const usersUrl = `/api/admin/users${search.length >= MIN_USER_SEARCH ? `?search=${encodeURIComponent(search)}` : ""}`;
   const localsUrl = `/api/admin/organizations${search ? `?search=${encodeURIComponent(search)}` : ""}`;
 
-  const stats = useRemote(activeSection === "overview" ? "/api/admin/stats/overview" : null, readStats, overviewReload);
-  const users = useRemote(activeSection === "users" ? usersUrl : null, readUsers, usersReload);
-  const locals = useRemote(activeSection === "locals" ? localsUrl : null, readLocals, localsReload);
-  const health = useRemote(activeSection === "database" ? "/api/admin/database/health" : null, readHealth, healthReload);
+  const stats = useRemote(activeSection === "overview" ? "/api/admin/stats/overview" : null, readStats, overviewReload, language);
+  const users = useRemote(activeSection === "users" ? usersUrl : null, readUsers, usersReload, language);
+  const locals = useRemote(activeSection === "locals" ? localsUrl : null, readLocals, localsReload, language);
+  const health = useRemote(activeSection === "database" ? "/api/admin/database/health" : null, readHealth, healthReload, language);
 
   const handleDeleteUser = async (user: SystemUser) => {
     if (!confirm(copy.confirmRemove)) return;
     setBusy(`delete-${user.id}`);
     try {
       const response = await fetch(`/api/admin/users/${user.id}?organizationId=${encodeURIComponent(user.organizationId)}`, { method: "DELETE" });
-      if (!response.ok) throw new Error(await readApiError(response, `HTTP ${response.status}`));
+      if (!response.ok) throw await readApiFailure(response);
       toast.success(copy.userRemoved);
       setUsersReload((n) => n + 1);
     } catch (error) {
-      toast.error(`${copy.removeFailed}: ${errorText(error)}`);
+      toast.error(`${copy.removeFailed}${reasonSuffix(error, language)}`);
     } finally {
       setBusy(null);
     }
@@ -511,11 +527,11 @@ export default function AdminPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "toggleStatus" }),
       });
-      if (!response.ok) throw new Error(await readApiError(response, `HTTP ${response.status}`));
+      if (!response.ok) throw await readApiFailure(response);
       toast.success(copy.statusUpdated);
       setUsersReload((n) => n + 1);
     } catch (error) {
-      toast.error(`${copy.statusFailed}: ${errorText(error)}`);
+      toast.error(`${copy.statusFailed}${reasonSuffix(error, language)}`);
     } finally {
       setBusy(null);
     }
@@ -527,15 +543,15 @@ export default function AdminPage() {
     try {
       const response = await fetch("/api/admin/database/optimize", { method: "POST" });
       const body: unknown = await response.json().catch(() => null);
-      const message = isRecord(body) ? text(body.message) ?? text(body.error) : null;
+      const message = isRecord(body) ? text(body.message) : null;
       if (response.ok && isRecord(body) && body.success === true) {
-        toast.success(message ?? copy.optimizeDone);
+        toast.success(language === "en" && message ? message : copy.optimizeDone);
         setHealthReload((n) => n + 1);
       } else {
-        toast.error(message ?? `${copy.optimizeFailed} (HTTP ${response.status})`);
+        toast.error(`${copy.optimizeFailed}${reasonSuffix(apiFailureFrom(response.status, body), language)}`);
       }
-    } catch (error) {
-      toast.error(`${copy.optimizeFailed}: ${errorText(error)}`);
+    } catch {
+      toast.error(copy.optimizeFailed);
     } finally {
       setBusy(null);
     }
@@ -544,7 +560,7 @@ export default function AdminPage() {
   const adminSections = [
     { id: "overview", label: t('admin.sections.overview'), icon: <BarChart3 className="w-5 h-5" />, color: "bg-blue-100 text-blue-700" },
     { id: "users", label: t('admin.sections.userManagement'), icon: <Users className="w-5 h-5" />, color: "bg-purple-100 text-purple-700" },
-    { id: "locals", label: t('admin.sections.localSections'), icon: <Building2 className="w-5 h-5" />, color: "bg-green-100 text-green-700" },
+    { id: "locals", label: t('admin.sections.localSections'), icon: <Building2 className="w-5 h-5" />, color: "bg-green-100 text-green-800" },
     { id: "system", label: t('admin.sections.systemSettings'), icon: <Settings className="w-5 h-5" />, color: "bg-orange-100 text-orange-700" },
     { id: "security", label: t('admin.sections.security'), icon: <Shield className="w-5 h-5" />, color: "bg-red-100 text-red-700" },
     { id: "reports", label: t('admin.sections.reports'), icon: <FileText className="w-5 h-5" />, color: "bg-indigo-100 text-indigo-700" },
@@ -555,7 +571,7 @@ export default function AdminPage() {
   const roleConfig: Record<string, { label: string; color: string }> = {
     admin: { label: t('admin.roles.admin'), color: "bg-red-100 text-red-700" },
     lro: { label: t('admin.roles.lro'), color: "bg-blue-100 text-blue-700" },
-    steward: { label: t('admin.roles.steward'), color: "bg-green-100 text-green-700" },
+    steward: { label: t('admin.roles.steward'), color: "bg-green-100 text-green-800" },
     member: { label: t('admin.roles.member'), color: "bg-gray-100 text-gray-700" },
   };
 
@@ -564,7 +580,7 @@ export default function AdminPage() {
   const searchBox = (placeholder: string, focus: string) => (
     <div className="relative mb-6">
       <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-      <input
+      <input aria-label={placeholder}
         type="text"
         placeholder={placeholder}
         value={searchQuery}
@@ -658,7 +674,7 @@ export default function AdminPage() {
               <h2 className="text-xl font-bold text-gray-900 mb-4">{copy.setupHubTitle}</h2>
               <p className="text-sm text-gray-600 mb-5">{copy.setupHubBody}</p>
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
-                {copy.hub.map((entry) => (
+                {copy.hub.filter((entry) => mayOpen(entry.href)).map((entry) => (
                   <Link
                     key={entry.title}
                     href={`/${locale}${entry.href}`}
@@ -692,7 +708,7 @@ export default function AdminPage() {
               {searchBox(t('admin.users.searchPlaceholder'), "focus:ring-blue-500")}
               {searchTooShort && <p className="mb-4 text-sm text-gray-600">{copy.searchTooShort}</p>}
 
-              <div className="overflow-x-auto">
+              <ScrollRegion className="overflow-x-auto">
                 {users.error !== null ? (
                   <LoadFailure title={copy.couldNotLoad("users")} detail={users.error} retryLabel={copy.retry} onRetry={() => setUsersReload((n) => n + 1)} />
                 ) : users.loading ? (
@@ -734,10 +750,10 @@ export default function AdminPage() {
                               disabled={busy === `status-${user.id}`}
                               title={copy.toggleStatus}
                               className={`px-2 py-1 rounded-full text-xs font-medium cursor-pointer hover:opacity-80 disabled:opacity-50 ${
-                                user.status === "active" ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-700"
+                                user.status === "active" ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-700"
                               }`}
                             >
-                              {user.status || copy.notRecorded}
+                              {user.status ? code('memberStatus', user.status) : copy.notRecorded}
                             </button>
                           </td>
                           <td className="py-3 px-4">
@@ -755,7 +771,7 @@ export default function AdminPage() {
                     </tbody>
                   </table>
                 )}
-              </div>
+              </ScrollRegion>
             </Card>
           </motion.div>
         )}
@@ -791,10 +807,10 @@ export default function AdminPage() {
                           </h3>
                           <span
                             className={`px-2 py-0.5 rounded-full text-xs font-medium ${
-                              local.status === "active" ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-700"
+                              local.status === "active" ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-700"
                             }`}
                           >
-                            {local.status || copy.notRecorded}
+                            {local.status ? code('organizationStatus', local.status) : copy.notRecorded}
                           </span>
                         </div>
                         {local.number && <p className="text-sm font-medium text-gray-700">{local.name}</p>}

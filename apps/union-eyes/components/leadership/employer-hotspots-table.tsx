@@ -10,7 +10,8 @@
 "use client";
 
 import * as React from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { Building2, TrendingUp, TrendingDown, Minus, ExternalLink } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -25,6 +26,7 @@ import {
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import type { LeadershipEmployerTrend } from '@/lib/leadership/dashboard-contract';
+import { ScrollRegion } from '@/components/ui/scroll-region';
 
 // ─── Types ────────────────────────────────────────────────────
 
@@ -72,6 +74,8 @@ export function EmployerHotspotsTable({
   className,
 }: EmployerHotspotsTableProps) {
   const t = useTranslations("leadershipDashboard.employerHotspots");
+  const code = useCodeLabel();
+  const uiLocale = useLocale();
   const sorted = [...employers].sort((a, b) => b.activeGrievances - a.activeGrievances);
 
   return (
@@ -89,7 +93,7 @@ export function EmployerHotspotsTable({
           {t("noData")}
         </p>
       ) : (
-        <div className="overflow-auto">
+        <ScrollRegion className="overflow-auto">
           <Table>
             <TableHeader>
               <TableRow>
@@ -115,9 +119,9 @@ export function EmployerHotspotsTable({
                       className={cn(
                         "font-semibold",
                         emp.activeGrievances >= 5
-                          ? "text-red-600"
+                          ? "text-red-700"
                           : emp.activeGrievances >= 3
-                            ? "text-amber-600"
+                            ? "text-amber-700"
                             : "text-foreground"
                       )}
                     >
@@ -136,7 +140,7 @@ export function EmployerHotspotsTable({
                   <TableCell className="text-center">{emp.resolvedThisQuarter}</TableCell>
                   <TableCell>
                     <Badge variant="secondary" className="text-[10px]">
-                      {emp.topCategory}
+                      {code('grievanceType', emp.topCategory)}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-center">
@@ -147,7 +151,7 @@ export function EmployerHotspotsTable({
                   </TableCell>
                   <TableCell className="text-right text-xs text-muted-foreground">
                     {emp.lastCommunicationDate
-                      ? new Date(emp.lastCommunicationDate).toLocaleDateString()
+                      ? new Date(emp.lastCommunicationDate).toLocaleDateString(uiLocale)
                       : "—"}
                   </TableCell>
                   <TableCell>
@@ -156,6 +160,7 @@ export function EmployerHotspotsTable({
                         variant="ghost"
                         size="icon"
                         className="h-7 w-7"
+                        aria-label={t("viewEmployer", { name: emp.employerName })}
                         onClick={() => onViewEmployer(emp.employerId)}
                       >
                         <ExternalLink className="h-3.5 w-3.5" />
@@ -166,7 +171,7 @@ export function EmployerHotspotsTable({
               ))}
             </TableBody>
           </Table>
-        </div>
+        </ScrollRegion>
       )}
     </Card>
   );

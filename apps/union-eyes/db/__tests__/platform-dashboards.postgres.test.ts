@@ -2,11 +2,12 @@
  * The platform dashboards' cross-organization reads (lib/customer-success/dashboard-data.ts, lib/platform-economics/billing-admin-data.ts) on real
  * PostgreSQL, as the real roles.
  *
- * Both dashboards show figures across every organization, so they run on the system role, behind a platform-role check in the page. The billing
+ * Both dashboards show figures across every organization, so they run on the system role, behind the platform-staff gate of the page
+ * (lib/platform/platform-page.ts). The billing
  * dashboard read through the module-level handle with no context and the customer success loaders ran wherever the page happened to call them; this
  * runs the unmodified loaders with only the context boundary replaced by the harness's (a system transaction for withSystemContext) and proves that
- *   - the system role reads every organization's rows (what an independent superuser count says), and the per-organization health, onboarding
- *     and survey rows carry the seeded organizations' own figures;
+ *   - the system role reads every organization's tickets, survey answers and onboarding (what an independent superuser count says), the
+ *     per-organization rows carry the seeded organizations' own figures, and no member, case or agreement figure is among them (issue #1118);
  *   - the billing read returns the subscriptions, invoices and payments of both seeded organizations with the organization names joined;
  *   - control: a tenant session sees only its own organization's subscriptions and, with no organization, nothing, so a tenant context cannot serve these pages.
  *
@@ -104,12 +105,9 @@ describe.skipIf(!URL)('the platform dashboards\' reads on the combined schema, a
   describe('customer success', () => {
     it('reads the platform-wide figures across every organization, as an independent count of the tables does', async () => {
       const overview = await withSystemContext(() => success!.loadOverview())
-      expect(overview.totalGrievances).toBe(await count('grievances'))
       expect(overview.totalNpsSurveys).toBe(await count('customer_nps_surveys'))
-      expect(overview.totalCBAs).toBe(await count('collective_agreements'))
-      expect(overview.totalGrievances).toBeGreaterThanOrEqual(3)
       expect(overview.openTickets).toBeGreaterThanOrEqual(1)
-      expect(Object.keys(overview).filter((key) => /settlement/i.test(key))).toEqual([])
+      expect(Object.keys(overview).sort()).toEqual(['activeOrgs', 'avgSatisfaction', 'npsScore', 'openTickets', 'totalNpsSurveys', 'totalOrgs'])
     })
 
     it('has no privilege on settlements as the system role, so none can be read for the platform', async () => {
@@ -121,8 +119,9 @@ describe.skipIf(!URL)('the platform dashboards\' reads on the combined schema, a
       const health = await withSystemContext(() => success!.loadOrgHealth())
       const alpha = health.find((row) => row.id === ORG_A)
       const beta = health.find((row) => row.id === ORG_B)
-      expect(alpha).toMatchObject({ name: `Alpha ${tag}`, memberCount: 40, openGrievances: 1, resolvedGrievances: 1, openTickets: 1, totalCBAs: 1, npsAvg: 10 })
-      expect(beta).toMatchObject({ name: `Beta ${tag}`, memberCount: 60, openGrievances: 1, resolvedGrievances: 0, openTickets: 0, totalCBAs: 0, npsAvg: 3 })
+      expect(alpha).toMatchObject({ name: `Alpha ${tag}`, openTickets: 1, npsAvg: 10 })
+      expect(beta).toMatchObject({ name: `Beta ${tag}`, openTickets: 0, npsAvg: 3 })
+      expect(Object.keys(alpha!).filter((key) => /member|grievance|cba/i.test(key))).toEqual([])
       expect(health.some((row) => row.id === PLATFORM_ORG)).toBe(false)
     })
 

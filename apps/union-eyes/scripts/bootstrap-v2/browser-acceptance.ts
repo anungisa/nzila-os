@@ -16,19 +16,10 @@ import {
   assertOwnedLocalOrigin, governPrimaryAssignment, login as loginOwnedFixturePrincipal, type OwnedLoadFixture,
 } from './authenticated-casework-load'
 import type { seedNextHttpSmoke } from './next-http-smoke'
+import {closeCredentialObservedContext,observeBrowserCookieValues,observeBrowserIssuedCredentials,type CredentialObserver} from './issued-auth-credentials'
 
-export const BROWSER_PROFILES = [
-  { id: 'desktop-en', locale: 'en-CA', viewport: { width: 1440, height: 1000 }, mobile: false },
-  { id: 'desktop-fr', locale: 'fr-CA', viewport: { width: 1440, height: 1000 }, mobile: false },
-  { id: 'mobile-en', locale: 'en-CA', viewport: { width: 390, height: 844 }, mobile: true },
-  { id: 'mobile-fr', locale: 'fr-CA', viewport: { width: 390, height: 844 }, mobile: true },
-] as const
-export const REQUIRED_BROWSER_CHECKS = [
-  'member-password-totp-ui', 'member-intake-labels-and-create', 'member-case-list-reopen',
-  'staff-password-totp-ui', 'staff-case-read', 'staff-deadline-create-reschedule-complete-cancel',
-  'member-deadline-read-only', 'other-member-case-denial', 'foreign-tenant-case-denial',
-  'finance-read-and-write-denial', 'logout-revocation',
-] as const
+import {BROWSER_PROFILES,REQUIRED_BROWSER_CHECKS,browserProofPassed} from './engineering-proof.mjs'
+export {BROWSER_PROFILES,REQUIRED_BROWSER_CHECKS,browserProofPassed} from './engineering-proof.mjs'
 /** Fixed-value evidence of one browser intake attempt: no typed content, identifier, cookie or response body. */
 export interface IntakeSubmissionEvidence {
   blockingDialogs: number
@@ -47,6 +38,12 @@ export function responseClass(status: number | null): IntakeSubmissionEvidence['
   if (status >= 300) return '3XX'
   return '2XX'
 }
+/** Fixed-value interaction evidence only; no values, response bodies or DOM snapshots. */
+export interface PasswordSubmissionEvidence {
+  requests: number; responseStatus: number | null; passwordFormPresent: boolean
+  emailValid: boolean | null; passwordValid: boolean | null; submitEnabled: boolean | null
+  blockingDialogs: number
+}
 type Profile = (typeof BROWSER_PROFILES)[number]
 type CheckStatus = 'UNEXECUTED' | 'PASS' | 'FAIL'
 interface ProfileResult {
@@ -54,7 +51,7 @@ interface ProfileResult {
   locale: string
   viewport: { width: number; height: number }
   checks: { name: string; status: CheckStatus; failureKind?: string; failureCode?: string; failureStage?: string; failurePath?: string
-    submission?: IntakeSubmissionEvidence }[]
+    submission?: IntakeSubmissionEvidence; authentication?: PasswordSubmissionEvidence }[]
   status: CheckStatus
 }
 interface BrowserResult {
@@ -122,25 +119,12 @@ export function browserLaunchFailureKind(error: unknown) {
   if (/Cannot find module|ERR_MODULE_NOT_FOUND/i.test(message)) return 'PLAYWRIGHT_MODULE_UNRESOLVED'
   return browserFailureKind(error)
 }
-export function browserProofPassed(result: Pick<BrowserResult,
-  'setup' | 'profiles' | 'externalRequestsBlocked' | 'unhandledBrowserErrors' | 'serverErrors' | 'cleanup'>) {
-  return result.setup === 'PASS' && result.externalRequestsBlocked === 0 &&
-    result.unhandledBrowserErrors === 0 && result.serverErrors === 0 &&
-    result.cleanup.browserClosed && result.cleanup.contextsClosed && result.cleanup.errors.length === 0 &&
-    result.profiles.length === BROWSER_PROFILES.length &&
-    BROWSER_PROFILES.every((profile) => {
-      const matches = result.profiles.filter((row) => row.id === profile.id)
-      return matches.length === 1 && matches[0].locale === profile.locale &&
-        matches[0].viewport.width === profile.viewport.width && matches[0].viewport.height === profile.viewport.height &&
-        matches[0].status === 'PASS' && matches[0].checks.length === REQUIRED_BROWSER_CHECKS.length &&
-        REQUIRED_BROWSER_CHECKS.every((name) => matches[0].checks.filter((check) => check.name === name && check.status === 'PASS').length === 1)
-    })
-}
 function record(value: unknown): Record<string, unknown> {
   assert.ok(value && typeof value === 'object' && !Array.isArray(value), 'JSON_OBJECT_REQUIRED')
   return value as Record<string, unknown>
 }
-async function json(response: BrowserResponse) {
+async function json(response: BrowserResponse,observeCredential?:CredentialObserver) {
+  await observeBrowserIssuedCredentials(response,observeCredential)
   assert.ok(response.status() < 300, 'ACTUAL_BROWSER_WRITE_FAILED')
   return record(await response.json())
 }
@@ -245,6 +229,8 @@ async function uiLogin(input: {
   context: BrowserContext; page: Page; origin: string; locale: string; organizationId: string
   person: { id: string; email: string }; password: string; mfaSecret: string
   scan?: (page: Page, label: string) => Promise<void>
+  onPasswordFailure?: (evidence: PasswordSubmissionEvidence) => void
+  observeCredential?:CredentialObserver
 }) {
   const copy = input.locale === 'fr-CA' ? fr : en
   const { page, context, origin, person, password, mfaSecret } = input
@@ -260,13 +246,32 @@ async function uiLogin(input: {
   await email.fill(person.email)
   await passwordField.fill(password)
   stage('PASSWORD_LOGIN')
-  const loginPromise = actualResponse(page, '/api/auth/login', 'POST')
-  await passwordField.press('Enter')
-  const loginResponse = await loginPromise
-  const login = await json(loginResponse)
+  let requests = 0, responseStatus: number | null = null
+  const isLogin = (url: string, method: string) => new URL(url).pathname === '/api/auth/login' && method === 'POST'
+  const onRequest = (request: { url(): string; method(): string }) => { if (isLogin(request.url(), request.method())) requests++ }
+  const onResponse = (response: BrowserResponse) => { if (isLogin(response.url(), response.request().method())) responseStatus = response.status() }
+  page.on('request', onRequest); page.on('response', onResponse)
+  let login: Record<string, unknown>
+  try {
+    const loginPromise = actualResponse(page, '/api/auth/login', 'POST')
+    await passwordField.press('Enter')
+    login = await json(await loginPromise,input.observeCredential)
+  } catch (error) {
+    const form = await page.evaluate(() => {
+      const email = document.querySelector<HTMLInputElement>('form[data-hydrated="true"] input[type="email"]')
+      const password = document.querySelector<HTMLInputElement>('form[data-hydrated="true"] input[type="password"]')
+      const button = password?.form?.querySelector<HTMLButtonElement>('button[type="submit"]')
+      return { passwordFormPresent: Boolean(password?.form), emailValid: email?.validity.valid ?? null,
+        passwordValid: password?.validity.valid ?? null, submitEnabled: button ? !button.disabled : null }
+    }).catch(() => ({ passwordFormPresent: false, emailValid: null, passwordValid: null, submitEnabled: null }))
+    input.onPasswordFailure?.({ requests, responseStatus, ...form,
+      blockingDialogs: await page.locator('[role="dialog"]:visible, [role="alertdialog"]:visible').count().catch(() => -1) })
+    throw error
+  } finally { page.off('request', onRequest); page.off('response', onResponse) }
   assert.equal(login.requiresMfa, true, 'PASSWORD_MUST_REQUIRE_REAL_MFA')
   assert.equal(record(login.user).id, person.id, 'LOGIN_IDENTITY_SUBSTITUTION')
-  assert.ok(!(await ownedCookies(context, origin)).some((cookie) => cookie.name === 'nzila_session'), 'SESSION_ISSUED_BEFORE_MFA')
+  const beforeMfa=await ownedCookies(context,origin);observeBrowserCookieValues(beforeMfa,input.observeCredential)
+  assert.ok(!beforeMfa.some((cookie) => cookie.name === 'nzila_session'), 'SESSION_ISSUED_BEFORE_MFA')
   stage('MFA_FIELD')
   const code = page.getByLabel(copy.loginForm.authenticatorCode, { exact: true })
   await code.waitFor({ state: 'visible' })
@@ -276,15 +281,18 @@ async function uiLogin(input: {
   await code.fill(invalidCode)
   const refusedPromise = actualResponse(page, '/api/auth/mfa/challenge', 'POST')
   await code.press('Enter')
-  assert.equal((await refusedPromise).status(), 401, 'INVALID_UI_MFA_WAS_NOT_DENIED')
+  const refused=await refusedPromise;await observeBrowserIssuedCredentials(refused,input.observeCredential)
+  assert.equal(refused.status(), 401, 'INVALID_UI_MFA_WAS_NOT_DENIED')
   stage('INVALID_MFA_ALERT')
   await page.getByRole('alert').filter({ hasText: copy.loginForm.invalidCode }).waitFor({ state: 'visible' })
-  assert.ok(!(await ownedCookies(context, origin)).some((cookie) => cookie.name === 'nzila_session'), 'SESSION_ISSUED_AFTER_INVALID_MFA')
+  const afterInvalidMfa=await ownedCookies(context,origin);observeBrowserCookieValues(afterInvalidMfa,input.observeCredential)
+  assert.ok(!afterInvalidMfa.some((cookie) => cookie.name === 'nzila_session'), 'SESSION_ISSUED_AFTER_INVALID_MFA')
   stage('VALID_MFA')
   await code.fill(computeTotp(mfaSecret))
   const challengePromise = actualResponse(page, '/api/auth/mfa/challenge', 'POST')
   await code.press('Enter')
-  const challenge = await json(await challengePromise)
+  const challenge = await json(await challengePromise,input.observeCredential)
+  observeBrowserCookieValues(await ownedCookies(context,origin),input.observeCredential)
   assert.equal(challenge.ok, true, 'MFA_DID_NOT_CONFIRM_SESSION')
   assert.equal(challenge.userId, person.id, 'MFA_IDENTITY_SUBSTITUTION')
   stage('ORGANIZATION_OR_DASHBOARD')
@@ -303,13 +311,14 @@ async function uiLogin(input: {
       await organizationChoice.selectOption(input.organizationId)
       const selected = actualResponse(page, '/api/organizations/switch', 'POST')
       await page.getByRole('button', { name: copy.loginForm.continueOrganization, exact: true }).click()
-      assert.equal((await json(await selected)).activeOrganizationId, input.organizationId, 'UI_ORGANIZATION_SUBSTITUTION')
+      assert.equal((await json(await selected,input.observeCredential)).activeOrganizationId, input.organizationId, 'UI_ORGANIZATION_SUBSTITUTION')
     }
   }
   stage('DASHBOARD')
   await page.waitForURL((url) => url.pathname.startsWith(`/${input.locale}/dashboard`), { timeout: 45000 })
   stage('SESSION_COOKIE')
-  const session = (await ownedCookies(context, origin)).find((cookie) => cookie.name === 'nzila_session')
+  const issuedCookies=await ownedCookies(context,origin);observeBrowserCookieValues(issuedCookies,input.observeCredential)
+  const session = issuedCookies.find((cookie) => cookie.name === 'nzila_session')
   assert.ok(session?.value && session.httpOnly, 'REAL_HTTP_ONLY_SESSION_REQUIRED')
   if (input.scan) { stage('DASHBOARD_ACCESSIBILITY'); await input.scan(page, 'dashboard') }
   stage('SESSION_ORGANIZATION')
@@ -321,6 +330,12 @@ async function uiLogin(input: {
   return (await ownedCookies(context, origin)).map((cookie) => `${cookie.name}=${cookie.value}`).join('; ')
 }
 
+/** The owning harness pins its installed browser separately; the existing CI default remains Chromium. */
+export function engineeringBrowserChannel(value: unknown = 'chromium'): 'chrome' | 'chromium' {
+  assert.ok(value === 'chromium' || value === 'chrome', 'REVIEWED_ENGINEERING_BROWSER_CHANNEL_REQUIRED')
+  return value
+}
+
 export async function runBrowserAcceptance(input: {
   origin: string
   seed: Client
@@ -328,6 +343,8 @@ export async function runBrowserAcceptance(input: {
   runtimeUrl: string
   authUrl: string
   stateDirectory: string
+  browserChannel?: 'chrome' | 'chromium'
+  observeCredential?:CredentialObserver
 }): Promise<BrowserResult> {
   const result: BrowserResult = {
     status: 'FAIL', engine: null, engineVersion: null, profiles: [], setup: 'UNEXECUTED',
@@ -345,15 +362,20 @@ export async function runBrowserAcceptance(input: {
   let browser: Browser | undefined
   let browserTemp: string | undefined
   const contexts = new Set<BrowserContext>()
+  const credentialObservations=new Set<Promise<void>>()
   let fixture: OwnedLoadFixture
   const origin = assertOwnedLocalOrigin(input.origin)
+  const browserChannel = engineeringBrowserChannel(input.browserChannel)
   // Any other stray rejection during the browser run is recorded as a cleanup failure (the proof fails) instead of killing the
   // process before a receipt exists.
   const strayRejection = () => { result.cleanup.errors.push('UNHANDLED_BROWSER_REJECTION') }
   process.on('unhandledRejection', strayRejection)
   const close = async (context: BrowserContext) => {
-    await context.close()
-    contexts.delete(context)
+    if(!input.observeCredential){await context.close();contexts.delete(context);return}
+    await closeCredentialObservedContext({pending:credentialObservations,
+      cookies:async()=>observeBrowserCookieValues(await ownedCookies(context,origin),input.observeCredential),
+      close:async()=>{await context.close();contexts.delete(context)},
+      observationFailed:()=>result.cleanup.errors.push('CREDENTIAL_OBSERVATION_FAILED')})
   }
   const open = async (profile: Profile) => {
     assert.ok(browser, 'BROWSER_NOT_STARTED')
@@ -375,6 +397,10 @@ export async function runBrowserAcceptance(input: {
       page.on('pageerror', () => { result.unhandledBrowserErrors++ })
       page.on('framenavigated', (frame) => { if (frame === page.mainFrame()) lastPagePath = maskedPath(frame.url()) })
       page.on('response', (response) => {
+        if(input.observeCredential){
+          const pending=observeBrowserIssuedCredentials(response,input.observeCredential).catch(()=>{result.cleanup.errors.push('CREDENTIAL_OBSERVATION_FAILED')})
+          credentialObservations.add(pending);void pending.finally(()=>credentialObservations.delete(pending))
+        }
         if (response.status() >= 500) {
           result.serverErrors++
           const masked = maskedPath(response.url())
@@ -436,7 +462,7 @@ export async function runBrowserAcceptance(input: {
     // browser therefore gets its own short, owned temporary directory, removed when this stage ends.
     browserTemp = mkdtempSync(path.join(tmpdir(), 'uev2b-'))
     browser = await playwright.chromium.launch({
-      channel: 'chromium', headless: true,
+      channel: browserChannel, headless: true,
       downloadsPath: path.join(input.stateDirectory, 'browser-downloads'),
       env: {
         HOME: input.stateDirectory, TMPDIR: browserTemp, TMP: browserTemp, TEMP: browserTemp,
@@ -457,7 +483,7 @@ export async function runBrowserAcceptance(input: {
       const cookies = new Map<string, string>()
       for (const role of Object.keys(fixture.people) as (keyof OwnedLoadFixture['people'])[]) {
         cookies.set(role, await loginOwnedFixturePrincipal(origin, fixture.people[role], input.fixture.password,
-          input.fixture.mfaSecret, fixture.organizationId))
+          input.fixture.mfaSecret, fixture.organizationId,undefined,input.observeCredential))
       }
       await governPrimaryAssignment({ fixture, cookies, runtimeUrl: input.runtimeUrl, authUrl: input.authUrl })
       cookies.clear()
@@ -490,7 +516,7 @@ export async function runBrowserAcceptance(input: {
         const scan = (page: Page, label: string) => scanAccessibility(page, label,
           (violations) => { result.accessibilityScans.push({ profile: profile.id, page: label, violations }) })
         const memberLogin = { ...member, origin, locale: profile.locale, organizationId: fixture.organizationId,
-          person: fixture.people.member, password: input.fixture.password, mfaSecret: input.fixture.mfaSecret, scan }
+          person: fixture.people.member, password: input.fixture.password, mfaSecret: input.fixture.mfaSecret, scan,observeCredential:input.observeCredential }
         await step('member-password-totp-ui', async () => { memberCookie = await uiLogin(memberLogin) })
         await step('member-intake-labels-and-create', async () => {
           const startedAt = new Date()
@@ -577,7 +603,9 @@ export async function runBrowserAcceptance(input: {
         })
         await step('staff-password-totp-ui', async () => {
           await uiLogin({ ...staff, origin, locale: profile.locale, organizationId: fixture.organizationId,
-            person: fixture.people.steward, password: input.fixture.password, mfaSecret: input.fixture.mfaSecret })
+            person: fixture.people.steward, password: input.fixture.password, mfaSecret: input.fixture.mfaSecret,
+            observeCredential:input.observeCredential,
+            onPasswordFailure: (evidence) => { activeCheck.authentication = evidence } })
         })
         await step('staff-case-read', async () => {
           // Staff work cases in the representation workbench: /dashboard/claims is a member route the staff experience does not
@@ -601,60 +629,75 @@ export async function runBrowserAcceptance(input: {
         const dueDay = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10)
         const nextDay = new Date(Date.now() + 8 * 86400000).toISOString().slice(0, 10)
         await step('staff-deadline-create-reschedule-complete-cancel', async () => {
+          stage('DEADLINE_CREATE_FORM')
           const section = staff.page.getByTestId('case-deadlines')
           const endpoint = `/api/cases/${fixture.assignedCaseId}/deadlines`
           await section.getByLabel(copy.caseDeadlines.name, { exact: true }).fill(deadlineName)
           await section.getByLabel(copy.caseDeadlines.dueDay, { exact: true }).fill(dueDay)
           const created = actualResponse(staff.page, endpoint, 'POST')
           await section.getByRole('button', { name: copy.caseDeadlines.create, exact: true }).click()
+          stage('DEADLINE_CREATE_RESPONSE')
           const body = await json(await created)
           const deadline = record(body.deadline)
           assert.ok(typeof deadline.id === 'string' && uuid.test(deadline.id), 'UI_DEADLINE_ID_REQUIRED')
           deadlineId = deadline.id
-          assert.equal(deadline.dueDay, dueDay)
+          assert.equal(deadline.dueDay, dueDay, 'UI_DEADLINE_CREATED_DAY_MISMATCH')
+          stage('DEADLINE_RESCHEDULE_FORM')
           let item = section.locator('li').filter({ hasText: deadlineName })
           await item.getByRole('button', { name: copy.caseDeadlines.reschedule, exact: true }).click()
           await item.getByLabel(copy.caseDeadlines.newDueDay, { exact: true }).fill(nextDay)
           const rescheduled = actualResponse(staff.page, endpoint, 'PATCH')
           await item.getByRole('button', { name: copy.caseDeadlines.saveDate, exact: true }).click()
-          assert.equal(record((await json(await rescheduled)).deadline).dueDay, nextDay)
+          stage('DEADLINE_RESCHEDULE_RESPONSE')
+          assert.equal(record((await json(await rescheduled)).deadline).dueDay, nextDay, 'UI_DEADLINE_RESCHEDULED_DAY_MISMATCH')
           item = section.locator('li').filter({ hasText: deadlineName })
+          stage('DEADLINE_COMPLETE_FORM')
           const completed = actualResponse(staff.page, endpoint, 'PATCH')
           await item.getByRole('button', { name: copy.caseDeadlines.complete, exact: true }).click()
-          assert.equal(record((await json(await completed)).deadline).status, 'completed')
+          stage('DEADLINE_COMPLETE_RESPONSE')
+          assert.equal(record((await json(await completed)).deadline).status, 'completed', 'UI_DEADLINE_COMPLETED_STATE_MISMATCH')
           await item.getByText(copy.caseDeadlines.completed, { exact: false }).waitFor({ state: 'visible' })
+          stage('DEADLINE_COMPLETE_PERSISTENCE')
           const persisted = await input.seed.query(
             'SELECT status,completed_by FROM public.claim_deadlines WHERE id=$1 AND claim_id=$2 AND organization_id=$3',
             [deadlineId, fixture.assignedCaseId, fixture.organizationId],
           )
-          assert.deepEqual(persisted.rows, [{ status: 'completed', completed_by: fixture.people.steward.id }])
+          assert.deepEqual(persisted.rows, [{ status: 'completed', completed_by: fixture.people.steward.id }], 'UI_DEADLINE_COMPLETION_NOT_PERSISTED')
+          stage('DEADLINE_COMPLETE_AUDIT')
           const audit = await input.seed.query(
-            'SELECT event_type FROM public.deadline_audit_events WHERE source_deadline_id=$1 AND organization_id=$2 ORDER BY event_type',
-            [deadlineId, fixture.organizationId],
+            `SELECT event_type,actor_id=$4 AS expected_actor FROM public.deadline_audit_events WHERE source_deadline_id=$1 AND organization_id=$2 AND reminder_id IS NULL AND metadata->>'case_id'=$3 ORDER BY event_type`,
+            [deadlineId, fixture.organizationId, fixture.assignedCaseId, fixture.people.steward.id],
           )
+          assert.ok(audit.rows.every((event) => event.expected_actor === true), 'UI_DEADLINE_AUDIT_ACTOR_MISMATCH')
           assert.deepEqual(audit.rows.map((event) => event.event_type),
-            ['deadline.completed', 'deadline.created', 'deadline.rescheduled'])
+            ['deadline.completed', 'deadline.created', 'deadline.rescheduled'], 'UI_DEADLINE_LIFECYCLE_AUDIT_MISMATCH')
+          stage('DEADLINE_CANCEL_CREATE_FORM')
           const cancelledName = `${deadlineName} cancelled`
           await section.getByLabel(copy.caseDeadlines.name, { exact: true }).fill(cancelledName)
           await section.getByLabel(copy.caseDeadlines.dueDay, { exact: true }).fill(dueDay)
           const secondCreated = actualResponse(staff.page, endpoint, 'POST')
           await section.getByRole('button', { name: copy.caseDeadlines.create, exact: true }).click()
+          stage('DEADLINE_CANCEL_CREATE_RESPONSE')
           const secondDeadline = record((await json(await secondCreated)).deadline)
-          assert.ok(typeof secondDeadline.id === 'string' && uuid.test(secondDeadline.id))
+          assert.ok(typeof secondDeadline.id === 'string' && uuid.test(secondDeadline.id), 'UI_CANCEL_DEADLINE_ID_REQUIRED')
+          stage('DEADLINE_CANCEL_FORM')
           const cancelled = actualResponse(staff.page, endpoint, 'PATCH')
           await section.locator('li').filter({ hasText: cancelledName })
             .getByRole('button', { name: copy.caseDeadlines.cancel, exact: true }).click()
-          assert.equal(record((await json(await cancelled)).deadline).status, 'cancelled')
+          stage('DEADLINE_CANCEL_RESPONSE')
+          assert.equal(record((await json(await cancelled)).deadline).status, 'cancelled', 'UI_DEADLINE_CANCELLED_STATE_MISMATCH')
           const cancelledRow = await input.seed.query(
             'SELECT status FROM public.claim_deadlines WHERE id=$1 AND claim_id=$2 AND organization_id=$3',
             [secondDeadline.id, fixture.assignedCaseId, fixture.organizationId],
           )
-          assert.deepEqual(cancelledRow.rows, [{ status: 'waived' }])
+          assert.deepEqual(cancelledRow.rows, [{ status: 'waived' }], 'UI_DEADLINE_CANCELLATION_NOT_PERSISTED')
+          stage('DEADLINE_CANCEL_AUDIT')
           const cancelledAudit = await input.seed.query(
-            'SELECT event_type FROM public.deadline_audit_events WHERE source_deadline_id=$1 AND organization_id=$2 ORDER BY event_type',
-            [secondDeadline.id, fixture.organizationId],
+            `SELECT event_type,actor_id=$4 AS expected_actor FROM public.deadline_audit_events WHERE source_deadline_id=$1 AND organization_id=$2 AND reminder_id IS NULL AND metadata->>'case_id'=$3 ORDER BY event_type`,
+            [secondDeadline.id, fixture.organizationId, fixture.assignedCaseId, fixture.people.steward.id],
           )
-          assert.deepEqual(cancelledAudit.rows.map((event) => event.event_type), ['deadline.cancelled', 'deadline.created'])
+          assert.ok(cancelledAudit.rows.every((event) => event.expected_actor === true), 'UI_DEADLINE_CANCEL_AUDIT_ACTOR_MISMATCH')
+          assert.deepEqual(cancelledAudit.rows.map((event) => event.event_type), ['deadline.cancelled', 'deadline.created'], 'UI_DEADLINE_CANCELLATION_AUDIT_MISMATCH')
           await noOverflow(staff.page)
         })
         await step('member-deadline-read-only', async () => {
@@ -675,7 +718,7 @@ export async function runBrowserAcceptance(input: {
           const outsider = await open(profile); scope.push(outsider.context)
           await uiLogin({ ...outsider, origin, locale: profile.locale, organizationId: fixture.organizationId,
             person: { id: input.fixture.actor, email: `${input.fixture.actor}@example.invalid` },
-            password: input.fixture.password, mfaSecret: input.fixture.mfaSecret })
+            password: input.fixture.password, mfaSecret: input.fixture.mfaSecret,observeCredential:input.observeCredential })
           const response = await outsider.context.request.get(origin + `/api/cases/${createdId}`, { headers: await sessionHeaders(outsider.context, origin) })
           assert.ok([403, 404].includes(response.status()), 'OTHER_MEMBER_CASE_READ_ALLOWED')
           assert.ok(!(await response.text()).includes(createdNumber), 'DENIED_CASE_METADATA_DISCLOSED')

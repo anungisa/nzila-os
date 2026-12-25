@@ -7,6 +7,7 @@ import { openRuntimeSessionFactory } from './runtime-column-fixtures'
 import { compileSecurity } from './security'
 import { folder, type V2Plan } from './source'
 import { systemMutationContracts, systemMutationRules } from './system-mutation-contracts'
+import { isSourceFamilySystemTable, sourceFamilySystemReportComplete } from './runtime-source-family-fixtures'
 
 const native = process.env.UE_V2_NATIVE_MANIFEST === '1' ? describe : describe.skip
 native('source-authorized native SYSTEM mutation SQL components (not whole caller mapping)', () => {
@@ -18,6 +19,7 @@ native('source-authorized native SYSTEM mutation SQL components (not whole calle
   let fixture: Awaited<ReturnType<typeof openNativeRuntimeFixture>>
   let sessions: ReturnType<typeof openRuntimeSessionFactory> | undefined
   let iterator: ReturnType<typeof iterateRuntimeSecurityReports>
+  let first: Awaited<ReturnType<typeof iterator.next>> | undefined
   const reports: { table: string; status: string; failure?: string }[] = []
   beforeAll(async () => {
     fixture = await openNativeRuntimeFixture(plan, { auth: true })
@@ -34,6 +36,9 @@ native('source-authorized native SYSTEM mutation SQL components (not whole calle
       fixture.systemWriter,
       sessions,
     )
+    // The generator initializes the shared source fixture on its first advance.
+    // Charge that work to the existing setup bound, retaining each table's bound.
+    first = await iterator.next()
   }, 600000)
   afterAll(async () => {
     try {
@@ -45,12 +50,19 @@ native('source-authorized native SYSTEM mutation SQL components (not whole calle
 
   for (const rule of rules) {
     it(`${rule.table}: every source-authorized mutation, caller-compatible SQL shape and denied extra grants`, async () => {
-      const next = await iterator.next()
+      const next = first ?? await iterator.next()
+      first = undefined
       if (next.done) throw new Error(`UE_V2_SYSTEM_NATIVE_TABLE_PROOF_MISSING:${rule.table}`)
       const report = next.value
       reports.push(report)
       expect(report.table).toBe(rule.table)
       expect(report.status, report.failure).toBe('PASS')
+      // Source workflow components prove their exact coupled commands and rollback
+      // protocols. Generic SQL-shape markers describe the remaining components.
+      if (isSourceFamilySystemTable(rule.table)) {
+        expect(sourceFamilySystemReportComplete(report)).toBe(true)
+        return
+      }
       for (const privilege of rule.systemPrivileges.filter((value) =>
         ['INSERT', 'UPDATE', 'DELETE'].includes(value),
       )) {
@@ -72,7 +84,7 @@ native('source-authorized native SYSTEM mutation SQL components (not whole calle
       expect(report.cases).toContain('ORDINARY_LOGIN_CANNOT_ESCALATE_TO_SYSTEM_OR_OWNER')
       if (rule.table === 'fee_adjustments') {
         for (const proof of [
-          'FEE_CANONICAL_DEFAULTS_NO_GENERATED_IDENTITY_USER_TRIGGER_OR_REWRITE',
+          'FEE_CANONICAL_DEFAULTS_NO_GENERATED_IDENTITY_REWRITE_OR_TRIGGER_BEYOND_EXIT_FREEZE',
           'FEE_EXACT_ELEVEN_FIELD_OWNER_PERSISTED_RESULT_AND_NULL_DEFAULTS',
           'FEE_ZERO_NEGATIVE_ZERO_ROUNDING_AND_NUMERIC14_2_PRECISION',
           'FEE_DATABASE_AUTHORITATIVE_FULL_PRECISION_TRANSACTION_TIME',

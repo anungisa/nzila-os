@@ -10,7 +10,7 @@ import {
   listTriageQueue,
 } from './thread-assignment'
 import { grantDesignation, listDesignations, revokeDesignation, TRIAGE_MAX_DAYS } from '@/lib/triage/designations'
-import { createMemberThread, findReadableThread, listThreadMessages, listThreads } from './thread-access'
+import { createMemberThread, findReadableThread, messagePage, threadPage } from './thread-access'
 
 // Runs the real platform 0014 migration (tables, constraints and guard triggers) on PostgreSQL, then exercises the
 // assignment contract as a role holding only the privileges the storage-authority manifest grants. RLS itself is
@@ -142,6 +142,9 @@ const asOwner = async <T>(fn: () => Promise<T>) => {
   }
 }
 
+const listThreads = async (...args: Parameters<typeof threadPage>) => (await threadPage(...args)).threads
+const listThreadMessages = async (...args: Parameters<typeof messagePage>) => (await messagePage(...args))?.messages ?? null
+
 describe('triage queue visibility', () => {
   it('shows unassigned open conversations as metadata only, and only to a live designation holder', async () => {
     await asOwner(async () => {
@@ -205,7 +208,7 @@ describe('assignment', () => {
     expect(history).toEqual([{ action: 'assign', from_staff_id: null, to_staff_id: 'steward-1', acted_by: 'triager-1', acted_via: 'triage_designation', reason: 'Dues file' }])
     expect(await count(`SELECT count(*) AS n FROM audit_security.audit_logs WHERE action='messages.thread.assign'`)).toBe(1)
     const notice = (await pg.query<{ user_id: string; message: string }>(`SELECT user_id, message FROM in_app_notifications`)).rows
-    expect(notice).toEqual([{ user_id: 'steward-1', message: 'A member conversation has been assigned to you.' }])
+    expect(notice).toEqual([{ user_id: 'steward-1', message: 'A member conversation has been assigned to you.\n\nLa conversation d’un membre vous a été attribuée.' }])
 
     const assignee = { userId: 'steward-1', organizationId: org, role: 'steward' as const }
     expect((await listThreads(tx(), assignee)).map((t) => t.id)).toEqual([id])

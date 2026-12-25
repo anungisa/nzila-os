@@ -1,4 +1,7 @@
 import { PortalDocuments } from '@/components/documents/portal-documents';
+import { titled } from '@/lib/page-title';
+
+export const generateMetadata = titled('portalDocuments');
 
 type PageProps = {
   params: Promise<{ locale: string }>;

@@ -8,7 +8,11 @@ const m = vi.hoisted(() => ({
   checkRateLimit: vi.fn(),
   audit: vi.fn(),
   checkEntitlement: vi.fn(),
+  reserve: vi.fn(),
+  finalize: vi.fn(),
 }));
+vi.mock('@/lib/voice/usage-reservation', () => ({ reserveVoiceUsage: m.reserve, finalizeVoiceUsage: m.finalize }));
+vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
 vi.mock('@/lib/services/entitlements', () => ({ checkEntitlement: m.checkEntitlement }));
 vi.mock('@/lib/rate-limiter', () => ({ checkRateLimit: m.checkRateLimit, RATE_LIMITS: { AI_COMPLETION: {} } }));
 vi.mock('@/lib/db/with-rls-context', () => ({ withRLSContext: async (_c: unknown, fn: (tx: unknown) => Promise<unknown>) => fn({}) }));
@@ -39,7 +43,7 @@ async function loadRoute() {
   return import('../voice/transcribe/route');
 }
 
-function makeFormRequest(file?: File, language?: string, consent: 'valid' | 'missing' | 'stale' = 'valid') {
+function makeFormRequest(file?: File, language?: string, consent: 'valid' | 'missing' | 'stale' = 'valid', key: string | null = 'recording-0123456789abcdef') {
   const form = new FormData();
   if (file) form.append('audio', file);
   if (language) form.append('language', language);
@@ -51,6 +55,7 @@ function makeFormRequest(file?: File, language?: string, consent: 'valid' | 'mis
   return new NextRequest('http://localhost/api/voice/transcribe', {
     method: 'POST',
     body: form,
+    headers: key === null ? {} : { 'idempotency-key': key },
   });
 }
 
@@ -65,7 +70,9 @@ describe('voice/transcribe route', () => {
     m.transcribeAudioWithLanguage.mockResolvedValue('hello world');
     m.checkRateLimit.mockResolvedValue({ allowed: true, resetIn: 60 });
     m.audit.mockResolvedValue(undefined);
-    m.checkEntitlement.mockResolvedValue({ allowed: true });
+    m.checkEntitlement.mockResolvedValue({ allowed: true, tier: 'professional', currentCredits: 40 });
+    m.reserve.mockResolvedValue({ replay: false, reservation: { id: 'res-1', status: 'reserved' } });
+    m.finalize.mockImplementation(async (_tx: unknown, input: { status: string }) => ({ id: 'res-1', status: input.status }));
     process.env.UE_VOICE_DISCLOSURE_NOTICE_VERSION = 'v1';
     process.env.UE_VOICE_DISCLOSURE_NOTICE_EN_CA = 'External transcription notice';
     process.env.UE_VOICE_DISCLOSURE_NOTICE_FR_CA = 'Avis de transcription externe';
@@ -142,6 +149,8 @@ describe('voice/transcribe route', () => {
 
     const response = await POST(makeFormRequest(file, 'en-CA'));
     expect(response.status).toBe(500);
+    // What the service did is unknown, so the credit is held for reconciliation, not released.
+    expect(m.finalize).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ reservationId: 'res-1', status: 'held', reason: 'provider_outcome_unknown' }));
   });
 
   // DEF-0B12-PLT-VOICE-TRANSCRIBE-HAS-NO-RATE-LIMIT-ENTITLEMENT-OR-AUDIT
@@ -153,11 +162,31 @@ describe('voice/transcribe route', () => {
     expect(m.transcribeAudioWithLanguage).not.toHaveBeenCalled();
 
     const order: string[] = [];
-    m.audit.mockImplementation(async () => { order.push('audit'); });
+    m.reserve.mockImplementation(async () => { order.push('reserve'); return { replay: false, reservation: { id: 'res-1', status: 'reserved' } }; });
+    m.audit.mockImplementation(async (_tx: unknown, entry: { action: string }) => { order.push(entry.action); });
     m.transcribeAudioWithLanguage.mockImplementation(async () => { order.push('transcribe'); return 'text'; });
     const ok = await POST(makeFormRequest(new File(['x'], 'a.wav', { type: 'audio/wav' }), 'en-CA'));
     expect(ok.status).toBe(200);
-    expect(order).toEqual(['audit', 'transcribe']);
+    expect(order).toEqual(['reserve', 'voice.transcribe.disclosure_acknowledged', 'transcribe', 'voice.usage.settled']);
+    expect(m.reserve).toHaveBeenLastCalledWith(expect.anything(), { organizationId: 'org1', userId: 'u1', intentKey: 'recording-0123456789abcdef', credits: 1, monthlyLimit: 40 });
+    expect(m.finalize).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ reservationId: 'res-1', status: 'settled', actualSeconds: 60 }));
+  });
+
+  it('charges a recording once: no key is refused, a repeated key is refused, and neither sends the audio', async () => {
+    const { POST } = await loadRoute();
+    const file = () => new File(['x'], 'a.wav', { type: 'audio/wav' });
+    expect((await POST(makeFormRequest(file(), 'en-CA', 'valid', null))).status).toBe(422);
+    m.reserve.mockResolvedValueOnce({ replay: true, reservation: { id: 'res-1', status: 'settled' } });
+    expect((await POST(makeFormRequest(file(), 'en-CA'))).status).toBe(409);
+    expect(m.transcribeAudioWithLanguage).not.toHaveBeenCalled();
+    expect(m.audit).not.toHaveBeenCalled();
+  });
+
+  it('refuses when the monthly credits are used up, before the audio is sent', async () => {
+    const { POST } = await loadRoute();
+    m.reserve.mockRejectedValueOnce(new Error('VOICE_CREDITS_EXHAUSTED'));
+    expect((await POST(makeFormRequest(new File(['x'], 'a.wav', { type: 'audio/wav' }), 'en-CA'))).status).toBe(402);
+    expect(m.transcribeAudioWithLanguage).not.toHaveBeenCalled();
   });
 
   it('does not send the audio when the audit cannot be written', async () => {
@@ -199,7 +228,7 @@ describe('voice/transcribe route', () => {
 
     expect(response.status).toBe(403);
     expect(await response.json()).toMatchObject({ error: 'Upgrade required', feature: 'voice_transcribe' });
-    expect(m.checkEntitlement).toHaveBeenCalledWith('org1', 'ai_search');
+    expect(m.checkEntitlement).toHaveBeenCalledWith('org1', 'voice_transcription');
     expect(m.audit).not.toHaveBeenCalled();
     expect(m.transcribeAudioWithLanguage).not.toHaveBeenCalled();
   });

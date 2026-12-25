@@ -17,7 +17,7 @@
  */
 
 import { useEffect, useState } from 'react';
-import { useLocale } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import {
   LineChart,
   Line,
@@ -30,6 +30,7 @@ import {
   Legend,
   ResponsiveContainer,
 } from 'recharts';
+import { failureLanguage, userFailureText } from '@/lib/client/api-envelope';
 
 interface GovernanceTimelineEntry {
   month: string;
@@ -50,12 +51,6 @@ interface GovernanceDriftReport {
   totalPublished: number;
   governanceActivityLast30Days: number;
 }
-
-const TREND_CONFIG = {
-  improving: { label: 'Improving', color: 'text-green-600', bg: 'bg-green-50', border: 'border-green-200' },
-  stable: { label: 'Stable', color: 'text-blue-600', bg: 'bg-blue-50', border: 'border-blue-200' },
-  degrading: { label: 'Needs attention', color: 'text-orange-600', bg: 'bg-orange-50', border: 'border-orange-200' },
-};
 
 function formatMonth(month: string, locale: string): string {
   const [year, m] = month.split('-');
@@ -89,17 +84,23 @@ function CustomTooltip({
 }
 
 export function GovernanceDriftTimeline({ report }: { report: GovernanceDriftReport }) {
+  const tx = useTranslations('screens.governanceDriftTimeline');
+  const trendConfigs = {
+    improving: { label: tx('improving'), color: 'text-green-700', bg: 'bg-green-50', border: 'border-green-200' },
+    stable: { label: tx('stable'), color: 'text-blue-600', bg: 'bg-blue-50', border: 'border-blue-200' },
+    degrading: { label: tx('needsAttention'), color: 'text-orange-700', bg: 'bg-orange-50', border: 'border-orange-200' },
+  };
   const locale = useLocale();
-  const trendConfig = TREND_CONFIG[report.trendDirection];
+  const trendConfig = trendConfigs[report.trendDirection];
 
   const chartData = report.timeline.map((entry) => ({
     month: entry.month,
     label: formatMonth(entry.month, locale),
-    'New captures': entry.newInterviewCount,
-    'Published': entry.publishedCount,
-    'Governance updates': entry.governanceUpdateCount,
-    'Avg risk score': entry.averageRiskScore,
-    'Consent rate': entry.consentCoverageRate,
+    newCaptures: entry.newInterviewCount,
+    published: entry.publishedCount,
+    governanceUpdates: entry.governanceUpdateCount,
+    avgRiskScore: entry.averageRiskScore,
+    consentRate: entry.consentCoverageRate,
   }));
 
   return (
@@ -108,25 +109,25 @@ export function GovernanceDriftTimeline({ report }: { report: GovernanceDriftRep
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="rounded-md border bg-card p-3 text-center">
           <p className="text-xl font-bold tabular-nums">{report.totalInterviewsCaptured}</p>
-          <p className="text-xs text-muted-foreground">Captured (12mo)</p>
+          <p className="text-xs text-muted-foreground">{tx('captured12mo')}</p>
         </div>
         <div className="rounded-md border bg-card p-3 text-center">
           <p className="text-xl font-bold tabular-nums">{report.totalPublished}</p>
-          <p className="text-xs text-muted-foreground">Published</p>
+          <p className="text-xs text-muted-foreground">{tx('published')}</p>
         </div>
         <div className="rounded-md border bg-card p-3 text-center">
           <p className="text-xl font-bold tabular-nums">{report.governanceActivityLast30Days}</p>
-          <p className="text-xs text-muted-foreground">Gov. updates (30d)</p>
+          <p className="text-xs text-muted-foreground">{tx('govUpdates30d')}</p>
         </div>
         <div className={`rounded-md border p-3 text-center ${trendConfig.bg} ${trendConfig.border}`}>
           <p className={`text-base font-semibold ${trendConfig.color}`}>{trendConfig.label}</p>
-          <p className="text-xs text-muted-foreground">Risk trend</p>
+          <p className="text-xs text-muted-foreground">{tx('riskTrend')}</p>
         </div>
       </div>
 
       {/* Knowledge capture velocity */}
       <div className="space-y-2">
-        <h3 className="text-sm font-semibold text-slate-700">Knowledge Capture Velocity</h3>
+        <h3 className="text-sm font-semibold text-slate-700">{tx('knowledgeCaptureVelocity')}</h3>
         <ResponsiveContainer width="100%" height={200}>
           <BarChart data={chartData} margin={{ top: 5, right: 10, left: -20, bottom: 5 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
@@ -147,15 +148,15 @@ export function GovernanceDriftTimeline({ report }: { report: GovernanceDriftRep
               wrapperStyle={{ fontSize: 11, color: '#64748b' }}
               iconSize={10}
             />
-            <Bar dataKey="New captures" fill="#6366f1" radius={[2, 2, 0, 0]} />
-            <Bar dataKey="Published" fill="#10b981" radius={[2, 2, 0, 0]} />
+            <Bar dataKey="newCaptures" name={tx('newCaptures')} fill="#6366f1" radius={[2, 2, 0, 0]} />
+            <Bar dataKey="published" name={tx('published')} fill="#10b981" radius={[2, 2, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </div>
 
       {/* Risk trajectory */}
       <div className="space-y-2">
-        <h3 className="text-sm font-semibold text-slate-700">Risk Trajectory & Governance Activity</h3>
+        <h3 className="text-sm font-semibold text-slate-700">{tx('riskTrajectoryGovernanceActivity')}</h3>
         <ResponsiveContainer width="100%" height={200}>
           <LineChart data={chartData} margin={{ top: 5, right: 10, left: -20, bottom: 5 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
@@ -178,7 +179,7 @@ export function GovernanceDriftTimeline({ report }: { report: GovernanceDriftRep
             />
             <Line
               type="monotone"
-              dataKey="Avg risk score"
+              dataKey="avgRiskScore" name={tx('avgRiskScore')}
               stroke="#f59e0b"
               strokeWidth={2}
               dot={false}
@@ -186,7 +187,7 @@ export function GovernanceDriftTimeline({ report }: { report: GovernanceDriftRep
             />
             <Line
               type="monotone"
-              dataKey="Consent rate"
+              dataKey="consentRate" name={tx('consentRate')}
               stroke="#3b82f6"
               strokeWidth={1.5}
               dot={false}
@@ -197,9 +198,9 @@ export function GovernanceDriftTimeline({ report }: { report: GovernanceDriftRep
       </div>
 
       {/* Governance updates activity */}
-      {chartData.some((d) => (d['Governance updates'] ?? 0) > 0) && (
+      {chartData.some((d) => (d.governanceUpdates ?? 0) > 0) && (
         <div className="space-y-2">
-          <h3 className="text-sm font-semibold text-slate-700">Governance Update Activity</h3>
+          <h3 className="text-sm font-semibold text-slate-700">{tx('governanceUpdateActivity')}</h3>
           <ResponsiveContainer width="100%" height={120}>
             <BarChart data={chartData} margin={{ top: 5, right: 10, left: -20, bottom: 5 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
@@ -216,17 +217,13 @@ export function GovernanceDriftTimeline({ report }: { report: GovernanceDriftRep
                 tickLine={false}
               />
               <Tooltip content={<CustomTooltip />} />
-              <Bar dataKey="Governance updates" fill="#8b5cf6" radius={[2, 2, 0, 0]} />
+              <Bar dataKey="governanceUpdates" name={tx('governanceUpdates')} fill="#8b5cf6" radius={[2, 2, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
       )}
 
-      <p className="text-xs text-muted-foreground">
-        Showing last 12 months of knowledge governance activity.
-        Risk scores reflect organizational continuity fragility — not individual performance.
-        Last updated {new Date(report.generatedAt).toLocaleString()}.
-      </p>
+      <p className="text-xs text-muted-foreground">{tx('showingLast12MonthsOfKnowledge', { value: new Date(report.generatedAt).toLocaleString(locale) })}</p>
     </div>
   );
 }
@@ -235,6 +232,8 @@ export function GovernanceDriftTimeline({ report }: { report: GovernanceDriftRep
  * Self-loading governance drift timeline container.
  */
 export function GovernanceDriftTimelineContainer() {
+  const tx = useTranslations('screens.governanceDriftTimeline');
+  const locale = useLocale();
   const [report, setReport] = useState<GovernanceDriftReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -250,13 +249,13 @@ export function GovernanceDriftTimelineContainer() {
         const payload = await res.json() as { data: GovernanceDriftReport };
         setReport(payload.data);
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'Unknown error');
+        setError(userFailureText(e, tx('unknownError'), failureLanguage(locale)));
       } finally {
         setLoading(false);
       }
     }
     void load();
-  }, []);
+  }, [locale]);
 
   if (loading) {
     return (
@@ -269,9 +268,7 @@ export function GovernanceDriftTimelineContainer() {
 
   if (error) {
     return (
-      <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
-        Unable to load governance timeline.
-      </div>
+      <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{tx('unableToLoadGovernanceTimeline')}</div>
     );
   }
 

@@ -9,6 +9,8 @@ import { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import MigrationsConsole from '@/components/admin/migrations-console';
+import { MemberImport } from '@/components/admin/member-import';
+import { InboundIntegrationConsole } from '@/components/admin/inbound-integration-console';
 
 type PageProps = {
   params: Promise<{ locale: string }>;
@@ -24,9 +26,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 export default async function AdminMigrationsPage() {
-  await requireUser();
+  const user = await requireUser();
   const isAdmin = await hasMinRole('admin');
-  if (!isAdmin) redirect('/dashboard');
+  if (!isAdmin || !user.organizationId) redirect('/dashboard');
 
-  return <MigrationsConsole />;
+  return <div className="space-y-8"><MigrationsConsole organizationId={user.organizationId} /><MemberImport /><InboundIntegrationConsole /></div>;
 }

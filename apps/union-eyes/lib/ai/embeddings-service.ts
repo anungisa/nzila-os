@@ -8,6 +8,7 @@
 import { logger } from '@/lib/logger';
 import {
   getAiClient,
+  toGatewayDataClass,
   UE_APP_KEY,
   UE_PROFILES,
   UE_SYSTEM_ORG_ID,
@@ -170,7 +171,7 @@ export class EmbeddingsService {
       appKey: UE_APP_KEY,
       profileKey: UE_PROFILES.EMBEDDINGS,
       input: text,
-      dataClass: 'internal',
+      dataClass: toGatewayDataClass('confidential'),
     });
     return response.embeddings[0];
   }
@@ -188,7 +189,7 @@ export class EmbeddingsService {
       appKey: UE_APP_KEY,
       profileKey: UE_PROFILES.EMBEDDINGS,
       input: texts,
-      dataClass: 'internal',
+      dataClass: toGatewayDataClass('confidential'),
     });
     return response.embeddings;
   }

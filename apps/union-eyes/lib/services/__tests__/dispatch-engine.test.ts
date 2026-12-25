@@ -48,6 +48,7 @@ vi.mock("@/db/schema/domains/dispatch/dispatch", () => ({
     priority: "priority",
   },
 }));
+vi.mock("@/db/schema/union-structure-schema", () => ({ employers: { id: "id", organizationId: "organizationId" } }));
 vi.mock("@/db/schema-organizations", () => ({ organizationMembers: { id: "id", organizationId: "organizationId", status: "status", name: "name", seniority: "seniority" } }));
 vi.mock("drizzle-orm", () => ({
   inArray: vi.fn((c, v) => ({ _type: "inArray", c, v })),
@@ -59,6 +60,7 @@ vi.mock("drizzle-orm", () => ({
 
 import {
   createDispatchRequest,
+  DispatchRequestError,
   listDispatchQueue,
   loadDispatchRules,
   rankCandidates,
@@ -74,10 +76,17 @@ describe("dispatch-engine", () => {
   // ── createDispatchRequest ────────────────────────────────────────────────
   describe("createDispatchRequest", () => {
     it("inserts and returns the new dispatch request", async () => {
-      const data = { orgId: "org-1", requestedWorkers: 3, status: "open" as const };
+      const data = { orgId: "org-1", employerId: "emp-1", requestedWorkers: 3, status: "open" as const };
+      mocks.mockWhere.mockReturnValueOnce({ limit: vi.fn().mockResolvedValue([{ id: "emp-1" }]) });
       mocks.mockReturning.mockResolvedValueOnce([{ id: "r1", ...data }]);
       const result = await createDispatchRequest(data as never);
       expect(result).toEqual({ id: "r1", ...data });
+    });
+
+    it("refuses a request for an employer the organization has no record of, and stores nothing", async () => {
+      mocks.mockWhere.mockReturnValueOnce({ limit: vi.fn().mockResolvedValue([]) });
+      await expect(createDispatchRequest({ orgId: "org-1", employerId: "elsewhere" } as never)).rejects.toBeInstanceOf(DispatchRequestError);
+      expect(mocks.mockInsert).not.toHaveBeenCalled();
     });
   });
 

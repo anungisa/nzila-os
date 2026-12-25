@@ -15,7 +15,7 @@ Element.prototype.releasePointerCapture = Element.prototype.releasePointerCaptur
 
 const toast = vi.hoisted(() => vi.fn());
 vi.mock('@/components/ui/use-toast', () => ({ useToast: () => ({ toast }) }));
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
+vi.mock('next-intl', () => ({ useLocale: () => 'en-CA', useTranslations: () => (key: string) => key }));
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
 
 import { BargainingUnitManagement, toUnitPayload } from '../BargainingUnitManagement';
@@ -104,9 +104,9 @@ describe('BargainingUnitManagement: reading', () => {
     expect(within(row).getByText('Plant A')).toBeInTheDocument();
     expect(within(row).getByText('U-12')).toBeInTheDocument();
     expect(within(row).getByText('42')).toBeInTheDocument();
-    expect(within(row).getByText('active')).toBeInTheDocument();
+    expect(within(row).getByText('statusActive')).toBeInTheDocument();
     // A calendar date is shown as that day, whatever the viewer's time zone.
-    expect(within(row).getByText(new Date(2026, 11, 31).toLocaleDateString())).toBeInTheDocument();
+    expect(within(row).getByText('2026-12-31')).toBeInTheDocument();
 
     const clerical = (screen.getByText('Clerical Unit')).closest('tr') as HTMLElement;
     expect(within(clerical).getByText('Globex')).toBeInTheDocument();

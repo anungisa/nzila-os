@@ -1,3 +1,4 @@
+import { VOTING_MEETING_TYPES, VOTING_SESSION_TYPES, votingSessionTitleSchema } from '@/lib/voting/session-input';
 /**
  * GET PATCH DELETE /api/governance/elections/sessions/[id]
  * Single voting session operations — replaces Django proxy.
@@ -5,7 +6,8 @@
 import { withApi } from '@/lib/api/framework';
 import { ApiError } from '@/lib/api/errors';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
-import { checkSessionUpdate } from '@/lib/voting/session-lifecycle';
+import { requireSessionChange } from '@/lib/voting/session-change';
+import { sessionView } from '@/lib/voting/session-view';
 import { withRLSContext } from '@/lib/db/with-rls-context';
 import { db } from '@/db/db';
 import { votingSessions } from '@/db/schema';
@@ -13,10 +15,10 @@ import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 
 const updateSessionSchema = z.object({
-  title: z.string().min(1).max(500).optional(),
+  title: votingSessionTitleSchema.optional(),
   description: z.string().max(5000).optional(),
-  type: z.string().min(1).max(50).optional(),
-  meetingType: z.string().min(1).max(50).optional(),
+  type: z.enum(VOTING_SESSION_TYPES).optional(),
+  meetingType: z.enum(VOTING_MEETING_TYPES).optional(),
   status: z.enum(['draft', 'active', 'paused', 'closed', 'cancelled']).optional(),
   startTime: z.coerce.date().optional(),
   endTime: z.coerce.date().optional(),
@@ -45,12 +47,13 @@ export const GET = withApi(
       .from(votingSessions)
       .where(and(eq(votingSessions.id, id), eq(votingSessions.organizationId, organizationId)));
     if (!session) throw ApiError.notFound('Voting session not found');
-    return session;
+    return sessionView(session);
   },
 );
 
 export const PATCH = withApi(
   {
+    body: updateSessionSchema,
     auth: { required: true, minRole: 'admin' },
     entitlement: 'governance_suite',
     openapi: { tags: ['Governance'], summary: 'Update voting session' },
@@ -64,11 +67,11 @@ export const PATCH = withApi(
       const [current] = await tx
         .select()
         .from(votingSessions)
-        .where(and(eq(votingSessions.id, id), eq(votingSessions.organizationId, organizationId)));
+        .where(and(eq(votingSessions.id, id), eq(votingSessions.organizationId, organizationId)))
+        .for('update');
       if (!current) throw ApiError.notFound('Voting session not found');
       // An opened session's terms and a closed session's outcome are election evidence (G12).
-      const decision = checkSessionUpdate(current.status, parsed);
-      if (!decision.ok) throw ApiError.conflict(decision.message, { code: decision.code });
+      await requireSessionChange(tx, current, parsed);
       const [session] = await tx
         .update(votingSessions)
         .set({ ...parsed, updatedAt: new Date() })
@@ -83,7 +86,7 @@ export const PATCH = withApi(
         resourceId: id,
         details: { fields: Object.keys(parsed), from: current.status, to: session.status },
       });
-      return session;
+      return sessionView(session);
     });
   },
 );
@@ -102,11 +105,11 @@ export const DELETE = withApi(
       const [current] = await tx
         .select()
         .from(votingSessions)
-        .where(and(eq(votingSessions.id, id), eq(votingSessions.organizationId, organizationId)));
+        .where(and(eq(votingSessions.id, id), eq(votingSessions.organizationId, organizationId)))
+        .for('update');
       if (!current) throw ApiError.notFound('Voting session not found');
       // A closed session cannot be cancelled: that would rewrite a completed election.
-      const decision = checkSessionUpdate(current.status, { status: 'cancelled' });
-      if (!decision.ok) throw ApiError.conflict(decision.message, { code: decision.code });
+      await requireSessionChange(tx, current, { status: 'cancelled' });
       const [session] = await tx
         .update(votingSessions)
         .set({ status: 'cancelled', updatedAt: new Date() })
@@ -121,7 +124,7 @@ export const DELETE = withApi(
         resourceId: id,
         details: { from: current.status },
       });
-      return session;
+      return sessionView(session);
     });
   },
 );

@@ -15,7 +15,7 @@ vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: 
 
 type Handler = (init?: RequestInit) => { status?: number; body?: unknown }
 type Routes = Record<string, Handler>
-const json = (status: number, body: unknown) => Promise.resolve({ ok: status >= 200 && status < 300, status, json: async () => body })
+const json = (status: number, body: unknown) => Promise.resolve({ ok: status >= 200 && status < 300, status, json: async () => body, text: async () => JSON.stringify(body) })
 
 function mockServer(routes: Routes) {
   const calls: Array<{ key: string; body: unknown }> = []
@@ -57,15 +57,15 @@ const wrapped = (data: unknown) => ({ success: true, data, timestamp: 'now' })
 const bare = (data: unknown) => ({ data })
 
 const memberRoutes = (over: Routes = {}): Routes => ({
-  [LIST]: () => ({ body: wrapped({ threads: [thread()] }) }),
+  [LIST]: () => ({ body: wrapped({ threads: [thread()], more: false }) }),
   [`GET ${base}`]: () => ({ body: wrapped({ thread: detail() }) }),
-  [`GET ${base}/messages`]: () => ({ body: wrapped({ messages: [message()] }) }),
+  [`GET ${base}/messages`]: () => ({ body: wrapped({ messages: [message()], earlier: false }) }),
   [`POST ${base}/read`]: () => ({ body: bare({ changed: true }) }),
   ...over,
 })
 const staffRoutes = (over: Routes = {}): Routes => ({
   [QUEUE]: () => ({ body: wrapped({ queue: [queueItem] }) }),
-  [LIST]: () => ({ body: wrapped({ threads: [thread({ viewerRole: 'assignee' })] }) }),
+  [LIST]: () => ({ body: wrapped({ threads: [thread({ viewerRole: 'assignee' })], more: false }) }),
   ...over,
 })
 
@@ -93,9 +93,9 @@ afterEach(() => {
 describe('MemberMessages: a list that cannot be read is an error, not an empty list (jsdom, mocked server)', () => {
   it.each([
     ['no list', bare({})],
-    ['a record in place of the list', bare({ threads: {} })],
-    ['a row with no subject', bare({ threads: [{ id: 'x' }] })],
-    ['a row whose time is not a date', bare({ threads: [thread({ createdAt: 'yesterday' })] })],
+    ['a record in place of the list', bare({ threads: {}, more: false })],
+    ['a row with no subject', bare({ threads: [{ id: 'x' }], more: false })],
+    ['a row whose time is not a date', bare({ threads: [thread({ createdAt: 'yesterday' })], more: false })],
     ['a body with no data', { threads: [] }],
   ])('shows the list as failed, with a way to try again, when the answer has %s', async (_what, body) => {
     mockServer({ [LIST]: () => ({ body }) })
@@ -107,7 +107,7 @@ describe('MemberMessages: a list that cannot be read is an error, not an empty l
   })
 
   it('still says there is nothing for a list that is really empty', async () => {
-    mockServer({ [LIST]: () => ({ body: wrapped({ threads: [] }) }) })
+    mockServer({ [LIST]: () => ({ body: wrapped({ threads: [], more: false }) }) })
     renderMember()
 
     expect(await screen.findByTestId('messages-empty')).toBeInTheDocument()
@@ -117,9 +117,9 @@ describe('MemberMessages: a list that cannot be read is an error, not an empty l
 
 describe('MemberMessages: a conversation that cannot be read is an error, not an empty conversation (jsdom, mocked server)', () => {
   it.each([
-    ['messages that are not a list', { [`GET ${base}/messages`]: () => ({ body: wrapped({ messages: {} }) }) }],
+    ['messages that are not a list', { [`GET ${base}/messages`]: () => ({ body: wrapped({ messages: {}, earlier: false }) }) }],
     ['no messages key', { [`GET ${base}/messages`]: () => ({ body: wrapped({}) }) }],
-    ['a message whose time is not a date', { [`GET ${base}/messages`]: () => ({ body: wrapped({ messages: [message({ createdAt: 'x' })] }) }) }],
+    ['a message whose time is not a date', { [`GET ${base}/messages`]: () => ({ body: wrapped({ messages: [message({ createdAt: 'x' })], earlier: false }) }) }],
     ['a conversation with no permission to reply', { [`GET ${base}`]: () => ({ body: wrapped({ thread: detail({ canReply: undefined }) }) }) }],
     ['no conversation', { [`GET ${base}`]: () => ({ body: wrapped({}) }) }],
   ])('shows an error with no conversation and no reply form for %s', async (_what, over) => {
@@ -132,7 +132,7 @@ describe('MemberMessages: a conversation that cannot be read is an error, not an
   })
 
   it('shows a conversation with no messages yet as it is when the route says so', async () => {
-    mockServer(memberRoutes({ [`GET ${base}/messages`]: () => ({ body: wrapped({ messages: [] }) }) }))
+    mockServer(memberRoutes({ [`GET ${base}/messages`]: () => ({ body: wrapped({ messages: [], earlier: false }) }) }))
     renderMember({ initialThreadId: T1 })
 
     expect(await screen.findByTestId('thread-view')).toBeInTheDocument()
@@ -147,7 +147,7 @@ describe('MemberMessages: a refresh that fails is said so (jsdom, mocked server)
       memberRoutes({
         [LIST]: () => {
           lists += 1
-          return lists === 2 ? { status: 500, body: {} } : { body: wrapped({ threads: [thread()] }) }
+          return lists === 2 ? { status: 500, body: {} } : { body: wrapped({ threads: [thread()], more: false }) }
         },
         [`POST ${base}/messages`]: () => ({ status: 201, body: bare({ message: {}, duplicate: false }) }),
       }),
@@ -228,7 +228,7 @@ describe('MemberMessages: starting a conversation (jsdom, mocked server)', () =>
     let created = false
     const server = mockServer(
       memberRoutes({
-        [LIST]: () => ({ body: wrapped({ threads: created ? [thread()] : [] }) }),
+        [LIST]: () => ({ body: wrapped({ threads: created ? [thread()] : [], more: false }) }),
         'POST /api/messages/threads': () => {
           created = true
           return { status: 201, body: bare({ id: T1 }) }
@@ -250,7 +250,7 @@ describe('MemberMessages: starting a conversation (jsdom, mocked server)', () =>
     ['a refusal', { status: 403, body: { code: 'FORBIDDEN', message: 'Only members can start a conversation here.' } }],
     ['a server error', { status: 500, body: {} }],
   ])('says the message was not sent, opens nothing and keeps what was typed after %s', async (_what, answer) => {
-    mockServer(memberRoutes({ [LIST]: () => ({ body: wrapped({ threads: [] }) }), 'POST /api/messages/threads': () => answer }))
+    mockServer(memberRoutes({ [LIST]: () => ({ body: wrapped({ threads: [], more: false }) }), 'POST /api/messages/threads': () => answer }))
     renderMember()
     await compose()
 
@@ -279,7 +279,7 @@ describe('StaffMessages: lists that cannot be read are errors, not empty lists (
 
   it.each([
     ['no list', bare({})],
-    ['a row with no archived flag', bare({ threads: [thread({ isArchived: undefined, viewerRole: 'assignee' })] })],
+    ['a row with no archived flag', bare({ threads: [thread({ isArchived: undefined, viewerRole: 'assignee' })], more: false })],
   ])('shows the assigned conversations as failed, not empty, when the answer has %s', async (_what, body) => {
     mockServer(staffRoutes({ [LIST]: () => ({ body }) }))
     renderStaff()

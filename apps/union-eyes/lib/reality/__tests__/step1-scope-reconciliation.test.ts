@@ -1,7 +1,11 @@
 import { readFileSync, existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { CAPABILITY_REGISTRY } from '../capability-registry'
+import { CAPABILITY_REGISTRY as WHOLE_REGISTRY } from '../capability-registry'
+import { SERVED_AREAS } from '../served-areas'
+
+/** The capabilities. A product area (served-areas.ts) says who owns a folder of routes; it is not a capability with a scope to decide. */
+const CAPABILITY_REGISTRY = WHOLE_REGISTRY.filter((row) => !SERVED_AREAS.includes(row))
 
 const root = resolve(__dirname, '../../../../..')
 const read = (path: string) => JSON.parse(readFileSync(resolve(root, path), 'utf8'))
@@ -10,6 +14,39 @@ const census = read(`${base}UE_V2_BASE_PRODUCT_SCOPE_RECONCILIATION.json`)
 const semantic = read(`${base}UE_V2_BASE_PRODUCT_SCOPE_SEMANTIC_REVIEW_20261117.json`)
 const ledger = read(`${base}UE_V2_BASE_ACTION_COVERAGE.json`)
 const decisions = read('docs/union-eyes/convergence/register/ue-decision-index-0c3.json')
+
+/**
+ * Registry entries added after the census last joined registry ids (lastRegistryReconciledAt): served capability families
+ * that previously had no entry, and newly registered unavailable capabilities. Their base-scope disposition (REQUIRED,
+ * DEFERRED or EXCLUDED) and action mapping are an owner decision and are not inferred here. The list can only shrink: an
+ * id leaves it when the census records its scope.
+ */
+const AWAITING_SCOPE_RECONCILIATION: ReadonlySet<string> = new Set([
+  'UE-PROCEDURAL-RULES-CASE-PROCEDURE',
+  'UE-EQUITY-SELF-IDENTIFICATION-DISCLOSURE',
+  'UE-REP-TRIAGE-DESIGNATIONS',
+  'UE-REP-WORKFLOWS-CASE-DECISIONS',
+  'UE-REP-HANDOFF-EXTERNAL-PACKETS',
+  'UE-GOV-AUTHORITY-STEWARD-APPOINTMENT',
+  'UE-GOV-TRUSTEESHIP',
+  'UE-GOV-INSTRUMENT-VERSIONS',
+  'UE-SUPPORT-ACCESS-GRANTS',
+  'UE-INBOUND-INTEGRATION',
+  'UE-FIN-DUES-ADMINISTRATION',
+  'UE-INGEST-MANIFEST-CROSSWALK-PROVENANCE',
+  'UE-INGEST-HISTORICAL-ACCOUNTING-RECONCILIATION',
+  'UE-MEMBER-LIFECYCLE-TRANSFERS-IDENTITY-REVIEW',
+  'UE-HS-GOVERNED-INCIDENT-WORKFLOW',
+  'UE-OPERATIONAL-INCIDENT-REGISTER',
+  'UE-AI-PRECEDENT-MATCHING',
+  'UE-AI-CASE-AGREEMENT-ASSISTANCE',
+  'UE-GOV-VOTING-ELIGIBILITY-AND-DECISION-RULES',
+  'UE-GOV-GOVERNED-MATTERS',
+  'UE-RETENTION-LEGAL-HOLDS',
+  'UE-TENANT-EXIT-ORGANIZATION',
+  'UE-FIN-PENSION-BENEFIT-CLAIM-FILING',
+  'UE-KNOWLEDGE-CULTURE-AND-HABIT-ANALYSIS',
+])
 
 // Historical corpus rows intentionally retain different record shapes.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -83,10 +120,32 @@ describe('current base scope and canonical action coverage', () => {
   })
 
   it('accounts for every current registry id and required corpus atom in the existing action ledger', () => {
-    expect(new Set(census.registryCapabilities.map((row: Row) => row.id))).toEqual(
-      new Set(CAPABILITY_REGISTRY.map((row) => row.id)),
+    const registryIds = new Set(CAPABILITY_REGISTRY.map((row) => row.id))
+    const censusIds = new Set(census.registryCapabilities.map((row: Row) => row.id))
+    const sourceOnly = census.prospectiveRegistrySourceObservations as Row[]
+    expect(sourceOnly.map(row => row.id)).toEqual(['UE-HISTORICAL-PROOF-CENSUS', 'UE-PROOF-OBLIGATION-RECOVERY'])
+    const sourceOnlyIds = new Set(sourceOnly.map(row => row.id))
+    for (const row of sourceOnly) {
+      expect(censusIds.has(row.id) || AWAITING_SCOPE_RECONCILIATION.has(row.id)).toBe(false)
+      expect(CAPABILITY_REGISTRY.find(capability => capability.id === row.id)?.state).toBe('LIMITED')
+      expect(row).toMatchObject({
+        classification: 'PROSPECTIVE_SOURCE_ONLY_PENDING_SCOPE_RECONCILIATION',
+        sourceState: 'LIMITED', needsScopeResolution: true, baseActionIds: [],
+        frozenStep1ScopeNodes: 654, frozenStep2Requirements: 176,
+        frozenScopeAmendmentApproved: false, frozenStep2ObligationExcluded: false,
+        runtimeQualified: false, canonicalAcceptanceClaimed: false,
+      })
+      expect(row.scope).toBeUndefined()
+    }
+    // Each awaiting id still exists, is not yet in the census (once the census records its scope, remove it from the list) and claims no REAL state.
+    expect([...AWAITING_SCOPE_RECONCILIATION].filter((id) => !registryIds.has(id) || censusIds.has(id))).toEqual([])
+    expect(CAPABILITY_REGISTRY.filter((row) => AWAITING_SCOPE_RECONCILIATION.has(row.id) && row.state === 'REAL')).toEqual([])
+    expect(new Set([...censusIds, ...sourceOnlyIds])).toEqual(
+      new Set([...registryIds].filter((id) => !AWAITING_SCOPE_RECONCILIATION.has(id))),
     )
-    expect(census.registryCapabilities).toHaveLength(CAPABILITY_REGISTRY.length)
+    expect(census.registryCapabilities).toHaveLength(
+      CAPABILITY_REGISTRY.length - AWAITING_SCOPE_RECONCILIATION.size - sourceOnlyIds.size,
+    )
     expect(census.currentReleaseResolution.baselineRegistryCount).toBe(141)
     const actions = new Map(
       [...ledger.actions, ...ledger.operations].map((row: Row) => [row.id, row]),
@@ -121,7 +180,7 @@ describe('current base scope and canonical action coverage', () => {
     expect(ledger.step1ScopeReconciliation.orphanRequiredRequirements).toEqual([])
   })
 
-  it('joins all 654 required scope nodes including protocols, lifecycle, roles, commercial and pilot crosscuts', () => {
+  it('joins the original 654 scope nodes and the two explicit bounded privacy foundations without promoting qualification', () => {
     const actions = new Map(
       [...ledger.actions, ...ledger.operations].map((row: Row) => [row.id, row]),
     )
@@ -148,7 +207,8 @@ describe('current base scope and canonical action coverage', () => {
       for (const [name, item] of Object.entries(row)) visit(item, [...path, name])
     }
     visit(census)
-    expect(keys.size).toBe(654)
+    expect(census.currentReleaseResolution.introducedScopeNodesAfter654.registryIds).toEqual(['UE-INSTITUTION-EXIT-METADATA-PROTOCOL','UE-TENANT-EXIT-SELECTED-CASE-EXPORT'])
+    expect(keys.size).toBe(654+census.currentReleaseResolution.introducedScopeNodesAfter654.registryIds.length)
     expect(counts).toEqual(census.currentReleaseResolution.allRequiredScopeNodeDenominators)
     expect(counts).toEqual(ledger.step1ScopeReconciliation.allRequiredScopeNodeDenominators)
     expect(counts['operatingModelScope.presets']).toBe(4)

@@ -108,7 +108,7 @@ The following documents provide buyer-readable summaries for each trust domain:
 | ✅ | `security-auth-audit` | `apps/union-eyes/docs/security/AUTH_REALITY_AUDIT.md` | Auth layer audit findings |
 | ✅ | `security-auth-audit` | `apps/union-eyes/docs/security/SECRET_MANAGEMENT_VALIDATION.md` | Secrets posture evidence |
 | ✅ | `security-auth-audit` | `apps/union-eyes/docs/security/INCIDENT_DRILL_REPORT.md` | Incident response rehearsal results |
-| ✅ | `security-auth-audit` | `apps/union-eyes/docs/security/BACKUP_RESTORE_VALIDATION.md` | Disaster recovery validation evidence |
+| ✅ | `security-auth-audit` | `apps/union-eyes/docs/security/BACKUP_RESTORE_VALIDATION.md` | Backup configuration and restore provisioning drills |
 | ✅ | `business-continuity` | `apps/union-eyes/docs/operations/ROLLBACK_VALIDATION.md` | Rollback procedure and validation evidence |
 | ✅ | `business-continuity` | `apps/union-eyes/docs/operations/PRODUCTION_CUTOVER_CHECKLIST.md` | Production go-live checklist |
 | ✅ | `business-continuity` | `apps/union-eyes/docs/operations/DEPLOYMENT_REHEARSAL.md` | Deployment rehearsal results |

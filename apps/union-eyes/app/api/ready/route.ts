@@ -16,6 +16,15 @@ async function checkDecisionProofReady(): Promise<boolean> {
   }
 }
 
+async function checkFieldEncryptionReady(): Promise<boolean> {
+  try {
+    const { encryptionService } = await import('@/lib/encryption')
+    return await encryptionService.readiness()
+  } catch {
+    return false
+  }
+}
+
 function parseBoolEnv(value: string | undefined, defaultValue: boolean): boolean {
   if (!value) return defaultValue
   return ['1', 'true', 'yes', 'on'].includes(value.toLowerCase())
@@ -131,6 +140,10 @@ export async function GET() {
     checksInput.decisionProof = await checkDecisionProofReady()
   }
 
+  if (policy.fieldEncryption) {
+    checksInput.fieldEncryption = await checkFieldEncryptionReady()
+  }
+
   if (requireQueue) {
     checksInput.queue = queue
   }
@@ -156,6 +169,7 @@ export async function GET() {
     'database',
     'catalogAuthority',
     ...(requireDecisionProof ? ['decisionProof'] : []),
+    ...(policy.fieldEncryption ? ['fieldEncryption'] : []),
     ...(requireStorage ? ['storage'] : []),
     ...(policy.scanner ? ['scanner'] : []),
     ...(requireQueue ? ['queue'] : []),

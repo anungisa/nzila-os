@@ -172,7 +172,7 @@ export async function loadAuthorityFacts(
     input.resource
       ? await exec.query<Row>(
           `SELECT * FROM public.ue_authority_resource_relationships
-           WHERE organization_id = $1 AND principal_user_id = $2 AND resource_type = $3 AND resource_id = $4
+           WHERE organization_id = $1 AND principal_user_id = $2 AND resource_type = $3 AND resource_id = $4::uuid
              AND status = 'active' AND revoked_at IS NULL AND origin='explicit' AND relation IN ('owner','assignee','collaborator')`,
           [org, me, input.resource.type, input.resource.id],
         )
@@ -268,7 +268,7 @@ export async function loadRelationships(
   return (
     await exec.query<Row>(
       `SELECT * FROM public.ue_authority_resource_relationships
-        WHERE organization_id = $1 AND principal_user_id = $2 AND resource_type = $3 AND resource_id = $4
+        WHERE organization_id = $1 AND principal_user_id = $2 AND resource_type = $3 AND resource_id = $4::uuid
           AND status = 'active' AND revoked_at IS NULL AND origin='explicit' AND relation IN ('owner','assignee','collaborator')`,
       [organizationId, principalUserId, resourceType, resourceId],
     )

@@ -296,7 +296,7 @@ describe("case-timeline-service", () => {
       expect(mocks.mockSend).toHaveBeenCalledTimes(1);
       expect(mocks.mockSend).toHaveBeenCalledWith(
         expect.objectContaining({
-          subject: expect.stringContaining("CRITICAL Signals Detected"),
+          subject: "Critical signals - Case c1 / Signaux critiques - dossier c1",
           metadata: expect.objectContaining({ signalCount: 1, signalTitles: ["Immediate risk"] }),
         }),
       );

@@ -61,7 +61,6 @@ describe('kernel-bridge-foundational: memory-based engines never restate officer
     ['institutionalLearningEngine', 'learning'],
     ['learningTrajectoryEngine', 'trajectory'],
     ['governancePersonalityEngine', 'personality'],
-    ['resilienceHabitsEngine', 'habit'],
     ['mitigationEffectivenessEngine', 'mitigation'],
   ] as const)('%s (%s): confidence stays insufficient_data, evidence cites only real entry ids, no fixed reasoning/assumptions', async (exportName) => {
     const mod = await import('../kernel-bridge-foundational');

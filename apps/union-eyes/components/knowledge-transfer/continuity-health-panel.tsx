@@ -1,6 +1,9 @@
 'use client';
 
+import { useLocale, useTranslations } from 'next-intl';
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { useEffect, useState } from 'react';
+import { failureLanguage, userFailureText } from '@/lib/client/api-envelope';
 
 interface RiskFlag {
   flag: string;
@@ -34,27 +37,31 @@ const RISK_COLOR: Record<string, string> = {
 };
 
 function RiskScore({ score }: { score: number | null }) {
+  const tx = useTranslations('screens.continuityHealthPanel');
   if (score === null) {
     return (
       <div className="flex items-center gap-2">
-        <span className="text-sm font-medium text-muted-foreground">Not yet assessed</span>
+        <span className="text-sm font-medium text-muted-foreground">{tx('notYetAssessed')}</span>
       </div>
     );
   }
-  const color = score >= 70 ? 'text-red-600' : score >= 40 ? 'text-orange-500' : 'text-green-600';
+  const color = score >= 70 ? 'text-red-700' : score >= 40 ? 'text-orange-700' : 'text-green-700';
   // A fixed-rule index over interview counts: it says how thin coverage looks, not that the organization is at high or
   // low risk (DEF-0B7-COGA-RISK-RATINGS-ARE-FIXED-RULES-OVER-TAG-COUNTS).
-  const label = score >= 70 ? 'Thin coverage' : score >= 40 ? 'Partial coverage' : 'Broad coverage';
+  const label = score >= 70 ? tx('thinCoverage') : score >= 40 ? tx('partialCoverage') : tx('broadCoverage');
   return (
     <div className="flex items-center gap-2">
       <span className={`text-3xl font-bold tabular-nums ${color}`}>{score}</span>
       <span className={`text-sm font-medium ${color}`}>{label}</span>
-      <span className="text-xs text-muted-foreground">(rule-based index)</span>
+      <span className="text-xs text-muted-foreground">{tx('ruleBasedIndex')}</span>
     </div>
   );
 }
 
 export function ContinuityHealthPanel() {
+  const tx = useTranslations('screens.continuityHealthPanel');
+  const code = useCodeLabel();
+  const uiLocale = useLocale();
   const [report, setReport] = useState<ContinuityRiskReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -77,13 +84,13 @@ export function ContinuityHealthPanel() {
         if (!payload.data) throw new Error('Unexpected continuity report response');
         setReport(payload.data);
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'Unknown error');
+        setError(userFailureText(e, tx('unknownError'), failureLanguage(uiLocale)));
       } finally {
         setLoading(false);
       }
     }
     void fetchReport();
-  }, []);
+  }, [uiLocale]);
 
   if (loading) {
     return (
@@ -96,9 +103,7 @@ export function ContinuityHealthPanel() {
 
   if (error) {
     return (
-      <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
-        Unable to load continuity health data.
-      </div>
+      <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">{tx('unableToLoadContinuityHealthData')}</div>
     );
   }
 
@@ -109,9 +114,8 @@ export function ContinuityHealthPanel() {
     <div className="rounded-lg border bg-card p-5 space-y-4">
       <div className="flex items-start justify-between">
         <div>
-          <h2 className="text-base font-semibold">Continuity Health</h2>
-          <p className="text-xs text-muted-foreground">
-            Based on {report.totalPublishedInterviews} published interview{report.totalPublishedInterviews !== 1 ? 's' : ''}
+          <h2 className="text-base font-semibold">{tx('continuityHealth')}</h2>
+          <p className="text-xs text-muted-foreground">{tx('basedOnTotalpublishedinterviewsPublishedInterviewTotalpublishedinterviews', { totalPublishedInterviews: report.totalPublishedInterviews })}
           </p>
         </div>
         <RiskScore score={report.overallRiskScore} />
@@ -130,17 +134,17 @@ export function ContinuityHealthPanel() {
       {/* Quick stats row */}
       <div className="grid grid-cols-3 gap-3">
         <StatTile
-          label="Single-source topics"
+          label={tx('singleSourceTopics')}
           value={report.singleSourceTopics.length}
           warn={report.singleSourceTopics.length > 3}
         />
         <StatTile
-          label="Coverage gaps"
+          label={tx('coverageGaps')}
           value={report.coverageGaps.length}
           warn={report.coverageGaps.length > 0}
         />
         <StatTile
-          label="Isolated expertise"
+          label={tx('isolatedExpertise')}
           value={report.isolatedExpertise.length}
           warn={report.isolatedExpertise.length > 5}
         />
@@ -154,7 +158,7 @@ export function ContinuityHealthPanel() {
             onClick={() => setExpanded((v) => !v)}
             className="text-sm font-medium text-primary hover:underline"
           >
-            {expanded ? 'Hide' : 'Show'} {report.riskFlags.length} risk flag{report.riskFlags.length !== 1 ? 's' : ''}
+            {expanded ? tx('hide') : tx('show')}{' '}{tx('riskFlag', { count: report.riskFlags.length })}
           </button>
 
           {expanded && (
@@ -163,7 +167,7 @@ export function ContinuityHealthPanel() {
                 <li key={idx} className="rounded-md border p-3 text-sm space-y-1">
                   <div className="flex items-center gap-2">
                     <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${RISK_COLOR[flag.severity]}`}>
-                      {flag.severity}
+                      {code('level', flag.severity)}
                     </span>
                     <span className="font-medium">{flag.flag}</span>
                   </div>
@@ -171,8 +175,7 @@ export function ContinuityHealthPanel() {
                     <p className="text-muted-foreground">{flag.recommendation}</p>
                   )}
                   {flag.topicAreas.length > 0 && (
-                    <p className="text-xs text-muted-foreground">
-                      Areas: {flag.topicAreas.join(', ')}
+                    <p className="text-xs text-muted-foreground">{tx('areasTopicareas', { topicAreas: flag.topicAreas.join(', ') })}
                     </p>
                   )}
                 </li>
@@ -182,9 +185,7 @@ export function ContinuityHealthPanel() {
         </div>
       )}
 
-      <p className="text-xs text-muted-foreground">
-        Updated {new Date(report.generatedAt).toLocaleString()} · Organizational risk only, not individual evaluations
-      </p>
+      <p className="text-xs text-muted-foreground">{tx('updatedValueOrganizationalRiskOnlyNot', { value: new Date(report.generatedAt).toLocaleString(uiLocale) })}</p>
     </div>
   );
 }

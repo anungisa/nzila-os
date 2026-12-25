@@ -13,6 +13,7 @@ import {
   seedAuthenticatedCaseworkFixtures,
 } from './authenticated-casework-load'
 import { PLATFORM_ORGANIZATION_ID } from '../../lib/authority/platform-organization'
+import {observeFetchIssuedCredentials,type CredentialObserver} from './issued-auth-credentials'
 
 export interface HttpObservation {
   name: string
@@ -30,6 +31,10 @@ export async function seedNextHttpSmoke(
   const actor = `ue-v2-http-${randomUUID()}`
   const administrator = `ue-v2-http-admin-${randomUUID()}`
   const password = randomBytes(32).toString('base64url')
+  const confidentialMarkers = {
+    caseDescription: `Synthetic confidential case ${randomUUID()}`,
+    documentTitle: `Synthetic confidential document ${randomUUID()}`,
+  }
   const passwordHash = await hashPassword(password)
   const mfaSecret = generateTotpSecret()
   const previousMfaKey = process.env.AUTH_MFA_ENCRYPTION_KEY
@@ -94,7 +99,7 @@ export async function seedNextHttpSmoke(
         encryptedMfaSecret,
       })
     : null
-  return { organizations, actor, administrator, password, mfaSecret, loadFixture }
+  return { organizations, actor, administrator, password, mfaSecret, loadFixture, confidentialMarkers }
 }
 
 export async function runNextHttpSmoke(
@@ -108,10 +113,12 @@ export async function runNextHttpSmoke(
     cronSecret?: string
     documentRepositoryStatuses?: number[]
     authenticatedCaseworkLoad?: { runtimeUrl: string; authUrl: string }
+    observeCredential?:CredentialObserver
   } = {},
 ) {
   const { actor, administrator, password, organizations, mfaSecret } = fixture
   const cronSecret = options.cronSecret
+  const observeCredential=options.observeCredential
   assert.ok(cronSecret && cronSecret.length >= 64, 'The server cron credential is required for the authorized cron journey')
   const request = async (
     name: string,
@@ -136,6 +143,7 @@ export async function runNextHttpSmoke(
       },
       ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
     })
+    observeFetchIssuedCredentials(response,null,observeCredential)
     observations.push({
       name,
       path: route,
@@ -143,10 +151,6 @@ export async function runNextHttpSmoke(
       status: response.status,
     })
     const text = await response.text()
-    assert.ok(
-      expected.includes(response.status),
-      `${name}: HTTP ${response.status}: ${text.slice(0, 600)}`,
-    )
     // Edge refusals (the proxy's cron check) answer in plain text; only a JSON body is parsed.
     let body: any = null // eslint-disable-line @typescript-eslint/no-explicit-any
     if (text) {
@@ -156,6 +160,8 @@ export async function runNextHttpSmoke(
         body = text
       }
     }
+    observeFetchIssuedCredentials(response,body,observeCredential)
+    assert.ok(expected.includes(response.status),`${name}: HTTP ${response.status}: ${text.slice(0,600)}`)
     return { response, body }
   }
   const cookies = (response: Response) => {
@@ -420,7 +426,7 @@ export async function runNextHttpSmoke(
   // G5 critical journeys: role change and claim, dues payment, scheduled SYSTEM flow, revocation.
   const journeyClaim = {
     claimType: 'other',
-    description: 'Synthetic journey claim for acceptance',
+    description: fixture.confidentialMarkers.caseDescription,
     priority: 'low',
   }
   await request('member-claim-create-denied', '/api/claims', [403], {
@@ -549,7 +555,7 @@ export async function runNextHttpSmoke(
   // Document journey: the legacy endpoint is explicitly disabled and the repository endpoint is
   // entitlement-gated; the stored-blob positive path needs external object storage (external gate).
   const documentPayload = {
-    title: 'Synthetic journey document',
+    title: fixture.confidentialMarkers.documentTitle,
     filename: 'synthetic-journey.pdf',
     fileUrl: 'https://documents.example.invalid/synthetic-journey.pdf',
     documentType: 'pdf',
@@ -598,6 +604,7 @@ export async function runNextHttpSmoke(
         password,
         mfaSecret,
         ...options.authenticatedCaseworkLoad,
+        observeCredential,
       })
     : { status: 'UNEXECUTED', reason: 'UE_V2_AUTHENTICATED_CASEWORK_LOAD=1 was not enabled.' }
   return {

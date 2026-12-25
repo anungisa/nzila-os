@@ -1,5 +1,10 @@
 # Union Eyes — Final Multi-Environment GO/NO-GO Validation
 
+> **Status note (2026-12-24).** This page is a dated record. Its verdicts are not the current position of Union Eyes. The gate
+> `UE_SAAS_OPERATIONAL_READINESS` reads `NO_GO`: see [the programme page](../../../../union-eyes/README.md). Do not quote a GO, READY or production
+> verdict from this page as current.
+
+
 **Date:** 2026-05-09
 **Auditor:** Automated readiness audit (Copilot) — live infrastructure access used
 **Scope:** local/dev, staging, demo, pilot, production

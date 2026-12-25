@@ -112,7 +112,7 @@ const TRUST_COPY = {
       { axis: 'Data captured', left: 'Keystrokes, screen activity, productivity signals, location', right: 'Casework, financials, governance events, audit evidence' },
       { axis: 'Output', left: 'Productivity scores, behavioural rankings, manager dashboards', right: 'Clear recommendations that named reviewers can inspect' },
       { axis: 'Default posture', left: 'Always-on monitoring, opt-out where permitted', right: 'Reviewer-of-record required; no autonomous action' },
-      { axis: 'Data residency', left: 'Often US-hosted or cross-border by default', right: 'Canadian-hosted; no cross-border egress' },
+      { axis: 'Data residency', left: 'Often US-hosted or cross-border by default', right: 'Hosted and stored in Canada; optional AI features may process data in the United States' },
       { axis: 'Re-purposing risk', left: 'Surveillance capabilities can be repointed at any individual', right: 'No feature can be repurposed to monitor individual workers' },
     ],
     explainabilityTitle: 'How recommendations stay clear',
@@ -192,7 +192,7 @@ const TRUST_COPY = {
       { axis: 'Données capturées', left: 'Frappes au clavier, activité à l’écran, signaux de productivité, localisation', right: 'Dossiers, finances, événements de gouvernance, preuves d’audit' },
       { axis: 'Résultat', left: 'Notes de productivité, classements comportementaux, tableaux de bord de gestionnaires', right: 'Recommandations claires que des réviseurs nommés peuvent vérifier' },
       { axis: 'Posture par défaut', left: 'Surveillance continue, désinscription quand elle est permise', right: 'Opérateur de revue requis ; aucune action autonome' },
-      { axis: 'Résidence des données', left: 'Souvent hébergées aux É.-U. ou transfrontées par défaut', right: 'Hébergées au Canada ; aucune sortie transfrontière' },
+      { axis: 'Résidence des données', left: 'Souvent hébergées aux É.-U. ou transfrontées par défaut', right: 'Hébergées et stockées au Canada ; les fonctions d’IA facultatives peuvent traiter des données aux États-Unis' },
       { axis: 'Risque de réutilisation', left: 'Les capacités de surveillance peuvent être repointées vers toute personne', right: 'Aucune fonctionnalité ne peut être réutilisée pour surveiller des personnes' },
     ],
     explainabilityTitle: 'Comment les recommandations restent claires',
@@ -253,7 +253,7 @@ export default async function TrustPage({
   const { locale } = await params;
   const resolvedSearch = searchParams ? await searchParams : undefined;
   const contextMode = parseInstitutionalMode(resolvedSearch?.context);
-  const contextProfile = getInstitutionalModeProfile(contextMode);
+  const contextProfile = getInstitutionalModeProfile(contextMode, locale);
   const t = await getTranslations({ locale, namespace: 'marketing.trust' });
   const tNote = await getTranslations({ locale, namespace: 'continuityNotes.trust' });
   const copy = TRUST_COPY[locale as keyof typeof TRUST_COPY] ?? TRUST_COPY['en-CA'];
@@ -301,7 +301,7 @@ export default async function TrustPage({
         }
         heading={t('heroHeading')}
         description={t('heroDescription')}
-        contextKicker={`${contextProfile.label} ${copy.contextLabel}`}
+        contextKicker={locale.startsWith('fr') ? `Contexte\u00a0: ${contextProfile.label.toLowerCase()}` : `${contextProfile.label} ${copy.contextLabel}`}
         contextNote={contextProfile.heroFraming}
         cta={
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
@@ -327,7 +327,7 @@ export default async function TrustPage({
         posture={tNote('posture')}
       />
 
-      <main className="mx-auto max-w-5xl px-4 py-16 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-5xl px-4 py-16 sm:px-6 lg:px-8">
         <Tabs defaultValue="foundations" className="space-y-8">
           <div className="sticky top-0 z-20 border-b border-slate-200/70 bg-white/95 backdrop-blur-sm">
             <TabsList className="my-3 grid h-auto w-full grid-cols-2 gap-2 bg-transparent p-0 md:grid-cols-5">
@@ -451,7 +451,7 @@ export default async function TrustPage({
             {copy.maturityBody}
           </p>
           <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            {governanceMaturityDimensions.map((dimension) => (
+            {(governanceMaturityDimensions[locale as keyof typeof governanceMaturityDimensions] ?? governanceMaturityDimensions['en-CA']).map((dimension) => (
               <article key={dimension.key} className="rounded-lg border border-slate-200 bg-white p-4">
                 <h3 className="mb-1 text-sm font-semibold text-slate-900">{dimension.label}</h3>
                 <p className="text-xs text-slate-600">{dimension.focus}</p>
@@ -482,7 +482,7 @@ export default async function TrustPage({
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {leadershipTransitionArr.map((item) => (
               <article key={item.scenario} className="rounded-xl border border-slate-200 bg-white p-5">
-                <p className="mb-1 text-[11px] tracking-widest text-slate-400 uppercase">{item.focus}</p>
+                <p className="mb-1 text-[11px] tracking-widest text-slate-500 uppercase">{item.focus}</p>
                 <h3 className="mb-2 text-sm font-bold text-slate-900">{item.scenario}</h3>
                 <p className="mb-2 text-sm text-slate-600">{item.livedSignal}</p>
                 <p className="text-xs text-slate-700"><span className="font-semibold">{t('phase6.stabilizationMoveLabel')}</span> {item.stabilizationMove}</p>
@@ -510,7 +510,7 @@ export default async function TrustPage({
             <div className="space-y-3">
               {operationalDisruptionArr.map((item) => (
                 <div key={item.area} className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-                  <p className="mb-1 text-xs tracking-widest text-slate-400 uppercase">{item.focus}</p>
+                  <p className="mb-1 text-xs tracking-widest text-slate-500 uppercase">{item.focus}</p>
                   <p className="mb-1 text-sm font-semibold text-slate-900">{item.area}</p>
                   <p className="mb-1 text-sm text-slate-600">{item.signal}</p>
                   <p className="text-xs text-slate-700"><span className="font-semibold">{t('phase6.stabilizeWithLabel')}</span> {item.mitigation}</p>
@@ -585,7 +585,7 @@ export default async function TrustPage({
           <div className="mb-6 grid gap-4 md:grid-cols-2">
             {governanceOperationalArr.map((walkthrough) => (
               <article key={walkthrough.type} className="rounded-xl border border-slate-200 bg-slate-50 p-5">
-                <p className="mb-1 text-[11px] tracking-widest text-slate-400 uppercase">{walkthrough.focus}</p>
+                <p className="mb-1 text-[11px] tracking-widest text-slate-500 uppercase">{walkthrough.focus}</p>
                 <h3 className="mb-2 text-sm font-bold text-slate-900">{walkthrough.type}</h3>
                 <p className="text-sm text-slate-600">{walkthrough.narrative}</p>
               </article>
@@ -656,7 +656,7 @@ export default async function TrustPage({
         </section>
           </TabsContent>
         </Tabs>
-      </main>
+      </div>
     </div>
   );
 }

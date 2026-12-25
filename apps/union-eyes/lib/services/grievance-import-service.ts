@@ -9,6 +9,9 @@ import { grievanceEvents } from '@/db/schema/domains/claims/grievance-lifecycle'
 import { ingestionBatches, ingestionRecords } from '@/db/schema/ingestion-schema'
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit'
 import { trackPilotEvent } from '@/lib/services/pilot-tracking'
+import { incidentInstant } from '@/lib/cases/incident-instant'
+import { drizzleExecutor } from '@/lib/authority/store/route-adapter'
+import { resolveInboundCanonicalMember } from '@/lib/authority/store/inbound-member-identity'
 import { randomBytes, createHash } from 'crypto'
 import { and, desc, eq, ne, or, sql } from 'drizzle-orm'
 
@@ -29,6 +32,43 @@ const grievanceTypeValues = [
   'other',
 ] as const
 
+/**
+ * Every column this import understands, under each name it is accepted by. A column outside this list is refused before anything
+ * is written: what the import cannot keep, it must not drop unnoticed. Decisions, stages and documents belong to the migration
+ * workspace, which keeps them.
+ */
+export const GRIEVANCE_IMPORT_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+  externalId: ['external_id', 'caseId', 'case_id', 'reference'],
+  type: ['case_type', 'category'],
+  title: ['case_title', 'subject'],
+  description: ['details', 'summary'],
+  priority: [],
+  memberId: ['member_id'],
+  grievantName: ['grievant_name'],
+  grievantEmail: ['grievant_email'],
+  employerName: ['employer_name'],
+  workplaceName: ['workplace_name'],
+  cbaArticle: ['cba_article'],
+  cbaSection: ['cba_section'],
+  filedDate: ['filed_date', 'date_filed'],
+  incidentDate: ['incident_date'],
+  desiredOutcome: ['desired_outcome'],
+  createOfficialCase: ['create_official_case'],
+}
+const COLUMN_OF: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(GRIEVANCE_IMPORT_COLUMNS).flatMap(([column, aliases]) =>
+    [column, ...aliases].map((name) => [name, column] as const),
+  ),
+)
+export const grievanceImportColumn = (name: string): string | null => (Object.hasOwn(COLUMN_OF, name) ? COLUMN_OF[name]! : null)
+
+/** The columns of these rows this import does not know, each named once. */
+export function unknownGrievanceImportColumns(rows: ReadonlyArray<Record<string, unknown>>): string[] {
+  return [...new Set(rows.flatMap((row) => Object.keys(row)))].filter((name) => grievanceImportColumn(name) === null).sort()
+}
+
+const calendarDate = z.iso.datetime({ offset: true }).or(z.iso.date())
+
 const importItemSchema = z.object({
   type: z.enum(grievanceTypeValues).default('other'),
   title: z.string().min(5).max(500),
@@ -40,9 +80,27 @@ const importItemSchema = z.object({
   workplaceName: z.string().max(255).optional(),
   cbaArticle: z.string().max(100).optional(),
   cbaSection: z.string().max(100).optional(),
-  incidentDate: z.string().datetime({ offset: true }).optional().or(z.string().date().optional()),
+  memberId: z.guid('must be the member\'s directory record').optional(),
+  filedDate: calendarDate.optional(),
+  incidentDate: calendarDate.optional(),
   desiredOutcome: z.string().max(5_000).optional(),
   createOfficialCase: z.boolean().optional(),
+}).superRefine((row, ctx) => {
+  const filed = row.filedDate ? incidentInstant(row.filedDate).getTime() : null
+  if (filed !== null && filed > Date.now() + 86_400_000)
+    ctx.addIssue({ code: 'custom', path: ['filedDate'], message: 'is in the future' })
+  if (filed !== null && row.incidentDate && incidentInstant(row.incidentDate).getTime() > filed + 86_400_000)
+    ctx.addIssue({ code: 'custom', path: ['filedDate'], message: 'is before the incident date' })
+  if (!row.createOfficialCase) {
+    if (filed !== null)
+      ctx.addIssue({ code: 'custom', path: ['filedDate'], message: 'only an official case has a filed date' })
+    return
+  }
+  // The day of the import is never the day a case was filed, and a name or an e-mail address does not identify a person.
+  if (filed === null)
+    ctx.addIssue({ code: 'custom', path: ['filedDate'], message: 'an official case needs the date it was filed' })
+  if ((row.grievantName || row.grievantEmail) && !row.memberId)
+    ctx.addIssue({ code: 'custom', path: ['memberId'], message: 'an official case for a named person needs their member record' })
 })
 
 type MappedImportRow = ReturnType<typeof mapImportRowToCanonical>
@@ -63,16 +121,28 @@ function computeFingerprint(row: MappedImportRow): string {
     incidentDate: row.incidentDate ?? null,
     employerName: (row.employerName ?? '').trim().toLowerCase(),
     workplaceName: (row.workplaceName ?? '').trim().toLowerCase(),
+    // Only where given, so a row imported before these columns existed still matches itself.
+    ...(row.memberId ? { memberId: row.memberId.trim().toLowerCase() } : {}),
+    ...(row.filedDate ? { filedDate: row.filedDate } : {}),
   }
 
   return createHash('sha256').update(JSON.stringify(payload)).digest('hex')
 }
 
+/** A yes or no from JSON or from a spreadsheet cell. Anything else is kept as given, so the schema refuses it rather than guessing. */
+function givenFlag(value: unknown): boolean | undefined {
+  if (value === undefined || value === null || value === '') return undefined
+  const word = String(value).trim().toLowerCase()
+  if (['true', 'yes', '1'].includes(word)) return true
+  if (['false', 'no', '0'].includes(word)) return false
+  return value as boolean
+}
+
 function mapImportRowToCanonical(row: Record<string, unknown>, defaultCreateOfficialCase: boolean) {
-  const typeCandidate = String(row.type ?? row.case_type ?? row.category ?? 'other').toLowerCase()
-  const type = grievanceTypeValues.includes(typeCandidate as (typeof grievanceTypeValues)[number])
-    ? (typeCandidate as (typeof grievanceTypeValues)[number])
-    : 'other'
+  // An absent type is 'other'; a type the union's own system uses and this one does not know is refused by the schema, never
+  // rewritten to 'other'.
+  const givenType = String(row.type ?? row.case_type ?? row.category ?? '').trim().toLowerCase()
+  const type = givenType || 'other'
 
   return {
     type,
@@ -109,6 +179,8 @@ function mapImportRowToCanonical(row: Record<string, unknown>, defaultCreateOffi
       : row.cba_section
         ? String(row.cba_section)
         : undefined,
+    memberId: row.memberId ? String(row.memberId).trim() : row.member_id ? String(row.member_id).trim() : undefined,
+    filedDate: String(row.filedDate ?? row.filed_date ?? row.date_filed ?? '').trim() || undefined,
     incidentDate: row.incidentDate
       ? String(row.incidentDate)
       : row.incident_date
@@ -119,12 +191,7 @@ function mapImportRowToCanonical(row: Record<string, unknown>, defaultCreateOffi
       : row.desired_outcome
         ? String(row.desired_outcome)
         : undefined,
-    createOfficialCase:
-      typeof row.createOfficialCase === 'boolean'
-        ? row.createOfficialCase
-        : typeof row.create_official_case === 'boolean'
-          ? row.create_official_case
-          : defaultCreateOfficialCase,
+    createOfficialCase: givenFlag(row.createOfficialCase ?? row.create_official_case) ?? defaultCreateOfficialCase,
   }
 }
 
@@ -217,18 +284,13 @@ export async function importGrievanceRow(
     return { kind: 'duplicate', existingGrievanceId: duplicate.resolvedId }
   }
 
-  const validated = importItemSchema.safeParse(mapped)
-  if (!validated.success) {
-    const reason = validated.error.issues
-      .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
-      .join('; ')
-
+  const refuse = async (reason: string, issues: unknown): Promise<RowOutcome> => {
     await tx
       .update(ingestionRecords)
       .set({
         status: 'failed',
         errorMessage: reason,
-        errorDetails: { issues: validated.error.issues },
+        errorDetails: { issues },
         processedAt: new Date(),
       })
       .where(and(eq(ingestionRecords.id, record.id), recordInOrganization(organizationId)))
@@ -247,7 +309,21 @@ export async function importGrievanceRow(
     return { kind: 'invalid', reason }
   }
 
+  const validated = importItemSchema.safeParse(mapped)
+  if (!validated.success)
+    return refuse(
+      validated.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; '),
+      validated.error.issues,
+    )
+
   const row = validated.data
+  // A member is the one active account their directory record identifies in this organization, or the row is not imported.
+  const memberUserId = row.memberId
+    ? await resolveInboundCanonicalMember(drizzleExecutor(tx), organizationId, row.memberId)
+    : null
+  if (row.memberId && !memberUserId)
+    return refuse('memberId: is not an active member of this organization', [{ path: ['memberId'], code: 'member_not_found' }])
+
   const mode = row.createOfficialCase ? 'official_case' : 'intake'
 
   const grievanceNumber = `GRV-IMP-${Date.now()}-${randomBytes(3).toString('hex')}`
@@ -262,14 +338,16 @@ export async function importGrievanceRow(
       status: row.createOfficialCase ? 'filed' : 'draft',
       organizationId,
       createdBy: userId,
-      filedDate: row.createOfficialCase ? new Date() : null,
+      filedDate: row.createOfficialCase && row.filedDate ? incidentInstant(row.filedDate) : null,
+      grievantId: row.memberId ?? null,
+      representedMemberUserId: memberUserId,
       grievantName: row.grievantName ?? null,
       grievantEmail: row.grievantEmail ?? null,
       employerName: row.employerName ?? null,
       workplaceName: row.workplaceName ?? null,
       cbaArticle: row.cbaArticle ?? null,
       cbaSection: row.cbaSection ?? null,
-      incidentDate: row.incidentDate ? new Date(row.incidentDate) : null,
+      incidentDate: row.incidentDate ? incidentInstant(row.incidentDate) : null,
       desiredOutcome: row.desiredOutcome ?? null,
       isGroupGrievance: row.type === 'group',
     })

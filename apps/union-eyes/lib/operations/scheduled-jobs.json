@@ -10,6 +10,12 @@
       "baseOperationalCadenceMinutes": 5
     },
     {
+      "code": "ntfq",
+      "path": "/api/cron/process-notifications",
+      "schedule": "*/5 * * * *",
+      "timeoutSeconds": 100
+    },
+    {
       "code": "dlovd",
       "path": "/api/cron/deadline-overdue",
       "schedule": "*/15 * * * *",
@@ -44,6 +50,12 @@
       "baseOperationalCadenceMinutes": 30
     },
     {
+      "code": "proofs",
+      "path": "/api/cron/decision-proof-settlement",
+      "schedule": "*/10 * * * *",
+      "timeoutSeconds": 300
+    },
+    {
       "code": "sigexp",
       "path": "/api/cron/signature-expiry",
       "schedule": "*/30 * * * *",
@@ -69,6 +81,18 @@
       "timeoutSeconds": 100
     },
     {
+      "code": "ctmsg",
+      "path": "/api/cron/contact-submissions",
+      "schedule": "40 * * * *",
+      "timeoutSeconds": 300
+    },
+    {
+      "code": "retain",
+      "path": "/api/cron/retention-dispositions",
+      "schedule": "25 * * * *",
+      "timeoutSeconds": 300
+    },
+    {
       "code": "bill",
       "path": "/api/cron/billing-lifecycle",
       "schedule": "0 6 1 * *",
@@ -81,7 +105,8 @@
       "timeoutSeconds": 300,
       "environments": [
         "staging"
-      ]
+      ],
+      "environmentsReason": "Production has no daily seal yet. Whether to schedule it there is an open owner decision, and the route answers 503 outside the union-eyes-v2-base readiness profile. The seal is a checkpoint over the audit chain; the chain itself is written in every environment."
     },
     {
       "code": "basops",
@@ -90,7 +115,8 @@
       "timeoutSeconds": 300,
       "environments": [
         "staging"
-      ]
+      ],
+      "environmentsReason": "Measures the Azure resources of the staging base release. It also works the mail queues, but no queue depends on it: process-notifications works them in every environment."
     }
   ]
 }

@@ -9,36 +9,8 @@ import "@testing-library/jest-dom/vitest";
 
 import { WorkspaceShell } from "../workspace-shell";
 
-const messages: Record<string, string> = {
-  title: "Workspace",
-  intro: "Each section answers a single operational question.",
-  tabsLabel: "Workspace sections",
-  unknownRoleBanner:
-    "This role is not on the workspace persona map. Every section is labeled as a stub so it is not presented as available.",
-  "availability.available": "In role",
-  "availability.stub": "Stub",
-  "availability.unavailable": "Unavailable",
-  "tabs.overview.label": "Overview",
-  "tabs.case-operations.label": "Case Operations",
-  "tabs.members.label": "Members",
-  "tabs.governance.label": "Governance",
-  "tabs.continuity.label": "Continuity",
-  "tabs.financial.label": "Financial",
-  "tabs.documents.label": "Documents",
-  stubPanel:
-    "This section is visible for orientation only. It is not an in-role operating surface, and nothing shown here is a live metric.",
-  unavailablePanel: "This section is not available for your role.",
-  "deepWork.unavailable": "Unavailable",
-  "deepWork.unknownRole": "Role not recognized. This destination stays closed.",
-  "deepWork.stubSection": "Not available from a stub section.",
-  "deepWork.unavailableSection": "Not available for your role.",
-  "deepWork.outOfRole": "Outside your role.",
-};
-
-vi.mock("next-intl", () => ({
-  useLocale: () => "en",
-  useTranslations: () => (key: string) => messages[key] ?? key,
-}));
+// The real catalogs: a message the hub asks for and no catalog has throws.
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl(() => 'en'));
 
 vi.mock("next/link", () => ({
   default: ({

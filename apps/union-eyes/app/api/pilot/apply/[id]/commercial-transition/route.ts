@@ -14,6 +14,7 @@ import {
   subscriptionPlans,
 } from '@/db/schema';
 import { withApiAuth, getCurrentUser } from '@/lib/api-auth-guard';
+import { containedStorageRefusal } from '@/lib/reality/contained-storage';
 import { authorizePilotAccess, getPilotEffectiveOrganizationId, getPilotVerifiedOrganizationId, hasPilotPlatformAuthority } from '@/lib/pilot/pilot-ownership';
 import {
   buildPilotArtifactVersionRecord,
@@ -223,6 +224,12 @@ export const POST = withApiAuth(async (request: NextRequest, context?: { params?
         { error: 'Commercial transitions require platform-tier review; the claimed organization on a pilot application is not sufficient authority for billing operations.' },
         { status: 403 },
       );
+    }
+
+    // From contract_sent on, every state reads or writes the commercial contract, which no application role may do in the current source.
+    if (COMMERCIAL_STATE_ORDER.indexOf(targetState) >= COMMERCIAL_STATE_ORDER.indexOf('contract_sent')) {
+      const refused = containedStorageRefusal('commercial_contracts');
+      if (refused) return refused;
     }
 
     if (body.applyReferenceTemplate) {

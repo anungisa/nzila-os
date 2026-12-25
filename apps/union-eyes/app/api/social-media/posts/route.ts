@@ -284,6 +284,7 @@ export const POST = withApi(
 export const DELETE = withApi(
   {
     auth: { minRole: 'steward' },
+    rlsOrgContext: false,
     openapi: { tags: ['Social media'], summary: 'Delete a social media post from its platform and mark it deleted' },
   },
   async ({ request, userId: actor, organizationId: organization }) => {

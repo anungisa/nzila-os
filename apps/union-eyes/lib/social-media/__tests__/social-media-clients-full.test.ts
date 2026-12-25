@@ -12,7 +12,14 @@ vi.mock('@/lib/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
+// The rule on the address is the real one; only the name lookup is answered here.
+const lookup = vi.hoisted(() => vi.fn());
+vi.mock('node:dns/promises', () => ({ lookup, default: { lookup } }));
+
 const mockFetch = vi.fn();
+
+const image = (type: string | null, bytes = 8, status = 200) =>
+  new Response(new Uint8Array(bytes), { status, headers: type ? { 'content-type': type } : {} });
 
 /** Build a Response-like object understood by the clients' handleResponse(). */
 function ok(data: unknown = {}, headers: Record<string, string> = {}, status = 200) {
@@ -37,6 +44,7 @@ function fail(data: unknown, status = 400) {
 }
 
 beforeEach(() => {
+  lookup.mockReset().mockResolvedValue([{ address: '93.184.216.34', family: 4 }]);
   mockFetch.mockReset();
   mockFetch.mockResolvedValue(ok({}));
   vi.stubGlobal('fetch', mockFetch);
@@ -288,7 +296,7 @@ describe('LinkedInAPIClient', () => {
           },
         }),
       ) // registerImageUpload
-      .mockResolvedValueOnce(ok({})) // fetch image (arrayBuffer)
+      .mockResolvedValueOnce(image('image/png')) // fetch image
       .mockResolvedValueOnce(ok({})) // upload PUT
       .mockResolvedValueOnce(ok({ id: 'shareImg' })); // create post
     const share = await client.createOrganizationPostWithImage('o1', {
@@ -296,6 +304,8 @@ describe('LinkedInAPIClient', () => {
       imageUrl: 'https://cdn.example.com/img.jpg',
     });
     expect(share.id).toBe('shareImg');
+    // The upload states what the image is, not a guess.
+    expect(new Headers(mockFetch.mock.calls[2][1].headers).get('content-type')).toBe('image/png');
   });
 
   it('createOrganizationPostWithImage rejects SSRF image URLs', async () => {
@@ -313,7 +323,12 @@ describe('LinkedInAPIClient', () => {
     );
     await expect(
       client.createOrganizationPostWithImage('o1', { text: 't', imageUrl: 'http://127.0.0.1/x.jpg' }),
-    ).rejects.toThrow('Blocked');
+    ).rejects.toThrow('private or reserved address');
+    lookup.mockResolvedValue([{ address: '10.0.0.5', family: 4 }]);
+    mockFetch.mockResolvedValueOnce(ok({ value: { asset: 'urn:li:asset:1', uploadMechanism: { 'com.linkedin.digitalmedia.uploading.MediaUploadHttpRequest': { uploadUrl: 'https://upload.linkedin.com/x' } } } }));
+    await expect(
+      client.createOrganizationPostWithImage('o1', { text: 't', imageUrl: 'https://looks-public.example.com/x.jpg' }),
+    ).rejects.toThrow('private or reserved address');
   });
 
   // DEF-0B11-SOC-X-MEDIA-URL-IS-FETCHED-BY-THE-SERVER-WITH-ONLY-A-SCHEME-CHECK: the same class on the LinkedIn path.
@@ -327,28 +342,32 @@ describe('LinkedInAPIClient', () => {
       });
 
     it('follows no redirect when it fetches the image', async () => {
-      mockFetch.mockResolvedValueOnce(registered()).mockResolvedValueOnce(ok({}, { 'content-type': 'image/jpeg' })).mockResolvedValueOnce(ok({})).mockResolvedValueOnce(ok({ id: 'shareImg' }));
+      mockFetch.mockResolvedValueOnce(registered()).mockResolvedValueOnce(image('image/jpeg')).mockResolvedValueOnce(ok({})).mockResolvedValueOnce(ok({ id: 'shareImg' }));
       await client.createOrganizationPostWithImage('o1', { text: 'caption', imageUrl: 'https://cdn.example.com/img.jpg' });
-      expect(mockFetch).toHaveBeenNthCalledWith(2, 'https://cdn.example.com/img.jpg', { redirect: 'error' });
+      expect(mockFetch).toHaveBeenNthCalledWith(2, new URL('https://cdn.example.com/img.jpg'), expect.objectContaining({ redirect: 'error' }));
     });
 
     it('refuses a response that is not an image, and uploads nothing', async () => {
-      mockFetch.mockResolvedValueOnce(registered()).mockResolvedValueOnce(ok({}, { 'content-type': 'text/html' }));
+      mockFetch.mockResolvedValueOnce(registered()).mockResolvedValueOnce(image('text/html'));
       await expect(
         client.createOrganizationPostWithImage('o1', { text: 't', imageUrl: 'https://cdn.example.com/page' }),
       ).rejects.toThrow('not an image');
       expect(mockFetch).toHaveBeenCalledTimes(2);
+      mockFetch.mockResolvedValueOnce(registered()).mockResolvedValueOnce(image(null));
+      await expect(
+        client.createOrganizationPostWithImage('o1', { text: 't', imageUrl: 'https://cdn.example.com/untyped' }),
+      ).rejects.toThrow('not an image');
     });
 
     it('refuses an image larger than 8 MB', async () => {
-      mockFetch.mockResolvedValueOnce(registered()).mockResolvedValueOnce({ ...ok({}, { 'content-type': 'image/png' }), arrayBuffer: async () => new ArrayBuffer(8 * 1024 * 1024 + 1) });
+      mockFetch.mockResolvedValueOnce(registered()).mockResolvedValueOnce(image('image/png', 8 * 1024 * 1024 + 1));
       await expect(
         client.createOrganizationPostWithImage('o1', { text: 't', imageUrl: 'https://cdn.example.com/big.png' }),
       ).rejects.toThrow('larger than 8 MB');
     });
 
     it('refuses a failed image fetch', async () => {
-      mockFetch.mockResolvedValueOnce(registered()).mockResolvedValueOnce(fail({}, 404));
+      mockFetch.mockResolvedValueOnce(registered()).mockResolvedValueOnce(image('image/png', 0, 404));
       await expect(
         client.createOrganizationPostWithImage('o1', { text: 't', imageUrl: 'https://cdn.example.com/gone.png' }),
       ).rejects.toThrow('status 404');

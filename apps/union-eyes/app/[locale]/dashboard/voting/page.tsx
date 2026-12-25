@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { motion } from "framer-motion";
 import { useLocale, useTranslations } from "next-intl";
 import {
@@ -17,8 +18,9 @@ import {
   BarChart3,
 } from "lucide-react";
 
+import { MayOpen } from "@/components/dashboard/dashboard-role";
 import { Card, CardContent } from "@/components/ui/card";
-import { ApiShapeError, envelopeData, readApiError } from "@/lib/client/api-envelope";
+import { ApiShapeError, envelopeData, failureLanguage, readApiFailure, userFailureText } from "@/lib/client/api-envelope";
 import {
   asRecord,
   countOrNull,
@@ -69,9 +71,6 @@ interface VotingSession {
   hasVoted: boolean | null;
 }
 
-/** A failure the server explained: its words are shown as they came. */
-class ServerMessage extends Error {}
-
 function optionalDate(row: Record<string, unknown>, key: string): string | null {
   const value = optionalString(row, key);
   if (value !== null && Number.isNaN(new Date(value).getTime())) throw new ApiShapeError(`${key} is not a date`);
@@ -104,11 +103,11 @@ function readSession(value: unknown): VotingSession {
 }
 
 /** Every session the organization has, a page at a time: the route answers { sessions, total, page, limit }. */
-async function fetchSessions(loadFailed: string): Promise<VotingSession[]> {
+async function fetchSessions(): Promise<VotingSession[]> {
   const sessions: VotingSession[] = [];
   for (let page = 1; page <= MAX_PAGES; page += 1) {
     const response = await fetch(`/api/voting/sessions?page=${page}&limit=${PAGE_SIZE}`);
-    if (!response.ok) throw new ServerMessage(await readApiError(response, loadFailed));
+    if (!response.ok) throw await readApiFailure(response);
     const payload = envelopeData(await response.json());
     if (!Array.isArray(payload.sessions)) throw new ApiShapeError("no sessions");
     const total = requiredCount(payload, "total");
@@ -131,8 +130,8 @@ async function fetchHasVoted(sessionId: string): Promise<boolean | null> {
   }
 }
 
-async function fetchVotingScreen(loadFailed: string): Promise<VotingSession[]> {
-  const sessions = await fetchSessions(loadFailed);
+async function fetchVotingScreen(): Promise<VotingSession[]> {
+  const sessions = await fetchSessions();
   return Promise.all(
     sessions.map(async (session) =>
       session.status === "active" ? { ...session, hasVoted: await fetchHasVoted(session.id) } : session,
@@ -161,7 +160,7 @@ function StatusBadge({ status }: { status: SessionStatus }) {
   switch (status) {
     case "active":
       return (
-        <span className="inline-flex items-center gap-1 px-3 py-1 bg-green-100 text-green-700 rounded-full text-sm font-medium border border-green-200">
+        <span className="inline-flex items-center gap-1 px-3 py-1 bg-green-100 text-green-800 rounded-full text-sm font-medium border border-green-200">
           <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
           {t("voting.active")}
         </span>
@@ -256,7 +255,7 @@ function VoteCard({
                   {t("voting.ends")}: {formatDate(session.endTime, locale)}
                 </span>
                 {days !== null && (
-                  <span className="flex items-center gap-1 text-orange-600 font-medium">
+                  <span className="flex items-center gap-1 text-orange-700 font-medium">
                     <Clock size={14} />
                     {t("voting.daysLeft", { days })}
                   </span>
@@ -428,11 +427,11 @@ export default function VotingPage() {
   const load = useCallback(async () => {
     setLoadError(null);
     try {
-      setSessions(await fetchVotingScreen(loadFailed));
+      setSessions(await fetchVotingScreen());
     } catch (error) {
-      setLoadError(error instanceof ServerMessage ? error.message : loadFailed);
+      setLoadError(userFailureText(error, loadFailed, failureLanguage(locale)));
     }
-  }, [loadFailed]);
+  }, [loadFailed, locale]);
 
   useEffect(() => {
     void load();
@@ -459,7 +458,7 @@ export default function VotingPage() {
         body: JSON.stringify({ optionId }),
       });
       if (!response.ok) {
-        const message = await readApiError(response, t("voting.casting.toastErrorDefault"));
+        const message = userFailureText(await readApiFailure(response), t("voting.casting.toastErrorDefault"), failureLanguage(locale));
         setVoteErrors((previous) => ({ ...previous, [sessionId]: message }));
         return;
       }
@@ -512,6 +511,11 @@ export default function VotingPage() {
         <div className="mb-8">
           <h1 className="text-4xl font-bold text-gray-900 mb-2">{t("voting.title")}</h1>
           <p className="text-gray-600 text-lg">{t("voting.subtitle")}</p>
+          <MayOpen page="/dashboard/voting/administration">
+            <Link href={`/${locale}/dashboard/voting/administration`} className="mt-3 inline-flex min-h-11 items-center underline">
+              {locale.startsWith("fr") ? "Préparer et consigner les votes" : "Prepare and record votes"}
+            </Link>
+          </MayOpen>
         </div>
 
         {loadError !== null && (
@@ -634,14 +638,11 @@ export default function VotingPage() {
                   <Info size={24} />
                 </div>
                 <div className="flex-1">
-                  <h3 className="font-semibold text-gray-900 mb-2">About Union Voting</h3>
-                  <p className="text-gray-700 mb-3">
-                    Your vote matters! Participate in union decisions to shape workplace policies, elect representatives, and ratify
-                    agreements. All votes are confidential and secure.
-                  </p>
+                  <h3 className="font-semibold text-gray-900 mb-2">{t("voting.about.title")}</h3>
+                  <p className="text-gray-700 mb-3">{t("voting.about.body")}</p>
                   <ul className="space-y-1 text-sm text-gray-700 list-disc list-inside">
-                    <li>Votes are anonymous and confidential</li>
-                    <li>You can only vote once per ballot</li>
+                    <li>{t("voting.about.anonymous")}</li>
+                    <li>{t("voting.about.once")}</li>
                     <li>{t("voting.resultsWithheld")}</li>
                   </ul>
                 </div>

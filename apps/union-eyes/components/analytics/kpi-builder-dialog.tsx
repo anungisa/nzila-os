@@ -7,6 +7,7 @@
  * Form to create and configure custom KPIs
  */
 
+import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
@@ -41,20 +42,20 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as z from 'zod';
 import { useToast } from '@/components/ui/use-toast';
-import { readApiError } from '@/lib/client/api-envelope';
+import { failureLanguage, readApiFailure, userFailureText } from '@/lib/client/api-envelope';
 
-const kpiSchema = z.object({
-  name: z.string().min(1, 'Name is required'),
+const kpiSchemaWith = (message: { nameRequired: string; metricTypeRequired: string; dataSourceRequired: string }) => z.object({
+  name: z.string().min(1, message.nameRequired),
   description: z.string().optional(),
-  metricType: z.string().min(1, 'Metric type is required'),
-  dataSource: z.string().min(1, 'Data source is required'),
+  metricType: z.string().min(1, message.metricTypeRequired),
+  dataSource: z.string().min(1, message.dataSourceRequired),
   visualizationType: z.enum(['line', 'bar', 'pie', 'gauge', 'number']),
   targetValue: z.string().optional(),
   warningThreshold: z.string().optional(),
   criticalThreshold: z.string().optional()
 });
 
-type KPIFormValues = z.infer<typeof kpiSchema>;
+type KPIFormValues = z.infer<ReturnType<typeof kpiSchemaWith>>;
 
 interface KPIBuilderDialogProps {
   /** Called after a KPI was created, so the caller can read the list again. */
@@ -62,12 +63,18 @@ interface KPIBuilderDialogProps {
 }
 
 export function KPIBuilderDialog({ onCreated }: KPIBuilderDialogProps) {
+  const tx = useTranslations('screens.kpiBuilderDialog');
+  const locale = useLocale();
   const [open, setOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
 
   const form = useForm<KPIFormValues>({
-    resolver: zodResolver(kpiSchema),
+    resolver: zodResolver(kpiSchemaWith({
+      nameRequired: tx('nameIsRequired'),
+      metricTypeRequired: tx('metricTypeIsRequired'),
+      dataSourceRequired: tx('dataSourceIsRequired'),
+    })),
     defaultValues: {
       name: '',
       description: '',
@@ -102,19 +109,19 @@ export function KPIBuilderDialog({ onCreated }: KPIBuilderDialogProps) {
         })
       });
 
-      if (!response.ok) throw new Error(await readApiError(response, 'Failed to create KPI'));
+      if (!response.ok) throw await readApiFailure(response, tx('failedToCreateKpi'));
 
       toast({
-        title: 'KPI Created',
-        description: 'Your custom KPI has been created successfully'
+        title: tx('kpiCreated'),
+        description: tx('yourCustomKpiHasBeenCreated')
       });
       setOpen(false);
       form.reset();
       onCreated?.();
     } catch (error) {
       toast({
-        title: 'Error',
-        description: error instanceof Error ? error.message : 'Failed to create KPI',
+        title: tx('error'),
+        description: userFailureText(error, tx('failedToCreateKpi'), failureLanguage(locale)),
         variant: 'destructive'
       });
     } finally {
@@ -126,16 +133,12 @@ export function KPIBuilderDialog({ onCreated }: KPIBuilderDialogProps) {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button size="sm">
-          <Plus className="h-4 w-4 mr-2" />
-          Create KPI
-        </Button>
+          <Plus className="h-4 w-4 mr-2" />{tx('createKpi')}</Button>
       </DialogTrigger>
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Create Custom KPI</DialogTitle>
-          <DialogDescription>
-            Configure a custom KPI to track specific metrics for your organization
-          </DialogDescription>
+          <DialogTitle>{tx('createCustomKpi')}</DialogTitle>
+          <DialogDescription>{tx('configureACustomKpiToTrack')}</DialogDescription>
         </DialogHeader>
 
         <Form {...form}>
@@ -146,9 +149,9 @@ export function KPIBuilderDialog({ onCreated }: KPIBuilderDialogProps) {
               name="name"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>KPI Name *</FormLabel>
+                  <FormLabel>{tx('kpiName')}</FormLabel>
                   <FormControl>
-                    <Input placeholder="e.g., Monthly Claims Volume" {...field} />
+                    <Input placeholder={tx('eGMonthlyClaimsVolume')} {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -160,10 +163,10 @@ export function KPIBuilderDialog({ onCreated }: KPIBuilderDialogProps) {
               name="description"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Description</FormLabel>
+                  <FormLabel>{tx('description')}</FormLabel>
                   <FormControl>
                     <Textarea
-                      placeholder="Describe what this KPI measures..."
+                      placeholder={tx('describeWhatThisKpiMeasures')}
                       {...field}
                     />
                   </FormControl>
@@ -179,18 +182,18 @@ export function KPIBuilderDialog({ onCreated }: KPIBuilderDialogProps) {
                 name="metricType"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Metric Type *</FormLabel>
+                    <FormLabel>{tx('metricType')}</FormLabel>
                     <Select onValueChange={field.onChange} defaultValue={field.value}>
                       <FormControl>
                         <SelectTrigger>
-                          <SelectValue placeholder="Select metric type" />
+                          <SelectValue placeholder={tx('selectMetricType')} />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="claims_volume">Claims Volume</SelectItem>
-                        <SelectItem value="resolution_time">Resolution Time</SelectItem>
-                        <SelectItem value="member_growth">Member Growth</SelectItem>
-                        <SelectItem value="custom">Custom</SelectItem>
+                        <SelectItem value="claims_volume">{tx('claimsVolume')}</SelectItem>
+                        <SelectItem value="resolution_time">{tx('resolutionTime')}</SelectItem>
+                        <SelectItem value="member_growth">{tx('memberGrowth')}</SelectItem>
+                        <SelectItem value="custom">{tx('custom')}</SelectItem>
                       </SelectContent>
                     </Select>
                     <FormMessage />
@@ -203,18 +206,18 @@ export function KPIBuilderDialog({ onCreated }: KPIBuilderDialogProps) {
                 name="dataSource"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Data Source *</FormLabel>
+                    <FormLabel>{tx('dataSource')}</FormLabel>
                     <Select onValueChange={field.onChange} defaultValue={field.value}>
                       <FormControl>
                         <SelectTrigger>
-                          <SelectValue placeholder="Select data source" />
+                          <SelectValue placeholder={tx('selectDataSource')} />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="claims">Claims</SelectItem>
-                        <SelectItem value="members">Members</SelectItem>
-                        <SelectItem value="financial">Financial</SelectItem>
-                        <SelectItem value="custom_query">Custom Query</SelectItem>
+                        <SelectItem value="claims">{tx('claims')}</SelectItem>
+                        <SelectItem value="members">{tx('members')}</SelectItem>
+                        <SelectItem value="financial">{tx('financial')}</SelectItem>
+                        <SelectItem value="custom_query">{tx('customQuery')}</SelectItem>
                       </SelectContent>
                     </Select>
                     <FormMessage />
@@ -229,22 +232,22 @@ export function KPIBuilderDialog({ onCreated }: KPIBuilderDialogProps) {
               name="visualizationType"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Visualization Type *</FormLabel>
+                  <FormLabel>{tx('visualizationType')}</FormLabel>
                   <Select onValueChange={field.onChange} defaultValue={field.value}>
                     <FormControl>
                       <SelectTrigger>
-                        <SelectValue placeholder="Select visualization" />
+                        <SelectValue placeholder={tx('selectVisualization')} />
                       </SelectTrigger>
                     </FormControl>
                     <SelectContent>
-                      <SelectItem value="number">Number</SelectItem>
-                      <SelectItem value="gauge">Gauge</SelectItem>
-                      <SelectItem value="line">Line Chart</SelectItem>
-                      <SelectItem value="bar">Bar Chart</SelectItem>
-                      <SelectItem value="pie">Pie Chart</SelectItem>
+                      <SelectItem value="number">{tx('number')}</SelectItem>
+                      <SelectItem value="gauge">{tx('gauge')}</SelectItem>
+                      <SelectItem value="line">{tx('lineChart')}</SelectItem>
+                      <SelectItem value="bar">{tx('barChart')}</SelectItem>
+                      <SelectItem value="pie">{tx('pieChart')}</SelectItem>
                     </SelectContent>
                   </Select>
-                  <FormDescription>How this KPI will be displayed</FormDescription>
+                  <FormDescription>{tx('howThisKpiWillBeDisplayed')}</FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
@@ -257,7 +260,7 @@ export function KPIBuilderDialog({ onCreated }: KPIBuilderDialogProps) {
                 name="targetValue"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Target Value</FormLabel>
+                    <FormLabel>{tx('targetValue')}</FormLabel>
                     <FormControl>
                       <Input type="number" placeholder="100" {...field} />
                     </FormControl>
@@ -271,7 +274,7 @@ export function KPIBuilderDialog({ onCreated }: KPIBuilderDialogProps) {
                 name="warningThreshold"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Warning Threshold</FormLabel>
+                    <FormLabel>{tx('warningThreshold')}</FormLabel>
                     <FormControl>
                       <Input type="number" placeholder="80" {...field} />
                     </FormControl>
@@ -285,7 +288,7 @@ export function KPIBuilderDialog({ onCreated }: KPIBuilderDialogProps) {
                 name="criticalThreshold"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Critical Threshold</FormLabel>
+                    <FormLabel>{tx('criticalThreshold')}</FormLabel>
                     <FormControl>
                       <Input type="number" placeholder="120" {...field} />
                     </FormControl>
@@ -301,11 +304,9 @@ export function KPIBuilderDialog({ onCreated }: KPIBuilderDialogProps) {
                 variant="outline"
                 onClick={() => setOpen(false)}
                 disabled={isSubmitting}
-              >
-                Cancel
-              </Button>
+              >{tx('cancel')}</Button>
               <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? 'Creating...' : 'Create KPI'}
+                {isSubmitting ? tx('creating') : tx('createKpi')}
               </Button>
             </DialogFooter>
           </form>

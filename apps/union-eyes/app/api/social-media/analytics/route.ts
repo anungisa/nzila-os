@@ -14,7 +14,10 @@ import { eq, and, gte, lte, asc, desc, count, SQL } from 'drizzle-orm';
 import { z } from "zod";
 import { withApi } from '@/lib/api/framework';
 import { logger } from '@/lib/logger';
-import { csvCell } from '@/lib/employer-execution/csv-cell';
+import { escapeCSVValue as csvCell } from '@/lib/csv-export';
+import { exportLocale } from '@/lib/export-locale';
+import { preferredLocale } from '@/lib/locales';
+import { socialExportHeader, socialExportValue } from '@/lib/social-media/export-locale';
 import { auditSocialAnalyticsExport } from '@/lib/social-media/export-audit';
 import {
   summarizePosts,
@@ -511,10 +514,17 @@ const exportSocialMediaAnalyticsWithAuth = withApi(
   async ({ request, userId: actor, organizationId: organization }) => {
   const userId = actor!;
   const organizationId = organization!;
+  const requestedLocale = request.nextUrl.searchParams.get('locale');
+  const locale = exportLocale(requestedLocale ?? preferredLocale(request.headers.get('cookie'), request.headers.get('accept-language')));
+  const fr = locale === 'fr-CA';
   try {
       const exportLimit = await checkRateLimit(`social-analytics-export:${userId}`, RATE_LIMITS.SOCIAL_MEDIA_API);
       if (!exportLimit.allowed) {
-        return standardErrorResponse(ErrorCode.RATE_LIMIT_EXCEEDED, 'Rate limit exceeded', { resetIn: exportLimit.resetIn });
+        return standardErrorResponse(ErrorCode.RATE_LIMIT_EXCEEDED, fr ? 'Limite de demandes atteinte' : 'Rate limit exceeded', { resetIn: exportLimit.resetIn });
+      }
+
+      if (requestedLocale && !['en-CA', 'fr-CA'].includes(requestedLocale)) {
+        return standardErrorResponse(ErrorCode.VALIDATION_ERROR, 'Unsupported export language');
       }
 
       // Parse query parameters
@@ -527,7 +537,7 @@ const exportSocialMediaAnalyticsWithAuth = withApi(
         !Number.isNaN(Date.parse(value)) && new Date(value + 'T00:00:00.000Z').toISOString().slice(0, 10) === value;
       if (!['csv', 'json'].includes(format_type) || !validDay(startDate) || !validDay(endDate) ||
           startDate > endDate || (Date.parse(endDate) - Date.parse(startDate)) / 86_400_000 > 366) {
-        return standardErrorResponse(ErrorCode.VALIDATION_ERROR, 'Invalid export format or date range');
+        return standardErrorResponse(ErrorCode.VALIDATION_ERROR, fr ? 'Format d’exportation ou plage de dates invalide' : 'Invalid export format or date range');
       }
 
       let data: Array<Record<string, unknown>> = [];
@@ -633,7 +643,7 @@ const exportSocialMediaAnalyticsWithAuth = withApi(
             .limit(MAX_CAMPAIGN_EXPORT_ROWS + 1);
 
           if (exportCampaigns.length > MAX_CAMPAIGN_EXPORT_ROWS) {
-            return NextResponse.json({ error: 'Campaign export exceeds the supported limit; narrow the selection' }, { status: 409 });
+            return NextResponse.json({ error: fr ? 'L’exportation des campagnes dépasse la limite; réduisez la sélection' : 'Campaign export exceeds the supported limit; narrow the selection' }, { status: 409 });
           }
 
           data = await Promise.all(
@@ -687,13 +697,13 @@ const exportSocialMediaAnalyticsWithAuth = withApi(
         default:
           return standardErrorResponse(
       ErrorCode.VALIDATION_ERROR,
-      'Invalid data type'
+      fr ? 'Type de données invalide' : 'Invalid data type'
     );
       }
 
       // An export is never silently truncated and is never delivered without a durable, tenant-scoped audit.
       if (data.length > MAX_EXPORT_ROWS) {
-        return NextResponse.json({ error: 'Export exceeds the supported limit; narrow the date range' }, { status: 409 });
+        return NextResponse.json({ error: fr ? 'L’exportation dépasse la limite; réduisez la plage de dates' : 'Export exceeds the supported limit; narrow the date range' }, { status: 409 });
       }
       await auditSocialAnalyticsExport({ organizationId, userId, dataType: data_type, format: format_type,
         startDate, endDate, rowCount: data.length });
@@ -701,24 +711,14 @@ const exportSocialMediaAnalyticsWithAuth = withApi(
       // Generate CSV
       if (format_type === 'csv') {
         const csv = [
-          headers.join(','),
+          headers.map(header => csvCell(socialExportHeader(header, locale))).join(','),
           ...data.map((row) => {
             return headers
               .map((header) => {
                 const key = data_type === 'campaigns' ? CAMPAIGN_EXPORT_KEYS[header] :
                   (ACCOUNT_EXPORT_KEYS[header] ?? header.toLowerCase().replace(/ /g, '_'));
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                let value: any = row[key] ?? '';
-                
-                // Handle nested objects
-                if (typeof value === 'object' && value !== null) {
-                  if (Array.isArray(value)) {
-                    value = value.join('; ');
-                  } else {
-                    value = Object.values(value).join(' ');
-                  }
-                }
-                
+                const value = socialExportValue(header, row[key] ?? '', locale);
+
                 // Text a spreadsheet would read as a formula is neutralised, then quoted where needed.
                 return csvCell(String(value));
               })
@@ -728,7 +728,8 @@ const exportSocialMediaAnalyticsWithAuth = withApi(
 
         return new NextResponse(csv, {
           headers: {
-            'Content-Type': 'text/csv',
+            'Content-Type': 'text/csv; charset=utf-8',
+            'Content-Language': locale,
             'Cache-Control': 'private, no-store',
             'X-Content-Type-Options': 'nosniff',
             'Content-Disposition': `attachment; filename="social-media-${data_type}-${format(
@@ -753,7 +754,7 @@ const exportSocialMediaAnalyticsWithAuth = withApi(
       logger.error('The social media analytics export failed', { error });
       return NextResponse.json(
         {
-          error: 'Export temporarily unavailable',
+          error: fr ? 'Exportation temporairement indisponible' : 'Export temporarily unavailable',
         },
         { status: 503 }
       );

@@ -194,30 +194,13 @@ async function checkForUnresolvedCriticalSignals(claimId: string): Promise<boole
   }
 }
 
-/**
- * Check if a claim is overdue based on SLA deadlines.
- * NOTE: grievance_deadlines references grievances (not claims directly).
- * This function is a no-op until a claim→grievance FK is established.
+/** This legacy engine has no production caller. It cannot derive a claim→formal case link
+ * from a person's ID: one person may have several unrelated matters, and business UUIDs are
+ * not canonical principals. Live deadline authority belongs to the typed procedural pipeline.
+ * Keep this dormant advisory explicitly unavailable until it is wired to that governed parent.
  */
-async function checkClaimOverdue(claimId: string): Promise<boolean> {
-  try {
-    // Claims link to grievances via grievance_documents or the claims.grievance_id FK.
-    // Check grievance_deadlines for any overdue entries associated with this claim.
-    const overdueResult = await db.execute(
-      sql`SELECT gd.id FROM grievance_deadlines gd
-          INNER JOIN grievances g ON gd.grievance_id = g.id
-          INNER JOIN claims c ON c.organization_id = g.organization_id
-            AND c.member_id = g.grievant_id::text
-          WHERE c.claim_id = ${claimId}::uuid
-            AND gd.status = 'pending'
-            AND gd.due_date <= NOW()
-          LIMIT 1`
-    );
-    return Array.from(overdueResult).length > 0;
-  } catch (error) {
-    logger.error(`Error checking overdue status for claim ${claimId}:`, { error });
-    return false; // Overdue check is advisory, don't block on error
-  }
+async function checkClaimOverdue(_claimId: string): Promise<boolean> {
+  return false;
 }
 
 // ============================================================================
@@ -1010,6 +993,7 @@ async function sendStageNotification(
     // Notify assigned officers
     for (const assignment of assignments) {
       await notificationService.send({
+        category: 'claim_update',
         organizationId,
         recipientId: assignment.assignedTo,
         type: 'email',
@@ -1048,6 +1032,8 @@ async function sendActionNotification(
     }
 
     await notificationService.send({
+
+      category: 'claim_update',
       organizationId,
       recipientId: recipientId,
       recipientEmail: recipientEmail,
@@ -1147,6 +1133,8 @@ async function sendActionEmail(
     }
 
     await notificationService.send({
+
+      category: 'claim_update',
       organizationId,
       recipientEmail: recipientEmail,
       type: 'email',
@@ -1245,6 +1233,8 @@ async function sendTransitionRejectedNotification(
     const notificationService = getNotificationService();
     
     await notificationService.send({
+    
+      category: 'claim_update',
       organizationId,
       recipientId: requesterId,
       type: 'email',
@@ -1337,6 +1327,7 @@ export async function sendDeadlineReminders(): Promise<void> {
           // Notify the grievant if available
           if (grievance.grievantId) {
             await notificationService.send({
+              category: 'claim_update',
               organizationId: grievance.organizationId,
               recipientId: grievance.grievantId,
               type: 'email',

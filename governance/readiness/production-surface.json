@@ -170,6 +170,7 @@
     "branch-tag-governance.yml": { "classification": "INTERNAL_ONLY", "kind": "governance", "targets": [], "notes": "" },
     "capital-discipline.yml": { "classification": "INTERNAL_ONLY", "kind": "governance", "targets": [], "notes": "" },
     "ci.yml": { "classification": "INTERNAL_ONLY", "kind": "ci", "targets": [], "notes": "" },
+    "codeql.yml": { "classification": "INTERNAL_ONLY", "kind": "security", "targets": [], "notes": "Static analysis named on the public security page." },
     "compliance-drift.yml": { "classification": "INTERNAL_ONLY", "kind": "governance", "targets": [], "notes": "" },
     "compliance.yml": { "classification": "INTERNAL_ONLY", "kind": "governance", "targets": [], "notes": "" },
     "console-weekly-digest.yml": { "classification": "INTERNAL_ONLY", "kind": "ops", "targets": [], "notes": "" },

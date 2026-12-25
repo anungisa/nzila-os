@@ -1,5 +1,8 @@
 import { ReactNode } from "react";
 import { requireDashboardAccess } from "@/lib/dashboard/require-dashboard-access";
+import { titled } from "@/lib/page-title";
+
+export const generateMetadata = titled("leadership");
 
 /**
  * Leadership (member-service oversight) layout — server-side guard.

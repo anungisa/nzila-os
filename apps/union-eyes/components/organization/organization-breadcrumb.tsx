@@ -11,6 +11,7 @@
  * When the caller may not see every ancestor, the path starts with an ellipsis.
  */
 
+import { useLocale, useTranslations } from 'next-intl';
 import { ChevronRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useOrganization } from '@/lib/hooks/use-organization';
@@ -29,6 +30,8 @@ export function OrganizationBreadcrumb({
   className,
   showIcons: _showIcons = false
 }: OrganizationBreadcrumbProps) {
+  const tx = useTranslations('screens.organizationBreadcrumb');
+  const locale = useLocale();
   const { organizationPath, isLoading } = useOrganization();
   const [attempt, setAttempt] = useState(0);
   const [recovery, setRecovery] = useState<Recovery | null>(null);
@@ -50,14 +53,14 @@ export function OrganizationBreadcrumb({
       },
       (failure: unknown) => {
         logger.error('Failed to recover the organization path', failure);
-        if (!cancelled) setRecovery({ attempt, error: reasonOf(failure) });
+        if (!cancelled) setRecovery({ attempt, error: reasonOf(failure, locale) });
       },
     );
 
     return () => {
       cancelled = true;
     };
-  }, [needsRecovery, attempt]);
+  }, [needsRecovery, attempt, locale]);
 
   if (isLoading) {
     return null;
@@ -76,10 +79,8 @@ export function OrganizationBreadcrumb({
     if ('error' in settled) {
       return (
         <div role="status" className={cn('flex items-center gap-2 text-sm text-destructive', className)}>
-          <span title={settled.error}>Organization path unavailable</span>
-          <button type="button" className="underline" onClick={() => setAttempt((count) => count + 1)}>
-            Retry
-          </button>
+          <span title={settled.error}>{tx('organizationPathUnavailable')}</span>
+          <button type="button" className="underline" onClick={() => setAttempt((count) => count + 1)}>{tx('retry')}</button>
         </div>
       );
     }
@@ -92,10 +93,10 @@ export function OrganizationBreadcrumb({
   }
 
   return (
-    <nav aria-label="Organization path" className={cn('flex items-center space-x-1 text-sm text-muted-foreground', className)}>
+    <nav aria-label={tx('organizationPath')} className={cn('flex items-center space-x-1 text-sm text-muted-foreground', className)}>
       {omittedAncestors > 0 && (
         <div className="flex items-center">
-          <span title="Higher organizations you cannot see are not listed">…</span>
+          <span title={tx('higherOrganizationsYouCannotSeeAre')}>…</span>
           <ChevronRight className="h-4 w-4 mx-1" />
         </div>
       )}

@@ -1,6 +1,7 @@
+import { mayManageInvitations } from '@/lib/members/invitation-authority'
 import { NextResponse } from 'next/server'
 import { withOrganizationAuth } from '@/lib/organization-middleware'
-import { canManageOrganizationInvites, listOrganizationInvites } from '@nzila/platform-auth/invites'
+import { listOrganizationInvites } from '@nzila/platform-auth/invites'
 import { withRLSContext } from '@/lib/db/with-rls-context'
 import { matchingRepresentativeEligible } from '@/lib/cases/assignment-eligibility'
 import { representativeWorkloads } from '@/lib/cases/assignment-capacity'
@@ -16,7 +17,7 @@ function profileFailure(error: unknown): NextResponse {
 }
 
 export const GET = withOrganizationAuth(async (_request, context) => {
-  if (!(await canManageOrganizationInvites(context.userId, context.organizationId)))
+  if (!(await mayManageInvitations(context.userId, context.organizationId)))
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   const invitations = await listOrganizationInvites(context.userId, context.organizationId)
   try {
@@ -42,7 +43,7 @@ export const GET = withOrganizationAuth(async (_request, context) => {
 })
 
 export const PUT = withOrganizationAuth(async (request, context) => {
-  if (!(await canManageOrganizationInvites(context.userId, context.organizationId)))
+  if (!(await mayManageInvitations(context.userId, context.organizationId)))
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   const parsed = AssignmentProfileInput.safeParse(await request.json().catch(() => null))
   if (!parsed.success) return NextResponse.json({ error: 'Invalid matching profile' }, { status: 400 })

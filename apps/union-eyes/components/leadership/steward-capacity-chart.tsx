@@ -52,6 +52,7 @@ export function StewardCapacityChart({
   stewards,
   className,
 }: StewardCapacityChartProps) {
+  const tx = useTranslations('screens.stewardCapacityChart');
   const t = useTranslations("leadershipDashboard.stewardCapacity");
   const sorted = [...stewards].sort((a, b) => {
     const ua = utilization(a.activeCases, a.capacityLimit);
@@ -86,7 +87,7 @@ export function StewardCapacityChart({
           {totalOverdue > 0 && (
             <>
               <span>·</span>
-              <span className="text-red-600 font-medium">
+              <span className="text-red-700 font-medium">
                 {t("overdueCount", { count: totalOverdue })}
               </span>
             </>
@@ -112,7 +113,7 @@ export function StewardCapacityChart({
           {t("noData")}
         </p>
       ) : (
-        <div className="space-y-3" role="list" aria-label="Steward workload">
+        <div className="space-y-3" role="list" aria-label={tx('stewardWorkload')}>
           {sorted.map((steward) => {
             const util = utilization(steward.activeCases, steward.capacityLimit);
             return (
@@ -123,7 +124,7 @@ export function StewardCapacityChart({
                   </span>
                   <div className="flex items-center gap-2">
                     {steward.overdueCases > 0 && (
-                      <span className="flex items-center gap-0.5 text-red-600">
+                      <span className="flex items-center gap-0.5 text-red-700">
                         <AlertCircle className="h-3 w-3" />
                         {steward.overdueCases}
                       </span>

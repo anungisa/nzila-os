@@ -1,0 +1,8 @@
+{
+  "organization_users": [
+    "(((organization_id)::text = NULLIF(current_setting('ue.nar_signing_org'::text, true), ''::text)) AND ((user_id)::text = ANY ((COALESCE(NULLIF(current_setting('ue.nar_signing_people'::text, true), ''::text), '{}'::text))::text[])))"
+  ],
+  "users": [
+    "(((user_id)::text = ANY ((COALESCE(NULLIF(current_setting('ue.nar_signing_people'::text, true), ''::text), '{}'::text))::text[])) AND (EXISTS ( SELECT\n   FROM user_management.organization_users member\n  WHERE (((member.user_id)::text = (users.user_id)::text) AND ((member.organization_id)::text = NULLIF(current_setting('ue.nar_signing_org'::text, true), ''::text))))))"
+  ]
+}

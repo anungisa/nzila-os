@@ -1,5 +1,10 @@
 # UnionEyes — Production Topology
 
+> **Status note (2026-12-24).** This page is a dated record. Its verdicts are not the current position of Union Eyes. The gate
+> `UE_SAAS_OPERATIONAL_READINESS` reads `NO_GO`: see [the programme page](../../../../docs/union-eyes/README.md). Do not quote a GO, READY or production
+> verdict from this page as current.
+
+
 > **Status: PLANNED — not yet deployed**
 > This document defines the intended production topology.
 > Do NOT mark UE as PRODUCTION READY until each section is validated against a live deployment.
@@ -46,7 +51,7 @@
 | Property | Value |
 |---|---|
 | Provider | Upstash Redis (serverless) | Planned |
-| Region | US-East-1 closest to Canada Central | Planned |
+| Region | Canadian region required; live instance region not verified | Planned |
 | Purpose | Rate limiting, session metadata, metrics cache | Planned |
 | Fallback | All cache reads are optional — direct DB fallback implemented | ✅ Implemented |
 

@@ -288,7 +288,7 @@ describe.skipIf(!URL)('the CBA intelligence pipeline on the combined schema, as 
       const flagged = await review!.flagForFollowupReview({ targetType: 'finding', targetId: state.findingIds[1], reason: 'low confidence' })
       expect(flagged).toMatchObject({ decision: 'needs_followup', reviewerId: 'system:classification-guard', reviewerRole: 'system' })
       expect((await review!.getReviewQueue()).items.map((row) => row.id)).toContain(state.findingIds[1])
-      await expect(review!.submitReview({ targetType: 'agreement', targetId: randomUUID(), decision: 'approved', reviewerId: 'r', reviewerRole: 'steward' })).rejects.toThrow('Target not found')
+      await expect(review!.submitReview({ targetType: 'agreement', targetId: randomUUID(), decision: 'approved', reviewerId: 'r', reviewerRole: 'steward' })).rejects.toThrow('Extracted record not found')
     })
 
     it('records the decision and the status change together: a decision that cannot apply leaves no history', async () => {

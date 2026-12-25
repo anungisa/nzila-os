@@ -1,3 +1,4 @@
+import { sourceProjectionMemo } from '../../../apps/union-eyes/scripts/lib/source-projection-memo'
 import { createHash } from 'node:crypto'
 import { parseSql, type ParseNode } from '../../../apps/union-eyes/scripts/lib/sql-census/parse'
 
@@ -22,6 +23,9 @@ export interface CurrentFunctionDescriptor {
   config: string[] | null
   executeAcl: { role: string; grantable: boolean }[]
 }
+/** Exact source-created policy geometry for verifier scopes. Policy bodies remain fully bound, not names. */
+export interface CurrentPolicyDescriptor {schema: string; table: string; name: string; command: string; permissive: boolean; roles: readonly string[]; using: string | null; check: string | null}
+
 export interface CurrentColumnGrant {
   schema: string
   table: string
@@ -55,12 +59,32 @@ const roleName = (role: ParseNode) => role.roletype === 'ROLESPEC_PUBLIC' ? 'PUB
 const inputMode = (mode: string) => ['FUNC_PARAM_DEFAULT', 'FUNC_PARAM_IN', 'FUNC_PARAM_INOUT'].includes(mode)
 const modes: Record<string, string> = { FUNC_PARAM_DEFAULT: 'i', FUNC_PARAM_IN: 'i', FUNC_PARAM_OUT: 'o', FUNC_PARAM_INOUT: 'b', FUNC_PARAM_TABLE: 't' }
 
+/** Source declarations only. Identity parsing is shared with the full ordered
+ * security projection; grants to prerequisites never become owned functions. */
+function currentFunctionDeclaration(fn: ParseNode, immutableReferenceOnly = false) {
+  const names = strings(fn.funcname)
+  if (immutableReferenceOnly && names.length === 1) names.unshift('public')
+  if (names.length !== 2 || (fn.replace && !immutableReferenceOnly)) throw new Error('Current function creation must be qualified and additive')
+  const parameters: ParseNode[] = (fn.parameters ?? []).map((item: ParseNode) => item.FunctionParameter)
+  if (parameters.some(item => !modes[item.mode])) throw new Error('Unsupported current function argument mode')
+  return { names, parameters, signature: `${names.join('.')}(${parameters.filter(item => inputMode(item.mode)).map(item => typeName(item.argType)).join(',')})` }
+}
+export async function currentFunctionDeclarationSignatures(program: string): Promise<string[]> {
+  const parsed = await parseSql(program)
+  if (!parsed.ok) throw new Error('Current security compiler SQL must parse')
+  return parsed.statements.filter(node => node.CreateFunctionStmt).map(node => currentFunctionDeclaration(node.CreateFunctionStmt).signature)
+}
+
 /**
  * Project the actual reviewed compiler SQL, never the live catalog, into the
  * existing admission contract. PostgreSQL's parser supplies identities and ACL
  * targets, so a same-name overload or a different body is not an exception.
  */
+const currentCompilerSecurity = sourceProjectionMemo(compileCurrentCompilerSecurity)
 export async function projectCurrentCompilerSecurity(programs: readonly string[], initialOwner = 'ue_v2_owner', options: { immutableReferenceOnly?: boolean } = {}) {
+  return currentCompilerSecurity(programs, initialOwner, options)
+}
+async function compileCurrentCompilerSecurity(programs: readonly string[], initialOwner = 'ue_v2_owner', options: { immutableReferenceOnly?: boolean } = {}) {
   const functions = new Map<string, CurrentFunctionDescriptor>()
   const columns = new Map<string, CurrentColumnGrant>()
   const tables = new Map<string, CurrentTableGrant>()
@@ -69,12 +93,8 @@ export async function projectCurrentCompilerSecurity(programs: readonly string[]
     if (!parsed.ok) throw new Error('Current security compiler SQL must parse')
     for (const node of parsed.statements) {
       if (node.CreateFunctionStmt) {
-        const fn = node.CreateFunctionStmt, names = strings(fn.funcname)
-        if (options.immutableReferenceOnly && names.length === 1) names.unshift('public')
-        if (names.length !== 2 || (fn.replace && !options.immutableReferenceOnly)) throw new Error('Current function creation must be qualified and additive')
-        const parameters: ParseNode[] = (fn.parameters ?? []).map((item: ParseNode) => item.FunctionParameter)
-        if (parameters.some(item => !modes[item.mode])) throw new Error('Unsupported current function argument mode')
-        const signature = `${names.join('.')}(${parameters.filter(item => inputMode(item.mode)).map(item => typeName(item.argType)).join(',')})`
+        const fn = node.CreateFunctionStmt
+        const { names, parameters, signature } = currentFunctionDeclaration(fn, options.immutableReferenceOnly)
         if (functions.has(signature) && !options.immutableReferenceOnly) throw new Error(`Duplicate current function producer: ${signature}`)
         const declarations: ParseNode[] = (fn.options ?? []).map((item: ParseNode) => item.DefElem)
         const option = (name: string) => declarations.find(item => item.defname === name)?.arg

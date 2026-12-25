@@ -4,6 +4,7 @@
  * GET /api/signatures/documents - Get user's documents
  */
 
+import { FORM_BODY_REQUIRED, readFormBody } from '@/lib/api/multipart-body';
 import { NextRequest, NextResponse } from "next/server";
 import { withApiAuth, getCurrentUser, hasMinRole } from '@/lib/api-auth-guard';
 import { clientErrorResponse } from '@/lib/api/authorization-denial';
@@ -45,7 +46,8 @@ export const POST = withApiAuth(async (request: NextRequest) => {
       return standardErrorResponse(ErrorCode.FORBIDDEN, 'Sending documents for signature requires a steward or officer role');
     }
 
-    const formData = await request.formData();
+    const formData = await readFormBody(request);
+    if (!formData) return standardErrorResponse(ErrorCode.VALIDATION_ERROR, FORM_BODY_REQUIRED);
     const file = formData.get("file") as File;
     const title = formData.get("title") as string;
     const description = formData.get("description") as string;

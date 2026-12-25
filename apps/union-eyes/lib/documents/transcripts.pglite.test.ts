@@ -20,6 +20,7 @@ const transcripts = await import('@/lib/documents/transcripts');
 const { recordMachineExtraction, saveHumanRevision, publishTranscriptAsEvidence, readTranscript, sha256Text } = transcripts;
 
 let pg: PGlite;
+let viewedVersionId: string;
 const q = (text: string, params: unknown[] = []) => pg.query(text, params);
 const tx = <T>(work: (t: never) => Promise<T>) => (state.db as ReturnType<typeof drizzle>).transaction((t) => work(t as never));
 const sha = (value: string) => sha256Text(value);
@@ -31,17 +32,18 @@ async function seed(versions = 1) {
   await q(`INSERT INTO documents (id, organization_id, title, name, filename, file_url, file_type, mime_type, privacy_label, uploaded_by, status)
            VALUES ($1, $2, 'T', 'T', 'f.pdf', 'https://x', 'pdf', 'application/pdf', 'team_confidential', $3, 'active')`, [DOC, ORG, ENGINEER]);
   for (let n = 1; n <= versions; n += 1) {
-    await q(`INSERT INTO document_versions (id, organization_id, document_id, version_no, storage_key, content_hash, uploaded_by)
-             VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6)`, [ORG, DOC, n, `documents/${ORG}/v${n}`, sha(`v${n}`), ENGINEER]);
+    const created = await q(`INSERT INTO document_versions (id, organization_id, document_id, version_no, storage_key, content_hash, uploaded_by)
+             VALUES (gen_random_uuid(), $1, $2, $3, $4, $5, $6) RETURNING id`, [ORG, DOC, n, `documents/${ORG}/v${n}`, sha(`v${n}`), ENGINEER]);
+    viewedVersionId = String((created.rows[0] as { id: string }).id);
   }
 }
 
 const extract = (text = 'machine text', over: Record<string, unknown> = {}) =>
   tx((t) => recordMachineExtraction(t, { organizationId: ORG, userId: ENGINEER, documentId: DOC, classification: 'team_confidential', text, engine: 'tesseract', engineVersion: '5', language: 'en', confidence: 0.91, ...over }));
 const revise = (expectedRevisionNo: number, text: string, review: boolean, userId = REVIEWER, over: Record<string, unknown> = {}) =>
-  tx((t) => saveHumanRevision(t, { organizationId: ORG, userId, documentId: DOC, classification: 'team_confidential', expectedRevisionNo, text, review, ...over }));
+  tx((t) => saveHumanRevision(t, { organizationId: ORG, userId, documentId: DOC, classification: 'team_confidential', expectedVersionId: viewedVersionId, expectedRevisionNo, text, review, ...over }));
 const publish = (revisionNo: number, userId = REVIEWER) =>
-  tx((t) => publishTranscriptAsEvidence(t, { organizationId: ORG, userId, documentId: DOC, linkedCaseId: CASE, revisionNo, purpose: 'hearing exhibit' }));
+  tx((t) => publishTranscriptAsEvidence(t, { organizationId: ORG, userId, documentId: DOC, linkedCaseId: CASE, expectedVersionId: viewedVersionId, revisionNo, purpose: 'hearing exhibit' }));
 
 beforeAll(async () => { pg = await createDocumentDatabase(); state.db = drizzle(pg); });
 afterAll(async () => { await pg.close(); });

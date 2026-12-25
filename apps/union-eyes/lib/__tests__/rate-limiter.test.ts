@@ -8,6 +8,8 @@ const mocks = vi.hoisted(() => {
     zremrangebyscore: vi.fn(),
     zcard: vi.fn(),
     zadd: vi.fn(),
+    zrem: vi.fn(),
+    zrange: vi.fn(),
     expire: vi.fn(),
     exec: vi.fn(),
   };
@@ -107,6 +109,25 @@ describe('rate-limiter', () => {
 
   // ── checkRateLimit ──────────────────────────────────────────────────────
   describe('checkRateLimit', () => {
+    it('gives back the place of a refused request where a bucket is shared, and says when the oldest admitted one leaves', async () => {
+      const oldest = Date.now() - 45_000;
+      mocks.mockPipeline.exec.mockResolvedValueOnce([0, 5, 1, 1]).mockResolvedValueOnce([1, [`${oldest}-0.5`]]);
+      const { checkRateLimit } = await import('../rate-limiter');
+      const result = await checkRateLimit('ip:office', { limit: 5, window: 60, identifier: 'api-mutations', countRefused: false });
+      expect(result).toMatchObject({ allowed: false, current: 5, remaining: 0 });
+      expect(result.resetIn).toBeGreaterThan(13);
+      expect(result.resetIn).toBeLessThanOrEqual(15);
+      const [key, entry] = mocks.mockPipeline.zadd.mock.calls[0];
+      expect(mocks.mockPipeline.zrem).toHaveBeenCalledWith(key, entry.member);
+    });
+
+    it('keeps the place of a refused request everywhere else, so that guessing on does not shorten the wait', async () => {
+      mocks.mockPipeline.exec.mockResolvedValueOnce([0, 5, 1, 1]);
+      const { checkRateLimit } = await import('../rate-limiter');
+      expect(await checkRateLimit('login', { limit: 5, window: 60, identifier: 'auth' })).toMatchObject({ allowed: false, current: 6, resetIn: 60 });
+      expect(mocks.mockPipeline.zrem).not.toHaveBeenCalled();
+    });
+
     it('allows requests under the limit', async () => {
       mocks.mockPipeline.exec.mockResolvedValue([0, 3, 1, 1]);
 

@@ -9,6 +9,8 @@ vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: 
 
 import { OrganizationTree } from '../organization-tree';
 
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl());
+
 /** A row as GET /api/organizations/tree maps it when canonical organization selection is off (app/api/organizations/tree/route.ts). */
 const row = (values: Record<string, unknown>) => ({
   id: 'org-1',
@@ -152,7 +154,7 @@ describe('OrganizationTree: what each organization shows', () => {
     await screen.findByText('CLC');
 
     expect(treeItem('CLC')).toHaveTextContent('Congress');
-    expect(within(treeItem('Chapter 4')).getByText('chapter')).toBeInTheDocument();
+    expect(within(treeItem('Chapter 4')).getByText('Chapter')).toBeInTheDocument();
     expect(treeItem('Untyped').firstElementChild).not.toHaveTextContent(/Union|Local|Congress/);
   });
 
@@ -208,7 +210,8 @@ describe('OrganizationTree: when the tree cannot be shown', () => {
     render(<OrganizationTree />);
 
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('Hierarchy service is down');
+    expect(alert).toHaveTextContent('The service is temporarily unavailable. Try again shortly.');
+    expect(document.body).not.toHaveTextContent('Hierarchy service is down');
     expect(screen.queryByText('No organizations are visible to you.')).toBeNull();
 
     answer = ok(hierarchy);
@@ -222,7 +225,7 @@ describe('OrganizationTree: when the tree cannot be shown', () => {
     answer = { status: 401, body: { error: 'Unauthorized' } };
     render(<OrganizationTree />);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Unauthorized');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Your session has ended. Sign in again to continue.');
   });
 
   it.each([
@@ -237,7 +240,9 @@ describe('OrganizationTree: when the tree cannot be shown', () => {
     answer = { status: 200, body };
     render(<OrganizationTree />);
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('The organization tree could not be loaded.');
+    expect(alert).not.toHaveTextContent(message);
     expect(screen.queryByRole('tree')).toBeNull();
   });
 });

@@ -1,11 +1,77 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import { isDeepStrictEqual } from 'node:util'
 import { parseSql, type ParseNode } from '../../../apps/union-eyes/scripts/lib/sql-census/parse'
 import { currentFunctionViolations, type CatalogRow } from '../../../apps/union-eyes/lib/operations/catalog-admission-core.mjs'
-import { projectCurrentCompilerSecurity } from './union-eyes-current-security-contract'
+import { CANONICAL_BOOTSTRAP_ROLES } from '../../../apps/union-eyes/scripts/bootstrap-v2/execution-roles'
+import { projectCurrentCompilerSecurity, type CurrentFunctionDescriptor } from './union-eyes-current-security-contract'
 import { compileGuardFunction, type PhysicalGuardContract } from '../../../apps/union-eyes/db/auth/physical-guard-catalog'
 import { AUTHORITY_PHYSICAL_GUARDS } from '../../../apps/union-eyes/db/auth/authority-physical-guards'
+import { CASE_DECISION_GUARDS } from '../../../apps/union-eyes/db/auth/case-decision-guards'
+import { compileCaseDecisionJsonSql } from '../../../apps/union-eyes/db/auth/case-decision-json-source'
+import { compileDecisionProofRecoveryAuthoritySql } from '../../../apps/union-eyes/db/auth/decision-proof-recovery-authority'
+import { projectFunctionExecutionAttributes } from './union-eyes-function-execution-attributes'
+import { compileAuthBootstrapSql } from '../../../apps/union-eyes/scripts/bootstrap-v2/auth-sql'
+import { compileAuthorityMembershipReaderSql } from '../../../apps/union-eyes/lib/authority/store/platform-identity'
+import { compileQueuedCaseMailSql } from '../../../apps/union-eyes/db/auth/queued-case-mail'
+import { compileCaseDomainSupportSql } from '../../../apps/union-eyes/db/auth/case-primary-domain-guards'
+import { compileDeadlineReminderAuthoritySql, DEADLINE_REMINDER_OWNER } from '../../../apps/union-eyes/db/auth/deadline-reminder-authority'
+import { compileExternalReadRolePreparationSql, EXTERNAL_READ_OWNER } from '../../../apps/union-eyes/lib/external-resource-read/source'
+import type { CanonicalPostgresMajor } from '../../../packages/db/src/auth-storage-authority/membership-semantics'
+
+/** Django fresh bootstrap has no canonical companions yet. An anchored upgrade admits only exact source-owned prerequisites. */
+export async function compileDeadlineReminderUpgradeSql(options:{postgresMajor?:CanonicalPostgresMajor}={}) {
+  const prerequisites=(await projectCurrentCompilerSecurity([
+    compileAuthBootstrapSql({rolesPreprovisioned:true,...options}),compileAuthorityMembershipReaderSql(),compileQueuedCaseMailSql(),compileCaseDomainSupportSql(),compileExternalReadRolePreparationSql({rolesPreprovisioned:true}),
+  ])).functions
+  if(!prerequisites.length) throw new Error('Exact deadline prerequisite source contract required')
+  const literal=(value:string)=>`'${value.replaceAll("'","''")}'`
+  const expected=literal(JSON.stringify(prerequisites))
+  const source=compileDeadlineReminderAuthoritySql()
+  return `DO $ue_deadline_upgrade$
+  DECLARE expected jsonb:=${expected}::jsonb; item jsonb; actual record; acl jsonb; wanted_acl jsonb;
+  BEGIN
+    IF to_regprocedure('user_management.auth_business_org_authorized(uuid,text[])') IS NULL THEN
+      IF EXISTS(SELECT FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+        WHERE n.nspname='public' AND p.proname IN ('ue_case_domain_authorized','ue_load_queued_case_mail','ue_issue_queued_case_mail','ue_queued_case_mail_context','ue_load_deadline_reminder','ue_issue_deadline_reminder','ue_deadline_reminder_context','ue_deadline_recipient_candidates','ue_guard_deadline_reminder_capability','ue_lock_deadline_source'))
+        THEN RAISE EXCEPTION 'Partial canonical deadline prerequisite refuses fresh-bootstrap skip'; END IF;
+      RETURN;
+    END IF;
+    IF NOT EXISTS(SELECT FROM pg_roles WHERE rolname='${EXTERNAL_READ_OWNER}' AND NOT(rolsuper OR rolbypassrls OR rolcanlogin OR rolinherit OR rolcreatedb OR rolcreaterole))
+      OR NOT EXISTS(SELECT FROM pg_roles WHERE rolname='${DEADLINE_REMINDER_OWNER}' AND NOT(rolsuper OR rolbypassrls OR rolcanlogin OR rolinherit OR rolcreatedb OR rolcreaterole))
+      OR NOT has_schema_privilege('${DEADLINE_REMINDER_OWNER}','public','USAGE') OR has_schema_privilege('${DEADLINE_REMINDER_OWNER}','public','CREATE')
+      OR has_schema_privilege('${DEADLINE_REMINDER_OWNER}','public','USAGE WITH GRANT OPTION')
+      OR NOT has_schema_privilege('${DEADLINE_REMINDER_OWNER}','user_management','USAGE')
+      OR has_schema_privilege('${DEADLINE_REMINDER_OWNER}','user_management','CREATE')
+      OR has_schema_privilege('${DEADLINE_REMINDER_OWNER}','user_management','USAGE WITH GRANT OPTION')
+      THEN RAISE EXCEPTION 'Deadline prerequisite reader/schema authority differs'; END IF;
+    FOR item IN SELECT value FROM jsonb_array_elements(expected) LOOP
+      SELECT p.*,l.lanname AS language,pg_get_userbyid(p.proowner) AS owner_name,p.prorettype::regtype::text AS result_type INTO actual
+        FROM pg_proc p JOIN pg_language l ON l.oid=p.prolang WHERE p.oid=to_regprocedure(item->>'signature');
+      IF NOT FOUND OR actual.owner_name IS DISTINCT FROM item->>'owner' OR actual.language IS DISTINCT FROM item->>'language'
+        OR encode(sha256(convert_to(actual.prosrc,'UTF8')),'hex') IS DISTINCT FROM item->>'bodyDigest'
+        OR actual.prosecdef IS DISTINCT FROM (item->>'definer')::boolean OR actual.provolatile::text IS DISTINCT FROM item->>'volatility'
+        OR actual.proisstrict IS DISTINCT FROM (item->>'strict')::boolean OR actual.proleakproof IS DISTINCT FROM (item->>'leakproof')::boolean
+        OR actual.proretset IS DISTINCT FROM (item->>'returnsSet')::boolean OR actual.pronargdefaults IS DISTINCT FROM (item->>'defaultCount')::integer
+        OR pg_get_expr(actual.proargdefaults,0) IS DISTINCT FROM item->>'defaults'
+        OR actual.result_type IS DISTINCT FROM item->>'returns'
+        OR COALESCE(to_jsonb(actual.proargnames),'null'::jsonb) IS DISTINCT FROM item->'argumentNames'
+        OR COALESCE(to_jsonb(actual.proargmodes::text[]),'null'::jsonb) IS DISTINCT FROM item->'argumentModes'
+        OR COALESCE(to_jsonb(actual.proconfig),'null'::jsonb) IS DISTINCT FROM item->'config'
+        THEN RAISE EXCEPTION 'Deadline prerequisite function source/metadata differs: %',item->>'signature'; END IF;
+      IF (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname=item->>'schema' AND p.proname=item->>'name')
+        <> (SELECT count(*) FROM jsonb_array_elements(expected) e WHERE e->>'schema'=item->>'schema' AND e->>'name'=item->>'name')
+        THEN RAISE EXCEPTION 'Deadline prerequisite function overload differs: %',item->>'signature'; END IF;
+      SELECT COALESCE(jsonb_agg(jsonb_build_object('role',CASE WHEN a.grantee=0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee) END,'grantable',a.is_grantable)),'[]'::jsonb) INTO acl
+        FROM aclexplode(COALESCE(actual.proacl,acldefault('f',actual.proowner))) a WHERE a.privilege_type='EXECUTE';
+      wanted_acl:=item->'executeAcl';
+      IF jsonb_array_length(acl)<>jsonb_array_length(wanted_acl) OR NOT (acl @> wanted_acl AND wanted_acl @> acl)
+        THEN RAISE EXCEPTION 'Deadline prerequisite function exact EXECUTE authority differs: %',item->>'signature'; END IF;
+    END LOOP;
+    EXECUTE $ue_deadline_upgrade_program$${source}$ue_deadline_upgrade_program$;
+  END $ue_deadline_upgrade$;`
+}
 
 const references = {
   'apps/union-eyes/db/migrations-cache/0006_external_specialist_runtime_privilege_closure.sql': 'aa9a3314fc70de80e3064e8dedbc31b12a09caa3d99632ac75ae0c0a19731003',
@@ -318,21 +384,151 @@ export async function planLegacyActivationConstraintTransition(root: string, act
   ], referenceSha256: activationReference.sha256, currentDefinition: current[0].definition }
 }
 
+/** Exact output of the existing installer quarantine. Transform expected source, never observed ACLs. */
+export function sourceQuarantinedPhysicalDescriptor(source: CurrentFunctionDescriptor): CurrentFunctionDescriptor {
+  const recipients = new Set<string>(['PUBLIC', ...CANONICAL_BOOTSTRAP_ROLES.filter(role => role !== 'ue_v2_owner')])
+  return {...source,executeAcl:source.executeAcl.filter(grant=>!recipients.has(grant.role))}
+}
+
+/** One exact source function, including body/owner/ACL/defaults, proves the canonical anchor. */
+export async function physicalQuarantineAnchorDescriptor(): Promise<CurrentFunctionDescriptor> {
+  const source=await projectCurrentCompilerSecurity([
+    compileAuthBootstrapSql({rolesPreprovisioned:true,postgresMajor:16}),compileAuthorityMembershipReaderSql(),
+    compileQueuedCaseMailSql(),compileCaseDomainSupportSql(),compileExternalReadRolePreparationSql({rolesPreprovisioned:true}),
+  ])
+  const matches=source.functions.filter(fn=>fn.signature==='user_management.auth_business_org_authorized(uuid,text[])')
+  if(matches.length!==1)throw new Error('Exact canonical quarantine anchor source required')
+  return matches[0]
+}
+
+/** Immutable references may grant an already source-owned prerequisite. Such a
+ * grant neither declares nor adopts that function. The prerequisite programme
+ * is fixed here, and every resulting descriptor must remain exactly current. */
+function assertTrustedPhysicalReferenceOwner(trustedOwner: string) {
+  if (!/^[a-z_][a-z0-9_]{0,62}$/.test(trustedOwner) || ['union_eyes_runtime', 'union_eyes_system'].includes(trustedOwner))
+    throw new Error('Trusted original physical guard owner required')
+}
+export async function projectLegacyPhysicalReferenceSecurity(references: readonly string[], trustedOwner: string) {
+  assertTrustedPhysicalReferenceOwner(trustedOwner)
+  const basePrerequisites = [
+    compileAuthBootstrapSql({ rolesPreprovisioned: true, postgresMajor: 16 }),
+    compileAuthorityMembershipReaderSql(), compileQueuedCaseMailSql(), compileCaseDomainSupportSql(),
+    compileExternalReadRolePreparationSql({ rolesPreprovisioned: true }),
+  ]
+  const jsonProgramme = compileCaseDecisionJsonSql()
+  const jsonSource = await projectCurrentCompilerSecurity([jsonProgramme], trustedOwner)
+  const jsonNames = new Set(jsonSource.functions.map(fn => `${fn.schema}.${fn.name}`))
+  const parsedReferences = await Promise.all(references.map(async sql => {
+    const parsed = await parseSql(sql)
+    if (!parsed.ok) throw new Error('Immutable physical reference SQL must parse')
+    return { sql, parsed }
+  }))
+  const referenceNames = new Set<string>()
+  const jsonDeclaringReferences: string[] = []
+  for (const { sql, parsed } of parsedReferences) for (const node of parsed.statements) if (node.CreateFunctionStmt) {
+    const names = node.CreateFunctionStmt.funcname.map((item: ParseNode) => item.String?.sval)
+    if (names.length === 1) names.unshift('public')
+    if (names.length !== 2 || names.some((name: unknown) => typeof name !== 'string'))
+      throw new Error('Exact immutable physical function name required')
+    const name = names.join('.')
+    referenceNames.add(name)
+    if (jsonNames.has(name)) jsonDeclaringReferences.push(sql)
+  }
+  const ownsLegacyJson = jsonDeclaringReferences.length !== 0
+  if (ownsLegacyJson) {
+    const approved = CASE_DECISION_GUARDS.references.find(reference => reference.path === 'apps/union-eyes/db/migrations-platform/0120_case_disposition_adjudicability.sql')
+    if (!approved || trustedOwner !== 'uev2admin' || [...jsonNames].some(name => !referenceNames.has(name)) ||
+        jsonDeclaringReferences.some(sql => createHash('sha256').update(sql).digest('hex') !== approved.sha256))
+      throw new Error('EXACT_REGISTERED_LEGACY_JSON_SOURCE_REQUIRED')
+  }
+  const prerequisites = [...basePrerequisites, ...(!ownsLegacyJson ? [jsonProgramme] : [])]
+  if (!ownsLegacyJson) {
+    // Reuse only the exact prerequisite GRANT statements from the actual
+    // recovery producer. Its other functions and business policies stay out.
+    const recovery = await parseSql(compileDecisionProofRecoveryAuthoritySql())
+    if (!recovery.ok) throw new Error('Current proof recovery prerequisite grants must parse')
+    const granted = new Set<string>()
+    for (const [index, node] of recovery.statements.entries()) {
+      const grant = node.GrantStmt
+      if (grant?.objtype !== 'OBJECT_FUNCTION') continue
+      const names = grant.objects.map((object: ParseNode) => object.ObjectWithArgs.objname.map((part: ParseNode) => part.String.sval).join('.')) as string[]
+      if (!names.some(name => jsonNames.has(name))) continue
+      if (names.some(name => !jsonNames.has(name) && name !== 'user_management.auth_business_org_authorized'))
+        throw new Error('CURRENT_PROOF_RECOVERY_PREREQUISITE_GRANT_SCOPE_REQUIRED')
+      prerequisites.push(recovery.texts[index])
+      for (const name of names) if (jsonNames.has(name)) granted.add(name)
+    }
+    if ([...jsonNames].some(name => !granted.has(name))) throw new Error('CURRENT_PROOF_RECOVERY_PREREQUISITE_GRANTS_REQUIRED')
+  }
+  const expected = await projectCurrentCompilerSecurity(prerequisites, trustedOwner)
+  const prerequisiteNames = new Set([...expected.functions.map(fn => `${fn.schema}.${fn.name}`), ...jsonNames])
+  const prerequisiteLeaves = new Set([...expected.functions.map(fn => fn.name), ...jsonSource.functions.map(fn => fn.name)])
+  const routineKinds = new Set(['OBJECT_FUNCTION', 'OBJECT_ROUTINE', 'OBJECT_PROCEDURE'])
+  for (const { parsed } of parsedReferences) {
+    for (const node of parsed.statements) {
+      // These DDL forms are not metadata transitions modelled by the generic
+      // projector. Never let an ignored directive mutate a prerequisite.
+      const unmodelled = [
+        ...(routineKinds.has(node.AlterFunctionStmt?.objtype) ? [node.AlterFunctionStmt.func] : []),
+        ...(routineKinds.has(node.DropStmt?.removeType) ? node.DropStmt.objects.map((object: ParseNode) => object.ObjectWithArgs) : []),
+        ...(routineKinds.has(node.RenameStmt?.renameType) ? [node.RenameStmt.object?.ObjectWithArgs] : []),
+        ...(routineKinds.has(node.AlterObjectSchemaStmt?.objectType) ? [node.AlterObjectSchemaStmt.object?.ObjectWithArgs] : []),
+        ...(routineKinds.has(node.AlterObjectDependsStmt?.objectType) ? [node.AlterObjectDependsStmt.object?.ObjectWithArgs] : []),
+        ...(routineKinds.has(node.AlterOwnerStmt?.objectType) && node.AlterOwnerStmt.objectType !== 'OBJECT_FUNCTION' ? [node.AlterOwnerStmt.object?.ObjectWithArgs] : []),
+        ...(routineKinds.has(node.GrantStmt?.objtype) && node.GrantStmt.objtype !== 'OBJECT_FUNCTION' ? node.GrantStmt.objects.map((object: ParseNode) => object.ObjectWithArgs) : []),
+      ]
+      if (routineKinds.has(node.GrantStmt?.objtype) && node.GrantStmt.objtype !== 'OBJECT_FUNCTION' &&
+          node.GrantStmt.objects.some((object: ParseNode) => object.String && [...prerequisiteNames].some(name => name.startsWith(object.String.sval + '.'))))
+        throw new Error('IMMUTABLE_REFERENCE_PREREQUISITE_MUTATION_REFUSED')
+      for (const object of unmodelled) {
+        const names = (object?.objname ?? []).map((item: ParseNode) => item.String?.sval)
+        if (prerequisiteNames.has(names.join('.')) || names.length === 1 && prerequisiteLeaves.has(names[0]))
+          throw new Error('IMMUTABLE_REFERENCE_PREREQUISITE_MUTATION_REFUSED')
+      }
+    }
+  }
+  if ([...referenceNames].some(name => prerequisiteNames.has(name) && !(ownsLegacyJson && jsonNames.has(name))))
+    throw new Error('IMMUTABLE_REFERENCE_PREREQUISITE_REDEFINITION_REFUSED')
+  // The generic projector still refuses every unknown function grant, overload,
+  // delegated grant option and unsupported privilege.
+  const projected = await projectCurrentCompilerSecurity([...prerequisites, ...references], trustedOwner, { immutableReferenceOnly: true })
+  const prerequisiteSignatures = new Set(expected.functions.map(fn => fn.signature))
+  if (!isDeepStrictEqual(projected.functions.filter(fn => prerequisiteSignatures.has(fn.signature)), expected.functions))
+    throw new Error('IMMUTABLE_REFERENCE_PREREQUISITE_SOURCE_DRIFT')
+  if (ownsLegacyJson) {
+    // The sole owner transition is the already-established original operator
+    // uev2admin -> current ue_v2_owner. Every other byte/identity/ACL/header stays exact.
+    if (jsonSource.functions.some(fn => fn.owner !== 'ue_v2_owner')) throw new Error('CURRENT_JSON_SOURCE_OWNER_REQUIRED')
+    const legacy = jsonSource.functions.map(fn => ({ ...fn, owner: 'uev2admin',
+      executeAcl: fn.executeAcl.map(grant => ({ ...grant, role: grant.role === 'ue_v2_owner' ? 'uev2admin' : grant.role }))
+        .sort((a, b) => a.role.localeCompare(b.role)) }))
+    const attributes = await projectFunctionExecutionAttributes([...prerequisites, ...references], { immutableReferenceOnly: true })
+    if (!isDeepStrictEqual(projected.functions.filter(fn => jsonNames.has(`${fn.schema}.${fn.name}`)), legacy) ||
+        !isDeepStrictEqual(attributes.filter(fn => jsonSource.functions.some(source => source.signature === fn.signature)),
+          await projectFunctionExecutionAttributes([jsonProgramme])))
+      throw new Error('LEGACY_JSON_CANONICAL_BODY_IDENTITY_ATTRIBUTES_ACL_REQUIRED')
+  }
+  return { ...projected, functions: projected.functions.filter(fn => referenceNames.has(`${fn.schema}.${fn.name}`)) }
+}
+
 /** Adopt only unchanged functions from the contract's measured immutable
  * references. Bodies and signatures are never replaced; ownership, path and
  * EXECUTE ACL alone converge to the current source descriptor. */
 export async function planLegacyPhysicalFunctionAdoption(
   root: string, contract: PhysicalGuardContract, actual: CatalogRow[], trustedOwner: string,
 ) {
-  if (!/^[a-z_][a-z0-9_]{0,62}$/.test(trustedOwner) || ['union_eyes_runtime','union_eyes_system'].includes(trustedOwner))
-    throw new Error('Trusted original physical guard owner required')
+  assertTrustedPhysicalReferenceOwner(trustedOwner)
   const references = contract.references.map(reference => {
     const sql = readFileSync(path.join(root,reference.path),'utf8')
     if (createHash('sha256').update(sql).digest('hex') !== reference.sha256)
       throw new Error(`Immutable physical guard reference differs: ${reference.path}`)
     return sql
   })
-  const released = (await projectCurrentCompilerSecurity(references,trustedOwner,{immutableReferenceOnly:true})).functions
+  const released = (await projectLegacyPhysicalReferenceSecurity(references, trustedOwner)).functions
+  const anchor=await physicalQuarantineAnchorDescriptor()
+  const sourceAnchored=currentFunctionViolations([anchor],actual).length===0
+  if(actual.some(row=>row.schema===anchor.schema&&row.name===anchor.name)&&!sourceAnchored)
+    throw new Error('Canonical physical quarantine anchor preimage differs')
   const statements: string[] = [], adoptedNames: string[] = []
   for (const fn of contract.functions) {
     const old = released.filter(spec=>spec.schema==='public' && spec.name===fn.name)
@@ -341,7 +537,8 @@ export async function planLegacyPhysicalFunctionAdoption(
       if (rows.length) throw new Error(`Partial current physical guard installation refused: ${fn.name}`)
       continue
     }
-    if (old.length !== 1 || currentFunctionViolations(old,rows).length)
+    const variants=old.length===1 ? [sourceAnchored?sourceQuarantinedPhysicalDescriptor(old[0]):old[0]] : []
+    if (!variants.some(variant=>currentFunctionViolations([variant],rows).length===0))
       throw new Error(`Released physical guard preimage differs: ${fn.name}`)
     const current = (await projectCurrentCompilerSecurity(compileGuardFunction(fn))).functions[0]
     const comparable = {...old[0],owner:current.owner,config:current.config,executeAcl:current.executeAcl}

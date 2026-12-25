@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-11-19T03:12:04.243Z",
+  "capturedAt": "2026-12-23T04:32:39.100Z",
   "schemaDir": "packages/db/src/schema",
   "files": {
     "packages/db/src/schema/agri.ts": {
@@ -19,8 +19,8 @@
       "size": 4256
     },
     "packages/db/src/schema/audit.ts": {
-      "hash": "e148ad998e5136d4677ceec0b373c033dfc25b6eb3ee5e2f5da75880915c5aee",
-      "size": 2048
+      "hash": "65407e9cfd313a8f53de8caaccf22ff379b19138f9dff6c3a428175ec1f93d01",
+      "size": 2149
     },
     "packages/db/src/schema/auth.ts": {
       "hash": "49f464d3ae3a086e70388da6818e2eaf84c321e839ffbb87210e7c72c91fe54b",
@@ -255,5 +255,5 @@
       "size": 38636
     }
   },
-  "compositeHash": "02bad36ea3d5fc9bd0ff880d70a7a0c5e800d836acb6a46998f4c56894286679"
+  "compositeHash": "78fa44c054f97f6884f71494c4368749bc960785b65c657dbccfc041f996aef0"
 }

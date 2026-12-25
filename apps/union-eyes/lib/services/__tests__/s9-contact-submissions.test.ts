@@ -8,7 +8,7 @@ describe('S9 contact submissions store (platform 0045, cache 0036)', () => {
   it('the route stores under the system role before the CRM and acknowledges only a stored submission', () => {
     const route = read('app/api/contact/route.ts')
     expect(route).toContain('withSystemContext')
-    expect(route.indexOf('.insert(contactSubmissions)')).toBeLessThan(route.indexOf('upsertContact({'))
+    expect(route.indexOf('.insert(contactSubmissions)')).toBeLessThan(route.indexOf('copyToCrm({'))
     expect(route).toContain('status: 503')
   })
 

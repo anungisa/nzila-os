@@ -1,6 +1,6 @@
 # Nzila OS — Canonical Repo Inventory
 
-> Auto-generated on 2026-11-27 by `tooling/repo-inventory`. Do not edit manually.
+> Auto-generated on 2026-12-25 by `tooling/repo-inventory`. Do not edit manually.
 
 ## Summary
 
@@ -9,10 +9,10 @@
 | Apps | 28 |
 | Packages (packages/*) | 225 |
 | Workspace Packages (apps|packages|services|tooling) | 260 |
-| GitHub Workflows | 77 |
-| Contract Test Files | 309 |
-| TS/JS Test Files | 3871 |
-| Python Test Files | 54 |
+| GitHub Workflows | 79 |
+| Contract Test Files | 323 |
+| TS/JS Test Files | 4500 |
+| Python Test Files | 60 |
 
 ## Apps
 
@@ -38,7 +38,7 @@
 | trade | Next.js | 3008 | ✅ | ✅ | ✅ | ✅ | 56 | Cross-border trade infrastructure: deals, financing states, listings, |
 | trustcore | Next.js | 3010 | ✅ | ✅ | ✅ | ✅ | 98 |  |
 | trustcore-trustops | Next.js | 3018 | ✅ | ✅ | ✅ | ✅ | 20 |  |
-| union-eyes | Next.js + Django | 3002 | ✅ | ✅ | ✅ | ✅ | 6730 | Full-stack union case management platform — grievance lifecycle, collective barg |
+| union-eyes | Next.js + Django | 3002 | ✅ | ✅ | ✅ | ✅ | 8356 | Full-stack union case management platform — grievance lifecycle, collective barg |
 | union-eyes-demo | Next.js | 3012 | ✅ | ✅ | ❌ | ✅ | 80 |  |
 | veridian-admin | Next.js | 3012 | ✅ | ✅ | ❌ | ✅ | 23 |  |
 | veridian-care | Next.js | 3011 | ✅ | ✅ | ❌ | ✅ | 26 |  |
@@ -61,6 +61,7 @@
 - canary-deploy.yml
 - capital-discipline.yml
 - ci.yml
+- codeql.yml
 - compliance-drift.yml
 - compliance.yml
 - console-weekly-digest.yml
@@ -108,6 +109,7 @@
 - security-design-review.yml
 - tax-reference-freshness.yml
 - trivy.yml
+- ue-acceptance-authority.yml
 - ue-bootstrap-v2-provenance.yml
 - ue-build-push-proof.yml
 - ue-full-regression.yml

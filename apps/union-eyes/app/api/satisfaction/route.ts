@@ -7,6 +7,7 @@ import { withApi, ApiError, z } from '@/lib/api/framework';
 import { and, eq } from 'drizzle-orm';
 import { claims } from '@/db/schema';
 import { withRLSContext } from '@/lib/db/with-rls-context';
+import { mayReadCaseIn } from '@/lib/cognition/case-visibility';
 import {
   getPendingSurveys,
   createSatisfactionSurvey,
@@ -53,13 +54,15 @@ export const POST = withApi(
     if (!organizationId || !userId) throw ApiError.badRequest('Organization context required');
 
     // The claim must be this organization's, and the survey must go to the claim's own member.
-    const [claim] = await withRLSContext({ organizationId }, (tx) =>
-      tx
-        .select({ memberId: claims.memberId, status: claims.status })
+    const claim = await withRLSContext({ organizationId }, async (tx) => {
+      const [row] = await tx
+        .select({ claimId: claims.claimId, memberId: claims.memberId, status: claims.status })
         .from(claims)
         .where(and(eq(claims.id, body.claimId), eq(claims.organizationId, organizationId)))
-        .limit(1),
-    );
+        .limit(1);
+      // A role lets a person send surveys; it does not tell them about a claim they may not read.
+      return row && (await mayReadCaseIn(tx, organizationId, userId, row.claimId)) ? row : null;
+    });
     if (!claim) throw ApiError.notFound('Claim');
     if (claim.memberId !== body.memberId) {
       throw ApiError.badRequest('The survey can only be sent to the member who filed the claim');

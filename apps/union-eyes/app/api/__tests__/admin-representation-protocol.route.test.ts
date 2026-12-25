@@ -17,6 +17,8 @@ vi.mock('@/lib/representation/protocol-service', () => ({
   saveRepresentationProtocol: m.saveRepresentationProtocol,
   approveRepresentationProtocol: m.approveRepresentationProtocol,
   submitLegacyRepresentationProtocolForApproval: m.submitLegacyRepresentationProtocolForApproval,
+  // The version history is proven natively (db/__tests__/governance-instrument-versions.postgres.test.ts).
+  representationProtocolVersions: async () => ({ current: null, pending: [], versions: 0 }),
 }));
 vi.mock('@/lib/middleware/api-security', () => ({ logApiAuditEvent: m.logApiAuditEvent }));
 
@@ -86,18 +88,30 @@ describe('admin/representation-protocol route', () => {
     expect(m.saveRepresentationProtocol).not.toHaveBeenCalled();
   });
 
-  it('approves through the service using the authenticated approver, when no body is sent', async () => {
+  it('approves nothing unless the approver names what they read', async () => {
     const { POST } = await loadRoute();
-    const response = await POST(post(), { organizationId: 'org_1', userId: 'approver' });
-    expect(response.status).toBe(200);
-    expect(m.approveRepresentationProtocol).toHaveBeenCalledWith('org_1', 'approver');
+    for (const body of [undefined, JSON.stringify({}), JSON.stringify({ action: 'approve' })]) {
+      expect((await POST(post(body), { organizationId: 'org_1', userId: 'approver' })).status, String(body)).toBe(400);
+    }
+    expect(m.approveRepresentationProtocol).not.toHaveBeenCalled();
   });
 
-  it('approves when the body names the approve action', async () => {
+  it('approves a protocol stored before versions were recorded when the approver says that it has no version', async () => {
     const { POST } = await loadRoute();
-    const response = await POST(post(JSON.stringify({ action: 'approve' })), { organizationId: 'org_1', userId: 'approver' });
-    expect(response.status).toBe(200);
-    expect(m.approveRepresentationProtocol).toHaveBeenCalledWith('org_1', 'approver');
+    expect((await POST(post(JSON.stringify({ action: 'approve', versionId: null })), { organizationId: 'org_1', userId: 'approver' })).status).toBe(200);
+    expect(m.approveRepresentationProtocol).toHaveBeenCalledWith('org_1', 'approver', null);
+  });
+
+  it('approves the version the approver read, and refuses an identifier that is not one', async () => {
+    const { POST } = await loadRoute();
+    const versionId = '33333333-3333-4333-8333-333333333333';
+    expect((await POST(post(JSON.stringify({ action: 'approve', versionId })), { organizationId: 'org_1', userId: 'approver' })).status).toBe(200);
+    expect(m.approveRepresentationProtocol).toHaveBeenCalledWith('org_1', 'approver', versionId);
+    m.approveRepresentationProtocol.mockClear();
+    expect((await POST(post(JSON.stringify({ action: 'approve', versionId: 'latest' })), ctx)).status).toBe(400);
+    expect(m.approveRepresentationProtocol).not.toHaveBeenCalled();
+    m.approveRepresentationProtocol.mockResolvedValueOnce({ ok: false, code: 'NOT_PENDING', message: 'This protocol version is no longer awaiting approval.' });
+    expect((await POST(post(JSON.stringify({ action: 'approve', versionId })), ctx)).status).toBe(409);
   });
 
   it('never reads a body that is not JSON, or an action it does not have, as an approval', async () => {
@@ -121,7 +135,7 @@ describe('admin/representation-protocol route', () => {
   it('refuses self-approval', async () => {
     m.approveRepresentationProtocol.mockResolvedValue({ ok: false, code: 'SELF_APPROVAL_FORBIDDEN', message: 'no' });
     const { POST } = await loadRoute();
-    const response = await POST(post(), { organizationId: 'org_1', userId: 'author' });
+    const response = await POST(post(JSON.stringify({ action: 'approve', versionId: null })), { organizationId: 'org_1', userId: 'author' });
     expect(response.status).toBe(403);
   });
 });

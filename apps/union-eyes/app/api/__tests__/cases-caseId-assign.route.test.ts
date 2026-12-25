@@ -17,6 +17,7 @@ const m = vi.hoisted(() => ({
   tx: { update: vi.fn(), insert: vi.fn(), select: vi.fn() },
 }))
 
+vi.mock('@/lib/cases/assignment-capacity',()=>({prelockProductAssignmentIn:vi.fn(async()=>undefined)}));
 vi.mock('@/lib/cases/case-authorization', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/cases/case-authorization')>()
   return { ...actual, getCaseActor: m.getCaseActor, findReadableCase: m.findReadableCase, caseAssigneeEligible: m.caseAssigneeEligible }
@@ -94,6 +95,16 @@ describe('POST /api/cases/[caseId]/assign refusals', () => {
     m.findReadableCase.mockResolvedValueOnce({ claimId: 'case-1', memberId: 'member-9', assignedTo: null, claimType: 'grievance' })
     m.assignPrimaryRepresentative.mockRejectedValueOnce(new AuthorityStoreError('DENIED', 'kernel denied'))
     expect((await post({ assigneeId: 'rep-1' })).status).toBe(403)
+    expect(m.persistAtomicAudit).not.toHaveBeenCalled()
+  })
+
+  it('answers 409 with the reason when the representative cannot take another case', async () => {
+    const { RepresentativeUnavailableError } = await import('@/lib/cases/assignment-errors')
+    m.findReadableCase.mockResolvedValueOnce({ claimId: 'case-1', memberId: 'member-9', assignedTo: null, claimType: 'grievance' })
+    m.assignPrimaryRepresentative.mockRejectedValueOnce(new RepresentativeUnavailableError('This representative has reached their limit of open cases.'))
+    const response = await post({ assigneeId: 'rep-1' })
+    expect(response.status).toBe(409)
+    expect(await response.json()).toMatchObject({ error: 'REPRESENTATIVE_UNAVAILABLE' })
     expect(m.persistAtomicAudit).not.toHaveBeenCalled()
   })
 

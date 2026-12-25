@@ -1,3 +1,4 @@
+import { RETENTION_PRIMARY_EXECUTOR } from '@/db/auth/retention-primary-roles'
 /**
  * Authority store — platform identity integration.
  *
@@ -146,7 +147,8 @@ export const membershipSourceViaDefiner: MembershipSource = async (exec, organiz
  * It adds no table privilege to any role: the reader's existing column grants and org-scoped RLS policies
  * (users: user_id,is_active,lifecycle_state; organization_users: user_id,organization_id,role,is_active) are
  * exactly the columns used, and the function answers only when the caller's live session authorises the
- * requested organization.
+ * requested organization. It is PL/pgSQL so that a connection keeps its plan; as a SQL-language function it was planned
+ * again in every statement.
  */
 export function compileAuthorityMembershipReaderSql(options: { ordinaryRole?: string; readerRole?: string } = {}): string {
   const ordinary = options.ordinaryRole ?? 'union_eyes_runtime'
@@ -156,17 +158,20 @@ export function compileAuthorityMembershipReaderSql(options: { ordinaryRole?: st
     GRANT CREATE ON SCHEMA user_management TO ${q(reader)};
     CREATE FUNCTION user_management.ue_authority_membership_rows(p_org uuid, p_users text[])
     RETURNS TABLE (user_id text, organization_id uuid, role text, member_active boolean, user_active boolean, lifecycle_state text)
-    LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path=pg_catalog AS $auth$
-      SELECT m.user_id::text, m.organization_id, m.role::text, m.is_active, u.is_active, u.lifecycle_state::text
+    LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=pg_catalog AS $auth$
+      #variable_conflict use_column
+      BEGIN
+      IF user_management.auth_business_org_authorized(p_org, NULL::text[]) IS NOT TRUE THEN RETURN; END IF;
+      RETURN QUERY SELECT m.user_id::text, m.organization_id, m.role::text, m.is_active, u.is_active, u.lifecycle_state::text
         FROM user_management.organization_users m
         JOIN user_management.users u ON u.user_id = m.user_id
-       WHERE user_management.auth_business_org_authorized(p_org, NULL::text[])
-         AND m.organization_id = p_org
-         AND m.user_id = ANY (p_users)
+       WHERE m.organization_id = p_org
+         AND m.user_id = ANY (p_users);
+      END
     $auth$;
     ALTER FUNCTION user_management.ue_authority_membership_rows(uuid, text[]) OWNER TO ${q(reader)};
     REVOKE ALL ON FUNCTION user_management.ue_authority_membership_rows(uuid, text[]) FROM PUBLIC;
-    GRANT EXECUTE ON FUNCTION user_management.ue_authority_membership_rows(uuid, text[]) TO ${q(ordinary)};
+    GRANT EXECUTE ON FUNCTION user_management.ue_authority_membership_rows(uuid, text[]) TO ${q(ordinary)},${q(RETENTION_PRIMARY_EXECUTOR)};
     REVOKE CREATE ON SCHEMA user_management FROM ${q(reader)};
   `
 }

@@ -1,6 +1,11 @@
-# Union Eyes — Approved Procurement Statements
+# Union Eyes — Procurement Statements (withdrawn)
 
-> **Classification:** Buyer-shareable  
+> **WITHDRAWN — do not share.** These statements date from 2026-04-24 and no longer match the product: for example IA-01 (sign-in with a
+> password exists), IA-05 (the 2026-Q4 access review is not completed) and BC-01 to BC-04 (no measured restore). The gate
+> `UE_SAAS_OPERATIONAL_READINESS` reads `NO_GO` (see [the programme page](../../../union-eyes/README.md)). Nzila can use them again only
+> after each one is checked and the founder approves it.
+
+> **Classification:** Internal draft  
 > **Generated from:** `apps/union-eyes/maturity.json`, `reports/dr/`, `ops/compliance/`  
 > **Last Updated:** 2026-04-24  
 > **Purpose:** Approved language for security questionnaires, RFPs, procurement forms,
@@ -67,8 +72,8 @@ Requests for supporting evidence should be directed to partnership@.
 >
 > **Statement DS-04:**
 > Data residency: primary in Azure Canada Central; geo-redundant secondary in
-> Canada East. No data is processed or stored outside Canada except where
-> explicitly agreed.
+> Canada East. Data is stored in Canada. AI inference, where enabled, is
+> processed by Azure OpenAI in the United States.
 >
 > **Statement DS-05:**
 > All data is encrypted at rest (AES-256, Azure-managed) and in transit
@@ -88,8 +93,8 @@ Requests for supporting evidence should be directed to partnership@.
 > There is no MFA exception path.
 >
 > **Statement IA-03:**
-> User provisioning and deprovisioning is managed via SCIM through Entra.
-> Deprovisioned accounts lose access immediately.
+> SCIM user provisioning is built and off until an administrator issues a token. No
+> run with a real identity provider is on file.
 >
 > **Statement IA-04:**
 > Role-based access control is enforced across five tiers: member, steward,
@@ -106,8 +111,8 @@ Requests for supporting evidence should be directed to partnership@.
 ## Development Security
 
 > **Statement DEV-01:**
-> Every pull request passes: Gitleaks secret scan, CodeQL SAST, Trivy SCA,
-> and automated lint/typecheck/unit tests. Secrets cannot be merged to `main`
+> Every pull request to the main branch runs a Gitleaks secret scan, CodeQL static
+> analysis, a Trivy scan of third-party components, and lint, typecheck and unit tests. Secrets cannot be merged to `main`
 > without triggering CI failure.
 >
 > **Statement DEV-02:**
@@ -127,12 +132,10 @@ Requests for supporting evidence should be directed to partnership@.
 ## Compliance
 
 > **Statement COMP-01:**
-> SOC 2 Type I is targeted for Q3 2026. Current self-assessed readiness against
-> Trust Services Criteria is 95%. No SOC 2 certificate has been issued.
+> No SOC 2 audit has been done and no date is set.
 >
 > **Statement COMP-02:**
-> ISO 27001:2022 is targeted for Q2 2027. Current self-assessed readiness
-> against Annex A controls is 92%. No ISO 27001 certificate has been issued.
+> No ISO 27001 audit has been done and no date is set.
 >
 > **Statement COMP-03:**
 > We do not claim certifications we have not received. All compliance targets

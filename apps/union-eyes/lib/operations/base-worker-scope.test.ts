@@ -9,7 +9,7 @@ describe('active base workers and dormant generic signing boundary', () => {
     expect(BASE_WORKER_CADENCES).toEqual({ dlrem: 5, dlovd: 15, alert: 10, sla: 15, reap: 30 })
     expect(BASE_WORKER_CODES).toEqual(Object.keys(BASE_WORKER_CADENCES))
     expect(BASE_OPERATIONAL_MEASUREMENTS.filter(name => name in BASE_WORKER_CADENCES)).toEqual(BASE_WORKER_CODES)
-    expect(BASE_OPERATIONAL_MEASUREMENTS).toHaveLength(10)
+    expect(BASE_OPERATIONAL_MEASUREMENTS).toEqual(['backup', ...BASE_WORKER_CODES, 'dependencies', 'audit', 'queue', 'mail', 'canary'])
     expect(scheduled.jobs.find(job => job.code === 'sigexp')).toMatchObject({ stagingManualOnly: true })
     expect(BASE_WORKER_CODES).not.toContain('sigexp')
   })

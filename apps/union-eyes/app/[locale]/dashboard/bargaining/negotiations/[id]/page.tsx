@@ -16,6 +16,9 @@ import { getTranslations } from 'next-intl/server';
 import { requireUser, hasMinRole } from '@/lib/api-auth-guard';
 import { Button } from '@/components/ui/button';
 import { CapabilityUnavailable } from '@/components/system/capability-unavailable';
+import { titled } from '@/lib/page-title';
+
+export const generateMetadata = titled('negotiation');
 
 interface PageProps {
   params: Promise<{ locale: string; id: string }>;
@@ -24,6 +27,7 @@ interface PageProps {
 export default async function NegotiationDetailPage({ params }: PageProps) {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: 'bargainingNegotiationsDetailPage' });
+  const title = (await getTranslations({ locale, namespace: 'pageTitles' }))('negotiation.title');
   await requireUser();
   if (!(await hasMinRole('bargaining_committee'))) redirect(`/${locale}/dashboard`);
 
@@ -35,7 +39,7 @@ export default async function NegotiationDetailPage({ params }: PageProps) {
           {t('backToDashboard')}
         </Link>
       </Button>
-      <CapabilityUnavailable locale={locale} capability="UE-BARGAINING-NEGOTIATION-DETAIL" />
+      <CapabilityUnavailable locale={locale} capability="UE-BARGAINING-NEGOTIATION-DETAIL" pageTitle={title} />
     </div>
   );
 }

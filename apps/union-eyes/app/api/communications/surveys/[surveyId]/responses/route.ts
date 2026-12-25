@@ -6,6 +6,7 @@
 import { withApi, ApiError, zUUID } from '@/lib/api/framework';
 import { withRLSContext } from '@/lib/db/with-rls-context';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
+import { surveyResponseAudit } from '@/lib/communications/survey-response-audit';
 import { issueResponseCapability } from '@/lib/communications/survey-response-capability';
 import { db } from '@/db/db';
 import { surveys, surveyResponses, surveyQuestions, surveyQuestionnaireVersions, surveyAnonymousParticipations, type SurveyQuestionSnapshot } from '@/db/schema';
@@ -118,14 +119,9 @@ export const POST = withApi(
         })
         .returning();
 
-      await persistAtomicAudit(tx, {
-        organizationId,
-        userId,
-        action: 'survey.response.created',
-        resourceType: 'survey_responses',
-        resourceId: created.id,
-        details: { surveyId: survey.id, anonymous: survey.allowAnonymous },
-      });
+      await persistAtomicAudit(tx, surveyResponseAudit({
+        organizationId, surveyId: survey.id, anonymous: Boolean(survey.allowAnonymous), userId, action: 'survey.response.created', resourceType: 'survey_responses', resourceId: created.id,
+      }));
 
       return {
         id: created.id,

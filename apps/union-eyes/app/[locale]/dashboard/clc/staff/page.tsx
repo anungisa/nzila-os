@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { getUserRoleInOrganization } from '@/lib/organization-utils';
 
 export const metadata: Metadata = {
-  title: 'CLC Staff Dashboard | UnionEyes',
+  title: 'CLC Staff Dashboard',
   description: 'CLC staff release scope',
 };
 

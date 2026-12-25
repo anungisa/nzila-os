@@ -18,7 +18,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useLocale, useTranslations } from 'next-intl';
 import { Card, CardContent } from "@/components/ui/card";
 import { StewardRecommendations } from "@/components/steward-recommendations";
-import { ApiShapeError, isRecord, readApiError } from "@/lib/client/api-envelope";
+import { ApiShapeError, isRecord, readApiFailure, readUserFailure, userFailureText } from "@/lib/client/api-envelope";
 import { formatDay } from "@/lib/client/day";
 import type { grievanceTypeEnum } from "@/db/schema/domains/claims/grievances";
 import {
@@ -41,6 +41,7 @@ import {
   Loader2,
   ArrowUpDown,
 } from "lucide-react";
+import { useCodeLabel } from '@/lib/client/code-labels';
 
 type GrievanceStatus = "intake" | "filed" | "step-1" | "step-2" | "step-3" | "arbitration" | "resolved" | "withdrawn" | "other";
 type GrievancePriority = "low" | "medium" | "high" | "urgent";
@@ -212,6 +213,7 @@ export function GrievancesConsole() {
   const [fetchError, setFetchError] = useState<string | null>(null);
 
   const t = useTranslations();
+  const code = useCodeLabel();
   const locale = useLocale();
   const language = locale.toLowerCase().startsWith("fr") ? "fr" : "en";
   const copy = COPY[language];
@@ -231,16 +233,16 @@ export function GrievancesConsole() {
         setLoading(true);
         setFetchError(null);
         const res = await fetch('/api/grievances');
-        if (!res.ok) throw new Error(await readApiError(res, `HTTP ${res.status}`));
+        if (!res.ok) throw await readApiFailure(res);
         const body: unknown = await res.json();
         if (!isRecord(body) || !Array.isArray(body.data)) throw new ApiShapeError("no grievances");
         setGrievances(body.data.map(toGrievance));
       } catch (error) {
-        setFetchError(error instanceof Error ? error.message : String(error));
+        setFetchError(userFailureText(error, null, language));
       } finally {
         setLoading(false);
       }
-  }, []);
+  }, [language]);
 
   useEffect(() => {
     fetchGrievances();
@@ -253,7 +255,7 @@ export function GrievancesConsole() {
     "step-2": { label: t('grievances.statusStep2'), color: "text-orange-700 bg-orange-100 border-orange-200", icon: <Flag className="w-3 h-3" /> },
     "step-3": { label: t('grievances.statusStep3'), color: "text-red-700 bg-red-100 border-red-200", icon: <Flag className="w-3 h-3" /> },
     "arbitration": { label: t('grievances.statusArbitration'), color: "text-pink-700 bg-pink-100 border-pink-200", icon: <Gavel className="w-3 h-3" /> },
-    "resolved": { label: t('grievances.statusResolved'), color: "text-green-700 bg-green-100 border-green-200", icon: <CheckCircle className="w-3 h-3" /> },
+    "resolved": { label: t('grievances.statusResolved'), color: "text-green-800 bg-green-100 border-green-200", icon: <CheckCircle className="w-3 h-3" /> },
     "withdrawn": { label: t('grievances.statusWithdrawn'), color: "text-gray-700 bg-gray-100 border-gray-200", icon: <XCircle className="w-3 h-3" /> },
     "other": { label: "", color: "text-gray-700 bg-gray-100 border-gray-200", icon: <Flag className="w-3 h-3" /> },
   };
@@ -306,7 +308,7 @@ export function GrievancesConsole() {
         body: JSON.stringify({ status: newStatus }),
       });
       if (!res.ok) {
-        setActionError(await readApiError(res, `${copy.statusFailed} (HTTP ${res.status})`));
+        setActionError(await readUserFailure(res, copy.statusFailed, language));
         return;
       }
       await fetchGrievances();
@@ -339,7 +341,7 @@ export function GrievancesConsole() {
         }),
       });
       if (!res.ok) {
-        setFormError(await readApiError(res, `${copy.fileFailed} (HTTP ${res.status})`));
+        setFormError(await readUserFailure(res, copy.fileFailed, language));
         return;
       }
       setShowNewForm(false);
@@ -455,12 +457,12 @@ export function GrievancesConsole() {
                     )}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">{t('grievances.form.title')}</label>
-                        <input name="title" required minLength={5} maxLength={500} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500" />
+                        <label htmlFor="grievances-console-form-title" className="block text-sm font-medium text-gray-700 mb-1">{t('grievances.form.title')}</label>
+                        <input id="grievances-console-form-title" name="title" required minLength={5} maxLength={500} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500" />
                       </div>
                       <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">{t('grievances.form.type')}</label>
-                        <select name="type" required defaultValue="individual" className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500">
+                        <label htmlFor="grievances-console-form-type" className="block text-sm font-medium text-gray-700 mb-1">{t('grievances.form.type')}</label>
+                        <select id="grievances-console-form-type" name="type" required defaultValue="individual" className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500">
                           {GRIEVANCE_TYPE_ORDER.map((type) => (
                             <option key={type} value={type}>{TYPE_LABELS[type][language]}</option>
                           ))}
@@ -468,13 +470,13 @@ export function GrievancesConsole() {
                       </div>
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">{t('grievances.form.description')}</label>
-                      <textarea name="description" required minLength={10} rows={3} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500" />
+                      <label htmlFor="grievances-console-form-description" className="block text-sm font-medium text-gray-700 mb-1">{t('grievances.form.description')}</label>
+                      <textarea id="grievances-console-form-description" name="description" required minLength={10} rows={3} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500" />
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">{t('grievances.form.priority')}</label>
-                        <select name="priority" className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500">
+                        <label htmlFor="grievances-console-form-priority" className="block text-sm font-medium text-gray-700 mb-1">{t('grievances.form.priority')}</label>
+                        <select id="grievances-console-form-priority" name="priority" className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500">
                           <option value="medium">{t('grievances.priorityMedium')}</option>
                           <option value="low">{t('grievances.priorityLow')}</option>
                           <option value="high">{t('grievances.priorityHigh')}</option>
@@ -482,8 +484,8 @@ export function GrievancesConsole() {
                         </select>
                       </div>
                       <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">{t('grievances.form.cbaArticleOptional')}</label>
-                        <input name="cbaArticle" maxLength={100} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500" placeholder={t('grievances.form.cbaArticlePlaceholder')} />
+                        <label htmlFor="grievances-console-cba-article-optional" className="block text-sm font-medium text-gray-700 mb-1">{t('grievances.form.cbaArticleOptional')}</label>
+                        <input id="grievances-console-cba-article-optional" name="cbaArticle" maxLength={100} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500" placeholder={t('grievances.form.cbaArticlePlaceholder')} />
                       </div>
                     </div>
                     <div className="flex gap-3 pt-2">
@@ -608,7 +610,7 @@ export function GrievancesConsole() {
                 {/* Search */}
                 <div className="flex-1 relative">
                   <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                  <input
+                  <input aria-label={t('grievances.searchPlaceholder')}
                     type="text"
                     placeholder={t('grievances.searchPlaceholder')}
                     value={searchQuery}
@@ -775,6 +777,9 @@ export function GrievancesConsole() {
                           {grievance.description && <p className="text-sm text-gray-600">{grievance.description}</p>}
                         </div>
                         <button
+                          type="button"
+                          aria-expanded={expandedGrievance === grievance.id}
+                          aria-label={t(expandedGrievance === grievance.id ? 'grievances.hideDetails' : 'grievances.showDetails', { number: grievance.number })}
                           onClick={() => setExpandedGrievance(expandedGrievance === grievance.id ? null : grievance.id)}
                           className="ml-4 p-2 hover:bg-gray-100 rounded-lg transition-colors"
                         >
@@ -794,7 +799,7 @@ export function GrievancesConsole() {
                         </div>
                         <div>
                           <p className="text-xs text-gray-600 mb-1">{t('grievances.labels.currentStep')}</p>
-                          <p className="text-sm font-medium text-gray-900">{grievance.currentStep ? grievance.currentStep.replace(/_/g, " ") : copy.none}</p>
+                          <p className="text-sm font-medium text-gray-900">{grievance.currentStep ? code('grievanceStep', grievance.currentStep) : copy.none}</p>
                         </div>
                         <div>
                           <p className="text-xs text-gray-600 mb-1">{t('grievances.labels.filedDate')}</p>
@@ -887,6 +892,7 @@ export function GrievancesConsole() {
                               {/* Status transition dropdown */}
                               <div className="flex items-center gap-2">
                                 <select
+                                  aria-label={t('grievances.advanceStatus')}
                                   disabled={actionLoading === `status-${grievance.id}`}
                                   defaultValue=""
                                   onChange={(e) => {

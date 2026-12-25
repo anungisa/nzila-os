@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { campaignStatusEnum, socialPlatformEnum } from '@/db/schema/social-media-schema';
+import { socialExportValue } from '@/lib/social-media/export-locale';
 import { NextRequest } from 'next/server';
 
 const TEST_USER = {
@@ -359,6 +361,57 @@ describe('social-media/analytics route', () => {
       organizationId: TEST_USER.organizationId, userId: TEST_USER.userId,
       dataType: 'accounts', format: 'json', rowCount: 1,
     }));
+  });
+
+  it.each(['en-CA', 'fr-CA'])('exports posts in %s through the real GET dispatch with ISO timestamps and safe raw content', async locale => {
+    caller.role = 'steward';
+    const { GET } = await loadRoute();
+    m.queueSelect([{ platform: 'linkedin', account: ' =SUM(A1)', content: 'Bonjour, "équipe"\nSuite', published_at: new Date('2026-05-01T12:30:00Z'), impressions: 12.5, reach: null, engagement_rate: 0.25, likes: 3, comments: 2, shares: 1 }]);
+    const response = await GET(new NextRequest(`http://localhost/api/social-media/analytics?export=true&type=posts&locale=${locale}&start_date=2026-05-01&end_date=2026-05-02&organizationId=foreign`));
+    expect(response.status).toBe(200);
+    expect(response.headers.get('content-language')).toBe(locale);
+    expect(response.headers.get('content-type')).toContain('charset=utf-8');
+    const csv = await response.text();
+    expect(csv.split('\n')[0]).toBe(locale === 'fr-CA' ? 'Plateforme,Compte,Contenu,Date de publication,Impressions,Portée,Taux d’interaction,Mentions J’aime,Commentaires,Partages' : 'Platform,Account,Content,Published At,Impressions,Reach,Engagement Rate,Likes,Comments,Shares');
+    expect(csv).toContain(`LinkedIn,' =SUM(A1),"Bonjour, ""équipe""\nSuite",2026-05-01T12:30:00.000Z,12.5,,0.25,3,2,1`);
+    expect(m.auditSocialAnalyticsExport).toHaveBeenCalledWith(expect.objectContaining({ organizationId: TEST_USER.organizationId, startDate: '2026-05-01', endDate: '2026-05-02', rowCount: 1 }));
+  });
+
+  it.each(['en-CA', 'fr-CA'])('exports campaign product enums in %s without fabricating missing clicks', async locale => {
+    caller.role = 'steward';
+    const { GET } = await loadRoute();
+    m.queueSelect([{ id: 'campaign-1', name: '=Campaign', platforms: ['facebook', 'twitter'], startDate: '2026-05-01', endDate: '2026-05-31', status: 'paused' }], []);
+    const response = await GET(new NextRequest(`http://localhost/api/social-media/analytics?export=true&type=campaigns&locale=${locale}`));
+    const csv = await response.text();
+    expect(csv.split('\n')[0]).toBe(locale === 'fr-CA' ? 'Campagne,Date de début,Date de fin,Statut,Plateformes,Total des publications,Impressions,Interactions,Mentions J’aime,Commentaires,Partages,Clics' : 'Campaign,Start Date,End Date,Status,Platforms,Total Posts,Impressions,Engagement,Likes,Comments,Shares,Clicks');
+    expect(csv.split('\n')[1]).toBe(`'=Campaign,2026-05-01,2026-05-31,${locale === 'fr-CA' ? 'En pause' : 'Paused'},"Facebook, Twitter",0,0,0,0,0,0,`);
+  });
+
+  it.each(['cookie', 'header'])('carries French from the request %s to an empty account export', async source => {
+    caller.role = 'steward';
+    const { GET } = await loadRoute();
+    m.queueSelect([]);
+    const response = await GET(new NextRequest('http://localhost/api/social-media/analytics?export=true&type=accounts', { headers: source === 'cookie' ? { cookie: 'NEXT_LOCALE=fr-CA' } : { 'accept-language': 'fr-CA,fr;q=0.9' } }));
+    expect(response.headers.get('content-language')).toBe('fr-CA');
+    expect(await response.text()).toBe('Date,Plateforme,Compte,Impressions,Portée,Interactions,Mentions J’aime,Commentaires,Partages,Clics,Taux d’interaction,Abonnés');
+    expect(m.auditSocialAnalyticsExport).toHaveBeenCalledWith(expect.objectContaining({ rowCount: 0 }));
+  });
+
+  it('formats every canonical campaign state and platform and preserves unfamiliar source values', () => {
+    for (const status of campaignStatusEnum.enumValues) {
+      expect(socialExportValue('Status', status, 'fr-CA')).not.toBe(status);
+      expect(socialExportValue('Status', status, 'en-CA')).not.toBe(status);
+    }
+    for (const platform of socialPlatformEnum.enumValues) expect(socialExportValue('Platform', platform, 'fr-CA')).not.toBe(platform);
+    expect(socialExportValue('Status', 'institution_defined', 'fr-CA')).toBe('institution_defined');
+    expect(socialExportValue('Content', 'active', 'fr-CA')).toBe('active');
+  });
+
+  it('rejects an unsupported explicit CSV language before reading data or recording success', async () => {
+    caller.role = 'steward';
+    const { GET } = await loadRoute();
+    const response = await GET(new NextRequest('http://localhost/api/social-media/analytics?export=true&type=accounts&locale=xx'));
+    expect(response.status).toBe(400); expect(mockDb.select).not.toHaveBeenCalled(); expect(m.auditSocialAnalyticsExport).not.toHaveBeenCalled();
   });
 
   it('does not fabricate zero clicks for a campaign with no click collector', async () => {

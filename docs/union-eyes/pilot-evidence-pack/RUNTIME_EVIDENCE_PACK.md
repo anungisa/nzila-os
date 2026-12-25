@@ -1,5 +1,10 @@
 # Union Eyes — Runtime Evidence Pack
 
+> **Status note (2026-12-24).** This page is a dated record. Its verdicts are not the current position of Union Eyes. The gate
+> `UE_SAAS_OPERATIONAL_READINESS` reads `NO_GO`: see [the programme page](../README.md). Do not quote a GO, READY or production
+> verdict from this page as current.
+
+
 **Status:** Section A ✅ COMPLETE (code-verified) / Section B ✅ VERIFIED 2026-05-21 (live Azure proof captured)  
 **Last updated:** 2026-05-21  
 **Source of truth:** `reports/runtime/platform-runtime-truth-latest.json` (code/config posture) + `reports/runtime/live-captures/2026-05-20/live-evidence-manifest.2026-05-20.json` (live operational proof)  
@@ -11,7 +16,7 @@
 > **Three-layer distinction:**
 > - **Code/config posture:** HEALTHY (this document, Section A)
 > - **Live operational proof:** VERIFIED 2026-05-21 (Section B — `reports/runtime/live-captures/2026-05-20/`)
-> - **Production expansion:** GO — live PITR restore drill executed and verified 2026-05-21 (RESTORE-DRILL-2026-05-20-001, manifest at `reports/runtime/live-captures/2026-05-20/restore-drill/restore-drill-manifest.json`). Remaining items (DPA counter-signature, SOC 2 Type 1, external pen-test) are commercial/process.
+> - **Production expansion:** recorded as GO on 2026-05-21, superseded by the current gate above. A PITR restore was executed on 2026-05-21, of the earlier deployment, database only: restored data was not reconciled with the source and recovery time and point were not measured to a standard; see the [restore readiness summary](../../categories/stakeholders/public/restore-readiness-summary.md) (RESTORE-DRILL-2026-05-20-001, manifest at `reports/runtime/live-captures/2026-05-20/restore-drill/restore-drill-manifest.json`). Remaining items (DPA counter-signature, SOC 2 Type 1, external pen-test) are commercial/process.
 
 ---
 
@@ -116,8 +121,8 @@ Complete each row and store evidence in `reports/runtime/` before expanding pilo
 | Check | Runbook | Status | Evidence file |
 |---|---|---|---|
 | Backup configuration | `az postgres flexible-server show ... --query backup` | ✅ VERIFIED — 2026-05-21 (30-day retention, geo-redundant ENABLED, PG 16) | `live-captures/2026-05-20/prod-db.json` |
-| Live restore drill executed | `docs/union-eyes/dr/restore-drill-runbook.md` + Azure CLI PITR | ✅ VERIFIED — 2026-05-21 (RESTORE-DRILL-2026-05-20-001: PITR to 2026-05-20T23:00:00Z, ~6 min RTO, `nzila_os_prod` restored, cleanup complete) | `reports/runtime/live-captures/2026-05-20/restore-drill/restore-drill-manifest.json` |
-| RTO confirmed | < 4 hours per SLA | ✅ VERIFIED — 2026-05-21 (measured ~6 minutes provision + verification on D2s_v3 / 256 GB / 10 days WAL) | `restore-drill/03-restored-server.json` |
+| Live restore drill executed | `docs/union-eyes/dr/restore-drill-runbook.md` + Azure CLI PITR | Executed 2026-05-21 on the earlier deployment (RESTORE-DRILL-2026-05-20-001: PITR to 2026-05-20T23:00:00Z, database restored and removed). Restored data was not reconciled with the source. | `reports/runtime/live-captures/2026-05-20/restore-drill/restore-drill-manifest.json` |
+| RTO confirmed | < 4 hours per SLA | Not confirmed. About 6 minutes were measured for creating the restored server; returning the service to use was not measured. | `restore-drill/03-restored-server.json` |
 
 ---
 
@@ -133,4 +138,4 @@ After completing each live evidence capture:
 
 ---
 
-*This document bridges the gap between code-verified security controls (Section A) and live operational proof (Section B). Section A is complete. **Section B is now FULLY VERIFIED 2026-05-21** for both production and staging environments: live PITR restore drill executed (RESTORE-DRILL-001 closed 2026-05-21), staging CrashLoopBackOff resolved (STAGING-UP-001 closed 2026-05-21 — missing secrets injected from staging KV, /api/health and /api/ready return HTTP 200). One remaining deferred item (dedicated workbook export) is cosmetic and not pilot-blocking.*
+*This document bridges the gap between code-verified security controls (Section A) and live operational proof (Section B). Section A is complete. Section B records what was observed on 2026-05-21 on the earlier deployment: a PITR restore executed without data reconciliation (RESTORE-DRILL-001), staging CrashLoopBackOff resolved (STAGING-UP-001 closed 2026-05-21 — missing secrets injected from staging KV, /api/health and /api/ready return HTTP 200). One remaining deferred item (dedicated workbook export) is cosmetic and not pilot-blocking.*

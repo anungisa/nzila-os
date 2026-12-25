@@ -18,12 +18,12 @@ export function localizedActionHref(locale: string, actionUrl: string): string |
 }
 
 /**
- * The page that shows a person their inbox, or null when none of their pages does. The dashboard admits each role to some pages only, so the answer is
- * read from that policy and not assumed: staff have the notifications page; a member's unread notices are on their Home; no page of an executive,
- * governance or admin role shows the inbox, and the bell is then not drawn for them rather than linked to a page they would be sent away from.
+ * The page that shows a person their inbox, or null when none of their pages does. A member's unread notices are on their Home. Everyone else has the
+ * notifications page: an officer is sent the conversations assigned to them, and an administrator the mandatory notices that could not be delivered. The
+ * answer is still read from the dashboard's own policy, so a role the page would send away gets no bell rather than a link that bounces.
  */
 export function inboxPathFor(role: string | null | undefined): string | null {
   const experience = getDashboardExperience(role);
-  if (canAccessDashboardPath('/dashboard/notifications', experience, false)) return '/dashboard/notifications';
-  return experience === 'member' ? '/dashboard' : null;
+  if (experience === 'member') return '/dashboard';
+  return canAccessDashboardPath('/dashboard/notifications', experience, false) ? '/dashboard/notifications' : null;
 }

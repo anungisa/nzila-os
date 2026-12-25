@@ -31,6 +31,7 @@ import {
   MultiLayerRateLimitConfig 
 } from '@/lib/rate-limiter';
 import { logger } from '@/lib/logger';
+import { trustedClientAddress } from '@nzila/platform-auth/client-address';
 
 /**
  * Context type for route handlers with userId and organizationId
@@ -211,19 +212,7 @@ async function extractDefaultKey(
  * @returns Client IP address
  */
 function getClientIp(request: NextRequest): string {
-  // Check common headers for client IP
-  const forwardedFor = request.headers.get('x-forwarded-for');
-  if (forwardedFor) {
-    return forwardedFor.split(',')[0].trim();
-  }
-
-  const realIp = request.headers.get('x-real-ip');
-  if (realIp) {
-    return realIp;
-  }
-
-  // Fallback to connection remote address (in development)
-  return 'unknown-ip';
+  return trustedClientAddress(request.headers) ?? 'unknown-ip';
 }
 
 /**

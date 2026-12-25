@@ -13,6 +13,7 @@
  * IcraCapabilityBootstrap) — assessmentId alone is never sufficient.
  */
 
+import { getTranslations } from 'next-intl/server';
 import type { Metadata } from 'next';
 import { cookies } from 'next/headers';
 import { notFound } from 'next/navigation';
@@ -40,9 +41,10 @@ const HERO_IMAGE =
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { locale, id } = await params;
+  const tx = await getTranslations({ locale, namespace: 'screens.resultsPage' });
   return {
-    title: 'Your Continuity Profile | UnionEyes',
-    description: 'Your Institutional Continuity Risk Assessment results.',
+    title: tx('metaTitle'),
+    description: tx('metaDescription'),
     alternates: buildLocaleAlternates(locale, `/continuity-assessment/results/${id}`),
     robots: { index: false, follow: false },
   };
@@ -89,6 +91,7 @@ const TIER_LABEL: Record<string, { 'en-CA': string; 'fr-CA': string }> = {
 };
 
 export default async function ResultsPage({ params, searchParams }: PageProps) {
+  const tx = await getTranslations('screens.resultsPage');
   const { id, locale } = await params;
   const sp = await searchParams;
   const tierUnlocked = typeof sp.tier_unlocked === 'string' ? sp.tier_unlocked : null;
@@ -185,8 +188,7 @@ export default async function ResultsPage({ params, searchParams }: PageProps) {
               <dt className="text-[10px] font-medium uppercase tracking-widest text-white/50 print:text-stone-400">
                 {copy.doctrine}
               </dt>
-              <dd className="mt-1 font-medium text-white/90 print:text-stone-900">
-                v1.0.0 &middot; Question bank v{profile.questionBankVersion}
+              <dd className="mt-1 font-medium text-white/90 print:text-stone-900">{tx('v100QuestionBankV', { questionBankVersion: profile.questionBankVersion })}
               </dd>
             </div>
           </dl>

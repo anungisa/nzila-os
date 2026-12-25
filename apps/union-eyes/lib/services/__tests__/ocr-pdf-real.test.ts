@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import PDFDocument from 'pdfkit'
 import { PDFParse } from 'pdf-parse'
 const image = vi.hoisted(() => ({ recognize: vi.fn(), terminate: vi.fn() }))
-vi.mock('tesseract.js', () => ({ createWorker: async () => ({ recognize: image.recognize, terminate: image.terminate }) }))
+vi.mock('tesseract.js', () => ({ PSM: { AUTO: '3' }, createWorker: async () => ({ setParameters: async () => undefined, recognize: image.recognize, terminate: image.terminate }) }))
 vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }))
 import { processPDFOCR } from '../ocr-service'
 import { extractTextFromBytes } from '@/lib/documents/ocr-extract'

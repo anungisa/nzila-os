@@ -35,20 +35,20 @@ describe('case-intelligence/scoring-engine', () => {
 
       // 50 + 30 + 15 + 10
       expect(result.baseScore).toBe(105);
-      expect(result.reasons).toContain('Directly linked to this case');
-      expect(result.reasons).toContain('Same member');
-      expect(result.reasons).toContain('Shared tags/topic');
-      expect(result.reasons).toContain('Used by assigned LRO');
+      expect(result.reasons).toContain('same_case');
+      expect(result.reasons).toContain('same_member');
+      expect(result.reasons).toContain('shared_tags');
+      expect(result.reasons).toContain('used_by_assigned_representative');
       expect(result.scoreBreakdown.sameCase).toBe(50);
       expect(result.scoreBreakdown.sharedTags).toBe(15);
     });
 
     it('combines employer or worksite into a single reason', () => {
       const employerOnly = computeBaseScore(makeFeatures({ sameEmployer: true }));
-      expect(employerOnly.reasons).toContain('Same employer/worksite');
+      expect(employerOnly.reasons).toContain('same_employer_or_worksite');
 
       const worksiteOnly = computeBaseScore(makeFeatures({ sameWorksite: true }));
-      expect(worksiteOnly.reasons).toContain('Same employer/worksite');
+      expect(worksiteOnly.reasons).toContain('same_employer_or_worksite');
     });
 
     it('returns zero score and no reasons when nothing matches', () => {
@@ -68,10 +68,10 @@ describe('case-intelligence/scoring-engine', () => {
       );
       // 25 + 10 + 18 + 12
       expect(result.baseScore).toBe(65);
-      expect(result.reasons).toContain('Same agreement');
-      expect(result.reasons).toContain('Same document type');
-      expect(result.reasons).toContain('Used in similar case');
-      expect(result.reasons).toContain('Template or precedent candidate');
+      expect(result.reasons).toContain('same_agreement');
+      expect(result.reasons).toContain('same_document_type');
+      expect(result.reasons).toContain('used_in_similar_case');
+      expect(result.reasons).toContain('template_or_precedent');
     });
   });
 

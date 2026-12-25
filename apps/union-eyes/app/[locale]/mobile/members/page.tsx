@@ -8,8 +8,9 @@ import { MobileHeader } from '@/components/mobile/MobileHeader';
 import { cn } from '@/lib/utils';
 import { logger } from '@/lib/logger';
 import { useLocale, useTranslations } from "next-intl";
-import { ApiShapeError, envelopeData, readApiError } from '@/lib/client/api-envelope';
-import { asRecord, humanize, optionalString, requiredString } from '@/lib/client/row-fields';
+import { ApiShapeError, envelopeData, failureLanguage, readApiFailure, userFailureText } from '@/lib/client/api-envelope';
+import { asRecord, optionalString, requiredString } from '@/lib/client/row-fields';
+import { useCodeLabel } from '@/lib/client/code-labels';
 
 const PAGE_SIZE = 50;
 const STATUS_FILTERS = ['all', 'active', 'inactive', 'pending'] as const;
@@ -48,7 +49,7 @@ async function fetchDirectoryPage(filters: { search: string; status: string; off
   if (filters.search) query.set('search', filters.search);
   if (filters.status !== 'all') query.set('status', filters.status);
   const response = await fetch(`/api/members?${query.toString()}`);
-  if (!response.ok) throw new Error(await readApiError(response, `Request failed with status ${response.status}`));
+  if (!response.ok) throw await readApiFailure(response);
   const payload = envelopeData(await response.json());
   if (!Array.isArray(payload.members)) throw new ApiShapeError('no members');
   const { total } = payload;
@@ -79,6 +80,7 @@ function subscribeToConnection(onChange: () => void) {
  */
 export default function MobileMembersPage() {
   const t = useTranslations("mobile.members");
+  const code = useCodeLabel();
   const tCommon = useTranslations("common");
   const locale = useLocale();
   const [members, setMembers] = useState<DirectoryMember[]>([]);
@@ -118,14 +120,14 @@ export default function MobileMembersPage() {
         if (!current) return;
         setMembers([]);
         setTotal(null);
-        setLoadError(error instanceof Error ? error.message : '');
+        setLoadError(userFailureText(error, null, failureLanguage(locale)));
         setIsLoading(false);
       },
     );
     return () => {
       current = false;
     };
-  }, [search, statusFilter, reloadKey]);
+  }, [search, statusFilter, reloadKey, locale]);
 
   const retry = () => {
     setIsLoading(true);
@@ -143,7 +145,7 @@ export default function MobileMembersPage() {
       setTotal(page.total);
     } catch (error) {
       logger.error('Failed to load more members:', error);
-      if (generation.current === mine) setMoreError(error instanceof Error ? error.message : '');
+      if (generation.current === mine) setMoreError(userFailureText(error, null, failureLanguage(locale)));
     } finally {
       setIsLoadingMore(false);
     }
@@ -215,7 +217,7 @@ export default function MobileMembersPage() {
           ))
         ) : loadError !== null ? (
           <div className="text-center py-12 space-y-3">
-            <p role="alert" className="text-sm text-red-600">
+            <p role="alert" className="text-sm text-red-700">
               {t("loadFailed")}{loadError ? ` ${loadError}` : ''}
             </p>
             <button
@@ -273,17 +275,17 @@ export default function MobileMembersPage() {
                     {member.name && member.email && (
                       <p className="text-sm text-gray-500 truncate">{member.email}</p>
                     )}
-                    <p className="text-xs text-gray-400">{humanize(member.role)}</p>
+                    <p className="text-xs text-gray-500">{code('role', member.role)}</p>
                   </div>
 
                   {/* Status badge */}
                   <span className={cn(
                     'px-2 py-1 text-xs font-medium rounded-full',
-                    member.status === 'active' && 'bg-green-100 text-green-700',
+                    member.status === 'active' && 'bg-green-100 text-green-800',
                     member.status === 'pending' && 'bg-yellow-100 text-yellow-700',
                     member.status !== 'active' && member.status !== 'pending' && 'bg-gray-100 text-gray-600'
                   )}>
-                    {humanize(member.status)}
+                    {code('memberStatus', member.status)}
                   </span>
                 </div>
               </Link>
@@ -293,7 +295,7 @@ export default function MobileMembersPage() {
               <div className="text-center pt-2 space-y-2">
                 <p className="text-sm text-gray-500">{t("showing", { shown: members.length, total })}</p>
                 {moreError !== null && (
-                  <p role="alert" className="text-sm text-red-600">
+                  <p role="alert" className="text-sm text-red-700">
                     {t("loadFailed")}{moreError ? ` ${moreError}` : ''}
                   </p>
                 )}
@@ -313,7 +315,7 @@ export default function MobileMembersPage() {
 
       {/* Offline indicator */}
       {isOffline && (
-        <div className="fixed bottom-20 left-4 right-4 bg-amber-500 text-white px-4 py-2 rounded-lg text-center text-sm">
+        <div className="fixed bottom-20 left-4 right-4 bg-amber-700 text-white px-4 py-2 rounded-lg text-center text-sm">
           {t("offlineBanner")}
         </div>
       )}

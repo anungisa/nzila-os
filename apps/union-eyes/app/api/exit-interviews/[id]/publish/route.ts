@@ -1,13 +1,15 @@
 // cognition-governance-ci: allow-route-bypass — Publication workflow.
+import { ORGANIZATION_INTERNAL_KNOWLEDGE } from '@/lib/ai/knowledge-source-governance'
 import { and, eq, inArray } from 'drizzle-orm';
 import { withApi, ApiError } from '@/lib/api/framework';
-import { db } from '@/db/db';
 import { withRLSContext } from '@/lib/db/with-rls-context';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
 import { exitInterviews, exitInterviewEvents, knowledgeBase } from '@/db/schema';
 import { indexExitInterview } from '@/lib/knowledge-transfer/indexing/semantic-indexer';
 import { extractExpertise, flattenExpertiseTags } from '@/lib/knowledge-transfer/expertise/expertise-extractor';
 import { isIndexingAllowed, SENSITIVITY_LEVELS } from '@/lib/knowledge-transfer/governance/consent-controls';
+import { logger } from '@/lib/logger';
+import { toGatewayDataClass } from '@/lib/ai/ai-client';
 import { decidePublication } from '@/lib/knowledge-transfer/governance/publication-policy';
 
 export const dynamic = 'force-dynamic';
@@ -19,7 +21,9 @@ const MODEL_USE_LEVELS = (Object.keys(SENSITIVITY_LEVELS) as Array<keyof typeof 
 
 export const POST = withApi(
   {
-    rlsOrgContext: true,
+    // The publication commits before the AI provider is called, and no transaction is held open across that call: each step
+    // below opens its own.
+    rlsOrgContext: false,
     auth: { required: true, minRole: 'admin' },
     entitlement: 'union_knowledge_suite',
     openapi: {
@@ -29,11 +33,11 @@ export const POST = withApi(
     },
   },
   async ({ params, organizationId, userId }) => {
-    const [existing] = await db
+    const [existing] = await withRLSContext({ organizationId: organizationId! }, async (tx) => tx
       .select()
       .from(exitInterviews)
       .where(and(eq(exitInterviews.id, params.id), eq(exitInterviews.organizationId, organizationId!)))
-      .limit(1);
+      .limit(1));
 
     if (!existing) {
       throw ApiError.notFound('Exit interview');
@@ -83,6 +87,7 @@ export const POST = withApi(
             .join('\n\n'),
           summary: existing.summary,
           sourceType: 'exit_interview',
+          ...ORGANIZATION_INTERNAL_KNOWLEDGE,
           sourceId: existing.id,
           tags: existing.topics,
           keywords: existing.topics,
@@ -129,9 +134,11 @@ export const POST = withApi(
     });
 
     // --- Intelligence Layer: expertise extraction + semantic indexing ---
-    // Not part of the publish response, and not run at all unless the interview's level and consent allow it: the text is
-    // not handed to the AI control plane for an interview that may not be indexed. The intent and the outcome are audited
-    // and a failure is recorded, not swallowed; indexing can be retried through POST /[id]/index.
+    // Not run at all unless the interview's level and consent allow it: the text is not handed to the AI control plane for an
+    // interview that may not be indexed. It runs before the answer is sent, while the publisher's authority is live: work left
+    // running after the response would lose that authority, and its audit records with it. Every run ends in exactly one of
+    // completed, skipped or failed, audited and reported to the publisher; indexing can be retried through POST /[id]/index.
+    let extraction: 'not_run' | 'completed' | 'skipped' | 'failed' = 'not_run';
     if (decision.extractExpertise) {
       const organization = organizationId!;
       const actor = userId!;
@@ -140,74 +147,82 @@ export const POST = withApi(
         withRLSContext({ organizationId: organization }, (tx) =>
           persistAtomicAudit(tx, { organizationId: organization, userId: actor, action, resourceType: 'exit_interviews', resourceId: interviewId, details }),
         );
-      setImmediate(async () => {
-        try {
-          // The extraction runs after the response, so the interview is read again: a consent withdrawn or a level raised
-          // since publication wins over the row read at the start of the request.
-          const current = await withRLSContext({ organizationId: organization }, async (tx) => {
-            const [row] = await tx
-              .select()
-              .from(exitInterviews)
-              .where(and(
-                eq(exitInterviews.id, interviewId),
-                eq(exitInterviews.organizationId, organization),
-                eq(exitInterviews.status, 'published'),
-                eq(exitInterviews.consentGranted, true),
-              ))
-              .limit(1);
-            return row ?? null;
-          });
-          if (!current || !isIndexingAllowed(current.sensitivityLevel, current.consentGranted)) {
-            await auditStep('exit_interview.ai_extraction.skipped', { reason: 'consent_or_level' });
-            return;
-          }
-          await auditStep('exit_interview.ai_extraction.requested', { sensitivityLevel: current.sensitivityLevel, dataClass: 'internal' });
-          const expertiseProfile = await extractExpertise(current);
-          const expertiseTags = flattenExpertiseTags(expertiseProfile);
-          const riskScore = expertiseProfile.continuitySensitivity === 'critical' ? 90
-            : expertiseProfile.continuitySensitivity === 'high' ? 70
-            : expertiseProfile.continuitySensitivity === 'medium' ? 40
-            : 15;
-
-          // Only a published, consented interview at a level allowing model use is updated, so a withdrawal during the
-          // provider call wins; the update is audited with the extraction outcome.
-          const recorded = await withRLSContext({ organizationId: organization }, async (tx) => {
-            const [row] = await tx
-              .update(exitInterviews)
-              .set({ expertiseTags, continuityRiskScore: riskScore, continuityRiskFlags: expertiseProfile.undocumentedWorkflows, updatedAt: new Date() })
-              .where(and(
-                eq(exitInterviews.id, interviewId),
-                eq(exitInterviews.organizationId, organization),
-                eq(exitInterviews.status, 'published'),
-                eq(exitInterviews.consentGranted, true),
-                inArray(exitInterviews.sensitivityLevel, MODEL_USE_LEVELS),
-              ))
-              .returning({ id: exitInterviews.id });
-            if (!row) return false;
-            await persistAtomicAudit(tx, {
-              organizationId: organization,
-              userId: actor,
-              action: 'exit_interview.ai_extraction.completed',
-              resourceType: 'exit_interviews',
-              resourceId: interviewId,
-              details: { tags: expertiseTags.length, riskScore },
-            });
-            return true;
-          });
-          if (!recorded) {
-            await auditStep('exit_interview.ai_extraction.skipped', { reason: 'consent_or_level_changed' });
-            return;
-          }
-
-          // The indexer reads the interview again and checks consent and level itself.
-          await indexExitInterview(interviewId, organization, actor);
-        } catch (error) {
-          await auditStep('exit_interview.ai_extraction.failed', { reason: error instanceof Error ? error.name : 'unknown' }).catch(() => undefined);
+      const extract = async (): Promise<'completed' | 'skipped'> => {
+        // The interview is read again: a consent withdrawn or a level raised since the row was read at the start of the
+        // request wins.
+        const current = await withRLSContext({ organizationId: organization }, async (tx) => {
+          const [row] = await tx
+            .select()
+            .from(exitInterviews)
+            .where(and(
+              eq(exitInterviews.id, interviewId),
+              eq(exitInterviews.organizationId, organization),
+              eq(exitInterviews.status, 'published'),
+              eq(exitInterviews.consentGranted, true),
+            ))
+            .limit(1);
+          return row ?? null;
+        });
+        if (!current || !isIndexingAllowed(current.sensitivityLevel, current.consentGranted)) {
+          await auditStep('exit_interview.ai_extraction.skipped', { reason: 'consent_or_level' });
+          return 'skipped';
         }
-      });
+        await auditStep('exit_interview.ai_extraction.requested', { sensitivityLevel: current.sensitivityLevel, dataClass: toGatewayDataClass('confidential') });
+        const expertiseProfile = await extractExpertise(current);
+        const expertiseTags = flattenExpertiseTags(expertiseProfile);
+        const riskScore = expertiseProfile.continuitySensitivity === 'critical' ? 90
+          : expertiseProfile.continuitySensitivity === 'high' ? 70
+          : expertiseProfile.continuitySensitivity === 'medium' ? 40
+          : 15;
+
+        // Only a published, consented interview at a level allowing model use is updated, so a withdrawal during the
+        // provider call wins; the update is audited with the extraction outcome.
+        const recorded = await withRLSContext({ organizationId: organization }, async (tx) => {
+          const [row] = await tx
+            .update(exitInterviews)
+            .set({ expertiseTags, continuityRiskScore: riskScore, continuityRiskFlags: expertiseProfile.undocumentedWorkflows, updatedAt: new Date() })
+            .where(and(
+              eq(exitInterviews.id, interviewId),
+              eq(exitInterviews.organizationId, organization),
+              eq(exitInterviews.status, 'published'),
+              eq(exitInterviews.consentGranted, true),
+              inArray(exitInterviews.sensitivityLevel, MODEL_USE_LEVELS),
+            ))
+            .returning({ id: exitInterviews.id });
+          if (!row) return false;
+          await persistAtomicAudit(tx, {
+            organizationId: organization,
+            userId: actor,
+            action: 'exit_interview.ai_extraction.completed',
+            resourceType: 'exit_interviews',
+            resourceId: interviewId,
+            details: { tags: expertiseTags.length, riskScore },
+          });
+          return true;
+        });
+        if (!recorded) {
+          await auditStep('exit_interview.ai_extraction.skipped', { reason: 'consent_or_level_changed' });
+          return 'skipped';
+        }
+
+        // The indexer reads the interview again and checks consent and level itself.
+        await indexExitInterview(interviewId, organization, actor);
+        return 'completed';
+      };
+      try {
+        extraction = await extract();
+      } catch (error) {
+        // The interview is published whatever the extraction did. A failure that cannot be audited either is not swallowed.
+        extraction = 'failed';
+        const reason = error instanceof Error ? error.name : 'unknown';
+        await auditStep('exit_interview.ai_extraction.failed', { reason }).catch((auditError: unknown) => {
+          logger.error('Exit interview extraction failed and its audit record could not be written', { interviewId, reason,
+            audit: auditError instanceof Error ? auditError.name : 'unknown' });
+        });
+      }
     }
     // --- end Intelligence Layer ---
 
-    return { data: updated, knowledgeAsset: kbRecord };
+    return { data: updated, knowledgeAsset: kbRecord, extraction };
   },
 );

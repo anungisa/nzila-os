@@ -5,12 +5,12 @@
  * Displays single clause with metadata and actions
  */
 
+import { useLocale, useTranslations } from 'next-intl';
 import { useState } from "react";
-import { format } from "date-fns";
+import { useCodeLabel } from "@/lib/client/code-labels";
 import { formatDay } from "@/lib/client/day";
 import type { ClauseDetailWire } from "@/lib/clause-library/clause-detail";
 import { 
-  Eye, 
   GitCompare, 
   Share2, 
   Edit, 
@@ -20,8 +20,7 @@ import {
   MapPin,
   Briefcase,
   Shield,
-  Tag,
-  TrendingUp
+  Tag
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -55,22 +54,6 @@ const SHARING_LEVEL_COLORS = {
   public: "bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200",
 };
 
-const CLAUSE_TYPE_LABELS: Record<string, string> = {
-  wages: "Wages & Compensation",
-  benefits: "Benefits",
-  hours_of_work: "Hours of Work",
-  overtime: "Overtime",
-  vacation: "Vacation",
-  sick_leave: "Sick Leave",
-  grievance_procedure: "Grievance Procedure",
-  discipline: "Discipline",
-  seniority: "Seniority",
-  health_safety: "Health & Safety",
-  job_security: "Job Security",
-  pension: "Pension",
-  other: "Other",
-};
-
 export function ClauseViewer({
   clause,
   isOwner,
@@ -79,6 +62,24 @@ export function ClauseViewer({
   onCompare,
   onShare,
 }: ClauseViewerProps) {
+  const tx = useTranslations('screens.clauseViewer');
+  const uiLocale = useLocale();
+  const code = useCodeLabel();
+  const clauseTypeLabels: Record<string, string> = {
+    wages: tx('wagesCompensation'),
+    benefits: tx('benefits'),
+    hours_of_work: tx('hoursOfWork'),
+    overtime: tx('overtime'),
+    vacation: tx('vacation'),
+    sick_leave: tx('sickLeave'),
+    grievance_procedure: tx('grievanceProcedure'),
+    discipline: tx('discipline'),
+    seniority: tx('seniority'),
+    health_safety: tx('healthSafety'),
+    job_security: tx('jobSecurity'),
+    pension: tx('pension'),
+    other: tx('other'),
+  };
   const [isDeleting, setIsDeleting] = useState(false);
 
   const handleDelete = async () => {
@@ -109,9 +110,7 @@ export function ClauseViewer({
             <Building2 className="h-4 w-4" />
             <span>{clause.sourceOrganization?.organizationName}</span>
             {clause.isAnonymized && (
-              <Badge variant="outline" className="ml-2">
-                Anonymized
-              </Badge>
+              <Badge variant="outline" className="ml-2">{tx('anonymized')}</Badge>
             )}
           </div>
         </div>
@@ -119,48 +118,37 @@ export function ClauseViewer({
         <div className="flex gap-2">
           {onCompare && (
             <Button variant="outline" size="sm" onClick={onCompare}>
-              <GitCompare className="mr-2 h-4 w-4" />
-              Compare
-            </Button>
+              <GitCompare className="mr-2 h-4 w-4" />{tx('compare')}</Button>
           )}
           {isOwner && (
             <>
               {onShare && (
                 <Button variant="outline" size="sm" onClick={onShare}>
-                  <Share2 className="mr-2 h-4 w-4" />
-                  Share
-                </Button>
+                  <Share2 className="mr-2 h-4 w-4" />{tx('share')}</Button>
               )}
               {onEdit && (
                 <Button variant="outline" size="sm" onClick={onEdit}>
-                  <Edit className="mr-2 h-4 w-4" />
-                  Edit
-                </Button>
+                  <Edit className="mr-2 h-4 w-4" />{tx('edit')}</Button>
               )}
               {onDelete && (
                 <AlertDialog>
                   <AlertDialogTrigger asChild>
                     <Button variant="outline" size="sm">
-                      <Trash2 className="mr-2 h-4 w-4" />
-                      Delete
-                    </Button>
+                      <Trash2 className="mr-2 h-4 w-4" />{tx('delete')}</Button>
                   </AlertDialogTrigger>
                   <AlertDialogContent>
                     <AlertDialogHeader>
-                      <AlertDialogTitle>Delete Clause?</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        This action cannot be undone. This will permanently delete the clause
-                        from the shared library.
-                      </AlertDialogDescription>
+                      <AlertDialogTitle>{tx('deleteClause')}</AlertDialogTitle>
+                      <AlertDialogDescription>{tx('thisActionCannotBeUndoneThis')}</AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                      <AlertDialogCancel>Cancel</AlertDialogCancel>
+                      <AlertDialogCancel>{tx('cancel')}</AlertDialogCancel>
                       <AlertDialogAction
                         onClick={handleDelete}
                         disabled={isDeleting}
                         className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                       >
-                        {isDeleting ? "Deleting..." : "Delete"}
+                        {isDeleting ? tx('deleting') : tx('delete')}
                       </AlertDialogAction>
                     </AlertDialogFooter>
                   </AlertDialogContent>
@@ -176,12 +164,12 @@ export function ClauseViewer({
         {/* Sharing Level */}
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Sharing Level</CardTitle>
+            <CardTitle className="text-sm font-medium">{tx('sharingLevel')}</CardTitle>
             <Shield className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <Badge className={SHARING_LEVEL_COLORS[clause.sharingLevel as keyof typeof SHARING_LEVEL_COLORS]}>
-              {clause.sharingLevel.charAt(0).toUpperCase() + clause.sharingLevel.slice(1)}
+              {code('sharingLevel', clause.sharingLevel)}
             </Badge>
           </CardContent>
         </Card>
@@ -189,33 +177,24 @@ export function ClauseViewer({
         {/* Clause Type */}
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Clause Type</CardTitle>
+            <CardTitle className="text-sm font-medium">{tx('clauseType')}</CardTitle>
             <Briefcase className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
             <div className="text-sm font-medium">
-              {CLAUSE_TYPE_LABELS[clause.clauseType] || clause.clauseType}
+              {clauseTypeLabels[clause.clauseType] || clause.clauseType}
             </div>
           </CardContent>
         </Card>
 
-        {/* Engagement */}
+        {/* Comparisons: the compare route counts them. Nothing counts views, so none are shown. */}
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Engagement</CardTitle>
-            <TrendingUp className="h-4 w-4 text-muted-foreground" />
+            <CardTitle className="text-sm font-medium">{tx('comparisons')}</CardTitle>
+            <GitCompare className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="flex gap-4 text-sm">
-              <div className="flex items-center gap-1">
-                <Eye className="h-3 w-3" />
-                <span>{clause.viewCount || 0}</span>
-              </div>
-              <div className="flex items-center gap-1">
-                <GitCompare className="h-3 w-3" />
-                <span>{clause.comparisonCount || 0}</span>
-              </div>
-            </div>
+            <div className="text-sm font-medium">{(clause.comparisonCount ?? 0).toLocaleString(uiLocale)}</div>
           </CardContent>
         </Card>
       </div>
@@ -223,7 +202,7 @@ export function ClauseViewer({
       {/* Main Content */}
       <Card>
         <CardHeader>
-          <CardTitle>Clause Text</CardTitle>
+          <CardTitle>{tx('clauseText')}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="prose prose-sm max-w-none dark:prose-invert">
@@ -235,7 +214,7 @@ export function ClauseViewer({
       {/* Additional Details */}
       <Card>
         <CardHeader>
-          <CardTitle>Details</CardTitle>
+          <CardTitle>{tx('details')}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-4 md:grid-cols-2">
@@ -244,17 +223,15 @@ export function ClauseViewer({
               <div className="space-y-2">
                 <div className="flex items-center gap-2 text-sm font-medium">
                   <Calendar className="h-4 w-4" />
-                  <span>Dates</span>
+                  <span>{tx('dates')}</span>
                 </div>
                 <div className="text-sm text-muted-foreground space-y-1">
                   {clause.effectiveDate && (
-                    <div>
-                      Effective: {formatDay(clause.effectiveDate, "en-CA")}
+                    <div>{tx('effectiveFormatday', { formatDay: formatDay(clause.effectiveDate, uiLocale) })}
                     </div>
                   )}
                   {clause.expiryDate && (
-                    <div>
-                      Expiry: {formatDay(clause.expiryDate, "en-CA")}
+                    <div>{tx('expiryFormatday', { formatDay: formatDay(clause.expiryDate, uiLocale) })}
                     </div>
                   )}
                 </div>
@@ -266,13 +243,12 @@ export function ClauseViewer({
               <div className="space-y-2">
                 <div className="flex items-center gap-2 text-sm font-medium">
                   <MapPin className="h-4 w-4" />
-                  <span>Location & Sector</span>
+                  <span>{tx('locationSector')}</span>
                 </div>
                 <div className="text-sm text-muted-foreground space-y-1">
-                  {clause.province && <div>Province: {clause.province}</div>}
+                  {clause.province && <div>{tx('provinceProvince', { province: code('province', clause.province) })}</div>}
                   {clause.sector && (
-                    <div>
-                      Sector: {clause.sector.charAt(0).toUpperCase() + clause.sector.slice(1)}
+                    <div>{tx('sectorValue', { sector: code('clauseSector', clause.sector) })}
                     </div>
                   )}
                 </div>
@@ -287,11 +263,11 @@ export function ClauseViewer({
               <div className="space-y-2">
                 <div className="flex items-center gap-2 text-sm font-medium">
                   <Building2 className="h-4 w-4" />
-                  <span>Employer</span>
+                  <span>{tx('employer')}</span>
                 </div>
                 <div className="text-sm text-muted-foreground">
                   {clause.isAnonymized
-                    ? clause.anonymizedEmployerName || "Anonymous Employer"
+                    ? clause.anonymizedEmployerName || tx('anonymousEmployer')
                     : clause.originalEmployerName}
                 </div>
               </div>
@@ -305,7 +281,7 @@ export function ClauseViewer({
               <div className="space-y-2">
                 <div className="flex items-center gap-2 text-sm font-medium">
                   <Tag className="h-4 w-4" />
-                  <span>Tags</span>
+                  <span>{tx('tags')}</span>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {clause.tags.map((tag) => (
@@ -322,8 +298,7 @@ export function ClauseViewer({
           {(clause.version ?? 1) > 1 && (
             <>
               <Separator />
-              <div className="text-sm text-muted-foreground">
-                Version {clause.version}
+              <div className="text-sm text-muted-foreground">{tx('versionVersion', { version: clause.version ?? '' })}
               </div>
             </>
           )}
@@ -331,10 +306,9 @@ export function ClauseViewer({
       </Card>
 
       {/* Timestamps */}
-      <div className="text-xs text-muted-foreground">
-        Created {format(new Date(clause.createdAt), "MMM d, yyyy 'at' h:mm a")}
+      <div className="text-xs text-muted-foreground">{tx('createdValue', { value: new Date(clause.createdAt).toLocaleString(uiLocale, { dateStyle: 'medium', timeStyle: 'short' }) })}
         {clause.updatedAt !== clause.createdAt && (
-          <> · Updated {format(new Date(clause.updatedAt), "MMM d, yyyy 'at' h:mm a")}</>
+          <>{' '}{tx('updatedValue', { value: new Date(clause.updatedAt).toLocaleString(uiLocale, { dateStyle: 'medium', timeStyle: 'short' }) })}</>
         )}
       </div>
     </div>

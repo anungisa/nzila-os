@@ -8,6 +8,8 @@ import { render, screen, waitFor, cleanup } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { OperationalHealthPanel } from "../operational-health-panel";
 
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl());
+
 function renderWithQueryClient(ui: React.ReactElement) {
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -66,7 +68,7 @@ describe("OperationalHealthPanel", () => {
     await waitFor(() => {
       expect(screen.getByText("Critical")).toBeDefined();
       expect(screen.getByText("1220")).toBeDefined();
-      expect(screen.getByText("Pending review items: 1220")).toBeDefined();
+      expect(screen.getByText("Items waiting for review: 1220")).toBeDefined();
     });
   });
 

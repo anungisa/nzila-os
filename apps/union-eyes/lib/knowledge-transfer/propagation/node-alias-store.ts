@@ -9,6 +9,7 @@
  * supersededBy/supersededAt) rather than deleting it, so the full history of identity decisions for a label is
  * preserved - never a destructive rewrite.
  */
+import { ApiError } from '@/lib/api/errors';
 import { sql } from 'drizzle-orm';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
 import { inOrganization } from '../org-scope';
@@ -50,12 +51,12 @@ function rowToAlias(row: NodeAliasRow): NodeAlias {
  */
 export async function createNodeAlias(orgId: string, input: CreateNodeAliasInput, createdBy: string): Promise<NodeAlias> {
   if (input.aliasLabel.trim().length === 0 || input.canonicalConceptLabel.trim().length === 0) {
-    throw new Error('aliasLabel and canonicalConceptLabel must not be empty');
+    throw ApiError.badRequest('Both names are required');
   }
   const aliasKey = canonicalNodeIdentityKey(input.aliasLabel);
   const targetKey = canonicalNodeIdentityKey(input.canonicalConceptLabel);
   if (aliasKey === targetKey) {
-    throw new Error('aliasLabel and canonicalConceptLabel must differ');
+    throw ApiError.badRequest('The two names must be different');
   }
   return inOrganization(orgId, async (tx) => {
     // Serialize alias decisions per organization so two concurrent creations cannot both leave an active mapping.
@@ -64,7 +65,7 @@ export async function createNodeAlias(orgId: string, input: CreateNodeAliasInput
       sql`SELECT id, alias_label FROM ue_graph_node_alias WHERE organization_id = ${orgId} AND superseded_at IS NULL`,
     )) as unknown as Array<{ id: string; alias_label: string }>;
     if (active.some((row) => canonicalNodeIdentityKey(row.alias_label) === targetKey)) {
-      throw new Error('canonicalConceptLabel is itself an active alias; point the alias at the current label directly');
+      throw ApiError.badRequest('The main name is itself recorded as another name: choose the name it points to');
     }
     const superseded = active.filter((row) => canonicalNodeIdentityKey(row.alias_label) === aliasKey).map((row) => row.id);
     for (const id of superseded) {

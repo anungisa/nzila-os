@@ -1,0 +1,258 @@
+{
+  "grievances.ue_primary_retention_copy_parent": [
+    {
+      "name": "ue_primary_retention_copy_parent",
+      "check": "false",
+      "roles": [
+        "nzila_auth_retention_primary_executor"
+      ],
+      "using": "(((organization_id)::text = NULLIF(current_setting('ue.retention.primary.org'::text, true), ''::text)) AND (current_setting('ue.retention.primary.relation'::text, true) = 'knowledge_base'::text) AND ((id)::text = NULLIF(current_setting('ue.retention.primary.parent'::text, true), ''::text)))",
+      "polcmd": "*",
+      "relation": "grievances",
+      "polpermissive": true
+    }
+  ],
+  "ue_retention_primary_dispositions.ue_primary_retention_executor": [
+    {
+      "name": "ue_primary_retention_executor",
+      "check": "(((organization_id)::text = NULLIF(current_setting('ue.retention.primary.org'::text, true), ''::text)) AND ((plan_version_id)::text = NULLIF(current_setting('ue.retention.primary.version'::text, true), ''::text)))",
+      "roles": [
+        "nzila_auth_retention_primary_executor"
+      ],
+      "using": "(((organization_id)::text = NULLIF(current_setting('ue.retention.primary.org'::text, true), ''::text)) AND ((plan_version_id)::text = NULLIF(current_setting('ue.retention.primary.version'::text, true), ''::text)))",
+      "polcmd": "*",
+      "relation": "ue_retention_primary_dispositions",
+      "polpermissive": true
+    }
+  ],
+  "ue_retention_primary_dispositions.ue_primary_retention_tenant": [
+    {
+      "name": "ue_primary_retention_tenant",
+      "check": null,
+      "roles": [
+        "union_eyes_runtime"
+      ],
+      "using": "((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text))",
+      "polcmd": "r",
+      "relation": "ue_retention_primary_dispositions",
+      "polpermissive": true
+    }
+  ],
+  "ue_retention_primary_dispositions.ue_primary_retention_runtime": [
+    {
+      "name": "ue_primary_retention_runtime",
+      "check": null,
+      "roles": [
+        "union_eyes_runtime"
+      ],
+      "using": "(((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND (((organization_id = '00000000-0000-0000-0000-000000000000'::uuid) AND user_management.auth_business_org_authorized(organization_id, ARRAY['executive'::text])) OR ((organization_id <> '00000000-0000-0000-0000-000000000000'::uuid) AND user_management.auth_business_org_authorized(organization_id, ARRAY['admin'::text, 'president'::text]))) AND (EXISTS ( SELECT\n   FROM ue_governance_instrument_versions p\n  WHERE ((p.organization_id = ue_retention_primary_dispositions.organization_id) AND (p.id = ue_retention_primary_dispositions.plan_version_id)))))",
+      "polcmd": "r",
+      "relation": "ue_retention_primary_dispositions",
+      "polpermissive": false
+    },
+    {
+      "name": "ue_primary_retention_runtime",
+      "check": null,
+      "roles": [
+        "union_eyes_runtime"
+      ],
+      "using": "(((organization_id)::text = NULLIF(current_setting('app.current_org_id'::text, true), ''::text)) AND (((organization_id = '00000000-0000-0000-0000-000000000000'::uuid) AND user_management.auth_business_org_authorized(organization_id, ARRAY['executive'::text])) OR ((organization_id <> '00000000-0000-0000-0000-000000000000'::uuid) AND user_management.auth_business_org_authorized(organization_id, ARRAY['admin'::text, 'president'::text]))) AND (EXISTS ( SELECT\n   FROM public.ue_governance_instrument_versions p\n  WHERE ((p.organization_id = ue_retention_primary_dispositions.organization_id) AND (p.id = ue_retention_primary_dispositions.plan_version_id)))))",
+      "polcmd": "r",
+      "relation": "ue_retention_primary_dispositions",
+      "polpermissive": false
+    }
+  ],
+  "organization_members.ue_primary_retention_exact_source": [
+    {
+      "name": "ue_primary_retention_exact_source",
+      "check": "(((organization_id)::text = NULLIF(current_setting('ue.retention.primary.org'::text, true), ''::text)) AND ((id)::text = NULLIF(current_setting('ue.retention.primary.resource'::text, true), ''::text)))",
+      "roles": [
+        "nzila_auth_retention_primary_executor"
+      ],
+      "using": "(((organization_id)::text = NULLIF(current_setting('ue.retention.primary.org'::text, true), ''::text)) AND ((id)::text = NULLIF(current_setting('ue.retention.primary.resource'::text, true), ''::text)) AND ('organization_members'::text = NULLIF(current_setting('ue.retention.primary.relation'::text, true), ''::text)))",
+      "polcmd": "*",
+      "relation": "organization_members",
+      "polpermissive": true
+    }
+  ],
+  "claims.ue_primary_retention_exact_source": [
+    {
+      "name": "ue_primary_retention_exact_source",
+      "check": "(((organization_id)::text = NULLIF(current_setting('ue.retention.primary.org'::text, true), ''::text)) AND ((id)::text = NULLIF(current_setting('ue.retention.primary.resource'::text, true), ''::text)))",
+      "roles": [
+        "nzila_auth_retention_primary_executor"
+      ],
+      "using": "(((organization_id)::text = NULLIF(current_setting('ue.retention.primary.org'::text, true), ''::text)) AND ((id)::text = NULLIF(current_setting('ue.retention.primary.resource'::text, true), ''::text)) AND ('claims'::text = NULLIF(current_setting('ue.retention.primary.relation'::text, true), ''::text)))",
+      "polcmd": "*",
+      "relation": "claims",
+      "polpermissive": true
+    }
+  ],
+  "grievances.ue_primary_retention_exact_source": [
+    {
+      "name": "ue_primary_retention_exact_source",
+      "check": "(((organization_id)::text = NULLIF(current_setting('ue.retention.primary.org'::text, true), ''::text)) AND ((id)::text = NULLIF(current_setting('ue.retention.primary.resource'::text, true), ''::text)))",
+      "roles": [
+        "nzila_auth_retention_primary_executor"
+      ],
+      "using": "(((organization_id)::text = NULLIF(current_setting('ue.retention.primary.org'::text, true), ''::text)) AND ((id)::text = NULLIF(current_setting('ue.retention.primary.resource'::text, true), ''::text)) AND ('grievances'::text = NULLIF(current_setting('ue.retention.primary.relation'::text, true), ''::text)))",
+      "polcmd": "*",
+      "relation": "grievances",
+      "polpermissive": true
+    }
+  ],
+  "documents.ue_primary_retention_exact_source": [
+    {
+      "name": "ue_primary_retention_exact_source",
+      "check": "(((organization_id)::text = NULLIF(current_setting('ue.retention.primary.org'::text, true), ''::text)) AND ((id)::text = NULLIF(current_setting('ue.retention.primary.resource'::text, true), ''::text)))",
+      "roles": [
+        "nzila_auth_retention_primary_executor"
+      ],
+      "using": "(((organization_id)::text = NULLIF(current_setting('ue.retention.primary.org'::text, true), ''::text)) AND ((id)::text = NULLIF(current_setting('ue.retention.primary.resource'::text, true), ''::text)) AND ('documents'::text = NULLIF(current_setting('ue.retention.primary.relation'::text, true), ''::text)))",
+      "polcmd": "*",
+      "relation": "documents",
+      "polpermissive": true
+    }
+  ],
+  "messages.ue_primary_retention_exact_source": [
+    {
+      "name": "ue_primary_retention_exact_source",
+      "check": "((EXISTS ( SELECT\n   FROM message_threads t\n  WHERE ((t.id = messages.thread_id) AND ((t.organization_id)::text = NULLIF(current_setting('ue.retention.primary.org'::text, true), ''::text))))) AND ((id)::text = NULLIF(current_setting('ue.retention.primary.resource'::text, true), ''::text)))",
+      "roles": [
+        "nzila_auth_retention_primary_executor"
+      ],
+      "using": "((EXISTS ( SELECT\n   FROM message_threads t\n  WHERE ((t.id = messages.thread_id) AND ((t.organization_id)::text = NULLIF(current_setting('ue.retention.primary.org'::text, true), ''::text))))) AND ((id)::text = NULLIF(current_setting('ue.retention.primary.resource'::text, true), ''::text)) AND ('messages'::text = NULLIF(current_setting('ue.retention.primary.relation'::text, true), ''::text)))",
+      "polcmd": "*",
+      "relation": "messages",
+      "polpermissive": true
+    },
+    {
+      "name": "ue_primary_retention_exact_source",
+      "check": "((EXISTS ( SELECT\n   FROM public.message_threads t\n  WHERE ((t.id = messages.thread_id) AND ((t.organization_id)::text = NULLIF(current_setting('ue.retention.primary.org'::text, true), ''::text))))) AND ((id)::text = NULLIF(current_setting('ue.retention.primary.resource'::text, true), ''::text)))",
+      "roles": [
+        "nzila_auth_retention_primary_executor"
+      ],
+      "using": "((EXISTS ( SELECT\n   FROM public.message_threads t\n  WHERE ((t.id = messages.thread_id) AND ((t.organization_id)::text = NULLIF(current_setting('ue.retention.primary.org'::text, true), ''::text))))) AND ((id)::text = NULLIF(current_setting('ue.retention.primary.resource'::text, true), ''::text)) AND ('messages'::text = NULLIF(current_setting('ue.retention.primary.relation'::text, true), ''::text)))",
+      "polcmd": "*",
+      "relation": "messages",
+      "polpermissive": true
+    }
+  ],
+  "knowledge_base.ue_primary_retention_exact_source": [
+    {
+      "name": "ue_primary_retention_exact_source",
+      "check": "(((organization_id)::text = NULLIF(current_setting('ue.retention.primary.org'::text, true), ''::text)) AND ((id)::text = NULLIF(current_setting('ue.retention.primary.resource'::text, true), ''::text)))",
+      "roles": [
+        "nzila_auth_retention_primary_executor"
+      ],
+      "using": "(((organization_id)::text = NULLIF(current_setting('ue.retention.primary.org'::text, true), ''::text)) AND ((id)::text = NULLIF(current_setting('ue.retention.primary.resource'::text, true), ''::text)) AND ('knowledge_base'::text = NULLIF(current_setting('ue.retention.primary.relation'::text, true), ''::text)))",
+      "polcmd": "*",
+      "relation": "knowledge_base",
+      "polpermissive": true
+    }
+  ],
+  "message_threads.ue_primary_retention_dependencies": [
+    {
+      "name": "ue_primary_retention_dependencies",
+      "check": null,
+      "roles": [
+        "nzila_auth_retention_primary_executor"
+      ],
+      "using": "((organization_id)::text = NULLIF(current_setting('ue.retention.primary.org'::text, true), ''::text))",
+      "polcmd": "r",
+      "relation": "message_threads",
+      "polpermissive": true
+    }
+  ],
+  "message_thread_lifecycle.ue_primary_retention_dependencies": [
+    {
+      "name": "ue_primary_retention_dependencies",
+      "check": null,
+      "roles": [
+        "nzila_auth_retention_primary_executor"
+      ],
+      "using": "((organization_id)::text = NULLIF(current_setting('ue.retention.primary.org'::text, true), ''::text))",
+      "polcmd": "r",
+      "relation": "message_thread_lifecycle",
+      "polpermissive": true
+    }
+  ],
+  "message_retention_policies.ue_primary_retention_dependencies": [
+    {
+      "name": "ue_primary_retention_dependencies",
+      "check": null,
+      "roles": [
+        "nzila_auth_retention_primary_executor"
+      ],
+      "using": "((organization_id)::text = NULLIF(current_setting('ue.retention.primary.org'::text, true), ''::text))",
+      "polcmd": "r",
+      "relation": "message_retention_policies",
+      "polpermissive": true
+    }
+  ],
+  "ue_legal_holds.ue_primary_retention_dependencies": [
+    {
+      "name": "ue_primary_retention_dependencies",
+      "check": null,
+      "roles": [
+        "nzila_auth_retention_primary_executor"
+      ],
+      "using": "((organization_id)::text = NULLIF(current_setting('ue.retention.primary.org'::text, true), ''::text))",
+      "polcmd": "r",
+      "relation": "ue_legal_holds",
+      "polpermissive": true
+    }
+  ],
+  "ue_governance_instrument_versions.ue_primary_retention_governance": [
+    {
+      "name": "ue_primary_retention_governance",
+      "check": null,
+      "roles": [
+        "nzila_auth_retention_primary_executor"
+      ],
+      "using": "(((organization_id)::text = NULLIF(current_setting('ue.retention.primary.org'::text, true), ''::text)) AND (instrument_kind = 'policy'::text) AND (((id)::text = NULLIF(current_setting('ue.retention.primary.version'::text, true), ''::text)) OR (instrument_key = ANY (ARRAY['retention'::text, 'information-inventory'::text]))))",
+      "polcmd": "r",
+      "relation": "ue_governance_instrument_versions",
+      "polpermissive": true
+    }
+  ],
+  "audit_logs.ue_primary_retention_audit": [
+    {
+      "name": "ue_primary_retention_audit",
+      "check": null,
+      "roles": [
+        "nzila_auth_retention_primary_executor"
+      ],
+      "using": "(((organization_id)::text = NULLIF(current_setting('ue.retention.primary.org'::text, true), ''::text)) AND ((resource_type)::text = 'ue_governance_instrument_versions'::text) AND ((resource_id)::text = NULLIF(current_setting('ue.retention.primary.version'::text, true), ''::text)) AND ((action)::text = 'retention.obligation.executed'::text))",
+      "polcmd": "r",
+      "relation": "audit_logs",
+      "polpermissive": true
+    }
+  ],
+  "claims.ue_primary_retention_copy_parent": [
+    {
+      "name": "ue_primary_retention_copy_parent",
+      "check": "false",
+      "roles": [
+        "nzila_auth_retention_primary_executor"
+      ],
+      "using": "(((organization_id)::text = NULLIF(current_setting('ue.retention.primary.org'::text, true), ''::text)) AND (current_setting('ue.retention.primary.relation'::text, true) = 'knowledge_base'::text) AND ((claim_id)::text = NULLIF(current_setting('ue.retention.primary.parent'::text, true), ''::text)))",
+      "polcmd": "*",
+      "relation": "claims",
+      "polpermissive": true
+    }
+  ],
+  "ue_retention_primary_dispositions.ue_primary_retention_exit_receipt": [
+    {
+      "name": "ue_primary_retention_exit_receipt",
+      "check": null,
+      "roles": [
+        "nzila_auth_exit_closure_executor"
+      ],
+      "using": "(((organization_id)::text = NULLIF(current_setting('ue.exit_closure_org'::text, true), ''::text)) AND ((plan_version_id)::text = NULLIF(current_setting('ue.exit_closure_disposition_version'::text, true), ''::text)))",
+      "polcmd": "r",
+      "relation": "ue_retention_primary_dispositions",
+      "polpermissive": true
+    }
+  ]
+}

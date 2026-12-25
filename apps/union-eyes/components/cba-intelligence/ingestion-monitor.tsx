@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { useQuery } from "@tanstack/react-query";
-import { ApiShapeError, apiErrorMessage, envelopeData, failureText } from "@/lib/client/api-envelope";
+import { ApiShapeError, envelopeData, apiFailureFrom, failureLanguage, userFailureText } from "@/lib/client/api-envelope";
 import { useOperationalHealth } from "./use-operational-health";
 import {
   Card,
@@ -72,15 +73,6 @@ interface JobPage {
 // Helpers
 // ---------------------------------------------------------------------------
 
-const STATUS_CONFIG: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline"; icon: typeof CheckCircle2 }> = {
-  pending: { label: "Pending", variant: "outline", icon: Clock },
-  running: { label: "Running", variant: "secondary", icon: Loader2 },
-  completed: { label: "Completed", variant: "default", icon: CheckCircle2 },
-  partial: { label: "Partial", variant: "secondary", icon: AlertTriangle },
-  failed: { label: "Failed", variant: "destructive", icon: XCircle },
-  cancelled: { label: "Cancelled", variant: "outline", icon: XCircle },
-};
-
 function formatDuration(start: string | null, end: string | null): string {
   if (!start) return "—";
   const s = new Date(start).getTime();
@@ -105,6 +97,16 @@ function formatTime(dateStr: string | null, locale: string): string {
 // ---------------------------------------------------------------------------
 
 export function IngestionMonitor() {
+  const tx = useTranslations('screens.ingestionMonitor');
+  const code = useCodeLabel();
+  const statusConfig: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline"; icon: typeof CheckCircle2 }> = {
+    pending: { label: tx('pending'), variant: "outline", icon: Clock },
+    running: { label: tx('running'), variant: "secondary", icon: Loader2 },
+    completed: { label: tx('completed'), variant: "default", icon: CheckCircle2 },
+    partial: { label: tx('partial'), variant: "secondary", icon: AlertTriangle },
+    failed: { label: tx('failed'), variant: "destructive", icon: XCircle },
+    cancelled: { label: tx('cancelled'), variant: "outline", icon: XCircle },
+  };
   const locale = useLocale();
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [page, setPage] = useState(1);
@@ -118,7 +120,7 @@ export function IngestionMonitor() {
     queryFn: async () => {
       const response = await fetch(`/api/cba-intelligence/ingestion?${queryParams}`);
       const body: unknown = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(apiErrorMessage(body, "Failed to load ingestion jobs"));
+      if (!response.ok) throw apiFailureFrom(response.status, body, tx('failedToLoadIngestionJobs'));
       const jobs: JobPage = envelopeData(body) as unknown as JobPage;
       if (!Array.isArray(jobs.items)) throw new ApiShapeError("no ingestion jobs");
       return jobs;
@@ -144,22 +146,17 @@ export function IngestionMonitor() {
         <div className="flex items-center justify-between">
           <div>
             <CardTitle className="flex items-center gap-2">
-              <RefreshCw className="h-5 w-5" />
-              Ingestion Monitor
-            </CardTitle>
-            <CardDescription>
-              Track ingestion jobs, document discovery, and pipeline health
-            </CardDescription>
+              <RefreshCw className="h-5 w-5" />{tx('ingestionMonitor')}</CardTitle>
+            <CardDescription>{tx('trackIngestionJobsDocumentDiscoveryAnd')}</CardDescription>
           </div>
           <div className="flex items-center gap-3">
             {running > 0 && (
               <Badge variant="secondary" className="gap-1">
                 <Loader2 className="h-3 w-3 animate-spin" />
-                {running} running
-              </Badge>
+                {tx('runningRunning', { running })}</Badge>
             )}
             {failed > 0 && (
-              <Badge variant="destructive">{failed} failed</Badge>
+              <Badge variant="destructive">{tx('failedFailed', { failed })}</Badge>
             )}
           </div>
         </div>
@@ -171,25 +168,24 @@ export function IngestionMonitor() {
             variant={ingestionHealth.level === "critical" ? "destructive" : "default"}
           >
             <AlertDescription>
-              {ingestionHealth.detail}. Prioritize adapter diagnostics for failed jobs and re-run transient failures.
-            </AlertDescription>
+              {tx('detailPrioritizeAdapterDiagnosticsForFailed', { detail: ingestionHealth.detail })}</AlertDescription>
           </Alert>
         )}
 
         {/* Filters */}
         <div className="flex gap-3 mb-4">
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-40">
-              <SelectValue placeholder="Status" />
+            <SelectTrigger aria-label={tx('status')} className="w-40">
+              <SelectValue placeholder={tx('status')} />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All statuses</SelectItem>
-              <SelectItem value="pending">Pending</SelectItem>
-              <SelectItem value="running">Running</SelectItem>
-              <SelectItem value="completed">Completed</SelectItem>
-              <SelectItem value="partial">Partial</SelectItem>
-              <SelectItem value="failed">Failed</SelectItem>
-              <SelectItem value="cancelled">Cancelled</SelectItem>
+              <SelectItem value="all">{tx('allStatuses')}</SelectItem>
+              <SelectItem value="pending">{tx('pending')}</SelectItem>
+              <SelectItem value="running">{tx('running')}</SelectItem>
+              <SelectItem value="completed">{tx('completed')}</SelectItem>
+              <SelectItem value="partial">{tx('partial')}</SelectItem>
+              <SelectItem value="failed">{tx('failed')}</SelectItem>
+              <SelectItem value="cancelled">{tx('cancelled')}</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -199,37 +195,33 @@ export function IngestionMonitor() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Job ID</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Trigger</TableHead>
-                <TableHead>Documents</TableHead>
-                <TableHead>Duration</TableHead>
-                <TableHead>Started</TableHead>
-                <TableHead>Error</TableHead>
+                <TableHead>{tx('jobId')}</TableHead>
+                <TableHead>{tx('status')}</TableHead>
+                <TableHead>{tx('trigger')}</TableHead>
+                <TableHead>{tx('documents')}</TableHead>
+                <TableHead>{tx('duration')}</TableHead>
+                <TableHead>{tx('started')}</TableHead>
+                <TableHead>{tx('error')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
-                    Loading jobs...
-                  </TableCell>
+                  <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">{tx('loadingJobs')}</TableCell>
                 </TableRow>
               ) : error ? (
                 <TableRow>
-                  <TableCell colSpan={7} role="alert" className="text-center py-8 text-red-500">
-                    {failureText(error, "Failed to load ingestion jobs")}
+                  <TableCell colSpan={7} role="alert" className="text-center py-8 text-red-700">
+                    {userFailureText(error, tx('failedToLoadIngestionJobs'), failureLanguage(locale))}
                   </TableCell>
                 </TableRow>
               ) : items.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
-                    No ingestion jobs found
-                  </TableCell>
+                  <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">{tx('noIngestionJobsFound')}</TableCell>
                 </TableRow>
               ) : (
                 items.map((job) => {
-                  const status = STATUS_CONFIG[job.status] ?? STATUS_CONFIG.pending;
+                  const status = statusConfig[job.status] ?? statusConfig.pending;
                   const StatusIcon = status.icon;
                   const totalDocs =
                     job.documentsNew + job.documentsUpdated + job.documentsUnchanged;
@@ -248,21 +240,17 @@ export function IngestionMonitor() {
                       </TableCell>
                       <TableCell>
                         <Badge variant="outline" className="text-xs">
-                          {job.triggerType}
+                          {code('ingestionTrigger', job.triggerType)}
                         </Badge>
                       </TableCell>
                       <TableCell>
                         <div className="text-sm">
-                          <span className="font-medium">{job.documentsFound}</span> found
-                          {totalDocs > 0 && (
-                            <span className="text-muted-foreground ml-1">
-                              ({job.documentsNew} new, {job.documentsUpdated} updated)
-                            </span>
+                          <span className="font-medium">{job.documentsFound}</span>{' '}{tx('found')}{totalDocs > 0 && (
+                            <span className="text-muted-foreground ml-1">{tx('documentsnewNewDocumentsupdatedUpdated', { documentsNew: job.documentsNew, documentsUpdated: job.documentsUpdated })}</span>
                           )}
                           {job.documentsFailed > 0 && (
-                            <span className="text-red-500 ml-1">
-                              {job.documentsFailed} failed
-                            </span>
+                            <span className="text-red-700 ml-1">
+                              {tx('documentsfailedFailed', { documentsFailed: job.documentsFailed })}</span>
                           )}
                         </div>
                       </TableCell>
@@ -275,7 +263,7 @@ export function IngestionMonitor() {
                       <TableCell>
                         {job.errorMessage && (
                           <span
-                            className="text-xs text-red-500 truncate block max-w-50"
+                            className="text-xs text-red-700 truncate block max-w-50"
                             title={job.errorMessage}
                           >
                             {job.errorMessage}
@@ -294,25 +282,20 @@ export function IngestionMonitor() {
         {totalPages > 1 && (
           <div className="flex items-center justify-between mt-4">
             <span className="text-sm text-muted-foreground">
-              {total} job{total !== 1 ? "s" : ""} total
-            </span>
+              {tx('totalJobTotalTotal', { total })}</span>
             <div className="flex gap-2">
               <Button
                 variant="outline"
                 size="sm"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => p - 1)}
-              >
-                Previous
-              </Button>
+              >{tx('previous')}</Button>
               <Button
                 variant="outline"
                 size="sm"
                 disabled={page >= totalPages}
                 onClick={() => setPage((p) => p + 1)}
-              >
-                Next
-              </Button>
+              >{tx('next')}</Button>
             </div>
           </div>
         )}

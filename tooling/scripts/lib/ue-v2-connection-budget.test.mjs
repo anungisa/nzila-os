@@ -5,12 +5,25 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import test from 'node:test'
-import { evaluateStagingConnectionBudget, retirementTargets, candidateNeedsActivation } from './ue-v2-connection-budget.mjs'
+import { evaluateConnectionBudget, evaluateStagingConnectionBudget, retirementTargets, candidateNeedsActivation } from './ue-v2-connection-budget.mjs'
 
 const policy = JSON.parse(readFileSync(new URL('../../../infrastructure/bicep/ue-v2/staging-connection-budget.json', import.meta.url)))
 const baseline = { policy, maxConnections: 50, reservedConnections: 5, superuserReservedConnections: 10, maximumReplicas: 2 }
 test('both rollout revisions and maximum replicas fit the observed server with operator headroom', () => {
   assert.deepEqual(evaluateStagingConnectionBudget(baseline), { ok: true, defects: [], maxConnections: 50, reservedConnections: 5, superuserReservedConnections: 10, ordinarySlots: 35, connectionsPerProcess: 7, maximumRolloutReplicas: 4, maximumApplicationConnections: 28, ordinaryConnectionHeadroom: 7 })
+})
+test('the alternate app client the budget leaves out has no runtime caller', () => {
+  const root = new URL('../../../', import.meta.url)
+  // Word boundaries are checked here: git's own pattern dialect differs between platforms.
+  const names = ['multi-db-client', 'getUnifiedDatabase', 'checkDatabaseConnection', 'logDatabaseConnectionStatus', 'getDatabase']
+  const users = execFileSync('git', ['grep', '-lF', ...names.flatMap(name => ['-e', name]), '--', 'apps/union-eyes/**/*.ts', 'apps/union-eyes/**/*.tsx'], { cwd: root, encoding: 'utf8' })
+    .trim().split('\n').filter(file => !/\.test\.tsx?$|__tests__\/|apps\/union-eyes\/(scripts|services)\//.test(file))
+    .filter(file => {
+      const source = readFileSync(new URL(file, root), 'utf8')
+      return /multi-db-client|\b(?:getUnifiedDatabase|checkDatabaseConnection|logDatabaseConnectionStatus)\b/.test(source)
+        || /import\s*(?:type\s*)?\{[^}]*\bgetDatabase\b[^}]*\}\s*from\s*['"](?:@\/db|(?:\.\.?\/)+(?:db|db\/db|index|db\/index))['"]/.test(source)
+    })
+  assert.deepEqual(users, ['apps/union-eyes/db/db.ts'])
 })
 test('the actual previous independent pool defaults fail the connection budget', () => {
   const previous = { ...policy, poolCaps: { DB_POOL_MAX: 10, DATABASE_POOL_SIZE: 20, SYSTEM_DB_POOL_MAX: 5, AUTH_DB_POOL_MAX: 5, AUTH_SYSTEM_DB_POOL_MAX: 5 } }
@@ -24,6 +37,26 @@ test('Bicep installs the budgeted caps for every distinct staging pool family', 
   const bicep = readFileSync(new URL('../../../infrastructure/bicep/ue-v2/modules/apps.bicep', import.meta.url), 'utf8')
   for (const name of Object.keys(policy.poolCaps)) assert(bicep.includes("{ name: '" + name + "', value: string(runtimePoolLimits." + name + ") }"))
   assert(bicep.includes("loadJsonContent('../staging-connection-budget.json')"))
+})
+test('production at its largest replica count, during a rollout, fits its database server', () => {
+  const read = file => readFileSync(new URL('../../../infrastructure/bicep/' + file, import.meta.url), 'utf8')
+  const production = JSON.parse(read('ue-v2/production-connection-budget.json'))
+  const main = read('ue-v2/main.bicep'), server = read('modules/postgres.bicep'), apps = read('ue-v2/modules/apps.bicep')
+  const maximumReplicas = Number(/param appMaxReplicas int = env == 'prod' \? (\d+) :/.exec(main)?.[1])
+  const maxConnections = Number(/enablePgBouncer \? '500' : '(\d+)'/.exec(server)?.[1])
+  assert.match(main, /enablePgBouncer: false/)
+  assert.match(main, /param dbMaxConnections int = startsWith\(dbSku, 'Standard_B'\) \? 50 : 0/)
+  assert(apps.includes("deploymentEnvironment == 'prod' ? productionConnectionBudget.poolCaps : stagingConnectionBudget.poolCaps"))
+  assert(apps.includes("loadJsonContent('../production-connection-budget.json')"))
+  const input = { policy: production, maxConnections, reservedConnections: 5, superuserReservedConnections: 10, maximumReplicas }
+  const result = evaluateConnectionBudget(input)
+  assert.deepEqual([result.ok, result.defects, result.connectionsPerProcess, result.maximumApplicationConnections, result.ordinarySlots], [true, [], 14, 168, 185])
+  // The values this replaced: 51 connections a process, 306 at six replicas, on a server that accepts 200.
+  const before = { ...production, poolCaps: { DB_POOL_MAX: 10, DATABASE_POOL_SIZE: 20, SYSTEM_DB_POOL_MAX: 5, AUTH_DB_POOL_MAX: 5, AUTH_SYSTEM_DB_POOL_MAX: 5 } }
+  const refused = evaluateConnectionBudget({ ...input, policy: before })
+  assert.equal(refused.ok, false); assert.equal(refused.connectionsPerProcess, 51)
+  assert.equal(evaluateConnectionBudget({ ...input, maximumReplicas: maximumReplicas + 1 }).ok, false)
+  assert.equal(evaluateStagingConnectionBudget(input).ok, false, 'the staging gate accepts only the staging policy')
 })
 const current = 'nzila-ue-v2-staging-app--current'
 const old = 'nzila-ue-v2-staging-app--old'

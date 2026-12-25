@@ -1,7 +1,7 @@
 /**
  * @nzila/ue-cognition — End-to-end tests for the five engines + KPIs.
  *
- * Per-test mkdtempSync isolates the file-backed store. We also reset the
+ * Per-test mkdtempSync isolates the optional file store. We also reset the
  * cognition-core memory store root so the trajectory engines don't leak
  * across tests.
  */
@@ -29,6 +29,7 @@ import {
   buildExecutiveSummary,
   recordAudit,
   listAuditEntries,
+  listPrecedentMatches,
 } from '../index'
 
 const TENANT = 'test-tenant'
@@ -481,6 +482,49 @@ describe('executive summary', () => {
     expect(summary.backlog.total).toBe(1)
     expect(summary.stewards.overloaded.length).toBe(1)
     expect(summary.recommendedInterventions.length).toBeGreaterThan(0)
+  })
+})
+
+describe('with no store open', () => {
+  const baseline = { avgCycleTimeDays: null, utilizationFairness: null, disengagedMemberCount: null }
+  const kpiInput = { subject, windowDays: 30, baseline, observedCycleTimeDays: null, observedCasesSavedFromSlaBreach: null, observedAcceptedReassignments: null, stewardCount: 1 }
+  const search = () => findPrecedents({
+    forCaseId: 'c', forSubject: subject, forType: 'discipline', forTags: ['x'],
+    candidates: [{ subject, descriptor: { caseId: 'p', caseKind: 'grievance', type: 'discipline', tags: ['x'], summary: 's' } }],
+  })
+  const workload = () => computeStewardWorkload({ stewardId: 'sw', subject, currentCaseload: 5, maxCaseload: 10, assignedCaseIds: [], avgResponseDays: null })
+
+  beforeEach(() => setUeCognitionStoreRoot(null))
+
+  it('returns what it computes, writes no file and lists nothing afterwards', () => {
+    const repositoryStore = path.resolve(__dirname, '../../../../ops/ue-cognition')
+    const count = () => (fs.existsSync(repositoryStore) ? fs.readdirSync(repositoryStore, { recursive: true }).length : 0)
+    const before = count()
+
+    const match = search()
+    const steward = workload()
+    recordAudit({ subject, resource: 'workload', action: 'compute', actorId: 'u', resourceId: 'sw', details: {} })
+
+    expect(match.matches).toHaveLength(1)
+    expect(steward.utilizationRatio).toBe(0.5)
+    expect(listPrecedentMatches()).toEqual([])
+    expect(listAuditEntries()).toEqual([])
+    expect(count()).toBe(before)
+  })
+
+  it('answers null for the figures nobody recorded, not zero', () => {
+    search()
+
+    const snap = computeKpiSnapshot(kpiInput)
+
+    expect(snap).toMatchObject({ precedentRetrievalsCount: null, precedentHoursSaved: null, highRiskCasesSurfacedEarly: null, estimatedAdminHoursSaved: null, estimatedRoiCad: null })
+  })
+
+  it('computes the present figures from the scores it is given', () => {
+    const snap = computeKpiSnapshot({ ...kpiInput, evidence: { caseRisks: [], stewards: [workload()] } })
+
+    expect(snap.utilizationFairnessCurrent).toBeTypeOf('number')
+    expect(buildExecutiveSummary(subject, { caseRisks: [], stewards: [workload()], mayName: () => true }).stewards).toBeDefined()
   })
 })
 

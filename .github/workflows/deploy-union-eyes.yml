@@ -1455,7 +1455,7 @@ jobs:
       - name: ACR login
         run: az acr login --name ${{ needs.plan.outputs.acr_name }}
 
-      - name: Build & push frontend image
+      - name: Build frontend image
         run: |
           docker build \
             --target union-eyes \
@@ -1482,6 +1482,24 @@ jobs:
             -t ${{ env.IMAGE }}:${{ steps.source.outputs.sha }} \
             -t ${{ env.IMAGE }}:${{ needs.plan.outputs.environment }} \
             .
+
+      - name: Scan frontend image before publication (blocks on CRITICAL)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-db,public.ecr.aws/aquasecurity/trivy-db
+          TRIVY_JAVA_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-java-db,public.ecr.aws/aquasecurity/trivy-java-db
+        with:
+          image-ref: ${{ env.IMAGE }}:${{ steps.source.outputs.sha }}
+          format: table
+          exit-code: '1'
+          ignore-unfixed: true
+          trivyignores: .trivyignore
+          vuln-type: os,library
+          severity: CRITICAL
+
+      - name: Push frontend image
+        run: |
+          set -euo pipefail
           docker push ${{ env.IMAGE }}:${{ steps.source.outputs.sha }}
           docker push ${{ env.IMAGE }}:${{ needs.plan.outputs.environment }}
 
@@ -1494,7 +1512,7 @@ jobs:
           fi
           df -h /
 
-      - name: Build & push backend image
+      - name: Build backend image
         run: |
           # BR-5: backend uses runner-side docker build + push (NOT `az acr
           # build`). The AcrPush role lacks Microsoft.ContainerRegistry/
@@ -1506,6 +1524,24 @@ jobs:
             -t ${{ env.BACKEND_IMAGE }}:${{ steps.source.outputs.sha }} \
             -t ${{ env.BACKEND_IMAGE }}:latest \
             apps/union-eyes/backend
+
+      - name: Scan backend image before publication (blocks on CRITICAL)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-db,public.ecr.aws/aquasecurity/trivy-db
+          TRIVY_JAVA_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-java-db,public.ecr.aws/aquasecurity/trivy-java-db
+        with:
+          image-ref: ${{ env.BACKEND_IMAGE }}:${{ steps.source.outputs.sha }}
+          format: table
+          exit-code: '1'
+          ignore-unfixed: true
+          trivyignores: .trivyignore
+          vuln-type: os,library
+          severity: CRITICAL
+
+      - name: Push backend image
+        run: |
+          set -euo pipefail
           docker push ${{ env.BACKEND_IMAGE }}:${{ steps.source.outputs.sha }}
           docker push ${{ env.BACKEND_IMAGE }}:latest
 
@@ -2267,6 +2303,12 @@ jobs:
           case "$BACKEND_DIGEST" in sha256:*) : ;; *) echo "::error::backend image source is not an immutable @sha256 digest: $BACKEND_DIGEST"; exit 1 ;; esac
           echo "Image immutability OK (env=$DEPLOY_ENV): frontend=$FRONTEND_DIGEST backend=$BACKEND_DIGEST"
 
+      - name: Production public-path preflight (UE-PR-01)
+        if: ${{ needs.plan.outputs.environment == 'production' }}
+        run: >-
+          python3 scripts/ops/ue-production-reliability.py
+          --azure --baseline --evidence artifacts/ue-production-preflight.json
+
       - name: Ensure target Container App exists
         run: |
           set -euo pipefail
@@ -2493,6 +2535,16 @@ jobs:
               "EMAIL_REPLY_TO=support@unioneyes.app"
               "READY_REQUIRE_EMAIL_DELIVERY=true"
             )
+            # Front Door, then the Container Apps ingress. The ingress is public, so a caller can go around Front Door and type the
+            # address Front Door would have vouched for; the application recognizes Front Door by this identifier. Without it, only
+            # the ingress is counted.
+            FRONT_DOOR_ID=$(az afd profile show --resource-group "${{ needs.plan.outputs.resource_group }}" --profile-name "${{ vars.UE_FRONT_DOOR_PROFILE || 'nzila-ue-afd-prod' }}" --query frontDoorId -o tsv 2>/dev/null || true)
+            if [[ "$FRONT_DOOR_ID" =~ ^[0-9a-fA-F-]{36}$ ]]; then
+              FRONTEND_ENV_VARS+=("TRUSTED_PROXY_HOPS=2" "TRUSTED_FRONT_DOOR_ID=$FRONT_DOOR_ID")
+            else
+              echo "::warning::Front Door identifier not found: requests are attributed to the address the ingress saw."
+              FRONTEND_ENV_VARS+=("TRUSTED_PROXY_HOPS=1" "TRUSTED_FRONT_DOOR_ID=")
+            fi
           fi
 
           if [ "${{ needs.plan.outputs.environment }}" = "pilot" ]; then
@@ -3464,3 +3516,21 @@ jobs:
           done
 
           echo "DNS verification passed for $ZONE"
+
+      - name: Production public-path postflight (UE-PR-01)
+        if: ${{ needs.plan.outputs.environment == 'production' }}
+        env:
+          EXPECTED_UE_SHA: ${{ inputs.application_source_sha || github.sha }}
+        run: >-
+          python3 scripts/ops/ue-production-reliability.py
+          --azure --expected-sha "$EXPECTED_UE_SHA"
+          --evidence artifacts/ue-production-postflight.json
+
+      - name: Retain production public-path evidence (UE-PR-01)
+        if: ${{ always() && needs.plan.outputs.environment == 'production' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: ue-production-public-path-${{ github.run_id }}
+          path: artifacts/ue-production-*.json
+          if-no-files-found: error
+          retention-days: 90

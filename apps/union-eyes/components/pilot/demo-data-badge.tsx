@@ -9,6 +9,7 @@
 
 "use client";
 
+import { useTranslations } from 'next-intl';
 import * as React from "react";
 import { TestTube2, Sparkles, Trash2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -45,6 +46,7 @@ export function DemoDataBadge({
   onPurge,
   className,
 }: DemoDataBadgeProps) {
+  const tx = useTranslations('screens.demoDataBadge');
   const [loading, setLoading] = React.useState(false);
 
   const handleAction = async (action: (() => Promise<void>) | undefined) => {
@@ -62,29 +64,27 @@ export function DemoDataBadge({
   return (
     <Card className={cn("relative overflow-hidden p-4 space-y-3", className)} data-telemetry-tag={telemetryTag}>
       {isActive && (
-        <div className="pointer-events-none absolute -right-10 top-5 rotate-12 rounded-md border border-amber-300/70 bg-amber-100/85 px-10 py-1 text-[10px] font-bold uppercase tracking-[0.35em] text-amber-900">
-          Demo Mode
-        </div>
+        <div className="pointer-events-none absolute -right-10 top-5 rotate-12 rounded-md border border-amber-300/70 bg-amber-100/85 px-10 py-1 text-[10px] font-bold uppercase tracking-[0.35em] text-amber-900">{tx('demoMode')}</div>
       )}
       <div className="flex items-center gap-2">
         <TestTube2 className="h-4 w-4 text-amber-700" />
-        <h3 className="text-sm font-semibold uppercase tracking-[0.2em]">Demo Mode</h3>
+        <h3 className="text-sm font-semibold uppercase tracking-[0.2em]">{tx('demoMode')}</h3>
         <Badge
           variant={isActive ? "default" : "secondary"}
           className="ml-auto text-[10px]"
         >
-          {isActive ? "Demo Active" : "No Demo Data"}
+          {isActive ? tx('demoActive') : tx('noDemoData')}
         </Badge>
       </div>
 
       {isActive && dataset && (
         <div className="grid grid-cols-5 gap-2 text-center">
           {[
-            { label: "Members", count: dataset.members },
-            { label: "Employers", count: dataset.employers },
-            { label: "Grievances", count: dataset.grievances },
-            { label: "Timelines", count: dataset.timelines },
-            { label: "Resolutions", count: dataset.resolutions },
+            { label: tx('members'), count: dataset.members },
+            { label: tx('employers'), count: dataset.employers },
+            { label: tx('grievances'), count: dataset.grievances },
+            { label: tx('timelines'), count: dataset.timelines },
+            { label: tx('resolutions'), count: dataset.resolutions },
           ].map((item) => (
             <div key={item.label} className="p-2 rounded-md border">
               <span className="block text-lg font-bold">{item.count}</span>
@@ -96,8 +96,8 @@ export function DemoDataBadge({
 
       <p className="text-xs text-muted-foreground">
         {isActive
-          ? "Demo data is loaded. This data is clearly marked and can be purged at any time."
-          : "Seed realistic CAPE-style demo data to explore the platform before going live."}
+          ? tx('demoDataIsLoadedThisData')
+          : tx('seedRealisticCapeStyleDemoData')}
       </p>
 
       <div className="flex gap-2">
@@ -108,7 +108,7 @@ export function DemoDataBadge({
             disabled={loading}
           >
             <Sparkles className="h-3.5 w-3.5 mr-1.5" />
-            {loading ? "Seeding…" : "Load Demo Data"}
+            {loading ? tx('seeding') : tx('loadDemoData')}
           </Button>
         )}
         {isActive && onPurge && (
@@ -119,7 +119,7 @@ export function DemoDataBadge({
             disabled={loading}
           >
             <Trash2 className="h-3.5 w-3.5 mr-1.5" />
-            {loading ? "Purging…" : "Remove Demo Data"}
+            {loading ? tx('purging') : tx('removeDemoData')}
           </Button>
         )}
       </div>

@@ -93,11 +93,11 @@ describe('webhook-security', () => {
   });
 
   describe('getClientIP', () => {
-    it('extracts IP from x-forwarded-for', () => {
+    it('takes the address the trusted proxy appended, not the one the caller typed', () => {
       const req = new Request('http://test.com', {
         headers: { 'x-forwarded-for': '1.2.3.4, 5.6.7.8' },
       });
-      expect(getClientIP(req)).toBe('1.2.3.4');
+      expect(getClientIP(req)).toBe('5.6.7.8');
     });
 
     it('extracts IP from x-real-ip', () => {
@@ -107,11 +107,11 @@ describe('webhook-security', () => {
       expect(getClientIP(req)).toBe('10.0.0.1');
     });
 
-    it('extracts IP from cf-connecting-ip', () => {
+    it('does not let a caller name an allow-listed address in a header no proxy of ours writes', () => {
       const req = new Request('http://test.com', {
         headers: { 'cf-connecting-ip': '172.16.0.1' },
       });
-      expect(getClientIP(req)).toBe('172.16.0.1');
+      expect(getClientIP(req)).toBeNull();
     });
 
     it('returns null when no IP headers present', () => {

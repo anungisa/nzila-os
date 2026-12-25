@@ -1,5 +1,7 @@
 /** Existing O02/O03 profile on the owned disposable HTTP fixture. No staging URL, cookie or case content is persisted. */
 import assert from 'node:assert/strict'
+import { requestAuthenticationStage, type AuthenticationBudget } from './load-authentication-budget'
+import {observeFetchIssuedCredentials,type CredentialObserver} from './issued-auth-credentials'
 import { createHash, randomUUID } from 'node:crypto'
 import pg from 'pg'
 import type { Client } from 'pg'
@@ -8,7 +10,11 @@ import { computeTotp } from '../../../../packages/platform-auth/src/mfa/totp'
 import { DEFAULT_ISSUANCE_TEMPLATES } from '../../lib/authority/issuance'
 import { activeMembershipSource } from '../../lib/authority/store/active-membership-source'
 import { CANONICAL_ORGANIZATION_AUTHORITY } from '../../lib/auth/organization-authority'
-import { runAuthorityTransaction, type AuthorityContext, type SqlExecutor } from '../../lib/authority/store/executor'
+import {
+  runAuthorityTransaction,
+  type AuthorityContext,
+  type SqlExecutor,
+} from '../../lib/authority/store/executor'
 import {
   activateIssuanceRule,
   draftIssuanceRule,
@@ -20,19 +26,8 @@ import {
 } from '../../lib/authority/store/lifecycle'
 import { recordApprovalDecision } from '../../lib/authority/store/mutations'
 
-export const AUTHENTICATED_CASEWORK_PROFILE = {
-  warmupSeconds: 10,
-  warmupRequestsPerSecond: 5,
-  stages: [
-    { concurrency: 1, durationSeconds: 60, requestsPerSecond: 5 },
-    { concurrency: 5, durationSeconds: 180, requestsPerSecond: 20 },
-  ],
-  minimumScheduledThroughputRatio: 0.95,
-  p95Ms: 500,
-  p99Ms: 1500,
-  errorRate: 0,
-  maxRequests: 10000,
-} as const
+import {AUTHENTICATED_CASEWORK_PROFILE} from './engineering-proof.mjs'
+export {AUTHENTICATED_CASEWORK_PROFILE} from './engineering-proof.mjs'
 const digest = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex')
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i
 const roles = [
@@ -228,7 +223,7 @@ export function assertCaseProjection(
 async function jsonRequest(
   base: string,
   path: string,
-  options: { cookie?: string; body?: unknown; method?: string } = {},
+  options: { cookie?: string; body?: unknown; method?: string;observeCredential?:CredentialObserver } = {},
 ) {
   const response = await fetch(`${base}${path}`, {
     method: options.method ?? 'GET',
@@ -241,14 +236,18 @@ async function jsonRequest(
     },
     ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
   })
+  observeFetchIssuedCredentials(response,null,options.observeCredential)
   const text = await response.text()
   assert.ok(text.length <= 1024 * 1024, 'BOUND_RESPONSE_TOO_LARGE')
   let body: unknown
   try {
     body = text ? JSON.parse(text) : null
   } catch {
+    if(response.status===429)return{response,body:null}
     throw new Error('NON_JSON_RESPONSE')
   }
+  observeFetchIssuedCredentials(response,body,options.observeCredential)
+  if(response.status===429)return{response,body:null}
   return { response, body }
 }
 export async function login(
@@ -257,21 +256,39 @@ export async function login(
   password: string,
   mfaSecret: string,
   organizationId: string,
+  authentication?: AuthenticationBudget,
+  observeCredential?:CredentialObserver,
 ) {
   assertOwnedLocalOrigin(base)
   assert.ok(UUID.test(organizationId), 'OWNED_ORGANIZATION_REQUIRED')
-  const initial = await jsonRequest(base, '/api/auth/login', {
-    method: 'POST',
-    body: { email: person.email, password },
-  })
+  const principalDigest = digest(person.id)
+  const observe=(value:string)=>{authentication?.observeCredential?.(value);if(observeCredential!==authentication?.observeCredential)observeCredential?.(value)}
+  const initial = await requestAuthenticationStage(
+    'login',
+    principalDigest,
+    () =>
+      jsonRequest(base, '/api/auth/login', {
+        method: 'POST',
+        body: { email: person.email, password },
+        observeCredential:observe,
+      }),
+    authentication,
+  )
   assert.equal(initial.response.status, 200, 'OWNED_LOGIN_FAILED')
   const result = initial.body as Record<string, unknown>
   assert.equal(result.requiresMfa, true, 'REAL_MFA_CHALLENGE_REQUIRED')
   assert.equal(typeof result.mfaChallengeToken, 'string')
-  const mfa = await jsonRequest(base, '/api/auth/mfa/challenge', {
-    method: 'POST',
-    body: { challengeToken: result.mfaChallengeToken, code: computeTotp(mfaSecret) },
-  })
+  const mfa = await requestAuthenticationStage(
+    'mfa',
+    principalDigest,
+    () =>
+      jsonRequest(base, '/api/auth/mfa/challenge', {
+        method: 'POST',
+        body: { challengeToken: result.mfaChallengeToken, code: computeTotp(mfaSecret) },
+        observeCredential:observe,
+      }),
+    authentication,
+  )
   assert.equal(mfa.response.status, 200, 'OWNED_MFA_FAILED')
   assert.equal((mfa.body as Record<string, unknown>).ok, true, 'OWNED_MFA_CONFIRMATION_REQUIRED')
   assert.equal((mfa.body as Record<string, unknown>).userId, person.id)
@@ -280,17 +297,34 @@ export async function login(
     .map((v) => v.split(';')[0])
     .join('; ')
   assert.ok(cookie.includes('nzila_session='), 'REAL_SESSION_COOKIE_REQUIRED')
-  const selected = await jsonRequest(base, '/api/organizations/switch', {
-    method: 'POST', cookie, body: { organizationId },
-  })
+  const selected = await requestAuthenticationStage(
+    'organization',
+    principalDigest,
+    () =>
+      jsonRequest(base, '/api/organizations/switch', {
+        method: 'POST',
+        cookie,
+        body: { organizationId },
+        observeCredential:observe,
+      }),
+    authentication,
+  )
   assert.equal(selected.response.status, 200, 'OWNED_ORGANIZATION_SELECTION_FAILED')
   const selection = selected.body as Record<string, unknown>
   assert.equal(selection.success, true, 'OWNED_ORGANIZATION_CONFIRMATION_REQUIRED')
   assert.equal(selection.organizationAuthority, CANONICAL_ORGANIZATION_AUTHORITY)
   assert.equal(selection.activeOrganizationId, organizationId, 'OWNED_ORGANIZATION_SUBSTITUTED')
-  assert.ok(selection.organization && typeof selection.organization === 'object' &&
-    'id' in selection.organization && selection.organization.id === organizationId, 'OWNED_ORGANIZATION_METADATA_SUBSTITUTED')
-  const boundCookie = selected.response.headers.getSetCookie().map((value) => value.split(';')[0]).join('; ')
+  assert.ok(
+    selection.organization &&
+      typeof selection.organization === 'object' &&
+      'id' in selection.organization &&
+      selection.organization.id === organizationId,
+    'OWNED_ORGANIZATION_METADATA_SUBSTITUTED',
+  )
+  const boundCookie = selected.response.headers
+    .getSetCookie()
+    .map((value) => value.split(';')[0])
+    .join('; ')
   assert.ok(boundCookie.includes('nzila_session='), 'ROTATED_BOUND_SESSION_REQUIRED')
   assert.notEqual(boundCookie, cookie, 'UNBOUND_SESSION_MUST_BE_ROTATED')
   return boundCookie
@@ -535,6 +569,7 @@ export async function runAuthenticatedCaseworkLoad(input: {
   mfaSecret: string
   runtimeUrl: string
   authUrl: string
+  observeCredential?:CredentialObserver
 }) {
   const base = assertOwnedLocalOrigin(input.origin),
     f = input.fixture
@@ -555,7 +590,10 @@ export async function runAuthenticatedCaseworkLoad(input: {
   }
   const cookies = new Map<string, string>()
   for (const role of roles)
-    cookies.set(role, await login(base, f.people[role], input.password, input.mfaSecret, f.organizationId))
+    cookies.set(
+      role,
+      await login(base, f.people[role], input.password, input.mfaSecret, f.organizationId,undefined,input.observeCredential),
+    )
   const relationshipId = await governPrimaryAssignment({
     fixture: f,
     cookies,

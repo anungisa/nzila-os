@@ -151,7 +151,7 @@ export default function NewDistributionListPage() {
               value={formData.listType}
               onValueChange={(value) => setFormData(prev => ({ ...prev, listType: value }))}
             >
-              <SelectTrigger>
+              <SelectTrigger id="listType">
                 <SelectValue placeholder={t('form.listTypePlaceholder')} />
               </SelectTrigger>
               <SelectContent>

@@ -73,11 +73,13 @@ export async function simulateContinuityImpact(
   const baselineContinuityScore = calculateBaselineContinuity(propagationMap, interviews.length);
 
   // Identify affected nodes
-  // A node is affected when it is named or when it is associated with an affected role.
+  // A node is affected when it is named, when its category is, or when it is associated with an affected role.
+  const affectedCategories = new Set(scenario.affectedCategories ?? []);
   const affectedRoles = new Set((scenario.affectedRoles ?? []).map((role) => role.trim().toLowerCase()).filter(Boolean));
   const affectedNodes = propagationMap.nodes.filter(
     (n) =>
       scenario.affectedNodeIds.includes(n.id) ||
+      affectedCategories.has(n.category) ||
       (n.associatedRoles ?? []).some((role) => affectedRoles.has(role.trim().toLowerCase())),
   );
   if (affectedNodes.length === 0) {

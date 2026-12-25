@@ -153,7 +153,7 @@ describe('WorkAidJourney', () => {
       calls.push(`${init?.method ?? 'GET'} ${url}`)
       if (String(url).includes('/shares')) {
         const sent = JSON.parse(String(init?.body))
-        expect(sent).toEqual({ matterId: '22222222-2222-4222-8222-222222222222', categories: ['case_summary'], confirm: true })
+        expect(sent).toEqual({ matterId: '22222222-2222-4222-8222-222222222222', purpose: 'wage review', categories: ['case_summary'], confirm: true })
         return Response.json({ success: true, delivered: true, counselAcknowledged: false }, { status: 201 })
       }
       return Response.json({

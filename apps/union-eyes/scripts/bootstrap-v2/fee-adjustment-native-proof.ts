@@ -75,13 +75,15 @@ export async function qualifyFeeAdjustmentWriteOwnedResult(
     'UE_V2_FEE_DEFAULT_OR_COLUMN_DRIFT',
   )
   assert.equal(catalogue.rows.find((column) => column.name === 'amount_cad')?.type, 'numeric(14,2)')
-  assert.equal(
+  // The institution-exit write freeze guards every tenant table. It only refuses a
+  // frozen source, so it is the one trigger allowed here; any other is a conflict.
+  assert.deepEqual(
     (
       await seed.query(
-        "SELECT tgname FROM pg_trigger WHERE tgrelid='public.fee_adjustments'::regclass AND NOT tgisinternal",
+        "SELECT tgname AS name,tgenabled AS enabled,tgfoid::regprocedure::text AS guard FROM pg_trigger WHERE tgrelid='public.fee_adjustments'::regclass AND NOT tgisinternal ORDER BY tgname",
       )
-    ).rowCount,
-    0,
+    ).rows,
+    [{ name: 'zz_ue_exit_source_freeze', enabled: 'O', guard: 'ue_exit_source_freeze_write_guard()' }],
     'UE_V2_FEE_USER_TRIGGER_CONFLICT',
   )
   assert.equal(
@@ -116,7 +118,7 @@ export async function qualifyFeeAdjustmentWriteOwnedResult(
     ).rows[0]
     assert.deepEqual(actor, { role: 'union_eyes_system', superuser: false, bypass: false })
   }
-  const cases = ['FEE_CANONICAL_DEFAULTS_NO_GENERATED_IDENTITY_USER_TRIGGER_OR_REWRITE']
+  const cases = ['FEE_CANONICAL_DEFAULTS_NO_GENERATED_IDENTITY_REWRITE_OR_TRIGGER_BEYOND_EXIT_FREEZE']
   try {
     for (const [amountCad, expected] of [
       ['0', '0.00'],

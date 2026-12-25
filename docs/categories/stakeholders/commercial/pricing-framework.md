@@ -79,10 +79,9 @@ Optional add-ons for Local Plan customers:
 - Unlimited grievance volume
 - Unlimited document storage (up to 500 GB; additional at $0.05/GB/month)
 - All product updates and security patches
-- Email support (next business day)
+- Email support (response times are agreed in the signed contract)
 - Bilingual interface (EN/FR)
 - Canadian hosting (Azure Canada Central)
-- SOC 2 Type II certification (on completion, included in subscription)
 - Data export on exit (no lock-in)
 
 ---

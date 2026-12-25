@@ -6,7 +6,7 @@
  * - Statistics and trends for the chosen period (unknown figures are shown as dashes)
  * - Incident reporting
  *
- * No incident detail page exists, so listed incidents cannot be opened.
+ * The database lists only the reports linked to a case the reader currently handles; each opens on its own page, where it is corrected and closed.
  * 
  * @page app/[locale]/dashboard/health-safety/incidents/page.tsx
  */
@@ -15,10 +15,11 @@
 
 
 export const dynamic = 'force-dynamic';
+import { IncidentScopeNotice } from "@/components/health-safety/IncidentCaseContext";
 import { useState } from "react";
 import { useTranslations } from 'next-intl';
 import { motion } from "framer-motion";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { useOrganizationId } from "@/lib/hooks/use-organization";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -39,10 +40,8 @@ import {
   ArrowLeft,
   BarChart3,
 } from "lucide-react";
-import {
-  IncidentListTable,
-  IncidentTrendChart,
-} from "@/components/health-safety";
+import { IncidentListTable } from "@/components/health-safety/IncidentListTable";
+import { IncidentTrendChart } from "@/components/health-safety/IncidentTrendChart";
 import { useStats } from "@/components/health-safety/use-stats";
 import { StatsLoadFailed } from "@/components/health-safety/stats-load-failed";
 import { countOrNull, requiredCount } from "@/lib/client/row-fields";
@@ -65,6 +64,7 @@ interface IncidentStats {
 }
 
 function toIncidentStats(data: Record<string, unknown>): IncidentStats {
+  if (data.scope !== 'current_restricted_case_authority') throw new Error('Incident statistics did not identify their authorized case scope');
   return {
     total: requiredCount(data, "total"),
     investigating: requiredCount(data, "investigating"),
@@ -113,7 +113,7 @@ export default function IncidentsPage() {
         >
           <div className="flex items-center gap-3 mb-4">
             <Button variant="ghost" size="sm" className="gap-2" asChild>
-              <Link href="/dashboard/health-safety">
+              <Link href="/dashboard">
                 <ArrowLeft className="h-4 w-4" />
                 {t("back")}
               </Link>
@@ -143,6 +143,7 @@ export default function IncidentsPage() {
 
         {outcome?.kind === "error" && <StatsLoadFailed message={outcome.message} onRetry={reloadStats} />}
 
+        <IncidentScopeNotice/>
         {/* Statistics Cards */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -256,7 +257,7 @@ export default function IncidentsPage() {
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <IncidentListTable organizationId={organizationId} />
+                  <IncidentListTable organizationId={organizationId} recordHref={(id) => `/dashboard/health-safety/incidents/${id}`} />
                 </CardContent>
               </Card>
             </TabsContent>
