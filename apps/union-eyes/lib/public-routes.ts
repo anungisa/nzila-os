@@ -164,6 +164,18 @@ export function isPublicRoute(pathname: string): boolean {
 }
 
 /**
+ * Addresses that accept a write from somebody who is not signed in, besides the public list: the public forms and the paid
+ * self-assessments, which carry their own checks (a bot challenge, a capability token, a limit of their own). Kept whole against the
+ * route manifest by lib/rate-limit/proxy-api-guard.test.ts.
+ */
+const STRANGER_WRITE_PREFIXES = ['/api/contact', '/api/icra/', '/api/oci/', '/api/ocra/', '/api/workbook/', '/api/staging-proof/', '/api/auth/'] as const;
+
+/** Whether a write to this address can come from a stranger, so that a credential presented with it proves nothing about the caller. */
+export function servesStrangers(pathname: string): boolean {
+  return isPublicRoute(pathname) || SIGNED_CALLBACK_ROUTES.has(pathname) || STRANGER_WRITE_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(prefix.endsWith('/') ? prefix : `${prefix}/`));
+}
+
+/**
  * Check if a route path is a cron job
  * 
  * @param pathname - The request pathname

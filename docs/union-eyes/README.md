@@ -41,7 +41,9 @@ What has happened since that ruling:
   [`26_UE_PHASE3A_RUNTIME_ACCEPTANCE.md`](reality-remediation/26_UE_PHASE3A_RUNTIME_ACCEPTANCE.md) and recorded a tenant-isolation failure on
   the staging database of that time. It is a September 2026 ledger about an earlier staging app.
 - **Step 1** (source engineering, PR 1309) was accepted at `b00a3624619be09aa77cd201fa7fe8a8c16b21f3`. The register records it as not merged and
-  not deployed.
+  not deployed. PR 1309 is in the repository this one was moved from. Here the same history, with the Step 2 corrections, is
+  [PR 27](https://github.com/anungisa/nzila-os/pull/27); wherever a Step 2 document says "integrate PR 1309", that is the pull request to
+  merge. Recording the substitution in the frozen plan is the owner's decision.
 - **Step 2** (staging qualification) is planned and has started. Its flags, from
   [`step2/UE_STEP2_ACCEPTANCE_REGISTER.json`](step2/UE_STEP2_ACCEPTANCE_REGISTER.json):
 

@@ -1,7 +1,11 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
+import { servesStrangers } from '../public-routes'
 import {
   API_GROUP_LIMITS,
   IP_CEILING_MULTIPLIER,
+  SHARED_OFFICE_WRITES_PER_MINUTE,
   bucketId,
   decideApiLimit,
   isGuardExempt,
@@ -32,7 +36,7 @@ function stores(mode: 'up' | 'down' | 'throws') {
   return deps
 }
 
-const write = (credential: string | null, ip = '10.0.0.1') => ({ pathname: '/api/cases/intake', method: 'POST', credential, ip })
+const write = (credential: string | null, ip = '10.0.0.1', pathname = '/api/cases/intake') => ({ pathname, method: 'POST', credential, ip, servesStrangers: servesStrangers(pathname) })
 
 describe('API rate-limit guard', () => {
   it('limits a mutation by the credential presented, whatever headers the caller sends or omits', async () => {
@@ -60,11 +64,39 @@ describe('API rate-limit guard', () => {
   })
 
   it('rotating credentials from one address cannot multiply the allowance past the address ceiling', async () => {
+    for (const [pathname, ceiling] of [['/api/cases/intake', SHARED_OFFICE_WRITES_PER_MINUTE], ['/api/contact', API_GROUP_LIMITS.mutations.max * IP_CEILING_MULTIPLIER]] as const) {
+      const deps = stores('up')
+      let allowed = 0
+      for (let i = 0; i < ceiling + 40; i += 1) if ((await decideApiLimit(write(`cookie:forged-${i}`, '10.7.7.7', pathname), deps)).allowed) allowed += 1
+      expect(allowed, pathname).toBe(ceiling)
+    }
+  })
+
+  it('serves one hundred people writing from one building, each within their own limit', async () => {
     const deps = stores('up')
-    const ceiling = API_GROUP_LIMITS.mutations.max * IP_CEILING_MULTIPLIER
-    let allowed = 0
-    for (let i = 0; i < ceiling + 40; i += 1) if ((await decideApiLimit(write(`cookie:forged-${i}`, '10.7.7.7'), deps)).allowed) allowed += 1
-    expect(allowed).toBe(ceiling)
+    let refused = 0
+    // The busiest minute of the measured stage had 332 writes from one hundred people.
+    for (let i = 0; i < 400; i += 1) if (!(await decideApiLimit(write(`cookie:person-${i % 100}`, '10.8.8.8'), deps)).allowed) refused += 1
+    expect(refused).toBe(0)
+    // Whoever presents no credential there is still held to the anonymous ceiling.
+    expect((await decideApiLimit(write(null, '10.8.8.8'), deps)).allowed).toBe(false)
+  })
+
+  it('asks the shared store to give back the place of a refused request, in both buckets', async () => {
+    const deps = stores('up')
+    await decideApiLimit(write('cookie:erin'), deps)
+    const configs = vi.mocked(deps.shared).mock.calls.map(([, config]) => config)
+    expect(configs).toHaveLength(2)
+    expect(configs.every((config) => config.countRefused === false && config.failOpen === false)).toBe(true)
+  })
+
+  it('knows every address where a stranger may write', () => {
+    const manifest = JSON.parse(readFileSync(join(__dirname, '../../../../docs/union-eyes/convergence/register/ue-route-coverage-manifest.json'), 'utf8')) as { routes: { route: string; mutating: boolean; guard: string }[] }
+    const refusesStrangers = new Set(['RETIRED', 'WITH_API', 'ROLE_AUTH', 'SESSION_AUTH', 'ADMIN_AUTH', 'ORG_AUTH', 'CRUD_FACTORY', 'CRON_SECRET'])
+    const open = manifest.routes.filter((row) => row.mutating && !refusesStrangers.has(row.guard)).map((row) => `/api/${row.route.replace(/^\/?(api\/)?/, '').replace(/\/?route\.ts$/, '')}`)
+    expect(open.length).toBeGreaterThan(30)
+    expect(open.filter((path) => !servesStrangers(path))).toEqual([])
+    for (const path of ['/api/cases/intake', '/api/cases/x/notes', '/api/contacts', '/api/members']) expect(servesStrangers(path), path).toBe(false)
   })
 
   it('applies the same limit from memory when the shared store is down, and says so', async () => {

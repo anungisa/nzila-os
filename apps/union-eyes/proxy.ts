@@ -47,7 +47,7 @@ import { createRouteMatcher } from '@nzila/platform-auth/entra/server';
 import { NextRequest, NextResponse } from "next/server";
 import createIntlMiddleware from 'next-intl/middleware';
 import { locales, defaultLocale, localizedAuthEntryPath, preferredLocale } from './lib/locales';
-import { CRON_API_ROUTES, isPublicRoute as isPublicApiRoute } from './lib/public-routes';
+import { CRON_API_ROUTES, isPublicRoute as isPublicApiRoute, servesStrangers } from './lib/public-routes';
 import { cronSecretMatches } from './lib/api/cron-secret';
 import { decideApiLimit, isGuardExempt, logDegradedOnce, presentedCredential } from './lib/rate-limit/proxy-api-guard';
 import { checkRateLimit, RATE_LIMITS } from './lib/rate-limiter';
@@ -256,7 +256,7 @@ async function authMiddleware(req: NextRequest): Promise<NextResponse> {
     // so. Probes, signed provider callbacks, cron and the auth endpoints keep their own controls (see isGuardExempt).
     if (process.env.NODE_ENV !== 'development' && !isGuardExempt(req.nextUrl.pathname, req.method)) {
       const limit = await decideApiLimit(
-        { pathname: req.nextUrl.pathname, method: req.method, credential: presentedCredential(req.headers), ip: getClientIp(req) },
+        { pathname: req.nextUrl.pathname, method: req.method, credential: presentedCredential(req.headers), ip: getClientIp(req), servesStrangers: servesStrangers(req.nextUrl.pathname) },
         {
           shared: checkRateLimit,
           memory: (await import('@nzila/os-core/rateLimit')).checkRateLimit,

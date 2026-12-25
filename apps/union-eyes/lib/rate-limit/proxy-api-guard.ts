@@ -10,7 +10,8 @@
  *     bucket without holding the credential, and a caller with no credential has only the IP bucket.
  *   - ip scope: the client address, at a higher ceiling, so rotating or forging credentials cannot multiply the allowance.
  *
- * Both must pass. The distributed (Redis) limiter is authoritative. When it is unavailable (not configured, down, circuit
+ * Both must pass. A refused request takes no place in either bucket, so an address that has reached its ceiling is served again as
+ * its earlier requests age, however often its people try meanwhile. The distributed (Redis) limiter is authoritative. When it is unavailable (not configured, down, circuit
  * open) the SAME limits are enforced from per-process memory and the decision is marked `degraded`: an outage never turns a
  * write limit into no limit, and a single transient Redis event never rejects traffic by itself.
  */
@@ -39,12 +40,22 @@ export const API_GROUP_LIMITS: Readonly<Record<RouteGroup, GroupLimit>> = {
 /** The address bucket is a ceiling over every credential a caller could present from one place. */
 export const IP_CEILING_MULTIPLIER = 5
 
+/**
+ * Writes one address may make in a minute while every one of them presents a credential, on a route that refuses strangers. It is
+ * sized for the building the product is measured against: one hundred people at work made up to 332 writes in a minute
+ * (`enterprise-100`, hosted run of 2026-12-25), which the anonymous ceiling refused. A forged credential gains nothing here: such a
+ * route answers it 401 and writes nothing. Each person keeps their own limit.
+ */
+export const SHARED_OFFICE_WRITES_PER_MINUTE = 600
+
 export interface ApiLimitInput {
   pathname: string
   method: string
   /** The credential presented (session cookie value or Authorization header); never logged or stored as-is. */
   credential: string | null
   ip: string
+  /** Whether the route serves callers who are not signed in. A credential presented to such a route proves nothing about the caller. */
+  servesStrangers: boolean
 }
 
 export interface ApiLimitDecision {
@@ -91,7 +102,7 @@ async function checkBucket(
 ): Promise<{ allowed: boolean; limit: number; remaining: number; resetIn: number; degraded: boolean }> {
   const windowSeconds = Math.max(1, Math.ceil(limit.windowMs / 1000))
   try {
-    const result = await deps.shared(`${scope}:${key}`, { limit: limit.max, window: windowSeconds, identifier: `api-${group}`, failOpen: false })
+    const result = await deps.shared(`${scope}:${key}`, { limit: limit.max, window: windowSeconds, identifier: `api-${group}`, failOpen: false, countRefused: false })
     // The shared limiter answers `error` when it could not consult Redis. That is not a verdict on the caller.
     if (!result.error) return { allowed: result.allowed, limit: result.limit, remaining: result.remaining, resetIn: result.resetIn, degraded: false }
   } catch {
@@ -109,7 +120,8 @@ export async function decideApiLimit(input: ApiLimitInput, deps: GuardDeps = def
 
   const checks: Array<{ scope: LimitScope; key: string; limit: GroupLimit }> = []
   if (credential) checks.push({ scope: 'session', key: bucketId(credential), limit: base })
-  checks.push({ scope: 'ip', key: bucketId(input.ip || 'unknown'), limit: { max: base.max * IP_CEILING_MULTIPLIER, windowMs: base.windowMs } })
+  const ceiling = group === 'mutations' && credential && !input.servesStrangers ? SHARED_OFFICE_WRITES_PER_MINUTE : base.max * IP_CEILING_MULTIPLIER
+  checks.push({ scope: 'ip', key: bucketId(input.ip || 'unknown'), limit: { max: ceiling, windowMs: base.windowMs } })
 
   let tightest: ApiLimitDecision | null = null
   let degraded = false

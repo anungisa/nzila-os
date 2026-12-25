@@ -1,9 +1,9 @@
 # Enterprise load profiles (SEC-08)
 
-Status: **`enterprise-100` has been measured twice and fails both times, with zero boundary violations: on an owned workstation,
-2026-12-04 (section 5.1), and on a hosted runner, 2026-12-24 (section 5.3).** `enterprise-500` and `enterprise-1000` have no
-measured stage. The saturating component has since been profiled (section 5.4). The thresholds are proposals awaiting approval. They were written down before any run, and nothing here
-relaxes them.
+Status: **no measured stage in this document passes.** The latest one here, `enterprise-100` on a hosted runner on 2026-12-25 (section
+5.3), met every latency and throughput objective with zero boundary violations and missed the error-rate limit. Its causes are corrected;
+the result of a later candidate is in the receipts of that candidate's own run, not here. `enterprise-500` and `enterprise-1000` had not
+been attempted by then. The thresholds are proposals awaiting approval. They were written down before any run, and nothing here relaxes them.
 
 Definitions: [`apps/union-eyes/scripts/bootstrap-v2/enterprise-load-profiles.ts`](../../../apps/union-eyes/scripts/bootstrap-v2/enterprise-load-profiles.ts),
 next to the existing harness ([`authenticated-casework-load.ts`](../../../apps/union-eyes/scripts/bootstrap-v2/authenticated-casework-load.ts),
@@ -158,13 +158,14 @@ Recovery drill (same owned PostgreSQL 16 server, on the `enterprise-100` clone a
 Provisioning the `national` dataset into a fresh clone took 28–105 s on this workstation, depending on concurrent host load. An earlier
 measurement on 2026-11-29 took 3.3 s. A non-loopback template is refused before any connection.
 
-### 5.3 Hosted programme (prepared 2026-12-22; `enterprise-100` measured 2026-12-24)
+### 5.3 Hosted programme (prepared 2026-12-22; `enterprise-100` measured 2026-12-24 and 2026-12-25)
 
 The `enterprise-load-qualification` job in `.github/workflows/ue-http-runtime.yml` now invokes
 `tooling/scripts/run-ue-enterprise-load-qualification.mjs --execute` after the same-job complete engineering build and retained-byte
 qualification. Each of the three profiles receives a separate fresh exact-image PostgreSQL 16/Redis runtime, owned local vault,
-national `ue_native_*` clone, restricted login roles and actual production Next process. A missed profile does not suppress attempts
-of the remaining profiles. Existing ramp, steady-state duration, think time, workload mix, latency/error/throughput thresholds and
+national `ue_native_*` clone, restricted login roles and actual production Next process. A missed profile must not suppress attempts
+of the remaining profiles. Until 2026-12-25 it did: the check that nothing was left running could not pass on Linux, so the programme
+ended after its first profile. Existing ramp, steady-state duration, think time, workload mix, latency/error/throughput thresholds and
 observed capacity reserves remain unchanged.
 
 Closed receipts bind the actual clone catalogue witness, process executable/start ticks/parent/group/loopback socket, committed
@@ -175,16 +176,28 @@ Private contexts, MFA/password material, cookie values and vault state remain ou
 
 Measured `enterprise-100` stages on a 4-core hosted runner:
 
-| Measure | Candidate `143fb2db9` | Candidate `e17825fd3` | Objective |
-|---|---:|---:|---:|
-| Throughput, requests/s | 16.12 | 27.2 | |
-| Scheduled-throughput ratio | 0.484 | 0.816 | ≥ 0.95 |
-| Error rate | 0.64% | 0.092% | ≤ 0.1% |
-| Boundary violations | 0 | 0 | 0 |
-| Member intakes persisted with their creation audit | 297 of 297 | 419 of 419 | all |
+| Measure | Candidate `143fb2db9` | Candidate `e17825fd3` | Candidate `0952f7113` | Objective |
+|---|---:|---:|---:|---:|
+| Application instances / database CPUs | 1 / 2 | 1 / 2 | 2 / 4 | |
+| Throughput, requests/s | 16.12 | 27.2 | 33.3 | |
+| Scheduled-throughput ratio | 0.484 | 0.816 | 1.0 | ≥ 0.95 |
+| Error rate | 0.64% | 0.092% | **2.35%** | ≤ 0.1% |
+| Operations meeting their p95 and p99 | 1 of 12 | 0 of 12 | 12 of 12 (slowest p95: search, 194 ms) | all |
+| Boundary violations | 0 | 0 | 0 | 0 |
+| Member intakes persisted with their creation audit | 297 of 297 | 419 of 419 | 582 of 582 | all |
 
-Neither stage passed. On `143fb2db9` only the branch roll-up met its latency objectives; on `e17825fd3` no operation did. `enterprise-500` and `enterprise-1000` did not reach a measured stage. A
-successful job would mean the proposed engineering targets were measured and met. It could not approve those targets, establish
+No stage passed. All 470 errors on `0952f7113` were writes refused with HTTP 429. The stage puts its 100 people behind one address, as
+one building does, and they made up to 332 writes in a minute; the product admitted 300 a minute from one address. Earlier candidates
+were too slow to reach that ceiling. Two things were wrong, and neither was the profile:
+
+- **The ceiling lay below the population the product is measured against.** It is now 600 writes a minute from one address for requests
+  that present a credential on a route that refuses strangers. A forged credential gains nothing there: the route answers 401. Without a
+  credential, and on every route open to strangers, the ceiling is still 300. Each person's own limit is still 60.
+- **Refused requests counted against the address.** People who kept trying kept the whole building refused, and `Retry-After` always named
+  a whole minute. In this limiter a refused request now takes no place, and the answer says when the next place is free. Sign-in and the
+  other limits on guessing still count every attempt.
+
+A successful job would mean the proposed engineering targets were measured and met. It could not approve those targets, establish
 production capacity or accept Step 2.
 
 From 2026-12-25 a stage is served the way production deploys the application, not by a single process:
@@ -218,12 +231,14 @@ Local single-user measurements of the same requests, in milliseconds. They show 
 | Universal search | 494 | 225 | 712 | 444 |
 
 Universal search also decided each matching case separately. It now decides them in one batch; the table predates that change.
-Remaining known costs are the represented-person check, about 4 ms a case, and the session check repeated 7–14 times a request. No
-load stage has been measured with these changes yet, so no objective is claimed as met.
+Remaining known costs are the represented-person check, about 4 ms a case, and the session check repeated 7–14 times a request.
+
+PostgreSQL's just-in-time compilation then cost 0.8–2 s on a connection's first large statements. It is off on the application's connections.
+The stage on `0952f7113` was the first measured with all of this: at most 5 active database connections and none waiting.
 
 ## 6. What is still needed
 
-1. **A hosted `enterprise-100` result with the section 5.4 changes and the section 5.3 topology.** Thresholds and weights must not be
+1. **A hosted `enterprise-100` stage that passes, with the write-ceiling correction of section 5.3.** Thresholds and weights must not be
    changed to get a run through.
 2. **A larger host for `enterprise-500` and `enterprise-1000`.** Six one-CPU instances, a four-CPU database and the generator need more
    than the four CPUs of the standard hosted runner. The repository variable `UE_LOAD_RUNNER` names a larger GitHub-hosted runner, which

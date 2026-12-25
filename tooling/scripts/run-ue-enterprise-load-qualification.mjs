@@ -55,12 +55,13 @@ async function launch(binary, args, env, timeoutMs, detached = false) {
   }
   return { child, completion, stop }
 }
+/** Reads an identity only. Process 1 is part of every scan of the machine; whoever sends a signal checks its own target. */
 function processIdentity(pid) {
-  assert.ok(Number.isInteger(pid) && pid > 1)
+  assert.ok(Number.isInteger(pid) && pid > 0)
   const stat = readFileSync('/proc/' + pid + '/stat', 'utf8'), fields = stat.slice(stat.lastIndexOf(')') + 2).trim().split(/\s+/)
   return { ppid: Number(fields[1]), pgrp: Number(fields[2]), startTicks: fields[19] }
 }
-function assertEmptyProcessGroup(launcherPid) {
+export function assertEmptyProcessGroup(launcherPid) {
   assert.ok(Number.isInteger(launcherPid) && launcherPid > 1)
   for (const name of readdirSync('/proc').filter(name => /^\d+$/.test(name))) {
     try { assert.notEqual(processIdentity(Number(name)).pgrp, launcherPid, 'OWNED_GROUP_MEMBER_STILL_LIVE_DATABASE_PRESERVED') }
@@ -68,7 +69,7 @@ function assertEmptyProcessGroup(launcherPid) {
   }
 }
 /** Which check refused, and what is still running in the group: program names only, never arguments, paths or messages. */
-function processCleanupRefusal(error, launcherPid) {
+export function processCleanupRefusal(error, launcherPid) {
   const members = []
   for (const name of readdirSync('/proc').filter(name => /^\d+$/.test(name))) {
     try {

@@ -268,7 +268,7 @@ jobs:
 
       - name: Verify unchanged enterprise profiles, authentication privacy and closed programme contracts
         run: |
-          node --test tooling/scripts/lib/ue-enterprise-load-contract.test.mjs tooling/scripts/lib/ue-load-ingress.test.mjs
+          node --test tooling/scripts/lib/ue-enterprise-load-contract.test.mjs tooling/scripts/lib/ue-load-ingress.test.mjs tooling/scripts/run-ue-enterprise-load-qualification.test.mjs
           pnpm exec vitest run --project union-eyes-heavy --maxWorkers=1 apps/union-eyes/scripts/bootstrap-v2/enterprise-load-profiles.test.ts apps/union-eyes/scripts/bootstrap-v2/enterprise-load-cli.test.ts apps/union-eyes/scripts/bootstrap-v2/enterprise-authenticated-load.test.ts apps/union-eyes/scripts/bootstrap-v2/load-authentication-budget.test.ts
 
       - name: Verify measured retained-build producer and runtime refusal contracts
