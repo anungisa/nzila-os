@@ -41,6 +41,8 @@ export interface RevokeMemberAccessInput {
   sessionScope?: 'all' | 'organization';
   /** The authenticated administrator performing the offboarding; recorded in the durable audit. */
   actorUserId: string;
+  /** Why the administrator ended the access, in their own words; recorded in the durable audit. */
+  reason?: string;
 }
 
 export interface RevokeMemberAccessResult {
@@ -63,6 +65,8 @@ export interface ReactivateMemberAccessInput {
   organizationId: string;
   /** The authenticated administrator performing the reactivation; recorded in the durable audit. */
   actorUserId: string;
+  /** Why the administrator restored the access; recorded in the durable audit. */
+  reason?: string;
 }
 
 export interface ReactivateMemberAccessResult {
@@ -147,7 +151,7 @@ export async function revokeMemberAccess(input: RevokeMemberAccessInput): Promis
       action: input.newLocalStatus === 'deleted' ? 'member.access.delete_attempt' : 'member.access.deactivate_attempt',
       resourceType: 'organization_members',
       resourceId: input.membershipId,
-      details: { targetUserId: input.authUserId },
+      details: { targetUserId: input.authUserId, ...(input.reason ? { reason: input.reason } : {}) },
     };
     if(prebound)await prebound.audit(intent);else await withSystemContext((tx)=>persistAtomicAudit(tx as RLSTx,intent));
   } catch (err) {
@@ -259,6 +263,7 @@ export async function revokeMemberAccess(input: RevokeMemberAccessInput): Promis
           resourceId: input.membershipId,
           details: {
             targetUserId: input.authUserId,
+            ...(input.reason ? { reason: input.reason } : {}),
             sessionsRevoked,
             authMembershipDisabled,
             liveCaseRelationships: caseAccessRevokedCount,
@@ -340,7 +345,7 @@ export async function reactivateMemberAccess(
     action,
     resourceType: 'organization_members',
     resourceId: input.membershipId,
-    details: { targetUserId: input.authUserId, ...details },
+    details: { targetUserId: input.authUserId, ...(input.reason ? { reason: input.reason } : {}), ...details },
   });
 
   // Reactivation grants authority in two stores that cannot share the audit transaction. The attempt is therefore

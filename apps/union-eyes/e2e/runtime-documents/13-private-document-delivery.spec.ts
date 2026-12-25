@@ -264,7 +264,7 @@ test.describe('private document delivery: authenticate, authorize, bind, read, r
     expect((await issue(other, documents.privileged)).status).toBe(403)
 
     documents.orgRestricted = await createDocument(owner, {
-      title: 'Organization restricted', filename: 'org-restricted.pdf', bytes: pdf('org restricted'), label: 'highly_sensitive',
+      title: 'Organization restricted', filename: 'org-restricted.pdf', bytes: pdf('org restricted'), label: 'lro_confidential',
     })
     expect((await issue(other, documents.orgRestricted)).status, 'no grant').toBe(403)
     await sql(
@@ -295,6 +295,20 @@ test.describe('private document delivery: authenticate, authorize, bind, read, r
     expect((await issue(await as(U.memberPrimary.userId), documents.orgConfidential)).status).toBe(403)
     expect((await issue(await as(U.stewardPrimaryTwo.userId), documents.orgConfidential)).status).toBe(200)
     expect((await issue(await as(U.memberSecondary.userId, U.memberSecondary.orgId), documents.orgShared)).status).not.toBe(200)
+    // A privileged label outside a case would put the file out of everyone's reach: it is refused and nothing is stored.
+    const refused = await steward.post('/api/documents/repository', { data: {
+      title: 'Privileged outside a case', filename: 'loose.pdf', intakeId: await intake(steward, 'loose.pdf', pdf('privileged outside a case')),
+      documentType: 'evidence', privacyLabel: 'privileged',
+    } })
+    expect(refused.status(), await refused.text()).toBe(400)
+    expect(await sql(`SELECT id FROM documents WHERE organization_id=$1 AND title='Privileged outside a case'`, [PRIMARY])).toEqual([])
+    // Another representative cannot lower the label of a file only its uploader may open.
+    const restricted = await createDocument(steward, {
+      title: 'Uploader only', filename: 'uploader-only.pdf', bytes: pdf('uploader only'), label: 'lro_confidential',
+    })
+    const lower = await (await as(U.stewardPrimaryTwo.userId)).patch(`/api/documents/repository/${restricted}`, { data: { privacyLabel: 'public_internal' } })
+    expect(lower.status(), await lower.text()).toBe(403)
+    expect((await issue(await as(U.stewardPrimaryTwo.userId), restricted)).status).toBe(403)
     record('organization-level documents', { uploader: 200, unrelatedMemberConfidential: 403, otherRepresentative: 200 })
   })
 

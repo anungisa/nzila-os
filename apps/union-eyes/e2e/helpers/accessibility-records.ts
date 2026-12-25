@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type APIRequestContext } from '@playwright/test';
-import pg from 'pg';
 import { isOwnedRuntimeDatabasePath } from '../../../../tooling/scripts/lib/ue-runtime-canonical-auth.mjs';
+import { queryOwnedRuntime } from '../../scripts/runtime/db-inspect';
 import { ownedRuntimeOperatorUrl } from '../../scripts/runtime/fixture-auth';
 import { UE_TEST_CASES } from '../../tests/fixtures/test-cases';
 import { UE_TEST_ORGS } from '../../tests/fixtures/test-orgs';
@@ -17,13 +17,11 @@ export interface AccessibilityRecords {
 
 const ORGANIZATION = UE_TEST_ORGS.primary.id;
 
-async function operator<T>(work: (db: pg.Client) => Promise<T>): Promise<T> {
+async function operator<T extends Record<string, unknown>>(text: string, values: unknown[]): Promise<T[]> {
   const url = new URL(ownedRuntimeOperatorUrl());
   if (!['localhost', '127.0.0.1'].includes(url.hostname) || !isOwnedRuntimeDatabasePath(url.pathname) || process.env.QA_TEST_ENV !== 'true' || process.env.UE_ENVIRONMENT !== 'local')
     throw new Error('Refusing synthetic records outside the isolated local Union Eyes QA database');
-  const db = new pg.Client({ connectionString: url.toString() });
-  await db.connect();
-  try { return await work(db); } finally { await db.end(); }
+  return queryOwnedRuntime<T>(text, values);
 }
 
 /** The first `id` in the envelope of a create route. */
@@ -43,13 +41,11 @@ export async function accessibilityRecords(): Promise<AccessibilityRecords> {
   const [member, steward, officer, admin] = await Promise.all([U.memberPrimary, U.stewardPrimary, U.officerPrimary, U.adminPrimary].map((person) => runtimeRequestAs(person.userId, person.orgId)));
   const claimId = UE_TEST_CASES.primaryAssigned.claimId;
   const invoice = randomUUID();
-  const directoryId = await operator(async (db) => {
-    await db.query('UPDATE user_management.users SET is_system_admin=true WHERE user_id=$1', [U.assuranceAuditor.userId]);
-    await db.query(`INSERT INTO public.external_invoices(id,organization_id,external_id,external_provider,invoice_number,customer_id,customer_name,invoice_date,total_amount,status)
-      VALUES($1,$2,$3,'synthetic',$4,$3,'Synthetic customer',current_date,125.00,'AUTHORISED')`, [invoice, ORGANIZATION, `a11y-${marker}`, `A11Y-${marker}`]);
-    const { rows } = await db.query<{ id: string }>('SELECT id::text FROM public.organization_members WHERE organization_id::text=$1 AND user_id=$2', [ORGANIZATION, U.memberPrimary.userId]);
-    return rows[0]?.id;
-  });
+  await operator('UPDATE user_management.users SET is_system_admin=true WHERE user_id=$1', [U.assuranceAuditor.userId]);
+  await operator(`INSERT INTO public.external_invoices(id,organization_id,external_id,external_provider,invoice_number,customer_id,customer_name,invoice_date,total_amount,status)
+    VALUES($1,$2,$3,'synthetic',$4,$3,'Synthetic customer',current_date,125.00,'AUTHORISED')`, [invoice, ORGANIZATION, `a11y-${marker}`, `A11Y-${marker}`]);
+  const [directory] = await operator<{ id: string }>('SELECT id::text FROM public.organization_members WHERE organization_id::text=$1 AND user_id=$2', [ORGANIZATION, U.memberPrimary.userId]);
+  const directoryId = directory?.id;
   expect(directoryId, 'the fixture member is in the directory').toBeTruthy();
   const ids: Record<RecordKind, string> = {
     claim: claimId,
@@ -71,9 +67,9 @@ export async function accessibilityRecords(): Promise<AccessibilityRecords> {
   await Promise.all([member, steward, officer, admin].map((api) => api!.dispose()));
   return {
     id: (kind) => ids[kind],
-    remove: () => operator(async (db) => {
-      await db.query('UPDATE user_management.users SET is_system_admin=false WHERE user_id=$1', [U.assuranceAuditor.userId]);
-      await db.query('DELETE FROM public.external_invoices WHERE id=$1 AND organization_id=$2', [invoice, ORGANIZATION]);
-    }),
+    remove: async () => {
+      await operator('UPDATE user_management.users SET is_system_admin=false WHERE user_id=$1', [U.assuranceAuditor.userId]);
+      await operator('DELETE FROM public.external_invoices WHERE id=$1 AND organization_id=$2', [invoice, ORGANIZATION]);
+    },
   };
 }

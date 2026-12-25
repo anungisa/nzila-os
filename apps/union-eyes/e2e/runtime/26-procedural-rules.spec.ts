@@ -35,7 +35,7 @@ test.beforeAll(async () => {
   test.setTimeout(240_000);
   institution = new ServedInstitution();
   served = new ServedProcedure(institution);
-  await served.prepare({ individual: 26, group: 1, policy: 1 });
+  await served.prepare({ individual: 28, group: 1, policy: 1 });
   await served.adoptCalendar();
   await institution.adoptRule('executive_office', 'issue', { allowedPowers: ['approve', ...POWERS] });
   ordinary = await served.adopt('ordinary', {
@@ -294,6 +294,18 @@ test('procedural-rules: a representative who carries all the cases they may is r
     expect(JSON.stringify([full.code, full.data])).toMatch(/CAPACITY/);
   } finally { await served.capacity(1000); }
   expect((await served.assign(caseId)).status).toBe(200);
+});
+
+test('procedural-rules: rules written for one bargaining group govern that group only, and ask for the group when it is not recorded', async () => {
+  const oneGroup = await served.adopt('one-group', { applicability: { ...regimeA().applicability, bargainingGroups: ['group-x'] } });
+  const caseId = await served.bound(oneGroup);
+  await presented(caseId);
+  expect(await served.due(caseId, 'reply_l1'), 'REP-19').toBe('2027-03-15');
+  const other = await served.bound(oneGroup, { bargainingGroup: 'group-y' });
+  await presented(other);
+  expect(await served.due(other, 'reply_l1'), 'REP-19 another group').toEqual(['no_applicable_rule_set']);
+  expect((await served.bind(other, oneGroup, { bargainingGroup: null })).status).toBe(200);
+  expect(await served.due(other, 'reply_l1'), 'REP-19 the group is not recorded').toEqual(['missing_matter_fact']);
 });
 
 test('procedural-rules: another organization finds neither the matter nor the instrument', async () => {

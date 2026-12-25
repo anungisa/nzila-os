@@ -7881,6 +7881,8 @@
         "vulnTitle": "Relatório de Vulnerabilidades",
         "vulnDesc": "Se você descobrir uma vulnerabilidade de segurança, por favor, reporte-a de forma responsável enviando um e-mail para",
         "vulnAck": ". Por favor, não registre problemas públicos para questões de segurança.",
+        "limitsTitle": "O que ainda não fizemos",
+        "limitsDesc": "Nenhuma empresa independente testou ainda a segurança do UnionEyes, e não temos nenhuma certificação de segurança. As verificações descritas nesta página são nossas. Informaremos aqui quando isso mudar.",
         "complianceTitle": "Conformidade",
         "complianceDesc": "O UnionEyes é projetado para estar em conformidade com a PIPEDA (Lei de Proteção de Informações Pessoais e Documentos Eletrônicos) e a legislação de privacidade provincial canadense aplicável. Para mais detalhes, veja nossa",
         "privacyPolicyLink": "Política de Privacidade",

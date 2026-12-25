@@ -20,11 +20,12 @@ export default function GlobalError({ error, reset }: { error: Error & { digest?
         <main id="main-content" tabIndex={-1} style={box}>
           <h1>The page could not be shown</h1>
           <p>Something failed while loading Union Eyes. Try again; if it keeps failing, contact your union.</p>
+          {error.digest && <p>Error code: {error.digest}</p>}
           <section lang="fr-CA">
             <h2>La page n’a pas pu s’afficher</h2>
             <p>Une erreur est survenue pendant le chargement d’Union Eyes. Réessayez; si le problème persiste, communiquez avec votre syndicat.</p>
+            {error.digest && <p>Code d’erreur : {error.digest}</p>}
           </section>
-          {error.digest && <p>Reference / Référence : {error.digest}</p>}
           <button type="button" onClick={() => reset()} style={button}>
             Try again / <span lang="fr-CA">Réessayer</span>
           </button>

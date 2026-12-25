@@ -8213,6 +8213,8 @@
       "vulnTitle": "Vulnerability Reporting",
       "vulnDesc": "If you discover a security vulnerability, please report it responsibly by emailing",
       "vulnAck": ". Please do not file public issues for security matters.",
+      "limitsTitle": "What we have not done yet",
+      "limitsDesc": "No independent firm has tested the security of UnionEyes yet, and we hold no security certification. The checks described on this page are our own. We will say so here when that changes.",
       "complianceTitle": "Compliance",
       "complianceDesc": "UnionEyes is designed to comply with PIPEDA (Personal Information Protection and Electronic Documents Act) and applicable Canadian provincial privacy legislation. For more details, see our",
       "privacyPolicyLink": "Privacy Policy",

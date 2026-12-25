@@ -2034,15 +2034,18 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
       'lib/equity/equity-snapshot-projection.ts',
       'components/equity/self-identification.tsx',
       'components/equity/equity-monitoring.tsx',
+      'scripts/production/equity-notice-publication.ts',
     ],
     evidence: [
-      'db/__tests__/equity-self-identification.postgres.test.ts — native, as the runtime role: nothing is stored without consent, a record stays with its member and is erased on withdrawal, and only suppressed aggregates reach the holder of a live aggregate-only grant (skipped without a database URL)',
+      'db/__tests__/equity-self-identification.postgres.test.ts — native, as the runtime role: nothing is stored without consent, a record stays with its member and is erased on withdrawal, and only suppressed aggregates reach the holder of a live aggregate-only grant; the operator command publishes one version at a time, without a gap or an overlap, and records its reviewer (skipped without a database URL)',
+      'scripts/production/equity-notice-publication.test.ts — unfinished wording, a missing language, an unnamed or self-reviewing reviewer and a start in the past are refused',
       'lib/equity/__tests__/disclosure-authority.test.ts; lib/equity/__tests__/equity-snapshot-projection.test.ts — grant authority and small-cell suppression units',
       'components/equity/__tests__/equity-screens.test.tsx — controlled-port UI behaviour in English and French, not served browser evidence',
     ],
     targetWave: 0,
     notes:
       'A grant is made and ended only under a governance_review mandate that an organization has adopted with equity:disclosure:grant; the default template does not include it, so a new organization has no one who can disclose until it adopts its own rule. ' +
+      'Members are asked nothing until a reviewed notice is in force: an operator publishes it from wording a named person has reviewed (RUNBOOK_EQUITY_CONSENT_NOTICE.md), and no reviewed wording exists yet, so the capability answers 501 everywhere. ' +
       'Groups smaller than the minimum cell size are withheld. Not staging-proven; no served HTTP or browser run on the exact candidate.',
   },
   {
@@ -2730,10 +2733,13 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
       'lib/membership/lifecycle/rights-policy.ts',
       'lib/membership/lifecycle/rights.ts',
       'lib/services/member-access-revocation-service.ts',
+      'lib/members/member-access.ts',
+      'app/api/members/[id]/access/route.ts',
       'app/api/governance/authority/dormant/route.ts',
       'components/members/member-lifecycle-console.tsx',
       'components/members/member-identity-review-console.tsx',
       'components/members/member-rights-panel.tsx',
+      'components/members/member-access-panel.tsx',
     ],
     evidence: [
       'app/api/__tests__/member-lifecycle-routes.test.ts; app/api/__tests__/case-person-review-routes.test.ts — route adapter and validation with controlled service ports; denial and failed readback never become empty success',
@@ -2741,6 +2747,7 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
       'components/members/__tests__/member-lifecycle-console.test.tsx; components/members/__tests__/member-identity-review-console.test.tsx; components/members/__tests__/member-rights-panel.test.tsx — controlled-port UI behaviour, not served browser evidence',
       'lib/membership/lifecycle/__tests__/rights-policy.test.ts; db/__tests__/member-rights-policy.postgres.test.ts — rights determination under a policy adopted through the versioned governance instrument: no policy presumes nothing, representation never conditioned on standing, missing deduction leaves representation, unknown or reviewable facts and unheld attestations escalated, bargaining-unit employment, own-or-administrator read, wrong tenant refused (native skipped without a database URL)',
       'lib/services/__tests__/member-access-revocation-service.test.ts; app/api/admin/users/[userId]/__tests__/route.offboarding-parity.test.ts; db/__tests__/governance-authority-routes.postgres.test.ts — reinstatement refused (409) while mandates, delegations or explicit case assignments from before the membership ended remain live, or when they cannot be counted; the count reads the kernel store natively; the dormant-authority register lists exactly that census, describing only what the caller could end',
+      'lib/members/member-access.test.ts; components/members/__tests__/member-access-panel.test.tsx — the organization\'s own membership administrator ends a member\'s access with a reason and a confirmation, for that organization only, never their own; an incomplete end is never reported as done; restoring an office holder is refused; controlled ports, not served evidence',
     ],
     targetWave: 0,
     notes:
@@ -2748,6 +2755,7 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
       'Facts are documentary: they change no authority. Rights (representation, democratic vote, candidacy, strike/ratification vote) are a read-only determination ' +
       'under the organization\'s adopted policy/member-rights instrument; with no adopted policy nothing is presumed. A membership end leaves its mandates, delegations and case ' +
       'assignments denied by the kernel, and reinstatement is refused until each is ended through its own governed route (listed by the dormant-authority register); authority to be kept is issued afresh after reinstatement under the rules then in force, so authority is never revived silently. A grant racing a reinstatement cannot slip through: issuance refuses a holder or issuer whose membership is not active, so it either reads the membership inactive and is refused or follows the reinstatement as a fresh act. Identity review binds a source key to one existing membership and never merges people. ' +
+      'The organization\'s own membership administrator ends and restores a member\'s access from the member\'s page; restoring the access of someone who holds an office is refused until an independent approval for it exists. ' +
       'Bulk organization member transfer remains NOT_IMPLEMENTED (UE-ORG-MEMBERS-BULK-TRANSFER). Not staging-proven; no served HTTP or browser run on the exact candidate.',
   },
   {

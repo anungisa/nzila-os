@@ -72,6 +72,12 @@ describe('Union Eyes public security claims', () => {
     expect(read('docs/categories/stakeholders/commercial/trust-center/10-faq.md')).not.toMatch(/acknowledge within|72-hour patch/)
   })
 
+  it('says on the public security page, in every language, that nobody independent has tested it and that no certification is held', () => {
+    const stated: Record<string, RegExp> = { en: /No independent firm has tested .* no security certification/, fr: /Aucune firme indépendante .* aucune certification de sécurité/, it: /Nessuna società indipendente .* alcuna certificazione di sicurezza/, pt: /Nenhuma empresa independente .* nenhuma certificação de segurança/ }
+    for (const locale of LOCALES) expect(value(locale, 'limitsDesc'), locale).toMatch(stated[locale.slice(0, 2)]!)
+    expect(read('apps/union-eyes/app/[locale]/(marketing)/legal/security/page.tsx')).toContain("t('limitsDesc')")
+  })
+
   it('keeps the proposed targets marked as not approved until an approval is recorded', () => {
     const table = read('docs/union-eyes/step2/UE_PROPOSED_SERVICE_TARGETS.md')
     expect(table).toContain('**Status: proposed, awaiting founder approval. / État : proposition, en attente de l\'approbation du fondateur.**')

@@ -241,6 +241,15 @@ describe('ocr upload canonical journey', () => {
 })
 
 describe('OCR document creation recovery phases', () => {
+  it('offers a privileged classification only where a case can decide who opens it', () => {
+    const { unmount } = render(<OCRUpload organizationId="org-1" />)
+    const values = () => [...screen.getByLabelText('Classification').querySelectorAll('option')].map((option) => option.value)
+    expect(values()).toEqual(['', 'public_internal', 'team_confidential', 'lro_confidential', 'case_restricted'])
+    unmount()
+    render(<OCRUpload caseId="44444444-4444-4444-8444-444444444444" organizationId="org-1" />)
+    expect(values()).toEqual(expect.arrayContaining(['privileged', 'highly_sensitive']))
+  })
+
   const accepted = () =>
     json({
       success: true,
@@ -285,7 +294,7 @@ describe('OCR document creation recovery phases', () => {
     await userEvent.upload(screen.getByLabelText('Choose or capture a document'), selected)
     expect(await screen.findByTestId('ocr-notice')).toHaveTextContent('createPending')
     expect(fetchMock.mock.calls.filter(([url]) => url === '/api/documents/intakes')).toHaveLength(1)
-    await userEvent.selectOptions(screen.getByLabelText('Classification'), 'privileged')
+    await userEvent.selectOptions(screen.getByLabelText('Classification'), 'lro_confidential')
     await userEvent.click(screen.getByRole('button', { name: 'retryCreate' }))
     await waitFor(() => expect(onUploadComplete).toHaveBeenCalledTimes(1))
     const creates = fetchMock.mock.calls.filter(([url]) => url === '/api/documents/repository')

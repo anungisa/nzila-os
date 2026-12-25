@@ -153,7 +153,7 @@ describe("review-service", () => {
     const { submitReview } = await import("../review-service");
     await expect(
       submitReview({ targetType: "finding", targetId: "f1", decision: "approved", reviewerId: "u1", reviewerRole: "steward" }),
-    ).rejects.toThrow("Review target changed concurrently");
+    ).rejects.toMatchObject({ code: "CONFLICT" });
   });
 
   it("defaults previousStatus to pending_review when missing", async () => {
@@ -184,7 +184,7 @@ describe("review-service", () => {
     mocks.selectQueue.push([]);
     await expect(
       submitReview({ targetType: "finding", targetId: "missing", decision: "approved", reviewerId: "u", reviewerRole: "r" }),
-    ).rejects.toThrow("Target not found: finding/missing");
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
   it("returns review history", async () => {

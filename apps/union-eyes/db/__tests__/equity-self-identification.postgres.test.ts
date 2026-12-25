@@ -3,7 +3,9 @@
  * readable only by the member, withdrawable with erasure, and disclosed only as suppressed aggregates under an explicit grant.
  */
 import { randomUUID } from 'node:crypto'
+import { drizzle } from 'drizzle-orm/postgres-js'
 import type pg from 'pg'
+import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 vi.hoisted(() => {
@@ -20,6 +22,7 @@ vi.mock('@/lib/audit/atomic-audit', async () => ({ persistAtomicAudit: (await im
 vi.mock('@/lib/api/with-api', async () => ({ withApi: (await import('./native-route-harness')).emulatedWithApi }))
 
 const { harness } = await import('./native-route-harness')
+const { publishEquityNotice } = await import('@/scripts/production/equity-notice-publication')
 
 type Handler = (ctx: unknown) => Promise<unknown>
 const routes: Record<string, Record<string, Handler>> | null = URL
@@ -39,7 +42,14 @@ describe.skipIf(!URL)('equity self-identification on the canonical schema', () =
   const officer = { id: `eq-officer-${tag}`, organizationId: ORG }
   const foreign = { id: `eq-foreign-${tag}`, organizationId: OTHER }
   let admin: pg.Client
+  let operator: ReturnType<typeof postgres>
   let noticeId = ''
+  // The operator's own command, as docs/union-eyes/production/RUNBOOK_EQUITY_CONSENT_NOTICE.md runs it.
+  const publication = (patch: Partial<Parameters<typeof publishEquityNotice>[1]> = {}) => publishEquityNotice(drizzle(operator) as never, {
+    notice: { en: 'Synthetic reviewed notice', fr: 'Avis synthétique révisé' },
+    reviewedBy: 'Synthetic Reviewer', reviewedAt: '2026-01-15T15:00:00Z', retentionDays: 365,
+    auditOrganizationId: ORG, operator: 'synthetic-operator', publish: true, ...patch,
+  })
 
   async function call(route: string, method: string, actor: { id: string; organizationId: string }, body?: unknown): Promise<{ ok: boolean; data?: any; code?: string }> {
     try {
@@ -60,16 +70,36 @@ describe.skipIf(!URL)('equity self-identification on the canonical schema', () =
     await harness.setRole(peer.id, ORG, 'member')
     await harness.setRole(officer.id, ORG, 'officer')
     await harness.setRole(foreign.id, OTHER, 'member')
+    operator = postgres(URL!, { max: 2, onnotice: () => undefined })
     await admin.query(`UPDATE equity_consent_notice_versions SET effective_until = now() WHERE purpose = 'equity_self_identification' AND status = 'reviewed' AND (effective_until IS NULL OR effective_until > now())`)
-    noticeId = (await admin.query(`INSERT INTO equity_consent_notice_versions (purpose, version, notice, status, reviewed_by, reviewed_at, effective_from, retention_days)
-      VALUES ('equity_self_identification', (SELECT coalesce(max(version), 0) + 1 FROM equity_consent_notice_versions WHERE purpose = 'equity_self_identification'),
-              '{"en":"Synthetic reviewed notice","fr":"Avis synthétique révisé"}', 'reviewed', 'synthetic-reviewer', now(), now() - interval '1 minute', 365) RETURNING id`)).rows[0].id
   }, 180_000)
 
   afterAll(async () => {
+    await operator?.end({ timeout: 5 })
     await admin?.end()
     await harness.stop()
   }, 60_000)
+
+  it('asks nothing until an operator publishes a reviewed notice, and records who reviewed it', async () => {
+    const versions = async () => (await admin.query(`SELECT count(*)::int AS n FROM equity_consent_notice_versions`)).rows[0].n as number
+    const before = await versions()
+    expect((await call('consent', 'GET', member)).ok).toBe(false)
+    // Planning writes nothing, and neither does wording that nobody can have reviewed as it stands.
+    expect(await publication({ publish: false })).toMatchObject({ result: 'PLANNED', ends: [] })
+    await expect(publication({ notice: { en: 'We keep your answers for [number] days.', fr: 'Nous gardons vos réponses.' } })).rejects.toMatchObject({ code: 'INVALID_INPUT' })
+    await expect(publication({ auditOrganizationId: randomUUID() })).rejects.toMatchObject({ code: 'ORGANIZATION_NOT_FOUND' })
+    expect(await versions()).toBe(before)
+    expect((await call('consent', 'GET', member)).ok).toBe(false)
+
+    const [first, second] = await Promise.all([publication(), publication()])
+    expect([first.result, second.result].sort()).toEqual(['ALREADY_PUBLISHED', 'PUBLISHED'])
+    expect(await versions()).toBe(before + 1)
+    const shown = await call('consent', 'GET', member)
+    expect(shown.data.notice).toMatchObject({ notice: { en: 'Synthetic reviewed notice', fr: 'Avis synthétique révisé' }, reviewedBy: 'Synthetic Reviewer', retentionDays: 365 })
+    noticeId = shown.data.notice.id
+    expect((await admin.query(`SELECT user_id, resource_id, details->>'reviewedBy' AS reviewer FROM audit_logs WHERE action = 'equity.consent_notice.published' AND organization_id = $1`, [ORG])).rows)
+      .toEqual([{ user_id: 'operator:synthetic-operator', resource_id: noticeId, reviewer: 'Synthetic Reviewer' }])
+  }, 120_000)
 
   it('stores nothing without consent, keeps each record to its member, and erases it on withdrawal', async () => {
     const identity = { genderIdentity: 'woman', racialized: true }
@@ -111,5 +141,25 @@ describe.skipIf(!URL)('equity self-identification on the canonical schema', () =
     expect((await call('monitoring', 'GET', { id: officer.id, organizationId: OTHER })).code).toBe('FORBIDDEN')
     await admin.query(`UPDATE equity_disclosure_grants SET revoked_at = now() WHERE grantee_user_id = $1`, [officer.id])
     expect((await call('monitoring', 'GET', officer)).code).toBe('FORBIDDEN')
+  }, 120_000)
+
+  it('replaces a notice without a gap or an overlap, and asks members to agree to the new one', async () => {
+    const next = await publication({ notice: { en: 'Synthetic reviewed notice, second version', fr: 'Avis synthétique révisé, deuxième version' } })
+    expect(next).toMatchObject({ result: 'PUBLISHED' })
+    const chain = (await admin.query(`SELECT id::text, effective_from, effective_until FROM equity_consent_notice_versions WHERE purpose = 'equity_self_identification' ORDER BY version DESC LIMIT 2`)).rows
+    expect(chain[1].id).toBe(noticeId)
+    expect(chain[1].effective_until).toEqual(chain[0].effective_from)
+    expect(chain[0].effective_until).toBeNull()
+    const shown = await call('consent', 'GET', member)
+    expect(shown.data.notice.id).toBe(chain[0].id)
+    // The superseded notice can no longer be agreed to.
+    expect((await call('consent', 'POST', member, { noticeVersionId: noticeId, granted: true })).code).toBe('CONFLICT')
+    expect((await call('consent', 'POST', member, { noticeVersionId: chain[0].id, granted: true })).ok).toBe(true)
+
+    // A version scheduled ahead leaves the current one in force until it starts, and blocks an earlier one in between.
+    const scheduled = new Date(Date.now() + 86_400_000).toISOString()
+    expect(await publication({ notice: { en: 'Third version', fr: 'Troisième version' }, effectiveFrom: scheduled })).toMatchObject({ result: 'PUBLISHED' })
+    expect((await call('consent', 'GET', member)).data.notice.id).toBe(chain[0].id)
+    await expect(publication({ notice: { en: 'Fourth version', fr: 'Quatrième version' } })).rejects.toMatchObject({ code: 'LATER_VERSION_EXISTS' })
   }, 120_000)
 })

@@ -21,6 +21,7 @@ import { bindIntakeInTx, checkIntakeForAcceptance, IntakeConflictError } from '@
 import { blobIntakeStorage } from '@/lib/documents/intake-storage';
 import { intakeRefusal } from '@/lib/documents/intake-acceptance';
 import { decideDocumentRead, loadDocumentReadScopeIn } from '@/lib/documents/document-read-scope';
+import { isPrivilegedLabel, PRIVILEGED_LABEL_NEEDS_CASE } from '@/lib/documents/privileged-label';
 import { listPage } from '@/lib/api/list-page';
 import { requireAgreementSourceAdministratorIn } from '@/lib/services/cba-source-document';
 import { loadUploaderNames } from '@/lib/documents/uploader-names';
@@ -243,6 +244,10 @@ export const POST = withApi(
     if (target) await requireDocumentCaseWriteIn(tx, actor, target);
     return target;
   });
+  // Refused before the intake is touched, so the same upload can be saved again under a label somebody can open.
+  if (!caseTarget && isPrivilegedLabel(parsed.data.privacyLabel)) {
+    return standardErrorResponse(ErrorCode.VALIDATION_ERROR, PRIVILEGED_LABEL_NEEDS_CASE);
+  }
 
   let intakeId: string | null = null;
   let intakeMeta: { mimeType: string; size: number } | null = null;

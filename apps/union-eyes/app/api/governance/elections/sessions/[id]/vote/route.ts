@@ -12,6 +12,7 @@ import { db } from '@/db/db';
 import { votingOptions, votingSessions } from '@/db/schema';
 import { castVote, hasVoted } from '@/lib/services/voting-service';
 import { recordBallotAcceptance } from '@/lib/voting/ballot-process-audit';
+import { castRefusal } from '@/lib/voting/cast-refusal';
 import { eq, and } from 'drizzle-orm';
 import { z } from 'zod';
 
@@ -77,7 +78,7 @@ export const POST = withApi(
         await recordBallotAcceptance(tx, { organizationId, sessionId: id, receiptId: cast.id });
         return cast;
       } catch (error) {
-        throw ApiError.badRequest(error instanceof Error ? error.message : 'Failed to cast vote');
+        throw castRefusal(error) ?? error;
       }
     });
 

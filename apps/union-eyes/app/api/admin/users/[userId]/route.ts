@@ -44,7 +44,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@nzila/platform-auth/entra/server';
 import { createLogger } from '@nzila/os-core/telemetry';
 import { revokeMemberAccess, reactivateMemberAccess } from '@/lib/services/member-access-revocation-service';
-import { isPlatformAdminUser, ROLE_HIERARCHY } from '@/lib/api-auth-guard';
+import { isPlatformAdminUser } from '@/lib/api-auth-guard';
+import { isPrivilegedRole } from '@/lib/members/privileged-role';
 import { directRoleIn, isAdministrativeRole, resolveOrganizationAccess } from '@/lib/organizations/read-authority';
 import { getOrganizationIdForUser } from '@/lib/organization-utils';
 import { requirePlatformStaffAuthority } from '@/lib/platform/platform-staff';
@@ -56,16 +57,6 @@ export const dynamic = 'force-dynamic';
 type Params = { params: Promise<{ userId: string }> };
 
 type MemberRecord = { status: string | null; role: string | null; organizationId: string; authUserId: string };
-
-const OFFICER_RANK = ROLE_HIERARCHY.officer;
-/**
- * An officer role or above (officer, chief steward, executive, administrator, ...): reactivating one restores privileged office.
- * A role the hierarchy does not know is treated as privileged, so an unrecognised title fails closed.
- */
-const isPrivilegedRole = (role: string | null) => {
-  const rank = ROLE_HIERARCHY[(role ?? '') as keyof typeof ROLE_HIERARCHY] as number | undefined;
-  return rank === undefined || rank >= OFFICER_RANK;
-};
 
 /**
  * The caller acts on a membership only as a live, direct administrator of that membership's own organization ('not-found' otherwise,

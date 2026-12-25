@@ -4,8 +4,7 @@
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { Client } from 'pg';
-import { ownedRuntimeOperatorUrl } from '../../scripts/runtime/fixture-auth';
+import { queryOwnedRuntime } from '../../scripts/runtime/db-inspect';
 import { UE_TEST_USERS as U } from '../../tests/fixtures/test-users';
 import { daysAhead, PEOPLE, ServedInstitution, type Person } from '../helpers/served-institution';
 
@@ -195,12 +194,8 @@ test('institution-operations: a source of knowledge that is withdrawn is gone fr
   const id = randomUUID();
   const title = `Synthetic licensed source ${run}`;
   // No screen registers a licensed source: this one is put there as an import would, and everything after it is served.
-  const database = new Client({ connectionString: ownedRuntimeOperatorUrl() });
-  await database.connect();
-  try {
-    await database.query(`INSERT INTO public.knowledge_base (id, organization_id, title, document_type, content, summary, source_type, created_by, licence, approved_purpose, attribution)
-      VALUES ($1, $2, $3, 'guide', 'Synthetic content', 'Synthetic summary', 'document', $4, 'Synthetic licence', 'member_guidance', 'Synthetic publisher')`, [id, institution.organizationId, title, PEOPLE.administrator.userId]);
-  } finally { await database.end(); }
+  await queryOwnedRuntime(`INSERT INTO public.knowledge_base (id, organization_id, title, document_type, content, summary, source_type, created_by, licence, approved_purpose, attribution)
+    VALUES ($1, $2, $3, 'guide', 'Synthetic content', 'Synthetic summary', 'document', $4, 'Synthetic licence', 'member_guidance', 'Synthetic publisher')`, [id, institution.organizationId, title, PEOPLE.administrator.userId]);
   const found = async (who: Person) => JSON.stringify((await institution.get(who, `/api/knowledge-base?q=${encodeURIComponent(title)}`)).data).includes(id);
   expect(await found('member'), 'SRC-03').toBe(true);
   expect(await found('foreigner')).toBe(false);

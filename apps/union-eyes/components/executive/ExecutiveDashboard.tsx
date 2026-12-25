@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Loader2 } from "lucide-react";
 import { useState, useEffect, useCallback } from "react";
 import StrategicPlanningBoard, { type StrategicGoalRecord } from "./StrategicPlanningBoard";
+import { useProcedureWords } from '@/components/procedure/controls';
 import { useCodeLabel } from '@/lib/client/code-labels';
 
 interface ExecutiveDashboardProps {
@@ -16,10 +17,11 @@ interface ExecutiveDashboardProps {
 interface ExecutiveIndicators {
   totalMembers: number;
   activeGrievances: number;
-  grievanceResolutionRate: number;
-  atRiskStrategicGoals: number;
+  /** Null where there is nothing to measure: no grievance filed, no goal or no remittance recorded. */
+  grievanceResolutionRate: number | null;
+  atRiskStrategicGoals: number | null;
   grievanceMeetingsNext30Days: number;
-  duesRemittances: { expectedAmount: number; receivedAmount: number; currency: string };
+  duesRemittances: { expectedAmount: number; receivedAmount: number; currency: string } | null;
   provenance?: { generatedAt?: string };
 }
 
@@ -28,8 +30,8 @@ type LoadState =
   | { status: "unavailable"; httpStatus?: number }
   | { status: "ready"; metrics: ExecutiveIndicators; goals: StrategicGoalRecord[] };
 
-const money = (n: number, currency: string) =>
-  new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: 0 }).format(n);
+const money = (n: number, currency: string, locale: string) =>
+  new Intl.NumberFormat(locale, { style: "currency", currency, maximumFractionDigits: 0 }).format(n);
 
 /**
  * Aggregate executive indicators. Values come from /api/executive/dashboard
@@ -41,6 +43,7 @@ const money = (n: number, currency: string) =>
 export default function ExecutiveDashboard({ userRole }: ExecutiveDashboardProps) {
   const tx = useTranslations('screens.executiveDashboard');
   const code = useCodeLabel();
+  const words = useProcedureWords();
   const uiLocale = useLocale();
   const [state, setState] = useState<LoadState>({ status: "loading" });
 
@@ -81,15 +84,17 @@ export default function ExecutiveDashboard({ userRole }: ExecutiveDashboardProps
   }
 
   const { metrics, goals } = state;
+  const nothing = words('Nothing recorded', 'Rien de consigné');
+  const remittances = metrics.duesRemittances;
   const cards: Array<{ title: string; value: string; description: string }> = [
     { title: tx('activeMembers'), value: metrics.totalMembers.toLocaleString(uiLocale), description: tx('membersNotMarkedInactiveArchived') },
     { title: tx('openGrievances'), value: metrics.activeGrievances.toLocaleString(uiLocale), description: tx('aggregateCountCaseDetailsAre') },
-    { title: tx('grievanceResolutionRate'), value: `${metrics.grievanceResolutionRate}%`, description: tx('resolvedShareOfGrievancesFiled') },
-    { title: tx('atRiskStrategicGoals'), value: metrics.atRiskStrategicGoals.toLocaleString(uiLocale), description: tx('goalsMarkedAtRiskOr') },
+    { title: tx('grievanceResolutionRate'), value: metrics.grievanceResolutionRate === null ? nothing : (metrics.grievanceResolutionRate / 100).toLocaleString(uiLocale, { style: 'percent' }), description: tx('resolvedShareOfGrievancesFiled') },
+    { title: tx('atRiskStrategicGoals'), value: metrics.atRiskStrategicGoals === null ? nothing : metrics.atRiskStrategicGoals.toLocaleString(uiLocale), description: tx('goalsMarkedAtRiskOr') },
     { title: tx('grievanceMeetingsNext30Days'), value: metrics.grievanceMeetingsNext30Days.toLocaleString(uiLocale), description: tx('caseMeetingsOnlyGovernanceMeetings') },
     {
       title: tx('duesRemittancesThisMonth'),
-      value: tx('receivedOfExpectedExpected', { received: money(metrics.duesRemittances.receivedAmount, metrics.duesRemittances.currency), expected: money(metrics.duesRemittances.expectedAmount, metrics.duesRemittances.currency) }),
+      value: remittances === null ? nothing : tx('receivedOfExpectedExpected', { received: money(remittances.receivedAmount, remittances.currency, uiLocale), expected: money(remittances.expectedAmount, remittances.currency, uiLocale) }),
       description: tx('employerRemittancesReceivedThisIs'),
     },
   ];

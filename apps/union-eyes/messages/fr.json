@@ -8008,6 +8008,8 @@
         "vulnTitle": "Signalement de vulnérabilités",
         "vulnDesc": "Si vous découvrez une vulnérabilité de sécurité, veuillez la signaler de manière responsable par courriel à",
         "vulnAck": ". Veuillez ne pas créer de tickets publics pour les questions de sécurité.",
+        "limitsTitle": "Ce que nous n’avons pas encore fait",
+        "limitsDesc": "Aucune firme indépendante n’a encore testé la sécurité de UnionEyes, et nous ne détenons aucune certification de sécurité. Les vérifications décrites sur cette page sont les nôtres. Nous l’indiquerons ici lorsque cela changera.",
         "complianceTitle": "Conformité",
         "complianceDesc": "UnionEyes est conçu pour être conforme à la LPRPDE (Loi sur la protection des renseignements personnels et les documents électroniques) et à la législation provinciale applicable en matière de vie privée. Pour plus de détails, consultez notre",
         "privacyPolicyLink": "Politique de confidentialité",

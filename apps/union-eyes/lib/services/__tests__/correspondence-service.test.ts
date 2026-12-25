@@ -155,14 +155,14 @@ describe('correspondence-service', () => {
     expect(updated.subject).toBe('N');
 
     h.queue = [[]];
-    await expect(updateCorrespondence({ id: 'missing', subject: 'N', actorUserId: 'u1' })).rejects.toThrow(
-      'Correspondence not found',
-    );
+    await expect(updateCorrespondence({ id: 'missing', subject: 'N', actorUserId: 'u1' })).rejects.toMatchObject({ code: 'NOT_FOUND' });
 
     h.queue = [[{ id: 'c1', status: 'approved' }]];
-    await expect(updateCorrespondence({ id: 'c1', subject: 'N', actorUserId: 'u1' })).rejects.toThrow(
-      'must be in draft',
-    );
+    await expect(updateCorrespondence({ id: 'c1', subject: 'N', actorUserId: 'u1' })).rejects.toMatchObject({ code: 'CONFLICT', message: 'Only a draft can be edited' });
+
+    // A step taken out of order is a refusal the reader can act on, never a server fault.
+    h.queue = [[{ id: 'c1', status: 'draft' }]];
+    await expect(approveCorrespondence('c1', { actorUserId: 'u2' })).rejects.toMatchObject({ code: 'CONFLICT' });
   });
 
   it('submitForReview handles happy path and signer guard', async () => {
@@ -171,7 +171,7 @@ describe('correspondence-service', () => {
     expect(updated.status).toBe('pending_review');
 
     h.queue = [[{ id: 'c1', status: 'draft', assignedSignerId: null }]];
-    await expect(submitForReview('c1', { actorUserId: 'u1' })).rejects.toThrow('assigned signer');
+    await expect(submitForReview('c1', { actorUserId: 'u1' })).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('who will sign') });
   });
 
   it('approve/requestRevision/dispatch/confirmDelivery/cancel flow transitions', async () => {
@@ -193,14 +193,10 @@ describe('correspondence-service', () => {
 
   it('signCorrespondence enforces signer ownership and signature validity', async () => {
     h.queue = [[{ id: 'c1', status: 'approved', assignedSignerId: 'u2' }]];
-    await expect(signCorrespondence('c1', { actorUserId: 'u1', signatureId: 's1' })).rejects.toThrow(
-      'Only the assigned signer',
-    );
+    await expect(signCorrespondence('c1', { actorUserId: 'u1', signatureId: 's1' })).rejects.toMatchObject({ code: 'FORBIDDEN' });
 
     h.queue = [[{ id: 'c1', status: 'approved', assignedSignerId: 'u1' }], []];
-    await expect(signCorrespondence('c1', { actorUserId: 'u1', signatureId: 's1' })).rejects.toThrow(
-      'Signature not found',
-    );
+    await expect(signCorrespondence('c1', { actorUserId: 'u1', signatureId: 's1' })).rejects.toMatchObject({ code: 'VALIDATION_ERROR' });
 
     h.queue = [[{ id: 'c1', status: 'approved', assignedSignerId: 'u1', organizationId: 'o1', referenceNumber: 'LTR-1' }], [{ id: 'sig1' }], [{ id: 'c1', status: 'signed' }], [], []];
     expect((await signCorrespondence('c1', { actorUserId: 'u1', signatureId: 'sig1' })).status).toBe('signed');

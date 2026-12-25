@@ -35,7 +35,7 @@ const ACTIVE_MEMBER_EXCLUDE = new Set(["inactive", "archived", "deleted", "disab
 const LEADERSHIP_CACHE_TTL_SECONDS = 600;
 const EXECUTIVE_CACHE_TTL_SECONDS = 600;
 const CACHE_NAMESPACE = "dashboard-kpis";
-const CACHE_VERSION = "v4";
+const CACHE_VERSION = "v5";
 
 /**
  * The dashboards aggregate in memory, so each read is bounded. A bound that is reached is never a silent truncation: the read asks
@@ -160,18 +160,19 @@ export interface LeadershipDashboardPayload {
 export interface ExecutiveMetricsPayload {
   totalMembers: number;
   activeGrievances: number;
-  /** Strategic goals whose status is at-risk or delayed. This is NOT an approval queue. */
-  atRiskStrategicGoals: number;
+  /** Strategic goals whose status is at-risk or delayed; null when no goal is recorded. This is NOT an approval queue. */
+  atRiskStrategicGoals: number | null;
   /** Grievance meeting dates in the next 30 days. These are case meetings, not governance meetings. */
   grievanceMeetingsNext30Days: number;
-  /** Employer dues remittances for the current month. This is NOT a budget or expenditure. */
+  /** Employer dues remittances for the current month; null when none is recorded. This is NOT a budget or expenditure. */
   duesRemittances: {
     expectedAmount: number;
     receivedAmount: number;
     currency: string;
-  };
+  } | null;
   membershipTrend: number;
-  grievanceResolutionRate: number;
+  /** Null when no grievance was filed in the window: there is nothing to take a share of. */
+  grievanceResolutionRate: number | null;
   provenance: DashboardProvenance;
 }
 
@@ -462,11 +463,13 @@ export function buildExecutiveMetrics(
   const resolvedGrievances = filteredGrievances.filter((g) => isResolvedStatus(g.status)).length;
   const grievanceResolutionRate = filteredGrievances.length > 0
     ? Math.round((resolvedGrievances / filteredGrievances.length) * 100)
-    : 0;
+    : null;
 
   const totalMembers = memberRows.filter((member) => !ACTIVE_MEMBER_EXCLUDE.has((member.status ?? "").toLowerCase())).length;
 
-  const atRiskStrategicGoals = goalRows.filter((goal) => goal.status === "at-risk" || goal.status === "delayed").length;
+  const atRiskStrategicGoals = goalRows.length > 0
+    ? goalRows.filter((goal) => goal.status === "at-risk" || goal.status === "delayed").length
+    : null;
 
   const grievanceMeetingsNext30Days = grievanceRows.filter((g) => {
     const meetingDate = asDate(g.meetingDate);
@@ -500,11 +503,7 @@ export function buildExecutiveMetrics(
     activeGrievances,
     atRiskStrategicGoals,
     grievanceMeetingsNext30Days,
-    duesRemittances: {
-      expectedAmount,
-      receivedAmount,
-      currency: "CAD",
-    },
+    duesRemittances: remittanceRows.length > 0 ? { expectedAmount, receivedAmount, currency: "CAD" } : null,
     membershipTrend,
     grievanceResolutionRate,
     provenance: {

@@ -15,6 +15,9 @@ import {
   type OcrPrivacyLabel,
 } from '@/lib/documents/ocr-intake'
 
+import { isPrivilegedLabel } from '@/lib/documents/privileged-label'
+import { PrivilegedLabelNote } from './privileged-label-note'
+import { usePrivacyLabelWords } from './privacy-label-words'
 import { useOrganizationId } from '@/lib/hooks/use-organization'
 import {
   submitRepositoryDocumentFile,
@@ -84,6 +87,7 @@ function OCRWorkspace({
   const locale = useLocale()
   const copy = useMemo(() => ocrCopy(locale), [locale])
   const receiptCopy = useTranslations('documentsPage.repository')
+  const labelWords = usePrivacyLabelWords()
   const [label, setLabel] = useState<OcrPrivacyLabel | ''>('')
   const [files, setFiles] = useState<OCRFile[]>([])
   const [notice, setNotice] = useState<string | null>(null)
@@ -354,13 +358,14 @@ function OCRWorkspace({
           className="rounded border px-3 py-2"
         >
           <option value="">{copy.chooseClassification}</option>
-          {OCR_PRIVACY_LABELS.map((value) => (
+          {OCR_PRIVACY_LABELS.filter((value) => caseId || !isPrivilegedLabel(value)).map((value) => (
             <option key={value} value={value}>
-              {value}
+              {labelWords(value)}
             </option>
           ))}
         </select>
       </label>
+      <PrivilegedLabelNote label={label} onCase={Boolean(caseId)} />
       <div
         className="rounded border border-dashed p-4"
         onDragOver={(event) => event.preventDefault()}
@@ -384,7 +389,7 @@ function OCRWorkspace({
       {files.map((entry) => (
         <article key={entry.id} className="rounded border p-3">
           <h3 className="font-medium">{entry.file.name}</h3>
-          <p className="text-sm">{entry.privacyLabel ?? '-'}</p>
+          <p className="text-sm">{labelWords(entry.privacyLabel)}</p>
           {entry.documentId ? <p className="text-sm">{copy.saved}</p> : null}
           <p className="text-sm" data-testid={`ocr-status-${entry.file.name}`}>
             {entry.notice ?? entry.status}

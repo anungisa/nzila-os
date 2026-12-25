@@ -77,6 +77,13 @@ S2.02-LEGACY-GATE uses the fresh preimage:
 - If the preimage lacks the current security function topology, all four cases run on authentic historical provenance before this transition. A current-schema bootstrap is not a substitute. The Step 1 exclusion does not authorize the upgrade.
 - If the preimage already has current topology, the four cases stay tracked for a later restore of an older database. They are still not passes, and they do not block this particular forward move.
 
+Two more transitions are skipped for the same kind of reason, and are named in the same file:
+
+- `apps/union-eyes/db/__tests__/operational-controls.postgres.test.ts`: the released operational-control programmes replayed over support grants that have no version. It needs a predecessor older than `0109`.
+- `apps/union-eyes/db/__tests__/authority-platform-kind.postgres.test.ts`: the released `0110` programme on a predecessor older than it.
+
+Limitation: the repository cannot build either predecessor, so these six transitions are not proven by any CI run. They are not passes. What is proven on a disposable database is the forward upgrade of the reviewed managed baseline: job `Native managed upgrade and preservation proof` of `.github/workflows/ue-v2-staging-forward-upgrade.yml`. The rehearsal on a restored copy of the staging database (S2.02-REHEARSAL) is where the six can be proven: it needs the authorised staging session. If the preimage already has the current topology, they stay open until an older database is restored, and they do not block this forward move.
+
 The owner is `team-union-eyes-engineering@nzila.ai`.
 
 ## Identity, storage and workers

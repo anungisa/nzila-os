@@ -22,6 +22,7 @@ import { loadCaseSubmissionSource } from '@/lib/documents/case-submission-source
 import { drizzleExecutor } from '@/lib/authority/store/route-adapter';
 import { decideDocumentRead, loadDocumentReadScopeIn } from '@/lib/documents/document-read-scope';
 import { loadUploaderNames } from '@/lib/documents/uploader-names';
+import { isPrivilegedLabel, PRIVILEGED_LABEL_NEEDS_CASE } from '@/lib/documents/privileged-label';
 import { allDocumentLinksWellFormed, readDocumentLinks, type DocumentLinkFact } from '@/lib/documents/document-links';
 
 const updateLabelSchema = z.object({
@@ -190,6 +191,7 @@ export const PATCH = withApi(
           .select({
             id: documents.id,
             privacyLabel: documents.privacyLabel,
+            uploadedBy: documents.uploadedBy,
             metadata: documents.metadata,
           })
           .from(documents)
@@ -207,6 +209,12 @@ export const PATCH = withApi(
       if (!before) return { kind: 'not_found' as const };
       const links = await readDocumentLinks(tx, organizationId, documentId);
       if (!allDocumentLinksWellFormed(links)) return { kind: 'not_found' as const };
+
+      // Lowering a label must never be the way to read a document: whoever changes it may open the document as it stands,
+      // or brought it in themselves and is correcting their own label.
+      const scope = await loadDocumentReadScopeIn(tx, { organizationId, userId }, [documentId]);
+      if (before.uploadedBy !== userId && !decideDocumentRead(scope, before, { userId, isStaff: true }).allowed) return { kind: 'forbidden' as const };
+      if (isPrivilegedLabel(parsed.data.privacyLabel) && !scope.caseBound.has(documentId)) return { kind: 'needs_case' as const };
 
       const original = links.some((link) => link.linkedEntityType === 'case') ? await loadCaseSubmissionSource(drizzleExecutor(tx), organizationId, documentId) : null;
       if (original?.proof.mode === 'member_submission') return { kind: 'retained' as const };
@@ -245,6 +253,10 @@ export const PATCH = withApi(
         return standardErrorResponse(ErrorCode.CONFLICT, 'The original member submission is retained and cannot be relabelled.');
       case 'not_found':
         return standardErrorResponse(ErrorCode.NOT_FOUND, 'Document not found');
+      case 'forbidden':
+        return standardErrorResponse(ErrorCode.FORBIDDEN, 'You do not have access to this document');
+      case 'needs_case':
+        return standardErrorResponse(ErrorCode.VALIDATION_ERROR, PRIVILEGED_LABEL_NEEDS_CASE);
       case 'blocked':
         return standardErrorResponse(ErrorCode.CONFLICT, `Document update blocked: ${outcome.reason}`);
       case 'updated':

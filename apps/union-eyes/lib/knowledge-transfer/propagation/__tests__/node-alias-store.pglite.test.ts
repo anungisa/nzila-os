@@ -108,17 +108,17 @@ describe('node alias store — real PGlite SQL', () => {
     const { createNodeAlias } = await import('../node-alias-store');
     await expect(
       createNodeAlias(ORG_A, { aliasLabel: '  ', canonicalConceptLabel: 'payroll_specialist', reason: 'x' }, 'reviewer-1'),
-    ).rejects.toThrow(/must not be empty/);
+    ).rejects.toThrow(/Both names are required/);
     await expect(
       createNodeAlias(ORG_A, { aliasLabel: 'payroll steward', canonicalConceptLabel: '  ', reason: 'x' }, 'reviewer-1'),
-    ).rejects.toThrow(/must not be empty/);
+    ).rejects.toThrow(/Both names are required/);
   });
 
   it('refuses a self-referential alias (a label aliased to itself names no migration at all)', async () => {
     const { createNodeAlias } = await import('../node-alias-store');
     await expect(
       createNodeAlias(ORG_A, { aliasLabel: 'payroll_specialist', canonicalConceptLabel: 'payroll_specialist', reason: 'x' }, 'reviewer-1'),
-    ).rejects.toThrow(/must differ/);
+    ).rejects.toThrow(/must be different/);
   });
 
   it('never returns or mutates another organization\'s aliases', async () => {
@@ -151,10 +151,10 @@ describe('node alias store — real PGlite SQL', () => {
     const { createNodeAlias } = await import('../node-alias-store');
     await expect(
       createNodeAlias(ORG_A, { aliasLabel: 'Payroll_Specialist', canonicalConceptLabel: 'payroll specialist', reason: 'x' }, 'reviewer-1'),
-    ).rejects.toThrow(/must differ/);
+    ).rejects.toThrow(/must be different/);
     await createNodeAlias(ORG_A, { aliasLabel: 'payroll steward', canonicalConceptLabel: 'payroll_specialist', reason: 'x' }, 'reviewer-1');
     await expect(
       createNodeAlias(ORG_A, { aliasLabel: 'pay desk', canonicalConceptLabel: 'Payroll_Steward', reason: 'x' }, 'reviewer-1'),
-    ).rejects.toThrow(/itself an active alias/);
+    ).rejects.toThrow(/itself recorded as another name/);
   });
 });

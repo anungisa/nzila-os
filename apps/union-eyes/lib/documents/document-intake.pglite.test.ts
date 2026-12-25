@@ -707,6 +707,53 @@ describe('version append from an intake', () => {
 });
 
 
+describe('a privacy label never hides a document from everyone, and never opens one', () => {
+  const relabel = (docId: string, privacyLabel: string, user: string) => {
+    asMember(user); stub.caller.role = 'steward';
+    return changeLabel(new Request(`https://t.test/api/documents/repository/${docId}`, { method: 'PATCH', body: JSON.stringify({ privacyLabel }) }), { params: { id: docId } });
+  };
+  const labelOf = async (docId: string) => (await q('SELECT privacy_label FROM documents WHERE id=$1', [docId])).rows;
+
+  it.each(['privileged', 'highly_sensitive'])('refuses %s outside a case and leaves the upload ready for another label', async (privacyLabel) => {
+    const intake = await openOk(`organization-${privacyLabel}`);
+    const refused = await post(createBody(intake.view.intakeId, { privacyLabel }));
+    expect(refused.status).toBe(400);
+    expect(JSON.stringify(await refused.json())).toContain('must be filed on the case it belongs to');
+    expect(await intakeRow(intake.view.intakeId)).toMatchObject({ status: 'open' });
+    expect((await q('SELECT id FROM documents')).rows).toHaveLength(0);
+    expect((await post(createBody(intake.view.intakeId, { privacyLabel: 'lro_confidential' }))).status).toBe(200);
+  });
+
+  it('accepts a privileged document on a case', async () => {
+    state.caseAuthority = { ...state.caseAuthority, canUploadDocuments: true, canModifyDocuments: true };
+    const intake = await openOk('privileged on a case');
+    expect((await post(createBody(intake.view.intakeId, { privacyLabel: 'privileged', linkedEntityType: 'case', linkedEntityId: id(70) }))).status).toBe(200);
+  });
+
+  it('does not let a representative lower the label of a document they may not open', async () => {
+    await addDocument(id(75), ORG_A, 'someone-else');
+    await q(`UPDATE documents SET privacy_label='lro_confidential' WHERE id=$1`, [id(75)]);
+    const before = await auditActions();
+    expect((await relabel(id(75), 'public_internal', USER)).status).toBe(403);
+    expect(await labelOf(id(75))).toEqual([{ privacy_label: 'lro_confidential' }]);
+    expect(await auditActions()).toEqual(before);
+    // The person who brought it in corrects their own label.
+    expect((await relabel(id(75), 'team_confidential', 'someone-else')).status).toBe(200);
+    expect(await labelOf(id(75))).toEqual([{ privacy_label: 'team_confidential' }]);
+    // Now any representative may open it, so any representative may classify it more strictly, but never out of reach.
+    expect((await relabel(id(75), 'privileged', USER)).status).toBe(400);
+    expect((await relabel(id(75), 'lro_confidential', USER)).status).toBe(200);
+  });
+
+  it('does not let a representative relabel another member’s personal record', async () => {
+    await addDocument(id(76), ORG_A, 'someone-else');
+    await q(`INSERT INTO document_links(organization_id,document_id,linked_entity_type,linked_entity_id,linked_by) VALUES($1,$2,'member',$3,'someone-else')`, [ORG_A, id(76), id(77)]);
+    expect((await relabel(id(76), 'public_internal', USER)).status).toBe(403);
+    expect(await labelOf(id(76))).toEqual([{ privacy_label: 'team_confidential' }]);
+  });
+});
+
+
 describe('case-link aliases retain case authority throughout repository acceptance and reads', () => {
   it('lists and opens both stored aliases under the same case filter, without another case leaking in', async () => {
     state.caseAuthority = { ...state.caseAuthority, canUploadDocuments: true, canModifyDocuments: true };

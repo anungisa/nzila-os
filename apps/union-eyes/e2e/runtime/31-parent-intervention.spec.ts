@@ -4,8 +4,7 @@
  */
 import { createHash, randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { Client } from 'pg';
-import { ownedRuntimeOperatorUrl } from '../../scripts/runtime/fixture-auth';
+import { queryOwnedRuntime } from '../../scripts/runtime/db-inspect';
 import { UE_TEST_ORGS } from '../../tests/fixtures/test-orgs';
 import { daysAhead, PEOPLE, ServedInstitution, type Person } from '../helpers/served-institution';
 
@@ -19,10 +18,7 @@ const trustee: Person = 'boardMember';
 
 /** No served screen moves an institution under another: the link is set for this journey, on its own database, and removed after it. */
 async function underParent(parent: string | null): Promise<void> {
-  const database = new Client({ connectionString: ownedRuntimeOperatorUrl() });
-  await database.connect();
-  try { await database.query('UPDATE public.organizations SET parent_id = $2 WHERE id = $1', [BRANCH, parent]); }
-  finally { await database.end(); }
+  await queryOwnedRuntime('UPDATE public.organizations SET parent_id = $2 WHERE id = $1', [BRANCH, parent]);
 }
 
 test.describe.configure({ mode: 'serial', timeout: 180_000 });

@@ -72,11 +72,7 @@ export const POST = withApi(
     if (!(await hasMinRole(NODE_ALIAS_AUTHOR_MIN_ROLE))) {
       throw ApiError.forbidden(`Recording a node identity alias requires at least ${NODE_ALIAS_AUTHOR_MIN_ROLE}`);
     }
-    try {
-      const alias = await createNodeAlias(organizationId!, body, userId!);
-      return { data: alias };
-    } catch (error) {
-      throw ApiError.badRequest(error instanceof Error ? error.message : 'Failed to record alias');
-    }
+    const alias = await createNodeAlias(organizationId!, body, userId!);
+    return { data: alias };
   },
 );

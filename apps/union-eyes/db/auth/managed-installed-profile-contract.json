@@ -630,12 +630,12 @@
       "user_management.user_sessions",
       "user_management.users"
     ],
-    "programmesSha256": "206a948b44d5dbb655a461c3dfe86e6edb9b393ad9419543e459e0e399c9129a",
+    "programmesSha256": "136402c945eacd984f78ea892c464e8ce3e64a8af3309305657dcb058e9f4156",
     "sourceSha256": "a2ae2ba90ae9deb09d19a8935db0767410d2289cae56efa854a5fc64499b58f8",
     "schemaTypesSha256": "0740bb768056f786a09802a0bddcc29a5aff91cd88f8083f42b720cdc31fab4c",
-    "physicalSourceSha256": "50379bfe3f80edf6b81a927fa633a733edb0432a0df5d2aed27b2415b1f65b92"
+    "physicalSourceSha256": "82d7ee6977345d13546e1c9bd91f56f73e6b82cbcba82b244b85fe0f854cf515"
   },
-  "freshGeometryArtifactSha256": "9c739a3daeb36c214222e48a8441a29885cd9390753d69cde79a386e01e78026",
+  "freshGeometryArtifactSha256": "097908cb12ba843a8ad5206f4ce192369ace72304ec5c15cbe4aa0dac0bf6a91",
   "predecessorGeometryArtifactSha256": "cdfa2164a7f183adb2706a9e4ac0583aa8eaeb24953393260f034ed486c20535",
   "geometryInputs": {
     "baseline": {
@@ -104695,7 +104695,7 @@
       {
         "phase": "function",
         "object": "ue_case_decision_audit_guard_v1()",
-        "sqlSha256": "552427675d2d77a06fe0455b17397bfe92fd9f459700c5e648716f1b714c31fd"
+        "sqlSha256": "6dc2128308f7a1b30829334f721ce8c59115d77f157754297e9837c64c20efab"
       },
       {
         "phase": "function",
@@ -104705,7 +104705,7 @@
       {
         "phase": "function",
         "object": "ue_case_decision_command_audit_guard_v1()",
-        "sqlSha256": "ac821eefd26d2d9ed7b3b4439fe4ac4ab5e2719f5d2938f742b6dace7febb521"
+        "sqlSha256": "1b7cb53fa0c25e0044343cac0fe1b009d5271d66d85a8a765bc4036cd9d50f2a"
       },
       {
         "phase": "function",
@@ -104735,7 +104735,7 @@
       {
         "phase": "function",
         "object": "ue_case_decision_source_guard_v1()",
-        "sqlSha256": "ea63a5ecefb0cf06de588c740f4aa076db5b1fac8f7aef2f5fe0f9a5addc2279"
+        "sqlSha256": "20fa68879383a3836ecebee1124efc0ea2fd740ab50bc5c2a95533b4e687f2fc"
       },
       {
         "phase": "function",
@@ -104769,7 +104769,7 @@
       {
         "phase": "function",
         "object": "ue_case_person_projection_read_v1(uuid,uuid)",
-        "sqlSha256": "54829987836e58a8398280b0ed2636b9062052ae44da5c5f59c945cbf4522872"
+        "sqlSha256": "5e62a6503ff73d5dcd5a1a72d91276308b5dc6de40be5b5dd0930b1ef2c693d8"
       },
       {
         "phase": "function",
@@ -219240,7 +219240,7 @@
       }
     ]
   },
-  "managedGeometryArtifactSha256": "9ee23eec1596dda99a4ffcdaf931b463ccc68b9e03822da943cf6894154661a5",
+  "managedGeometryArtifactSha256": "6add7decf7e85d774e1a37796304b9cd2e49ec26194435ba19dd32323c5e02c6",
   "originalMetadata": {
     "receiptDigest": "d52fb15ed7b7312cf90c093b7d6bf585b4e8e11cfab1208544d72cf9327b6903",
     "metadataDigest": "dc87163c33687fe9083721978b7edb98dccc3920e2e9e29dc6e8c2d277e0a8d3",

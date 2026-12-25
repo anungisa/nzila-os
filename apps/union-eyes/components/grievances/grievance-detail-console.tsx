@@ -60,6 +60,7 @@ import {
 import { requestAuthorizedDownload } from '@/lib/documents/document-repository-client'
 import { CASE_ACCESS_PURPOSES, type CaseAccessPurpose } from '@/lib/cases/case-access-purpose'
 import { journeyCopy } from '@/lib/documents/canonical-journey'
+import { PrivilegedLabelNote } from '@/components/documents/privileged-label-note'
 import { DocumentOcrReview } from '@/components/documents/document-ocr-review'
 import { failureDetail, failureLanguage, readApiFailure, readUserFailure, userFailureText } from '@/lib/client/api-envelope'
 import { useCodeLabel } from '@/lib/client/code-labels'
@@ -723,6 +724,7 @@ function GrievanceDetailWorkspace({
                   </option>
                 ))}
               </select>
+              <PrivilegedLabelNote label={uploadPayload.privacyLabel} onCase />
               {uploadError !== null && (
                 <p
                   role="alert"

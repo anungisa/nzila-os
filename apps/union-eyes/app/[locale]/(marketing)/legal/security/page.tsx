@@ -19,7 +19,7 @@ export const dynamic = 'force-dynamic';
 
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
-import { Shield, Lock, Eye, Server, Key, Bug, Mail } from 'lucide-react';
+import { Shield, Lock, Eye, Server, Key, Bug, Info, Mail } from 'lucide-react';
 import { buildLocaleAlternates } from '@/lib/marketing-seo';
 
 export async function generateMetadata({
@@ -115,6 +115,14 @@ export default async function SecurityPage({
                 {t('privacyPolicyLink')}
               </Link>.
             </p>
+          </section>
+
+          <section className="mb-12">
+            <div className="flex items-center gap-2 mb-4">
+              <Info className="h-5 w-5 text-violet-600" />
+              <h2 className="text-2xl font-semibold text-gray-900 mt-0!">{t('limitsTitle')}</h2>
+            </div>
+            <p className="text-gray-700">{t('limitsDesc')}</p>
           </section>
 
           <section className="mb-12 bg-slate-50 border border-slate-200 rounded-xl p-8">

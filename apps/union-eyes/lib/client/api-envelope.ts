@@ -173,6 +173,30 @@ export const GENERIC_FAILURE: Readonly<Record<FailureLanguage, string>> = {
 const BARE_SERVER_MESSAGES: ReadonlySet<string> = new Set(['Unauthorized', 'Forbidden', 'Not found', 'Internal server error']);
 
 const FRENCH_SERVER_MESSAGES: Readonly<Record<string, string>> = {
+  // Documents
+  'A privileged or highly sensitive document must be filed on the case it belongs to. Outside a case nobody could open it. To keep it to yourself, choose the representative confidential label.':
+    'Un document privilégié ou très sensible doit être versé au dossier auquel il appartient. Hors d’un dossier, personne ne pourrait l’ouvrir. Pour le garder pour vous, choisissez l’étiquette « Confidentiel au représentant ».',
+  // A member’s access
+  'Another administrator must change your own access': 'Une autre personne administratrice doit modifier votre propre accès.',
+  'This person’s access was not fully ended. End it again now.': 'L’accès de cette personne n’a pas été entièrement retiré. Retirez-le de nouveau maintenant.',
+  'This person’s access has not ended': 'L’accès de cette personne n’a pas pris fin.',
+  'Restoring the access of someone who holds an office needs an independent approval': 'Rétablir l’accès d’une personne qui occupe une fonction exige une approbation indépendante.',
+  'This person still holds mandates, delegations or case assignments from before. End each of them through governance, then restore access.': 'Cette personne détient encore des mandats, des délégations ou des dossiers d’avant. Mettez fin à chacun par la gouvernance, puis rétablissez l’accès.',
+  'This person has no account here. Send them an invitation instead.': 'Cette personne n’a pas de compte ici. Envoyez-lui plutôt une invitation.',
+  'This person’s access could not be restored. Nothing changed. Try again.': 'L’accès de cette personne n’a pas pu être rétabli. Rien n’a changé. Réessayez.',
+  // Names and extracted records
+  'Both names are required': 'Les deux noms sont obligatoires.',
+  'The two names must be different': 'Les deux noms doivent être différents.',
+  'The main name is itself recorded as another name: choose the name it points to': 'Le nom principal est lui-même inscrit comme autre nom : choisissez le nom auquel il renvoie.',
+  'Someone else reviewed this record while you were reading it. Reload it before deciding.': 'Quelqu’un d’autre a révisé cette fiche pendant votre lecture. Rechargez-la avant de décider.',
+  // Correspondence
+  'Only a draft can be edited': 'Seul un brouillon peut être modifié.',
+  'The correspondence is no longer a draft': 'Cette lettre n’est plus un brouillon.',
+  'This letter is no longer at the step where that can be done': 'Cette lettre n’est plus à l’étape où cette action est possible.',
+  'Choose who will sign this letter before submitting it for review': 'Choisissez la personne qui signera cette lettre avant de la soumettre à la révision.',
+  'Only the assigned signer can sign this letter': 'Seule la personne désignée peut signer cette lettre.',
+  'Choose one of your own signatures': 'Choisissez l’une de vos propres signatures.',
+  'The drafter of a correspondence cannot approve it': 'La personne qui a rédigé une lettre ne peut pas l’approuver.',
   // Assignment
   'This representative is not available for new cases.': 'Cette personne n’est pas disponible pour de nouveaux dossiers.',
   'This representative has reached their limit of open cases.': 'Cette personne a atteint sa limite de dossiers ouverts.',

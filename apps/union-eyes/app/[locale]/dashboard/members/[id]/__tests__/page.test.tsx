@@ -30,6 +30,11 @@ vi.mock('@/components/members/member-rights-panel', () => ({
 }))
 const push = vi.hoisted(() => vi.fn())
 
+// The access panel reads its own route (components/members/__tests__/member-access-panel.test.tsx).
+vi.mock('@/components/members/member-access-panel', () => ({
+  MemberAccessPanel: ({ memberId }: { memberId: string }) =>
+    createElement('aside', { 'data-testid': 'member-access', 'data-member-id': memberId }),
+}))
 vi.mock('next/navigation', () => ({
   useParams: () => ({ id: ids.member }),
   useRouter: () => ({ push }),

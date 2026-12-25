@@ -4625,12 +4625,13 @@
         "e2e/runtime/28-institution-records.spec.ts",
         "e2e/runtime/29-imported-cases.spec.ts",
         "e2e/runtime/30-institution-operations.spec.ts",
-        "e2e/runtime/31-parent-intervention.spec.ts"
+        "e2e/runtime/31-parent-intervention.spec.ts",
+        "e2e/runtime/32-people-letters-and-deadlines.spec.ts"
       ],
       "projects": [
         "desktop"
       ],
-      "expectedInstances": 69,
+      "expectedInstances": 74,
       "repeatEach": 1,
       "zeroSkipped": true,
       "runtimeProfile": "default-off",
@@ -4918,6 +4919,13 @@
         },
         {
           "project": "desktop",
+          "file": "e2e/runtime/26-procedural-rules.spec.ts",
+          "titlePath": [
+            "procedural-rules: rules written for one bargaining group govern that group only, and ask for the group when it is not recorded"
+          ]
+        },
+        {
+          "project": "desktop",
           "file": "e2e/runtime/27-inbound-integration.spec.ts",
           "titlePath": [
             "inbound-integration: a valid case is stored with its receipt, and the same event again changes nothing"
@@ -5138,6 +5146,34 @@
           "file": "e2e/runtime/31-parent-intervention.spec.ts",
           "titlePath": [
             "parent-intervention: the trustee follows the one review the branch named, from acceptance until revocation"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/32-people-letters-and-deadlines.spec.ts",
+          "titlePath": [
+            "institution-people: a reissued invitation has one live link, a revoked one is not revived, and ending access closes the session"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/32-people-letters-and-deadlines.spec.ts",
+          "titlePath": [
+            "institution-people: cases go to recorded expertise first, then to whoever has room, and never past anyone’s limit"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/32-people-letters-and-deadlines.spec.ts",
+          "titlePath": [
+            "institution-people: a letter is approved by someone other than its author, signed by its signer, and recorded as mailed once"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/32-people-letters-and-deadlines.spec.ts",
+          "titlePath": [
+            "institution-people: a member’s equity answers are theirs alone, and are reported only as totals too large to name anyone"
           ]
         }
       ]

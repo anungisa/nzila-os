@@ -156,6 +156,14 @@ describe("dashboard-kpi-service", () => {
     expect(result.provenance.sources.some((s) => s.table === "organization_members")).toBe(true);
   });
 
+  it("buildExecutiveMetrics reports nothing recorded as unmeasured, never as zero", () => {
+    const result = buildExecutiveMetrics([], [], [], [], "monthly", iso("2026-02-12T00:00:00.000Z"));
+    expect(result).toMatchObject({ atRiskStrategicGoals: null, grievanceResolutionRate: null, duesRemittances: null });
+    expect(result).toMatchObject({ totalMembers: 0, activeGrievances: 0, grievanceMeetingsNext30Days: 0 });
+    const onTrack = buildExecutiveMetrics([], [], [{ id: "g-1", status: "on-track" }] as never, [], "monthly", iso("2026-02-12T00:00:00.000Z"));
+    expect(onTrack.atRiskStrategicGoals).toBe(0);
+  });
+
   it("buildLeadershipDashboard exercises weekly buckets and sorted alert/employer branches", () => {
     const grievances = [
       {
@@ -886,7 +894,8 @@ describe("dashboard-kpi-service", () => {
     );
 
     expect(result.totalMembers).toBe(1);
-    expect(result.grievanceResolutionRate).toBe(0);
+    // Neither row has a readable filing date, so nothing falls in the window to take a share of.
+    expect(result.grievanceResolutionRate).toBeNull();
     expect(result.membershipTrend).toBe(0);
     expect(result.duesRemittances.receivedAmount).toBe(0);
     expect(result.duesRemittances.expectedAmount).toBe(0);
