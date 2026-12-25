@@ -10,6 +10,7 @@ import { PacketLifecycleConsole } from './packet-lifecycle-console'
 import { MemberAccount } from './member-account'
 import { ExternalRecipientLinkConsole } from './external-recipient-console'
 import { ExternalPacketPreparationConsole } from './external-packet-preparation-console'
+import { CaseMandateChoice } from './case-mandate-choice'
 import { authorityRequest } from '@/lib/governance/authority-client'
 import { failureLanguage, userFailureText } from '@/lib/client/api-envelope'
 import {
@@ -509,7 +510,7 @@ function Workspace({ grievanceId, organizationId }: Props) {
                     )
                   }}
                 >
-                  <RecordFields kind={kind} view={snapshot.representation} />
+                  <RecordFields kind={kind} view={snapshot.representation} caseId={grievanceId} />
                   <Action type="submit">
                     {t('Record this decision', 'Consigner cette décision')}
                   </Action>
@@ -644,7 +645,7 @@ function Workspace({ grievanceId, organizationId }: Props) {
   )
 }
 type Words = (en: string, fr: string) => string
-function RecordFields({ kind, view }: { kind: RecordKind; view: RepresentationDisplay }) {
+function RecordFields({ kind, view, caseId }: { kind: RecordKind; view: RepresentationDisplay; caseId: string }) {
   const t = useProcedureWords()
   const summary = (
     <Area
@@ -830,7 +831,7 @@ function RecordFields({ kind, view }: { kind: RecordKind; view: RepresentationDi
           <option value="not_adjudicable">{t('Not adjudicable; preserve final decision separately', 'Non admissible à l’arbitrage; conserver séparément la décision finale')}</option>
           <option value="eligible">{t('Eligible under the applicable adopted procedure', 'Admissible selon la procédure applicable adoptée')}</option>
         </Select>}
-        <Field required name="mandateId" label={t('Accepted case-specific mandate reference', 'Référence du mandat accepté propre au dossier')} />
+        <CaseMandateChoice required caseId={caseId} name="mandateId" label={t('Your accepted mandate for this case', 'Votre mandat accepté pour ce dossier')} />
         <Field required name="evidenceRef" label={t('Source evidence reference', 'Référence de la preuve source')} />
         <Area required name="note" label={t('Reviewed decision and reasons', 'Décision révisée et motifs')} />
       </>

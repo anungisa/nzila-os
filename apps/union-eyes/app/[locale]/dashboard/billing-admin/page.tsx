@@ -220,22 +220,22 @@ export default async function BillingAdminDashboard({
 
       <Tabs defaultValue={activeTab} className="space-y-4">
         <TabsList>
-          <TabsTrigger value="overview">
+          <TabsTrigger value="overview" asChild>
             <Link href={`/${locale}/dashboard/billing-admin`} className="no-underline">{t('tabs.overview')}</Link>
           </TabsTrigger>
-          <TabsTrigger value="subscriptions">
+          <TabsTrigger value="subscriptions" asChild>
             <Link href={`/${locale}/dashboard/billing-admin?tab=subscriptions`} className="no-underline">
               {t('tabs.subscriptions', { count: stats.activeSubscriptions })}
             </Link>
           </TabsTrigger>
-          <TabsTrigger value="invoices">
+          <TabsTrigger value="invoices" asChild>
             <Link href={`/${locale}/dashboard/billing-admin?tab=invoices`} className="no-underline">
               {t('tabs.invoices')} {stats.overdueInvoices > 0 && (
                 <Badge variant="destructive" className="ml-1.5 text-xs">{stats.overdueInvoices}</Badge>
               )}
             </Link>
           </TabsTrigger>
-          <TabsTrigger value="payments">
+          <TabsTrigger value="payments" asChild>
             <Link href={`/${locale}/dashboard/billing-admin?tab=payments`} className="no-underline">
               {t('tabs.payments', { count: stats.totalPayments })}
             </Link>

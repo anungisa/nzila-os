@@ -41,6 +41,7 @@ beforeEach(() => {
   computed = false
   serial = 1
   m.fetch.mockImplementation(async (url: string, init?: RequestInit) => {
+    if (url === '/api/governance/authority/mandates') return Response.json({ data: [] })
     if (url === '/api/procedural-rules/rule-sets')
       return libraryStatus === 200
         ? envelope([libraryRule()])

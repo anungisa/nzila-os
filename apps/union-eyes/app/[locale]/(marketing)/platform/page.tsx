@@ -269,7 +269,7 @@ export default async function PlatformOverviewPage({
                   </div>
                 </div>
                 <p className="mb-5 text-sm leading-relaxed text-gray-700">{p.body}</p>
-                <div className="flex items-center justify-between border-t border-gray-100 pt-4 text-xs text-gray-400">
+                <div className="flex items-center justify-between border-t border-gray-100 pt-4 text-xs text-gray-500">
                   <code className="rounded bg-gray-50 px-2 py-1 text-gray-600">
                     /{p.runtime}
                   </code>

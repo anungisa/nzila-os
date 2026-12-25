@@ -20,7 +20,7 @@ export default function RootError({
   }, [error]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-4">
+    <main id="main-content" tabIndex={-1} className="flex min-h-screen items-center justify-center bg-background p-4">
           <div className="w-full max-w-md space-y-6 text-center">
             <div className="flex justify-center">
               <div className="rounded-full bg-yellow-100 p-3">
@@ -62,6 +62,6 @@ export default function RootError({
               </details>
             )}
           </div>
-        </div>
+        </main>
   );
 }

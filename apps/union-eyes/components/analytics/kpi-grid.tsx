@@ -25,9 +25,9 @@ interface KPIGridProps {
 }
 
 const HEALTH_TEXT: Record<KpiHealth, string> = {
-  on_track: 'text-green-600',
-  at_risk: 'text-orange-600',
-  critical: 'text-red-600',
+  on_track: 'text-green-700',
+  at_risk: 'text-orange-700',
+  critical: 'text-red-700',
   no_data: 'text-foreground',
 };
 

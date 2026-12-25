@@ -15,6 +15,7 @@ import {
   INBOUND_CASE_PRIORITIES,
 } from '@/lib/integrations/inbound/inbound-case-contract'
 import { isUuid } from '@/lib/page-data/uuid'
+import { ScrollRegion } from '@/components/ui/scroll-region'
 
 type Overview = NonNullable<Awaited<ReturnType<typeof readInboundSource>>>
 type Choice = { id: string; sourceKey: string; status: string }
@@ -543,7 +544,7 @@ export function InboundIntegrationConsole() {
               <p className="break-all">
                 {t('mappingReference')}: {mapping.ruleDigest}
               </p>
-              <div className="overflow-x-auto">
+              <ScrollRegion className="overflow-x-auto">
                 <table className="w-full text-sm">
                   <caption>{t('mappingReview')}</caption>
                   <thead>
@@ -567,7 +568,7 @@ export function InboundIntegrationConsole() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </ScrollRegion>
               {!mapping.adoptedAt && (
                 <>
                   <label className="block">
@@ -691,7 +692,7 @@ export function InboundIntegrationConsole() {
               </Button>
             )}
           </div>
-          <div className="overflow-x-auto">
+          <ScrollRegion className="overflow-x-auto">
             <table className="w-full text-sm">
               <caption>{t('receiptsCaption')}</caption>
               <thead>
@@ -741,7 +742,7 @@ export function InboundIntegrationConsole() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollRegion>
           {reviewReceipt && (
             <fieldset className="border p-3 rounded space-y-3">
               <legend>{t('reviewQuarantine')}</legend>

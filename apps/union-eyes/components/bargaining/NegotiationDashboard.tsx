@@ -91,9 +91,12 @@ export function NegotiationDashboard({ organizationId }: NegotiationDashboardPro
     }
   };
 
+  const heading = <h1 className="text-3xl font-bold tracking-tight">{t("title")}</h1>;
+
   if (loading) {
     return (
       <div className="space-y-4">
+        {heading}
         <Skeleton className="h-32 w-full" />
         <Skeleton className="h-32 w-full" />
         <Skeleton className="h-32 w-full" />
@@ -103,10 +106,13 @@ export function NegotiationDashboard({ organizationId }: NegotiationDashboardPro
 
   if (error) {
     return (
-      <Alert variant="destructive">
-        <AlertTriangle className="h-4 w-4" />
-        <AlertDescription>{error}</AlertDescription>
-      </Alert>
+      <div className="space-y-4">
+        {heading}
+        <Alert variant="destructive">
+          <AlertTriangle className="h-4 w-4" />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      </div>
     );
   }
 
@@ -126,7 +132,7 @@ export function NegotiationDashboard({ organizationId }: NegotiationDashboardPro
       {/* Header with Create Button */}
       <div className="flex justify-between items-center">
         <div>
-          <h2 className="text-3xl font-bold tracking-tight">{t("title")}</h2>
+          {heading}
           <p className="text-muted-foreground">
             {t("subtitle")}
           </p>

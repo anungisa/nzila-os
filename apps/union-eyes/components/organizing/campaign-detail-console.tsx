@@ -128,11 +128,11 @@ export function CampaignDetailConsole({ campaignId }: { campaignId: string }) {
                     Retry
                   </Button>
                 )}
-                <Link href={`${localePrefix}/dashboard/organizing`}>
-                  <Button variant="outline">
+                <Button variant="outline" asChild>
+                  <Link href={`${localePrefix}/dashboard/organizing`}>
                     <ArrowLeft className="w-4 h-4 mr-2" /> Back to Campaigns
-                  </Button>
-                </Link>
+                  </Link>
+                </Button>
               </div>
             </div>
           </CardContent>
@@ -148,11 +148,11 @@ export function CampaignDetailConsole({ campaignId }: { campaignId: string }) {
   return (
     <div className="p-6 space-y-6">
       <div className="flex items-center gap-4">
-        <Link href={`${localePrefix}/dashboard/organizing`}>
-          <Button variant="ghost" size="sm">
+        <Button variant="ghost" size="sm" asChild>
+          <Link href={`${localePrefix}/dashboard/organizing`}>
             <ArrowLeft className="w-4 h-4 mr-1" /> Back
-          </Button>
-        </Link>
+          </Link>
+        </Button>
       </div>
 
       <div className="flex items-start justify-between">

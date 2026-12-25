@@ -797,7 +797,8 @@ describe.skipIf(!URL)('the batch ingestion over the real grievance, document and
     await expect(decide(h3.id, 'keep_platform')).rejects.toThrow('RECONCILIATION_DECISION_NOT_PERMITTED')
 
     const operation = randomUUID()
-    const first = await decide(h2.id, 'replay', { documentaryFields: ['legacy_score'] }, operation)
+    // As the route sends it: every choice named, the ones not made undefined.
+    const first = await decide(h2.id, 'replay', { documentaryFields: ['legacy_score'], confidentiality: undefined, representativeHistoricalOnly: undefined }, operation)
     expect(first).toMatchObject({ state: 'decided', replayed: false })
     expect(first.receiptDigest).toMatch(/^[0-9a-f]{64}$/)
     // Replay protection: the same operation returns the same receipt; any other decision of a decided item is refused.

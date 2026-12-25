@@ -238,7 +238,7 @@ export function PrioritiesConsole({ role }: { role?: string | null }) {
               <CardContent className="py-16 text-center">
                 <CheckCircle2 size={40} className="mx-auto text-green-400 mb-3" />
                 <p className="text-gray-500 font-medium">{copy.empty}</p>
-                <p className="text-gray-400 text-sm mt-1">{copy.emptyHint}</p>
+                <p className="text-gray-500 text-sm mt-1">{copy.emptyHint}</p>
               </CardContent>
             </Card>
           )}
@@ -270,7 +270,7 @@ export function PrioritiesConsole({ role }: { role?: string | null }) {
                         </div>
                         <p className="text-xs text-gray-500">{item.reason}</p>
                         {item.dueDate && (
-                          <span className="flex items-center gap-1 mt-1 text-[11px] text-gray-400">
+                          <span className="flex items-center gap-1 mt-1 text-[11px] text-gray-500">
                             <Calendar size={10} />
                             {formatDay(item.dueDate, locale, "numeric")}
                           </span>

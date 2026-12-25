@@ -135,6 +135,16 @@ describe('POST /api/workbench/assign', () => {
     expect(m.persistAtomicAudit).not.toHaveBeenCalled();
   });
 
+  it('says a representative is at their limit rather than questioning the officer', async () => {
+    const { RepresentativeUnavailableError } = await import('@/lib/cases/assignment-errors');
+    m.getCaseActor.mockResolvedValue(chief);
+    m.assignPrimaryRepresentative.mockRejectedValue(new RepresentativeUnavailableError('This representative has reached their limit of open cases.'));
+    const { POST } = await import('../workbench/assign/route');
+    const res = await POST(ctx({ claimId, assignTo: 'steward-2' })) as Response;
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: 'This representative has reached their limit of open cases.' });
+  });
+
   it('returns 404 for a claim outside the actor read scope (e.g. another organization)', async () => {
     m.getCaseActor.mockResolvedValue(chief);
     m.findReadableCase.mockResolvedValue(null);

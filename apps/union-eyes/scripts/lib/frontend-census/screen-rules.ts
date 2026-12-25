@@ -12,11 +12,16 @@
  *     the catalog does not know (`labels[code] ?? humanize(code)`) is the one use that is not a finding.
  *   - EXACT_LOCALE: `locale === 'fr'`. The addresses carry `fr-CA`, so the comparison is never true.
  *   - ENGLISH_LITERAL: words in the source that are shown in every language: text, a text attribute, or a `label`/`title`/… of an object.
+ *   - LOW_CONTRAST: white text on a palette shade it does not reach 4.5:1 against (WCAG 1.4.3), as `bg-green-600`, or text in a palette colour that does not read on what the
+ *     file puts behind it, as `text-gray-400` on white (text-contrast.ts). The next darker shade does.
+ *   - NESTED_CONTROL: a link or button drawn inside another, as `<Button><Link>` without `asChild`: a screen reader announces one of them, and a keyboard stops twice.
+ *   - SCROLL_NO_FOCUS: a plain box that scrolls (`overflow-auto`) and takes no focus: a keyboard cannot move what it holds. `ScrollRegion` (components/ui) can be focused while it scrolls.
  * Primitives (components/ui) are not read. A site that is right as written is accepted by name, with the reason, in ACCEPTED of scripts/runtime/screen-rules-census.ts.
  */
 import ts from 'typescript'
+import { lowTextContrast, type Palette } from './text-contrast'
 
-export type ScreenRuleKind = 'UNNAMED_BUTTON' | 'UNNAMED_INPUT' | 'HIDDEN_FILE_INPUT' | 'CLICK_ONLY' | 'RAW_FAILURE_TEXT' | 'RAW_CODE' | 'EXACT_LOCALE' | 'ENGLISH_LITERAL'
+export type ScreenRuleKind = 'UNNAMED_BUTTON' | 'UNNAMED_INPUT' | 'HIDDEN_FILE_INPUT' | 'CLICK_ONLY' | 'RAW_FAILURE_TEXT' | 'RAW_CODE' | 'EXACT_LOCALE' | 'ENGLISH_LITERAL' | 'LOW_CONTRAST' | 'NESTED_CONTROL' | 'SCROLL_NO_FOCUS'
 
 export interface ScreenProblem {
   kind: ScreenRuleKind
@@ -26,10 +31,25 @@ export interface ScreenProblem {
 
 const FIELD = /^(?:input|Input|textarea|Textarea|select|SelectTrigger|Checkbox|Switch)$/
 const PRESSED = /^(?:button|Button|a|Link|motion\.(?:button|a))$/
+/** Drawn as a button or a link unless `asChild` hands that to what is inside. */
+const HOLDS_NO_CONTROL = /^(?:button|Button|a|Link|summary|motion\.(?:button|a)|SelectTrigger|DropdownMenuItem|\w+Trigger)$/
 const LABELLING = /^(?:label|Label|FormControl|FormItem)$/
 const PLAIN = /^(?:div|span|li|ul|p|td|tr|section|article|TableRow|TableCell|Card|CardContent|CardHeader|motion\.(?:div|li|span|tr|section|article))$/
 const RAW_HELPERS = new Set(['readApiError', 'apiErrorMessage', 'apiErrorMessageFor', 'failureText'])
 const FAILURE_NAME = /^(?:e|ex|err|error|problem|failure|reason|cause|\w+(?:Error|Failure))$/
+
+/** The lightest shade of each palette colour that white text reads on at 4.5:1. */
+const WHITE_READS_FROM: Readonly<Record<string, number>> = {
+  slate: 500, gray: 500, zinc: 500, neutral: 500, stone: 500, red: 600, orange: 700, amber: 700, yellow: 700, lime: 700, green: 700, emerald: 700, teal: 700, cyan: 700, sky: 700,
+  blue: 600, indigo: 600, violet: 600, purple: 600, fuchsia: 600, pink: 600, rose: 600,
+}
+const WHITE_TEXT = /(?<![\w:-])text-white(?![\w/])/
+
+/** The shades in one class list that its white text does not read on. A tint (`bg-green-500/10`), a `hover:` and a `dark:` shade are other states. */
+export function lowContrastShades(classes: string, whiteText = WHITE_TEXT.test(classes)): string[] {
+  if (!whiteText) return []
+  return [...classes.matchAll(/(?<![\w:-])bg-([a-z]+)-(\d{2,3})(?![\w/])/g)].filter(([, hue, shade]) => Number(shade) < (WHITE_READS_FROM[hue] ?? 0)).map(([shade]) => shade)
+}
 
 const TEXT_ATTRIBUTES = new Set(['title', 'placeholder', 'aria-label', 'alt', 'label', 'description', 'message', 'emptyMessage', 'heading', 'subtitle', 'text', 'helperText', 'confirmLabel', 'cancelLabel'])
 const TEXT_PROPERTIES = new Set(['label', 'title', 'description', 'message', 'emptyState', 'question', 'text', 'heading', 'subtitle', 'body', 'hint', 'placeholder', 'summary'])
@@ -171,7 +191,7 @@ export function isScreenSource(file: string): boolean {
   return /\.tsx?$/.test(file) && !/(?:^|\/)components\/ui\//.test(file) && !/\.(?:test|spec|stories|d)\./.test(file)
 }
 
-export function findScreenProblems(file: string, text: string): ScreenProblem[] {
+export function findScreenProblems(file: string, text: string, palette: Palette = new Map()): ScreenProblem[] {
   if (!isScreenSource(file) || /from ['"]@react-pdf\/renderer['"]/.test(text)) return []
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
   const found: ScreenProblem[] = []
@@ -199,9 +219,19 @@ export function findScreenProblems(file: string, text: string): ScreenProblem[] 
     ts.forEachChild(node, collect)
   }
   collect(source)
+  if (palette.size) for (const low of lowTextContrast(source, palette)) add(low.node, 'LOW_CONTRAST', `text-${low.shade} on ${low.behind} is ${low.ratio.toFixed(2)}:1${low.use ? `, text-${low.use} reads` : ''}`)
 
   const insideSpeller = (node: ts.Node): boolean => {
     for (let parent = node.parent; parent; parent = parent.parent) if ((ts.isVariableDeclaration(parent) || ts.isFunctionDeclaration(parent)) && spellers.has(parent.name?.getText() ?? '')) return true
+    return false
+  }
+
+  /** Whether another button or link is drawn around it. What an attribute holds (`icon={…}`) is drawn wherever that component puts it. */
+  const insideControl = (node: Element): boolean => {
+    for (let parent = ts.isJsxOpeningElement(node) ? node.parent.parent : node.parent; parent; parent = parent.parent) {
+      if (ts.isJsxAttribute(parent)) return false
+      if (ts.isJsxElement(parent) && HOLDS_NO_CONTROL.test(parent.openingElement.tagName.getText()) && !attributesOf(parent.openingElement).values.has('asChild')) return true
+    }
     return false
   }
 
@@ -215,6 +245,11 @@ export function findScreenProblems(file: string, text: string): ScreenProblem[] 
       if (!whole || !hasText(whole)) add(node, 'UNNAMED_BUTTON', node.parent.getText())
     }
     if (tag === 'input' && values.get('type') === 'file' && /(?:^|\s)hidden(?:\s|$)/.test(values.get('className') ?? '') && !pickers.has(values.get('ref') ?? '')) add(node, 'HIDDEN_FILE_INPUT')
+    // The filled badge draws white text without saying so in the class; a text colour of its own replaces it.
+    const classes = values.get('className') ?? ''
+    if (tag === 'Badge' && /^(?:default|destructive|)$/.test(values.get('variant') ?? '') && !/(?<![\w:-])text-[a-z]+(?:-\d|(?![\w-]))/.test(classes.replace(/text-(?:xs|sm|base|lg|xl)\b/g, '')) && lowContrastShades(classes, true).length) add(node, 'LOW_CONTRAST')
+    if (/^(?:div|pre|section|ul|main)$/.test(tag) && !values.has('tabIndex') && /(?<![\w:-])overflow-(?:x-|y-)?(?:auto|scroll)\b/.test(classes)) add(node, 'SCROLL_NO_FOCUS')
+    if (HOLDS_NO_CONTROL.test(tag) && !values.has('asChild') && insideControl(node)) add(node, 'NESTED_CONTROL')
     const click = values.get('onClick')
     if (click && PLAIN.test(tag) && !(values.has('role') && values.has('onKeyDown')) && !/^\(?\w*\)?\s*=>\s*\w+\.stopPropagation\(\)$/.test(click) && !repeatedInside(node, click)) add(node, 'CLICK_ONLY')
   }
@@ -238,6 +273,7 @@ export function findScreenProblems(file: string, text: string): ScreenProblem[] 
 
   const visit = (node: ts.Node): void => {
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) element(node)
+    if ((ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)) && lowContrastShades(node.text).length) add(node, 'LOW_CONTRAST', node.text)
     else if (ts.isJsxText(node)) {
       if (isWords(node.text) && !inLanguageBranch(node, declared)) add(node, 'ENGLISH_LITERAL')
     } else if (ts.isJsxAttribute(node) && TEXT_ATTRIBUTES.has(node.name.getText())) {

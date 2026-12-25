@@ -30,17 +30,17 @@ function useStatusConfig(): Record<
   return {
     active: {
       icon: CheckCircle2,
-      color: 'text-emerald-600 bg-emerald-50 border-emerald-200',
+      color: 'text-emerald-700 bg-emerald-50 border-emerald-200',
       label: tx('active'),
     },
     degraded: {
       icon: AlertCircle,
-      color: 'text-amber-600 bg-amber-50 border-amber-200',
+      color: 'text-amber-700 bg-amber-50 border-amber-200',
       label: tx('degraded'),
     },
     error: {
       icon: XCircle,
-      color: 'text-red-600 bg-red-50 border-red-200',
+      color: 'text-red-700 bg-red-50 border-red-200',
       label: tx('error'),
     },
     unknown: {

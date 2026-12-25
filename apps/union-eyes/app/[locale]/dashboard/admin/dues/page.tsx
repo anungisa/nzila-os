@@ -37,6 +37,7 @@ import {
 import { logger } from '@/lib/logger';
 import { ApiShapeError, envelopeData, isRecord, failureLanguage, readApiFailure, userFailureText } from '@/lib/client/api-envelope';
 import { recordedDay } from '@/lib/client/day';
+import { ScrollRegion } from '@/components/ui/scroll-region';
 
 // =============================================================================
 // TYPES
@@ -143,7 +144,7 @@ function KpiCard({ title, value, change, icon, description }: KpiCardProps) {
           <div className="flex items-center space-x-1 text-xs text-muted-foreground mt-1">
             {isPositive && <TrendingUp className="h-3 w-3 text-green-600" />}
             {isNegative && <TrendingDown className="h-3 w-3 text-red-600" />}
-            <span className={isPositive ? 'text-green-600' : isNegative ? 'text-red-600' : ''}>
+            <span className={isPositive ? 'text-green-700' : isNegative ? 'text-red-700' : ''}>
               {t('fromLastMonth', { change: `${change > 0 ? '+' : ''}${change.toFixed(1)}` })}
             </span>
           </div>
@@ -325,7 +326,7 @@ export default function AdminDuesDashboard() {
           <CardContent className="space-y-3">
             <div className="flex justify-between items-center">
               <span className="text-sm text-muted-foreground">{t('collectedLabel')}</span>
-              <span className="text-lg font-bold text-green-600">
+              <span className="text-lg font-bold text-green-700">
                 {formatCurrency(data.periodStats.thisMonth.collected, locale)}
               </span>
             </div>
@@ -352,7 +353,7 @@ export default function AdminDuesDashboard() {
           <CardContent className="space-y-3">
             <div className="flex justify-between items-center">
               <span className="text-sm text-muted-foreground">{t('collectedLabel')}</span>
-              <span className="text-lg font-bold text-green-600">
+              <span className="text-lg font-bold text-green-700">
                 {formatCurrency(data.periodStats.lastMonth.collected, locale)}
               </span>
             </div>
@@ -438,7 +439,7 @@ export default function AdminDuesDashboard() {
               <p className="text-sm text-muted-foreground">{t('noRecentPaymentsDescription')}</p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <ScrollRegion className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
@@ -474,7 +475,7 @@ export default function AdminDuesDashboard() {
                   ))}
                 </TableBody>
               </Table>
-            </div>
+            </ScrollRegion>
           )}
         </CardContent>
       </Card>

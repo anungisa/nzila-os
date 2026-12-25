@@ -578,7 +578,7 @@ export default async function OrganizationalContinuityRiskPage({
           >
             {isFr ? 'Commencer l\'évaluation' : COPY.hero.primaryCta}
           </Link>
-          <p className="text-xs font-light text-stone-400">
+          <p className="text-xs font-light text-stone-500">
             {isFr
               ? "Aucune donnée personnelle n'est collectée. Les profils sont identifiés par des identifiants UUID uniquement."
               : 'No personal data is collected. Profiles are identified by UUID only.'}
@@ -587,7 +587,7 @@ export default async function OrganizationalContinuityRiskPage({
 
         {/* Minimal branded footer line — no full marketing footer */}
         <div className="mx-auto mt-16 max-w-5xl border-t border-stone-200 px-6 pt-8">
-          <div className="flex flex-col items-center justify-between gap-3 text-xs font-light text-stone-400 sm:flex-row">
+          <div className="flex flex-col items-center justify-between gap-3 text-xs font-light text-stone-500 sm:flex-row">
             <p>
               {isFr
                 ? '© UnionEyes — Infrastructure de continuité organisationnelle.'

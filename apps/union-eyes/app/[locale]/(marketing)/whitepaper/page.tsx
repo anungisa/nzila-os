@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { heroImagery } from '@/lib/marketing-hero-imagery';
 import { buildLocaleAlternates } from '@/lib/marketing-seo';
 import { getWhitepaperBlocks } from '@/lib/whitepaper/continuity-gap';
+import { ScrollRegion } from '@/components/ui/scroll-region';
 // PDF download temporarily hidden; keep PrintPdfButton import path available for re-enable.
 // import { PrintPdfButton } from './PrintPdfButton';
 
@@ -380,7 +381,7 @@ function applyTrademark(
     result.push(
       <span key={`${keyPrefix}-tm-${i++}-${match.index}`} className="whitespace-nowrap">
         OCI
-        <sup className="ml-px align-super text-[0.6em] font-medium text-slate-500">™</sup>
+        <sup className="ml-px align-super text-[0.6em] font-medium text-slate-600">™</sup>
       </span>,
     );
     lastIndex = match.index + match[0].length;
@@ -1185,7 +1186,7 @@ export default async function LocaleWhitepaperPage({
                 {tocHeadings.map((heading, index) => (
                   <li key={heading}>
                     <a href={`#${slugify(heading)}`} className="group inline-flex items-start gap-2 transition-colors hover:text-[#1f5b84]">
-                      <span className="mt-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-slate-100 text-[11px] font-semibold text-slate-500 group-hover:bg-[#1f5b84]/10 group-hover:text-[#1f5b84]">{index + 1}</span>
+                      <span className="mt-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-slate-100 text-[11px] font-semibold text-slate-600 group-hover:bg-[#1f5b84]/10 group-hover:text-[#1f5b84]">{index + 1}</span>
                       <span>{renderInline(stripSectionPrefix(heading), `toc-${index}`)}</span>
                     </a>
                   </li>
@@ -1350,7 +1351,7 @@ export default async function LocaleWhitepaperPage({
                         if (segment.type === 'table') {
                           return (
                             <figure key={key} className="my-3 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-                              <div className="overflow-x-auto">
+                              <ScrollRegion className="overflow-x-auto">
                                 <table className="w-full border-collapse text-left text-[0.95rem] leading-6 text-slate-700">
                                   <thead>
                                     <tr className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-600">
@@ -1380,7 +1381,7 @@ export default async function LocaleWhitepaperPage({
                                     ))}
                                   </tbody>
                                 </table>
-                              </div>
+                              </ScrollRegion>
                               {segment.caption ? (
                                 <figcaption className="border-t border-slate-100 bg-slate-50/70 px-4 py-2 text-xs italic text-slate-500">
                                   {renderInline(segment.caption, `${key}-cap`)}

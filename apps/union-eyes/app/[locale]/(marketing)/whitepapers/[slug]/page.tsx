@@ -191,7 +191,7 @@ export default async function MarkdownWhitepaperPage({ params }: Params) {
                       href={`#${item.slug}`}
                       className="group inline-flex items-start gap-2 transition-colors hover:text-[#1f5b84]"
                     >
-                      <span className="mt-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-slate-100 text-[11px] font-semibold text-slate-500 group-hover:bg-[#1f5b84]/10 group-hover:text-[#1f5b84]">
+                      <span className="mt-0.5 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-slate-100 text-[11px] font-semibold text-slate-600 group-hover:bg-[#1f5b84]/10 group-hover:text-[#1f5b84]">
                         {index + 1}
                       </span>
                       <span>{item.heading}</span>

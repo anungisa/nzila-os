@@ -147,12 +147,6 @@ export const ADMINISTRATION_PAGES: readonly DirectoryPage[] = [
     description: ['Records that may describe the same person or case.', 'Dossiers pouvant décrire la même personne ou le même dossier.'],
   },
   {
-    href: '/dashboard/admin/governance',
-    title: ['Platform governance', 'Gouvernance de la plateforme'],
-    description: ['The platform operator’s reserved matters, mission audits and council elections.', 'Questions réservées, vérifications de mission et élections du conseil de l’exploitant de la plateforme.'],
-    contentRole: UserRole.PLATFORM_LEAD,
-  },
-  {
     href: '/dashboard/admin',
     title: ['Platform overview', 'Aperçu de la plateforme'],
     description: ['Tenancy, storage and database state across the platform. No organization’s content.', 'Locataires, stockage et état de la base de données de la plateforme. Aucun contenu d’organisation.'],
@@ -177,10 +171,14 @@ export const ADMINISTRATION_PAGES: readonly DirectoryPage[] = [
   },
 ]
 
+/** The offices `requireOperationalAdministrator` admits in a customer organization. */
+const isOperationalAdministrator = (role: string): boolean => role === UserRole.ADMIN || role === UserRole.PRESIDENT
+
 /** Pages whose own guard asks something other than seniority: the same question, asked with the same function. */
 export const PAGE_AUTHORITY: Readonly<Record<string, (role: string) => boolean>> = {
   '/dashboard/messages/staff': conversationAssigneeEligible,
-  '/dashboard/operations/controls': (role) => role === UserRole.ADMIN || role === UserRole.PRESIDENT,
+  '/dashboard/operations/controls': isOperationalAdministrator,
+  '/dashboard/settings/health-safety-intake': isOperationalAdministrator,
   '/dashboard/settings': canManageOrganizationSettings,
   '/dashboard/settings/data-sharing': canManageOrganizationSettings,
   '/dashboard/workbench/workaid': isCaseHandlerRole,

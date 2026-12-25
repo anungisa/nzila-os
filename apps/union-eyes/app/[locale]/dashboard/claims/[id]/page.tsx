@@ -186,9 +186,9 @@ setError(userFailureText(err, t('claims.loadDetailFailed'), failureLanguage(loca
               {unavailable ? t('claimsPage.notAvailableBody') : (error || t('claims.notFound'))}
             </p>
             <MayOpen page="/dashboard/claims">
-              <Link href={`/${locale}/dashboard/claims`}>
-                <Button>{t('claims.backToClaims')}</Button>
-              </Link>
+              <Button asChild>
+                <Link href={`/${locale}/dashboard/claims`}>{t('claims.backToClaims')}</Link>
+              </Button>
             </MayOpen>
           </CardContent>
         </Card>
@@ -321,7 +321,7 @@ setError(userFailureText(err, t('claims.loadDetailFailed'), failureLanguage(loca
                   </CardHeader>
                   <CardContent>
                     {activityFailed ? (
-                      <p role="alert" className="text-sm text-red-600" data-testid="case-activity-error">{t('claims.activityLoadFailed')}</p>
+                      <p role="alert" className="text-sm text-red-700" data-testid="case-activity-error">{t('claims.activityLoadFailed')}</p>
                     ) : (
                     <div className="space-y-4" data-testid="case-activity">
                       {activity.map((item, index: number) => (

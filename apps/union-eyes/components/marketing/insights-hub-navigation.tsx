@@ -3,6 +3,7 @@ import {
   type InstitutionalMode,
   withInstitutionalContext,
 } from '@/lib/institutional-context';
+import { ScrollRegion } from '@/components/ui/scroll-region';
 
 export type InsightsHubSection = {
   key: 'overview' | 'doctrine' | 'methodology' | 'resonance' | 'categories';
@@ -74,7 +75,7 @@ export function InsightsHubSubmenu({
   return (
     <nav className="border-b border-slate-200/70 bg-white/95 backdrop-blur-sm sticky top-0 z-30">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
-        <div className="flex gap-2 overflow-x-auto pb-1">
+        <ScrollRegion className="flex gap-2 overflow-x-auto pb-1">
           {sections.map((section) => {
             const isActive = section.key === active;
 
@@ -93,7 +94,7 @@ export function InsightsHubSubmenu({
               </Link>
             );
           })}
-        </div>
+        </ScrollRegion>
       </div>
     </nav>
   );

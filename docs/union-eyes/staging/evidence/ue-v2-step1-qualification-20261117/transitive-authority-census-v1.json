@@ -3611,7 +3611,7 @@
       "route": "/api/governance/authority/approvals/[id]/decisions",
       "method": "POST",
       "class": "GUARDED_SESSION",
-      "testFiles": 5
+      "testFiles": 6
     },
     {
       "route": "/api/governance/authority/delegations/[id]/accept",
@@ -3635,7 +3635,7 @@
       "route": "/api/governance/authority/mandates/[id]/accept",
       "method": "POST",
       "class": "GUARDED_SESSION",
-      "testFiles": 3
+      "testFiles": 4
     },
     {
       "route": "/api/governance/authority/mandates/[id]/approval-request",
@@ -3671,13 +3671,13 @@
       "route": "/api/governance/authority/rules/[id]/activate",
       "method": "POST",
       "class": "GUARDED_SESSION",
-      "testFiles": 3
+      "testFiles": 4
     },
     {
       "route": "/api/governance/authority/rules/[id]/adoption",
       "method": "POST",
       "class": "GUARDED_SESSION",
-      "testFiles": 3
+      "testFiles": 4
     },
     {
       "route": "/api/governance/authority/rules/[id]/retire",
@@ -3689,7 +3689,7 @@
       "route": "/api/governance/authority/rules",
       "method": "POST",
       "class": "GUARDED_SESSION",
-      "testFiles": 3
+      "testFiles": 4
     },
     {
       "route": "/api/governance/authority/succession",
@@ -3767,19 +3767,19 @@
       "route": "/api/governance/institutional-interventions",
       "method": "POST",
       "class": "GUARDED_SESSION",
-      "testFiles": 1
+      "testFiles": 2
     },
     {
       "route": "/api/governance/instruments/[kind]/[key]/versions/[versionId]/approve",
       "method": "POST",
       "class": "GUARDED_SESSION",
-      "testFiles": 3
+      "testFiles": 4
     },
     {
       "route": "/api/governance/instruments/[kind]/[key]/versions",
       "method": "POST",
       "class": "GUARDED_SESSION",
-      "testFiles": 3
+      "testFiles": 4
     },
     {
       "route": "/api/governance/lifecycle/conflicts/[conflictId]",
@@ -5363,7 +5363,7 @@
       "route": "/api/pilot/onboarding",
       "method": "PATCH",
       "class": "GUARDED_SESSION",
-      "testFiles": 1
+      "testFiles": 2
     },
     {
       "route": "/api/portal/documents/upload",

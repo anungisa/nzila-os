@@ -228,7 +228,7 @@ export function IncidentReportForm({
                 </PopoverContent>
               </Popover>
               {form.formState.errors.incidentDate && (
-                <p id="incidentDate-error" className="text-sm text-red-600">{form.formState.errors.incidentDate.message}</p>
+                <p id="incidentDate-error" className="text-sm text-red-700">{form.formState.errors.incidentDate.message}</p>
               )}
             </div>
 
@@ -242,7 +242,7 @@ export function IncidentReportForm({
                 {...form.register("incidentTime")}
               />
               {form.formState.errors.incidentTime && (
-                <p id="incidentTime-error" className="text-sm text-red-600">{form.formState.errors.incidentTime.message}</p>
+                <p id="incidentTime-error" className="text-sm text-red-700">{form.formState.errors.incidentTime.message}</p>
               )}
             </div>
           </div>
@@ -258,7 +258,7 @@ export function IncidentReportForm({
                 {...form.register("location")}
               />
               {form.formState.errors.location && (
-                <p id="location-error" className="text-sm text-red-600">{form.formState.errors.location.message}</p>
+                <p id="location-error" className="text-sm text-red-700">{form.formState.errors.location.message}</p>
               )}
             </div>
 
@@ -292,7 +292,7 @@ export function IncidentReportForm({
                 </SelectContent>
               </Select>
               {form.formState.errors.incidentType && (
-                <p id="incidentType-error" className="text-sm text-red-600">{form.formState.errors.incidentType.message}</p>
+                <p id="incidentType-error" className="text-sm text-red-700">{form.formState.errors.incidentType.message}</p>
               )}
             </div>
 
@@ -310,7 +310,7 @@ export function IncidentReportForm({
                 </SelectContent>
               </Select>
               {form.formState.errors.severity && (
-                <p id="severity-error" className="text-sm text-red-600">{form.formState.errors.severity.message}</p>
+                <p id="severity-error" className="text-sm text-red-700">{form.formState.errors.severity.message}</p>
               )}
             </div>
           </div>
@@ -329,7 +329,7 @@ export function IncidentReportForm({
               {copy.minimum}
             </p>
             {form.formState.errors.description && (
-              <p id="description-error" className="text-sm text-red-600">{form.formState.errors.description.message}</p>
+              <p id="description-error" className="text-sm text-red-700">{form.formState.errors.description.message}</p>
             )}
           </div>
 
@@ -344,7 +344,7 @@ export function IncidentReportForm({
               {...form.register("immediateCause")}
             />
             {form.formState.errors.immediateCause && (
-              <p id="immediateCause-error" className="text-sm text-red-600">{form.formState.errors.immediateCause.message}</p>
+              <p id="immediateCause-error" className="text-sm text-red-700">{form.formState.errors.immediateCause.message}</p>
             )}
           </div>
 
@@ -391,7 +391,7 @@ export function IncidentReportForm({
                   {...form.register("injuryDetails")}
                 />
                 {form.formState.errors.injuryDetails && (
-                  <p id="injuryDetails-error" className="text-sm text-red-600">{form.formState.errors.injuryDetails.message}</p>
+                  <p id="injuryDetails-error" className="text-sm text-red-700">{form.formState.errors.injuryDetails.message}</p>
                 )}
               </div>
             )}
@@ -422,7 +422,7 @@ export function IncidentReportForm({
                     {...form.register("witnessNames")}
                   />
                   {form.formState.errors.witnessNames && (
-                    <p id="witnessNames-error" className="text-sm text-red-600">{form.formState.errors.witnessNames.message}</p>
+                    <p id="witnessNames-error" className="text-sm text-red-700">{form.formState.errors.witnessNames.message}</p>
                   )}
                 </div>
 
@@ -511,7 +511,7 @@ export function IncidentReportForm({
                   {...form.register("reportedBy")}
                 />
                 {form.formState.errors.reportedBy && (
-                  <p id="reportedBy-error" className="text-sm text-red-600">{form.formState.errors.reportedBy.message}</p>
+                  <p id="reportedBy-error" className="text-sm text-red-700">{form.formState.errors.reportedBy.message}</p>
                 )}
               </div>
 
@@ -524,7 +524,7 @@ export function IncidentReportForm({
                   {...form.register("reporterContact")}
                 />
                 {form.formState.errors.reporterContact && (
-                  <p id="reporterContact-error" className="text-sm text-red-600">{form.formState.errors.reporterContact.message}</p>
+                  <p id="reporterContact-error" className="text-sm text-red-700">{form.formState.errors.reporterContact.message}</p>
                 )}
               </div>
             </div>

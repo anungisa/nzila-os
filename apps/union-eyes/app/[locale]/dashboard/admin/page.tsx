@@ -37,6 +37,7 @@ import {
   Loader2,
   AlertCircle,
 } from "lucide-react";
+import { ScrollRegion } from '@/components/ui/scroll-region';
 
 type AdminSection =
   | "overview"
@@ -327,20 +328,20 @@ function ResultPanel({ state }: { state: CallState }) {
   }
   if (state.kind === "failed") {
     return (
-      <pre role="alert" className="mt-4 max-h-64 overflow-auto rounded-lg border border-red-200 bg-red-50 p-4 font-mono text-xs">
+      <ScrollRegion as="pre" role="alert" className="mt-4 max-h-64 overflow-auto rounded-lg border border-red-200 bg-red-50 p-4 font-mono text-xs">
         {t("ai.networkError")}
-      </pre>
+      </ScrollRegion>
     );
   }
   return (
-    <pre
+    <ScrollRegion as="pre"
       role={state.ok ? "status" : "alert"}
       className={`mt-4 max-h-64 overflow-auto rounded-lg border p-4 font-mono text-xs ${
         state.ok ? "border-green-200 bg-green-50" : "border-red-200 bg-red-50"
       }`}
     >
       {`${state.ok ? t("ai.ok") : t("ai.error")} (${state.status})\n\n${state.text}`}
-    </pre>
+    </ScrollRegion>
   );
 }
 
@@ -557,7 +558,7 @@ export default function AdminPage() {
   const adminSections = [
     { id: "overview", label: t('admin.sections.overview'), icon: <BarChart3 className="w-5 h-5" />, color: "bg-blue-100 text-blue-700" },
     { id: "users", label: t('admin.sections.userManagement'), icon: <Users className="w-5 h-5" />, color: "bg-purple-100 text-purple-700" },
-    { id: "locals", label: t('admin.sections.localSections'), icon: <Building2 className="w-5 h-5" />, color: "bg-green-100 text-green-700" },
+    { id: "locals", label: t('admin.sections.localSections'), icon: <Building2 className="w-5 h-5" />, color: "bg-green-100 text-green-800" },
     { id: "system", label: t('admin.sections.systemSettings'), icon: <Settings className="w-5 h-5" />, color: "bg-orange-100 text-orange-700" },
     { id: "security", label: t('admin.sections.security'), icon: <Shield className="w-5 h-5" />, color: "bg-red-100 text-red-700" },
     { id: "reports", label: t('admin.sections.reports'), icon: <FileText className="w-5 h-5" />, color: "bg-indigo-100 text-indigo-700" },
@@ -568,7 +569,7 @@ export default function AdminPage() {
   const roleConfig: Record<string, { label: string; color: string }> = {
     admin: { label: t('admin.roles.admin'), color: "bg-red-100 text-red-700" },
     lro: { label: t('admin.roles.lro'), color: "bg-blue-100 text-blue-700" },
-    steward: { label: t('admin.roles.steward'), color: "bg-green-100 text-green-700" },
+    steward: { label: t('admin.roles.steward'), color: "bg-green-100 text-green-800" },
     member: { label: t('admin.roles.member'), color: "bg-gray-100 text-gray-700" },
   };
 
@@ -705,7 +706,7 @@ export default function AdminPage() {
               {searchBox(t('admin.users.searchPlaceholder'), "focus:ring-blue-500")}
               {searchTooShort && <p className="mb-4 text-sm text-gray-600">{copy.searchTooShort}</p>}
 
-              <div className="overflow-x-auto">
+              <ScrollRegion className="overflow-x-auto">
                 {users.error !== null ? (
                   <LoadFailure title={copy.couldNotLoad("users")} detail={users.error} retryLabel={copy.retry} onRetry={() => setUsersReload((n) => n + 1)} />
                 ) : users.loading ? (
@@ -747,7 +748,7 @@ export default function AdminPage() {
                               disabled={busy === `status-${user.id}`}
                               title={copy.toggleStatus}
                               className={`px-2 py-1 rounded-full text-xs font-medium cursor-pointer hover:opacity-80 disabled:opacity-50 ${
-                                user.status === "active" ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-700"
+                                user.status === "active" ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-700"
                               }`}
                             >
                               {user.status || copy.notRecorded}
@@ -768,7 +769,7 @@ export default function AdminPage() {
                     </tbody>
                   </table>
                 )}
-              </div>
+              </ScrollRegion>
             </Card>
           </motion.div>
         )}
@@ -804,7 +805,7 @@ export default function AdminPage() {
                           </h3>
                           <span
                             className={`px-2 py-0.5 rounded-full text-xs font-medium ${
-                              local.status === "active" ? "bg-green-100 text-green-700" : "bg-gray-100 text-gray-700"
+                              local.status === "active" ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-700"
                             }`}
                           >
                             {local.status || copy.notRecorded}

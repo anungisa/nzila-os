@@ -96,7 +96,7 @@ function SuccessionPanel() {
   const tx = useTranslations('screens.continuityIntelligenceCockpit');
   /** How documented a role's departures are. Neutral colours: more departures are not better or worse readiness. */
   const documentationStyle = {
-    no_interview: { text: 'text-slate-500', label: tx('noExitInterview') },
+    no_interview: { text: 'text-slate-600', label: tx('noExitInterview') },
     single_interview: { text: 'text-slate-700', label: tx('oneExitInterview') },
     multiple_interviews: { text: 'text-slate-700', label: tx('severalExitInterviews') },
   };
@@ -168,7 +168,7 @@ function SuccessionPanel() {
           <ul className="space-y-1">
             {report.documentationPriorities.slice(0, 4).map((p, i) => (
               <li key={i} className="text-xs text-blue-700 flex gap-2">
-                <span className="text-blue-400 flex-shrink-0">{i + 1}.</span>
+                <span className="text-blue-600 flex-shrink-0">{i + 1}.</span>
                 <span>{p}</span>
               </li>
             ))}

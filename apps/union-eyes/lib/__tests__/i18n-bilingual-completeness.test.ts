@@ -44,9 +44,8 @@ const INTENTIONALLY_EMPTY = new Set(['correspondencePage.composer.templates.blan
 
 /** Reviewed: brand and page titles, product names, numeric/plural formats and the intentionally French Québec banner. */
 const REVIEWED_IDENTICAL = new Set([
-  'workAidPage.metaTitle', 'claims.types.discriminationRace', 'precedents.viewer.citationCount', 'settingsIntegrationsPage.providers.outlook',
-  'notificationsPage.metaTitle', 'pensionMemberPage.metaTitle', 'adminMigrationsPage.metaTitle', 'settings.storageProviders.gcs',
-  'marketing.solutions.index.metaTitle', 'qcBilingualBanner.message', 'qcBilingualBanner.switchAction', 'qcBilingualBanner.law25Note',
+  'claims.types.discriminationRace', 'precedents.viewer.citationCount', 'settingsIntegrationsPage.providers.outlook',
+  'settings.storageProviders.gcs', 'qcBilingualBanner.message', 'qcBilingualBanner.switchAction', 'qcBilingualBanner.law25Note',
   'negotiationTimeline.proposalDescription', 'campaignDashboard.card.progressOf',
   // "Observation 1 / 4": the same word in both languages.
   'screens.iCRAProfile.observationValueCount',

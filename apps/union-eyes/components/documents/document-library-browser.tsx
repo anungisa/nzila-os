@@ -473,7 +473,7 @@ function ListView({
                   {item.permissions.canDelete && onDelete && (
                     <>
                       <DropdownMenuSeparator />
-                      <DropdownMenuItem className="text-red-600" onClick={() => onDelete([item])}>
+                      <DropdownMenuItem className="text-red-700" onClick={() => onDelete([item])}>
                         <Trash2 className="h-4 w-4 mr-2" />{tx('delete')}</DropdownMenuItem>
                     </>
                   )}

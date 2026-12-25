@@ -413,7 +413,7 @@ toast.error(tx('unableToRecordCouncilElection'));
               <Card key={stat.label} className="border-amber-200/50 bg-white/80 shadow-sm">
                 <CardContent className="flex items-center justify-between py-6">
                   <div>
-                    <p className="text-sm text-slate-500">{stat.label}</p>
+                    <p className="text-sm text-slate-600">{stat.label}</p>
                     <p className="mt-1 text-2xl font-semibold text-slate-900">{stat.value}</p>
                   </div>
                   <div className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-100 text-amber-700">
@@ -485,7 +485,7 @@ toast.error(tx('unableToRecordCouncilElection'));
                       }
                       rows={4}
                     />
-                    <Button onClick={submitGoldenShare} className="gap-2 bg-amber-600 text-white">
+                    <Button onClick={submitGoldenShare} className="gap-2 bg-amber-700 text-white">
                       <Sparkles className="h-4 w-4" />{tx('issueGoldenShare')}</Button>
                   </div>
                 </div>
@@ -505,7 +505,7 @@ toast.error(tx('unableToRecordCouncilElection'));
                 </div>
               ))}
               {!dashboard?.recentEvents?.length && (
-                <p className="text-sm text-slate-500">{tx('noGovernanceEventsRecordedYet')}</p>
+                <p className="text-sm text-slate-600">{tx('noGovernanceEventsRecordedYet')}</p>
               )}
             </CardContent>
           </Card>
@@ -596,7 +596,7 @@ toast.error(tx('unableToRecordCouncilElection'));
                 </div>
               ))}
               {!dashboard?.pendingVotes?.length && (
-                <p className="text-sm text-slate-500">{tx('noPendingReservedMatters')}</p>
+                <p className="text-sm text-slate-600">{tx('noPendingReservedMatters')}</p>
               )}
             </CardContent>
           </Card>
@@ -673,7 +673,7 @@ toast.error(tx('unableToRecordCouncilElection'));
                 }
                 rows={2}
               />
-              <Button onClick={submitClassBVote} className="bg-amber-600 text-white">{tx('recordCouncilVote')}</Button>
+              <Button onClick={submitClassBVote} className="bg-amber-700 text-white">{tx('recordCouncilVote')}</Button>
             </CardContent>
           </Card>
         </div>
@@ -789,7 +789,7 @@ toast.error(tx('unableToRecordCouncilElection'));
                 </div>
               ))}
               {!dashboard?.recentAudits?.length && (
-                <p className="text-sm text-slate-500">{tx('noAuditsRecordedYet')}</p>
+                <p className="text-sm text-slate-600">{tx('noAuditsRecordedYet')}</p>
               )}
             </CardContent>
           </Card>
@@ -855,7 +855,7 @@ toast.error(tx('unableToRecordCouncilElection'));
                 }
                 rows={3}
               />
-              <Button onClick={submitElection} className="gap-2 bg-amber-600 text-white">
+              <Button onClick={submitElection} className="gap-2 bg-amber-700 text-white">
                 <Users className="h-4 w-4" />{tx('recordCouncilElection')}</Button>
             </CardContent>
           </Card>
@@ -872,7 +872,7 @@ toast.error(tx('unableToRecordCouncilElection'));
                 </div>
               ))}
               {!dashboard?.recentVotes?.length && (
-                <p className="text-sm text-slate-500">{tx('noReservedMatterVotesYet')}</p>
+                <p className="text-sm text-slate-600">{tx('noReservedMatterVotesYet')}</p>
               )}
             </CardContent>
           </Card>

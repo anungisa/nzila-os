@@ -160,7 +160,7 @@ function StatusBadge({ status }: { status: SessionStatus }) {
   switch (status) {
     case "active":
       return (
-        <span className="inline-flex items-center gap-1 px-3 py-1 bg-green-100 text-green-700 rounded-full text-sm font-medium border border-green-200">
+        <span className="inline-flex items-center gap-1 px-3 py-1 bg-green-100 text-green-800 rounded-full text-sm font-medium border border-green-200">
           <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
           {t("voting.active")}
         </span>
@@ -255,7 +255,7 @@ function VoteCard({
                   {t("voting.ends")}: {formatDate(session.endTime, locale)}
                 </span>
                 {days !== null && (
-                  <span className="flex items-center gap-1 text-orange-600 font-medium">
+                  <span className="flex items-center gap-1 text-orange-700 font-medium">
                     <Clock size={14} />
                     {t("voting.daysLeft", { days })}
                   </span>

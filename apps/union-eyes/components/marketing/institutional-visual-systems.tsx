@@ -62,7 +62,7 @@ export function PillarDiagram({
           </div>
           {idx < nodes.length - 1 ? (
             <div
-              className={`${compact ? 'h-2' : 'h-4'} flex items-center justify-center text-slate-400 text-xs`}
+              className={`${compact ? 'h-2' : 'h-4'} flex items-center justify-center text-slate-600 text-xs`}
               aria-hidden
             >
               ↓

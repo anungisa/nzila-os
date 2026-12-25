@@ -154,7 +154,7 @@ function AgreementDetailPanel({
     return (
       <Card>
         <CardContent className="space-y-4 py-8 text-center">
-          <div role="alert" className="text-red-500">{userFailureText(error, t("errorLoad"), failureLanguage(locale))}</div>
+          <div role="alert" className="text-red-700">{userFailureText(error, t("errorLoad"), failureLanguage(locale))}</div>
           <Button variant="outline" size="sm" onClick={onClose}>
             {t("detail.back")}
           </Button>
@@ -438,7 +438,7 @@ export function AgreementExplorer({ canCurate = false }: { canCurate?: boolean }
                 </TableRow>
               ) : error ? (
                 <TableRow>
-                  <TableCell colSpan={7} role="alert" className="text-center py-8 text-red-500">
+                  <TableCell colSpan={7} role="alert" className="text-center py-8 text-red-700">
                     {userFailureText(error, t("errorLoad"), failureLanguage(locale))}
                   </TableCell>
                 </TableRow>

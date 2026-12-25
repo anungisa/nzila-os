@@ -79,14 +79,14 @@ const typeConfig: Record<OrganizationType, { icon: React.ReactElement; color: st
   platform: { icon: <Layers className="w-4 h-4" />, color: "text-rose-700 bg-rose-100 border-rose-200" },
   congress: { icon: <Globe className="w-4 h-4" />, color: "text-blue-700 bg-blue-100 border-blue-200" },
   federation: { icon: <Network className="w-4 h-4" />, color: "text-purple-700 bg-purple-100 border-purple-200" },
-  union: { icon: <Building2 className="w-4 h-4" />, color: "text-green-700 bg-green-100 border-green-200" },
+  union: { icon: <Building2 className="w-4 h-4" />, color: "text-green-800 bg-green-100 border-green-200" },
   local: { icon: <Users className="w-4 h-4" />, color: "text-orange-700 bg-orange-100 border-orange-200" },
   region: { icon: <MapPin className="w-4 h-4" />, color: "text-teal-700 bg-teal-100 border-teal-200" },
   district: { icon: <GitBranch className="w-4 h-4" />, color: "text-indigo-700 bg-indigo-100 border-indigo-200" }
 };
 
 const statusConfig: Record<OrganizationStatus, { color: string; dotColor: string }> = {
-  active: { color: "text-green-700 bg-green-100 border-green-200", dotColor: "bg-green-500" },
+  active: { color: "text-green-800 bg-green-100 border-green-200", dotColor: "bg-green-500" },
   inactive: { color: "text-gray-700 bg-gray-100 border-gray-200", dotColor: "bg-gray-500" },
   suspended: { color: "text-red-700 bg-red-100 border-red-200", dotColor: "bg-red-500" },
   archived: { color: "text-slate-700 bg-slate-100 border-slate-200", dotColor: "bg-slate-500" }
@@ -436,7 +436,7 @@ export default function OrganizationsPage() {
                               {reported(org.childCount)}
                             </TableCell>
                             <TableCell className="text-right">
-                              <span className={org.activeClaims ? "text-orange-600 font-medium" : ""}>
+                              <span className={org.activeClaims ? "text-orange-700 font-medium" : ""}>
                                 {reported(org.activeClaims)}
                               </span>
                             </TableCell>
@@ -462,7 +462,7 @@ export default function OrganizationsPage() {
                                   </DropdownMenuItem>
                                   <DropdownMenuItem 
                                     onClick={() => handleDelete(org.id)}
-                                    className="text-red-600"
+                                    className="text-red-700"
                                   >
                                     <Trash2 className="w-4 h-4 mr-2" />
                                     {t('archiveAction')}

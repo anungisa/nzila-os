@@ -272,7 +272,7 @@ function warningSeverityBadge(severity: string) {
                     <TableRow key={rec.id}>
                       <TableCell>{rec.recordIndex}</TableCell>
                       <TableCell className="font-mono text-xs">{rec.externalId ?? "—"}</TableCell>
-                      <TableCell className="text-red-600 max-w-md truncate">{rec.errorMessage ?? t("unknownError")}</TableCell>
+                      <TableCell className="text-red-700 max-w-md truncate">{rec.errorMessage ?? t("unknownError")}</TableCell>
                       <TableCell className="font-mono text-xs">{rec.fingerprint?.slice(0, 12) ?? "—"}</TableCell>
                     </TableRow>
                   ))}

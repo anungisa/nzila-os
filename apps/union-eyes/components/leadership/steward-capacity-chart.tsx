@@ -87,7 +87,7 @@ export function StewardCapacityChart({
           {totalOverdue > 0 && (
             <>
               <span>·</span>
-              <span className="text-red-600 font-medium">
+              <span className="text-red-700 font-medium">
                 {t("overdueCount", { count: totalOverdue })}
               </span>
             </>
@@ -124,7 +124,7 @@ export function StewardCapacityChart({
                   </span>
                   <div className="flex items-center gap-2">
                     {steward.overdueCases > 0 && (
-                      <span className="flex items-center gap-0.5 text-red-600">
+                      <span className="flex items-center gap-0.5 text-red-700">
                         <AlertCircle className="h-3 w-3" />
                         {steward.overdueCases}
                       </span>

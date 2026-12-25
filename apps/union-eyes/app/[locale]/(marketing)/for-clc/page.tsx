@@ -247,7 +247,7 @@ export default async function LocaleForCLCPage({
               <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
                 {clcBoothNarrativeSystem.map((stage, index) => (
                   <article key={stage} className="p-5 rounded-2xl border border-gray-100 bg-white shadow-sm">
-                    <p className="text-[11px] uppercase tracking-widest text-gray-400 mb-1">{copy.stageLabel} {index + 1}</p>
+                    <p className="text-[11px] uppercase tracking-widest text-gray-500 mb-1">{copy.stageLabel} {index + 1}</p>
                     <h3 className="text-sm font-bold text-navy">{stage}</h3>
                   </article>
                 ))}
@@ -265,7 +265,7 @@ export default async function LocaleForCLCPage({
               <div className="grid md:grid-cols-2 gap-4">
                 {executiveEngagementChoreography.map((item) => (
                   <article key={item.stakeholder} className="p-5 rounded-2xl border border-gray-100 bg-gray-50">
-                    <p className="text-[11px] uppercase tracking-widest text-gray-400 mb-1">{item.emotionalEntry}</p>
+                    <p className="text-[11px] uppercase tracking-widest text-gray-500 mb-1">{item.emotionalEntry}</p>
                     <h3 className="text-sm font-bold text-navy mb-2">{item.stakeholder}</h3>
                     <p className="text-sm text-gray-600 mb-1">{item.openingMove}</p>
                     <p className="text-xs text-gray-700"><span className="font-semibold">{copy.outcomeLabel}</span> {item.engagementOutcome}</p>
@@ -313,7 +313,7 @@ export default async function LocaleForCLCPage({
                 {objectionHandlingFramework.map((item) => (
                   <article key={item.concern} className="p-4 rounded-xl border border-gray-100 bg-gray-50">
                     <p className="text-sm font-bold text-navy mb-1">{item.concern}</p>
-                    <p className="text-xs uppercase tracking-widest text-gray-400 mb-1">{item.handling}</p>
+                    <p className="text-xs uppercase tracking-widest text-gray-500 mb-1">{item.handling}</p>
                     <p className="text-sm text-gray-600">{item.response}</p>
                   </article>
                 ))}

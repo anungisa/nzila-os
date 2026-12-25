@@ -297,17 +297,17 @@ export default async function IntegrationSettingsPage({
 
       <Tabs defaultValue={activeTab} className="space-y-4">
         <TabsList>
-          <TabsTrigger value="overview">
+          <TabsTrigger value="overview" asChild>
             <Link href={`/${locale}/dashboard/settings/integrations`} className="no-underline">
               {t('tabs.overview')}
             </Link>
           </TabsTrigger>
-          <TabsTrigger value="domains">
+          <TabsTrigger value="domains" asChild>
             <Link href={`/${locale}/dashboard/settings/integrations?tab=domains`} className="no-underline">
               {t('tabs.domains', { count: domains.length })}
             </Link>
           </TabsTrigger>
-          <TabsTrigger value="configs">
+          <TabsTrigger value="configs" asChild>
             <Link href={`/${locale}/dashboard/settings/integrations?tab=configs`} className="no-underline">
               {t('tabs.configs', { count: configs.length })}
             </Link>

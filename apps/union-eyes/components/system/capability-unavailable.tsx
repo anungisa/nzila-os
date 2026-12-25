@@ -14,10 +14,10 @@ const COPY = {
   },
 } as const;
 
-/** A visible, assistive-technology-announced statement that the feature or data it stands in for is not available. */
-export function CapabilityUnavailable({ locale, capability }: { locale?: string; capability?: string }) {
+/** A visible, assistive-technology-announced statement that the feature or data it stands in for is not available. `pageTitle` is for a page with nothing else on it: its heading. */
+export function CapabilityUnavailable({ locale, capability, pageTitle }: { locale?: string; capability?: string; pageTitle?: string }) {
   const copy = locale?.toLowerCase().startsWith('fr') ? COPY.fr : COPY.en;
-  return (
+  const notice = (
     <div role="alert" className="flex items-start gap-3 rounded-md border border-amber-300 bg-amber-50 p-4 text-amber-900">
       <AlertTriangle aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0" />
       <div>
@@ -27,4 +27,5 @@ export function CapabilityUnavailable({ locale, capability }: { locale?: string;
       </div>
     </div>
   );
+  return pageTitle ? <div className="space-y-4"><h1 className="text-2xl font-bold tracking-tight">{pageTitle}</h1>{notice}</div> : notice;
 }

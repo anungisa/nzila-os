@@ -330,9 +330,9 @@ interface StatCardProps {
 function StatCard({ icon, label, value, status }: StatCardProps) {
   const statusColor =
     status === 'active'
-      ? 'text-emerald-600 bg-emerald-50'
+      ? 'text-emerald-700 bg-emerald-50'
       : status === 'degraded'
-      ? 'text-amber-600 bg-amber-50'
+      ? 'text-amber-700 bg-amber-50'
       : 'text-slate-600 bg-slate-50';
 
   return (

@@ -34,6 +34,8 @@ export interface RoleReachReport {
   pages: number
   /** (role, page) pairs a click reaches. */
   reached: number
+  /** Each page a click reaches, with the roles it is reached by. A page that only forwards is left out: it shows nothing itself. */
+  reachedBy: Record<string, string[]>
   findings: RoleReachFinding[]
 }
 
@@ -110,6 +112,7 @@ export function runCensus(root: string = APP_ROOT): RoleReachReport {
     into.set(key, known)
   }
   let reachedPairs = 0
+  const reachedBy = new Map<string, string[]>()
   for (const role of roles) {
     const experience = getDashboardExperience(role)
     const reached = new Set<string>()
@@ -136,6 +139,7 @@ export function runCensus(root: string = APP_ROOT): RoleReachReport {
       }
     }
     reachedPairs += reached.size
+    for (const page of pages) if (reached.has(page.route) && !page.forwards) reachedBy.set(page.route, [...(reachedBy.get(page.route) ?? []), role])
     for (const page of pages) {
       // A page about one record is reached from its list; the root and a page that only forwards show nothing themselves.
       if (page.route.includes('[') || page.route === '/dashboard' || page.forwards || reached.has(page.route) || !admits(role, page, page.route)) continue
@@ -154,7 +158,7 @@ export function runCensus(root: string = APP_ROOT): RoleReachReport {
   for (const record of CONDITIONAL) if (!usedConditional.has(`${record.site} ${record.target ?? ''}`)) findings.push({ kind: 'RECORD_STALE', target: record.target ?? '*', detail: `CONDITIONAL ${record.site}`, roles: [] })
   for (const record of UNLINKED) if (!usedUnlinked.has(record.route)) findings.push({ kind: 'RECORD_STALE', target: record.route, detail: 'UNLINKED', roles: [] })
   findings.sort((a, b) => a.kind.localeCompare(b.kind) || a.target.localeCompare(b.target) || a.detail.localeCompare(b.detail))
-  return { roles: roles.length, pages: pages.length, reached: reachedPairs, findings }
+  return { roles: roles.length, pages: pages.length, reached: reachedPairs, reachedBy: Object.fromEntries([...reachedBy].sort(([a], [b]) => a.localeCompare(b))), findings }
 }
 
 function main(): void {

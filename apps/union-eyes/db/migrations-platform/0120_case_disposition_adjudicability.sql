@@ -287,7 +287,7 @@ BEGIN
    ON r.organization_id=m.organization_id AND r.id=m.issuance_rule_id
   WHERE m.organization_id=NEW.organization_id AND m.id::text=NEW.payload->>'mandateId' AND m.principal_user_id=actor
    AND m.kind='executive_office' AND m.status='active' AND m.revoked_at IS NULL AND m.revoked_by IS NULL
-   AND m.source_instrument=requirement->>'sourceInstrument' AND (requirement->>'power')=ANY(m.powers)
+   AND (m.source_instrument=requirement->>'sourceInstrument' OR starts_with(m.source_instrument,(requirement->>'sourceInstrument')||'; ')) AND (requirement->>'power')=ANY(m.powers)
    AND r.source_instrument<>'' AND r.source_instrument<>'PENDING_INSTITUTIONAL_SOURCE'
    AND isfinite(r.created_at) AND isfinite(r.activated_at) AND r.activated_at<=NEW.recorded_at
    AND isfinite(m.created_at) AND m.created_at<=NEW.recorded_at
@@ -548,7 +548,7 @@ BEGIN
    ON r.organization_id=m.organization_id AND r.id=m.issuance_rule_id
   WHERE m.organization_id=NEW.organization_id AND m.id::text=NEW.payload->>'mandateId' AND m.principal_user_id=actor
    AND m.kind='executive_office' AND m.status='active' AND m.revoked_at IS NULL AND m.revoked_by IS NULL
-   AND m.source_instrument=requirement->>'sourceInstrument' AND (requirement->>'power')=ANY(m.powers)
+   AND (m.source_instrument=requirement->>'sourceInstrument' OR starts_with(m.source_instrument,(requirement->>'sourceInstrument')||'; ')) AND (requirement->>'power')=ANY(m.powers)
    AND r.source_instrument<>'' AND r.source_instrument<>'PENDING_INSTITUTIONAL_SOURCE'
    AND isfinite(r.created_at) AND isfinite(r.activated_at) AND r.activated_at<=NEW.recorded_at
    AND isfinite(m.created_at) AND m.created_at<=NEW.recorded_at
@@ -836,7 +836,7 @@ BEGIN
    ON r.organization_id=m.organization_id AND r.id=m.issuance_rule_id
   WHERE m.organization_id=row_org AND m.id::text=decision_row.payload->>'mandateId' AND m.principal_user_id=decision_person
    AND m.kind='executive_office' AND m.status='active' AND m.revoked_at IS NULL AND m.revoked_by IS NULL
-   AND m.source_instrument=requirement->>'sourceInstrument' AND (requirement->>'power')=ANY(m.powers)
+   AND (m.source_instrument=requirement->>'sourceInstrument' OR starts_with(m.source_instrument,(requirement->>'sourceInstrument')||'; ')) AND (requirement->>'power')=ANY(m.powers)
    AND r.source_instrument<>'' AND r.source_instrument<>'PENDING_INSTITUTIONAL_SOURCE'
    AND isfinite(r.created_at) AND isfinite(r.activated_at) AND r.activated_at<=decision_row.recorded_at
    AND isfinite(m.created_at) AND m.created_at<=decision_row.recorded_at

@@ -16,7 +16,7 @@ function toPct(value: number | null): string {
 
 function LevelBadge({ level }: { level: HealthLevel }) {
   const t = useTranslations('screens.recordStatus');
-  if (level === "healthy") return <Badge className="bg-green-600">{t('healthy')}</Badge>;
+  if (level === "healthy") return <Badge className="bg-green-700">{t('healthy')}</Badge>;
   if (level === "warning") return <Badge variant="secondary">{t('warning')}</Badge>;
   return <Badge variant="destructive">{t('critical')}</Badge>;
 }
@@ -52,7 +52,7 @@ export function OperationalHealthPanel() {
         {isLoading ? (
           <div className="text-sm text-muted-foreground">{tx('loadingHealthSnapshot')}</div>
         ) : error ? (
-          <div role="alert" className="text-sm text-red-600">{userFailureText(error, tx('failedToLoadHealthSnapshot'), failureLanguage(locale))}</div>
+          <div role="alert" className="text-sm text-red-700">{userFailureText(error, tx('failedToLoadHealthSnapshot'), failureLanguage(locale))}</div>
         ) : !health ? (
           <div className="text-sm text-muted-foreground">{tx('noHealthSnapshotAvailable')}</div>
         ) : (

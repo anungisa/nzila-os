@@ -183,7 +183,7 @@ export default async function ExecutiveIntelligencePage({ params }: { params: Pr
       {/* ── Design Principles ── */}
       <section className="py-16 bg-gray-50 border-b border-gray-100">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-          <p className="text-center text-xs font-semibold tracking-widest uppercase text-gray-400 mb-8">{tx('executiveIntelligenceDesignPrinciples')}</p>
+          <p className="text-center text-xs font-semibold tracking-widest uppercase text-gray-500 mb-8">{tx('executiveIntelligenceDesignPrinciples')}</p>
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
             {principlesArr.map((p) => (
               <div key={p.label} className="text-center p-4 rounded-xl bg-white border border-gray-100">

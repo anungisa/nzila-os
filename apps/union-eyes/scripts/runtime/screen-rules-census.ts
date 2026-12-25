@@ -10,12 +10,14 @@
  *   npx tsx scripts/runtime/screen-rules-census.ts [--write=<json>] [--kind=<KIND>] [--strict] [--quiet]
  */
 import { readFileSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import path from 'node:path'
 import { findScreenProblems, type ScreenRuleKind } from '../lib/frontend-census/screen-rules'
+import { readPalette } from '../lib/frontend-census/text-contrast'
 import { servedScreens } from '../lib/frontend-census/served-files'
 import { APP_ROOT } from './frontend-api-census'
 
-export const KINDS: readonly ScreenRuleKind[] = ['UNNAMED_BUTTON', 'UNNAMED_INPUT', 'HIDDEN_FILE_INPUT', 'CLICK_ONLY', 'RAW_FAILURE_TEXT', 'RAW_CODE', 'EXACT_LOCALE', 'ENGLISH_LITERAL']
+export const KINDS: readonly ScreenRuleKind[] = ['UNNAMED_BUTTON', 'UNNAMED_INPUT', 'HIDDEN_FILE_INPUT', 'CLICK_ONLY', 'RAW_FAILURE_TEXT', 'RAW_CODE', 'EXACT_LOCALE', 'ENGLISH_LITERAL', 'LOW_CONTRAST', 'NESTED_CONTROL', 'SCROLL_NO_FOCUS']
 
 /** A site that is right as written, with why. Matched by file, kind and the start of the finding's text. */
 export const ACCEPTED: ReadonlyArray<{ file: string; kind: ScreenRuleKind; text: string; reason: string }> = [
@@ -47,10 +49,11 @@ export interface ScreenRuleReport {
 
 export function runCensus(root: string = APP_ROOT, files: string[] = servedScreens(root)): ScreenRuleReport {
   const findings: ScreenRuleFinding[] = []
+  const palette = readPalette(readFileSync(createRequire(import.meta.url).resolve('tailwindcss/theme.css'), 'utf8'))
   const used = new Set<number>()
   let accepted = 0
   for (const file of files) {
-    for (const found of findScreenProblems(file, readFileSync(path.join(root, file), 'utf8'))) {
+    for (const found of findScreenProblems(file, readFileSync(path.join(root, file), 'utf8'), palette)) {
       const entry = ACCEPTED.findIndex((candidate) => candidate.file === file && candidate.kind === found.kind && found.text.startsWith(candidate.text))
       if (entry < 0) findings.push({ file, ...found })
       else {

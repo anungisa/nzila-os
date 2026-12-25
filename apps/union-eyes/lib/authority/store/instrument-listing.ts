@@ -28,6 +28,9 @@ export interface InstrumentView {
   /** The kernel's own verdict at the time of reading. */
   effective: boolean
   reasons: readonly string[]
+  /** The records a mandate is limited to, and the instrument it cites. */
+  resourceIds: readonly string[]
+  sourceInstrument: string | null
 }
 
 export async function listOwnInstruments(
@@ -65,6 +68,7 @@ export async function listOwnInstruments(
     const verdict = assessMandate(m, i.organizationId, now)
     out.push({
       id: m.id, instrumentType: 'mandate', role: m.principalUserId === i.userId ? 'holder' : 'issuer', kind: m.kind, powers: m.powers,
+      resourceIds: m.scope.resourceIds ?? [], sourceInstrument: m.sourceInstrument,
       holderUserId: m.principalUserId, issuerUserId: m.grantedBy, status: m.status, effectiveAt: m.effectiveAt.toISOString(),
       expiresAt: m.expiresAt?.toISOString() ?? null, revokedAt: m.revokedAt?.toISOString() ?? null,
       effective: verdict.effective, reasons: verdict.reasons.map((x) => x.code),
@@ -74,7 +78,7 @@ export async function listOwnInstruments(
     const d = mapDelegation(r)
     const verdict = assessDelegation(d, i.organizationId, now)
     out.push({
-      id: d.id, instrumentType: 'delegation', role: d.delegateUserId === i.userId ? 'holder' : 'issuer', kind: `delegation:${d.office}`, powers: d.actions,
+      id: d.id, instrumentType: 'delegation', role: d.delegateUserId === i.userId ? 'holder' : 'issuer', kind: `delegation:${d.office}`, powers: d.actions, resourceIds: [], sourceInstrument: null,
       holderUserId: d.delegateUserId, issuerUserId: d.delegatorUserId, status: d.status, effectiveAt: d.effectiveAt.toISOString(),
       expiresAt: d.expiresAt?.toISOString() ?? null, revokedAt: d.revokedAt?.toISOString() ?? null,
       effective: verdict.effective, reasons: verdict.reasons.map((x) => x.code),

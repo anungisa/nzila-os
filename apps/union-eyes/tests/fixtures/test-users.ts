@@ -238,6 +238,16 @@ export const UE_TEST_USERS = {
     role: 'admin',
     status: 'active',
   },
+  // What one administrator imports, another decides on: the product refuses the same person.
+  adminReviewer: {
+    userId: 'ue-qa-admin-reviewer',
+    email: 'ue.qa.admin.reviewer@nzila.test',
+    firstName: 'QA',
+    lastName: 'AdminReviewer',
+    orgId: UE_TEST_ORGS.primary.id,
+    role: 'admin',
+    status: 'active',
+  },
   // Platform operator: a supported platform role. Holds no institutional mandate, so operating the platform confers no right to read a union's cases.
   // Holder of the audit-only financial mandate. The kernel cannot issue the FIRST audit mandate to a holder with no finance
   // capacity (auditor is appointment-only, yet issuance requires a finance capacity already), so this fixture carries the

@@ -19,6 +19,7 @@ import {
 } from '@/lib/cases/case-authorization';
 import { assignSchema } from './schemas';
 import {prelockProductAssignmentIn} from '@/lib/cases/assignment-capacity';
+import { RepresentativeUnavailableError } from '@/lib/cases/assignment-errors';
 import { assignPrimaryRepresentative } from '@/lib/services/case-access-service';
 import { AuthorityStoreError } from '@/lib/authority/store/executor';
 
@@ -90,6 +91,7 @@ export const POST = withApi(
 
       return { claim: { claimId: result.claimId, assignedTo: assigneeId } };
     } catch (error) {
+      if (error instanceof RepresentativeUnavailableError) return NextResponse.json({ success: false, error: error.message }, { status: 409 });
       if (error instanceof AuthorityStoreError && (error.code === 'DENIED' || error.code === 'PRECONDITION' || error.code === 'NOT_FOUND')) {
         return NextResponse.json({ success: false, error: 'The authority kernel did not authorize this assignment.' }, { status: 403 });
       }

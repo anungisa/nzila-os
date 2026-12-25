@@ -347,7 +347,7 @@ export function WorksiteManagement({ organizationId, onUpdate }: WorksiteManagem
                               <DropdownMenuSeparator />
                               <DropdownMenuItem
                                 onClick={() => handleArchive(worksite)}
-                                className="text-red-600"
+                                className="text-red-700"
                               >
                                 <Archive className="h-4 w-4 mr-2" />
                                 {t('Archive', 'Archiver')}

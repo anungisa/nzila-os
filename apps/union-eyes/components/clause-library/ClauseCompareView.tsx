@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Textarea } from "@/components/ui/textarea";
+import { ScrollRegion } from '@/components/ui/scroll-region';
 
 interface CompareClause {
   id: string;
@@ -353,7 +354,7 @@ export function ClauseCompareView({
           <CardTitle>{tx('comparisonTable')}</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="overflow-x-auto">
+          <ScrollRegion className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b">
@@ -427,7 +428,7 @@ export function ClauseCompareView({
                 </tr>
               </tbody>
             </table>
-          </div>
+          </ScrollRegion>
         </CardContent>
       </Card>
     </div>

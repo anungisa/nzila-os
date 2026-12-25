@@ -299,12 +299,12 @@ export function OrganizingConsole() {
                     </div>
                   </div>
 
-                  <Link href={`${localePrefix}/dashboard/organizing/${campaign.id}`}>
-                    <Button variant="default" className="w-full" size="sm">
+                  <Button variant="default" className="w-full" size="sm" asChild>
+                    <Link href={`${localePrefix}/dashboard/organizing/${campaign.id}`}>
                       <Eye className="w-4 h-4 mr-2" />
                       View Campaign
-                    </Button>
-                  </Link>
+                    </Link>
+                  </Button>
                 </CardContent>
               </Card>
             );

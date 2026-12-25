@@ -241,7 +241,7 @@ function GenerateBillingCycleDialog({
                   </div>
                   <div>
                     <div className="text-muted-foreground">{t('totalAmountLabel')}</div>
-                    <div className="font-bold text-green-600">{formatCurrency(previewResult.totalAmount)}</div>
+                    <div className="font-bold text-green-700">{formatCurrency(previewResult.totalAmount)}</div>
                   </div>
                   <div>
                     <div className="text-muted-foreground">{t('membersProcessedLabel')}</div>

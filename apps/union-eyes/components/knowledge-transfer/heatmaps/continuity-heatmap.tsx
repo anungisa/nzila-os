@@ -16,6 +16,7 @@
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
 import { failureLanguage, userFailureText } from '@/lib/client/api-envelope';
+import { ScrollRegion } from '@/components/ui/scroll-region';
 
 interface ExpertiseDomain {
   domain: string;
@@ -49,7 +50,7 @@ function cellRisk(coverageCount: number, isSingleSourceDomains: number): Heatmap
 }
 
 const CELL_STYLES: Record<string, string> = {
-  none: 'bg-slate-100/50 text-slate-300',
+  none: 'bg-slate-100/50 text-slate-600',
   low: 'bg-emerald-100 text-emerald-700',
   medium: 'bg-yellow-100 text-yellow-700',
   high: 'bg-orange-100 text-orange-700',
@@ -120,7 +121,7 @@ export function ContinuityHeatmap({ domains }: { domains: ExpertiseDomain[] }) {
 
   return (
     <div className="space-y-3">
-      <div className="overflow-x-auto">
+      <ScrollRegion className="overflow-x-auto">
         <table className="w-full border-separate border-spacing-1">
           <thead>
             <tr>
@@ -165,7 +166,7 @@ export function ContinuityHeatmap({ domains }: { domains: ExpertiseDomain[] }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
 
       {/* Tooltip */}
       {tooltip && (
@@ -185,7 +186,7 @@ export function ContinuityHeatmap({ domains }: { domains: ExpertiseDomain[] }) {
             </p>
           )}
           {tooltip.cell.coverageCount === 0 && (
-            <p className="text-slate-400 italic">{tx('noDocumentedCoverageForThisArea')}</p>
+            <p className="text-slate-500 italic">{tx('noDocumentedCoverageForThisArea')}</p>
           )}
         </div>
       )}

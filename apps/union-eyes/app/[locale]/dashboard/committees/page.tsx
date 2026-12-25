@@ -4,6 +4,7 @@ import { Metadata } from "next";
 import { requireUser, hasMinRole } from "@/lib/api-auth-guard";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
+import { PageHeading } from "@/components/dashboard/page-heading";
 import { CommitteesPage } from "./committees-page";
 
 type PageProps = {
@@ -19,7 +20,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   };
 }
 
-export default async function Page() {
+export default async function Page({ params }: PageProps) {
   let user;
   try {
     user = await requireUser();
@@ -35,5 +36,12 @@ export default async function Page() {
     redirect("/dashboard");
   }
 
-  return <CommitteesPage userRole={user.roles?.[0] ?? "member"} />;
+  const { locale } = await params;
+  const t = await getTranslations({ locale, namespace: "committeesPage" });
+  return (
+    <>
+      <PageHeading title={t("metaTitle")} description={t("metaDescription")} />
+      <CommitteesPage userRole={user.roles?.[0] ?? "member"} />
+    </>
+  );
 }

@@ -63,7 +63,7 @@ const RISK_STYLES: Record<string, { bg: string; text: string; border: string; ba
     bg: 'bg-green-50',
     text: 'text-green-900',
     border: 'border-green-200',
-    badge: 'bg-green-100 text-green-700',
+    badge: 'bg-green-100 text-green-800',
   },
 };
 
@@ -217,8 +217,8 @@ export function ExpertiseMap({ initialData }: { initialData?: ExpertiseMapData }
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
           { label: tx('totalDomains'), value: data.domains.length, color: '' },
-          { label: tx('singleSource'), value: data.singleSourceDomains.length, color: 'text-red-600' },
-          { label: tx('wellCovered'), value: data.wellCoveredDomains.length, color: 'text-green-600' },
+          { label: tx('singleSource'), value: data.singleSourceDomains.length, color: 'text-red-700' },
+          { label: tx('wellCovered'), value: data.wellCoveredDomains.length, color: 'text-green-700' },
           { label: tx('publishedInterviews'), value: data.totalPublishedInterviews, color: '' },
         ].map(({ label, value, color }) => (
           <div key={label} className="rounded-md border bg-card p-3 text-center">
@@ -263,7 +263,7 @@ export function ExpertiseMap({ initialData }: { initialData?: ExpertiseMapData }
             type="button"
             onClick={() => setRiskFilter(riskFilter === 'high' ? null : 'high')}
             className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
-              riskFilter === 'high' ? 'bg-orange-600 text-white' : 'bg-orange-50 text-orange-700 hover:bg-orange-100'
+              riskFilter === 'high' ? 'bg-orange-700 text-white' : 'bg-orange-50 text-orange-700 hover:bg-orange-100'
             }`}
           >{tx('highOnlyHighcount', { highCount })}</button>
         )}

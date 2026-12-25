@@ -44,7 +44,7 @@ function RiskScore({ score }: { score: number | null }) {
       </div>
     );
   }
-  const color = score >= 70 ? 'text-red-600' : score >= 40 ? 'text-orange-500' : 'text-green-600';
+  const color = score >= 70 ? 'text-red-700' : score >= 40 ? 'text-orange-700' : 'text-green-700';
   // A fixed-rule index over interview counts: it says how thin coverage looks, not that the organization is at high or
   // low risk (DEF-0B7-COGA-RISK-RATINGS-ARE-FIXED-RULES-OVER-TAG-COUNTS).
   const label = score >= 70 ? tx('thinCoverage') : score >= 40 ? tx('partialCoverage') : tx('broadCoverage');

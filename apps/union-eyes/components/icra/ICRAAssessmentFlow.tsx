@@ -596,7 +596,7 @@ export function ICRAAssessmentFlow({ locale = 'en-CA' }: { locale?: string }) {
   if (step === 9 || submitting) {
     return (
       <div className="mx-auto max-w-xl py-24 text-center space-y-4">
-        <div className="text-stone-400 text-4xl">⟳</div>
+        <div className="text-stone-500 text-4xl">⟳</div>
         <h2 className="text-2xl font-semibold tracking-tight text-stone-900">
           {copy.generatingTitle}
         </h2>
@@ -769,7 +769,7 @@ export function ICRAAssessmentFlow({ locale = 'en-CA' }: { locale?: string }) {
       </div>
 
       {!sectionComplete && (
-        <p className="text-center text-xs text-stone-400">
+        <p className="text-center text-xs text-stone-500">
           {currentQuestions.length - answeredInSection}{' '}
           {currentQuestions.length - answeredInSection === 1 ? copy.remainingSingular : copy.remainingPlural}
         </p>
@@ -811,7 +811,7 @@ function OrgContextForm({ questions, onSubmit, copy, locale }: OrgContextFormPro
           <div key={q.id} className="space-y-1.5" data-testid={`icra-org-question-${q.id}`}>
             <label className="block text-sm font-medium text-stone-900">
               {lq.prompt}
-              {q.required && <span className="ml-1 text-stone-400">*</span>}
+              {q.required && <span className="ml-1 text-stone-500">*</span>}
             </label>
             {lq.helpText && <p className="text-xs text-stone-500">{lq.helpText}</p>}
 
@@ -872,7 +872,7 @@ function OrgContextForm({ questions, onSubmit, copy, locale }: OrgContextFormPro
                   placeholder={copy.optionalPlaceholder}
                   className="w-full rounded-md border border-stone-200 bg-white px-3 py-2 text-sm text-stone-900 focus:border-stone-600 focus:outline-none focus:ring-1 focus:ring-stone-600 resize-none"
                 />
-                <p className="text-right text-[11px] text-stone-400 tabular-nums">
+                <p className="text-right text-[11px] text-stone-500 tabular-nums">
                   {(values[q.id] ?? '').length} / {CTX_PRIMARY_CHALLENGE_MAX_LENGTH}
                 </p>
               </div>

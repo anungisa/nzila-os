@@ -86,9 +86,9 @@ function CustomTooltip({
 export function GovernanceDriftTimeline({ report }: { report: GovernanceDriftReport }) {
   const tx = useTranslations('screens.governanceDriftTimeline');
   const trendConfigs = {
-    improving: { label: tx('improving'), color: 'text-green-600', bg: 'bg-green-50', border: 'border-green-200' },
+    improving: { label: tx('improving'), color: 'text-green-700', bg: 'bg-green-50', border: 'border-green-200' },
     stable: { label: tx('stable'), color: 'text-blue-600', bg: 'bg-blue-50', border: 'border-blue-200' },
-    degrading: { label: tx('needsAttention'), color: 'text-orange-600', bg: 'bg-orange-50', border: 'border-orange-200' },
+    degrading: { label: tx('needsAttention'), color: 'text-orange-700', bg: 'bg-orange-50', border: 'border-orange-200' },
   };
   const locale = useLocale();
   const trendConfig = trendConfigs[report.trendDirection];

@@ -23,6 +23,7 @@ import { assignPrimaryRepresentative } from '@/lib/services/case-access-service'
 import { AuthorityStoreError } from '@/lib/authority/store/executor';
 import {prelockProductAssignmentIn} from '@/lib/cases/assignment-capacity';
 import { AssignmentMatchingError, automaticallyAssignRepresentative } from '@/lib/cases/automatic-assignment';
+import { RepresentativeUnavailableError } from '@/lib/cases/assignment-errors';
 
 export const dynamic = 'force-dynamic';
 
@@ -213,6 +214,8 @@ export async function POST(
       return NextResponse.json({ error: 'ASSIGNMENT_CONFLICT', message: 'The case assignment changed concurrently. Reload the case and retry.' }, { status: 409 });
     if (error instanceof AssignmentMatchingError)
       return NextResponse.json({ error: error.code, message: error.message }, { status: 409 });
+    if (error instanceof RepresentativeUnavailableError)
+      return NextResponse.json({ error: 'REPRESENTATIVE_UNAVAILABLE', message: error.message }, { status: 409 });
     if (error instanceof AuthorityStoreError && (error.code === 'DENIED' || error.code === 'PRECONDITION' || error.code === 'NOT_FOUND')) {
       return NextResponse.json({ error: 'FORBIDDEN', message: 'The authority kernel did not authorize this assignment.' }, { status: 403 });
     }

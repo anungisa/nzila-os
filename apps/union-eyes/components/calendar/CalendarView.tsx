@@ -17,6 +17,7 @@ import { Badge } from '@/components/ui/badge';
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, List, Clock } from 'lucide-react';
  
 import { cn } from '@/lib/utils';
+import { ScrollRegion } from '@/components/ui/scroll-region';
 
 type ViewType = 'month' | 'week' | 'day' | 'agenda';
 
@@ -142,7 +143,7 @@ export function CalendarView({
       </div>
 
       {/* Calendar Content */}
-      <div className="flex-1 overflow-auto p-4">
+      <ScrollRegion className="flex-1 overflow-auto p-4">
         {view === 'month' && (
           <MonthView
             date={selectedDate}
@@ -174,7 +175,7 @@ export function CalendarView({
             onEventClick={onEventClick}
           />
         )}
-      </div>
+      </ScrollRegion>
     </div>
   );
 }

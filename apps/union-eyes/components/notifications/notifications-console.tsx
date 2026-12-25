@@ -23,6 +23,7 @@ import { failureLanguage, readApiFailure, userFailureText } from '@/lib/client/a
 import { humanize } from '@/lib/client/row-fields';
 import { inboxFrom, type Inbox } from '@/lib/notifications/inbox-record';
 import { announceInboxChanged } from '@/lib/notifications/unread-count';
+import { ScrollRegion } from '@/components/ui/scroll-region';
 
 // The values of the type column that every writer of the inbox uses. A row of any other type is shown as the text it holds, never as one of these.
 const KNOWN_TYPES = ['info', 'success', 'warning', 'error'] as const;
@@ -31,7 +32,7 @@ const isKnownType = (type: string): type is KnownType => (KNOWN_TYPES as readonl
 
 const TYPE_STYLE: Record<KnownType, { icon: ReactElement; color: string }> = {
   info: { icon: <Info className="w-5 h-5" />, color: 'bg-blue-100 text-blue-700' },
-  success: { icon: <CheckCircle className="w-5 h-5" />, color: 'bg-green-100 text-green-700' },
+  success: { icon: <CheckCircle className="w-5 h-5" />, color: 'bg-green-100 text-green-800' },
   warning: { icon: <AlertTriangle className="w-5 h-5" />, color: 'bg-yellow-100 text-yellow-700' },
   error: { icon: <AlertTriangle className="w-5 h-5" />, color: 'bg-red-100 text-red-700' },
 };
@@ -258,7 +259,7 @@ export default function NotificationsConsole() {
           </div>
 
           {/* Type Filters */}
-          <div className="flex items-center gap-3 mb-4 overflow-x-auto pb-2">
+          <ScrollRegion className="flex items-center gap-3 mb-4 overflow-x-auto pb-2">
             {filters.map((filter) => (
               <button
                 key={filter.id}
@@ -274,7 +275,7 @@ export default function NotificationsConsole() {
                 {filter.label}
               </button>
             ))}
-          </div>
+          </ScrollRegion>
 
           {/* Unread Only Toggle */}
           <div className="flex items-center gap-2">

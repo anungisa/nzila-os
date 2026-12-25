@@ -195,6 +195,10 @@ describe('mandate issuance, approval and acceptance', () => {
     await expect(k.as(U.president)((t) => acceptInstrument(t, { organizationId: ORG, instrumentType: 'mandate', instrumentId: mandateId, holderUserId: U.president }))).rejects.toThrow(/ONLY_THE_HOLDER/)
     await k.as(U.vp)((t) => acceptInstrument(t, { organizationId: ORG, instrumentType: 'mandate', instrumentId: mandateId, holderUserId: U.vp }))
     await expect(k.as(U.vp)((t) => acceptInstrument(t, { organizationId: ORG, instrumentType: 'mandate', instrumentId: mandateId, holderUserId: U.vp }))).rejects.toThrow(/accept_once_uq/)
+    // One live mandate per instrument text, said before anyone is asked to approve; citing the decision that grants another makes it its own instrument.
+    const ask = (sourceInstrument: string) => k.as(U.president)((t) => requestIssuanceApproval(t, k.deps, { ...input, sourceInstrument, instrumentId: newUuid(), namedApproverIds: [U.treasurer] }))
+    await expect(ask('Constitution art. 9')).rejects.toThrow(/INSTRUMENT_ALREADY_HELD/)
+    await expect(ask('Constitution art. 9; decision 14')).resolves.toBeTruthy()
   })
 
   it('an approval bound to one instrument cannot be reused for another', async () => {

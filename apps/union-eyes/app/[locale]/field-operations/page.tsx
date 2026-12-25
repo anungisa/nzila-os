@@ -99,7 +99,7 @@ export default async function FieldOperationsPage() {
         </ul>
       </section>
 
-      <p className="mt-10 text-xs text-gray-400">{tx('authorityDocsNzilaFieldOperationsOperator')}</p>
+      <p className="mt-10 text-xs text-gray-500">{tx('authorityDocsNzilaFieldOperationsOperator')}</p>
     </div>
   );
 }

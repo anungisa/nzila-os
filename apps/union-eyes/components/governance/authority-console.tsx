@@ -118,11 +118,15 @@ function useOperation() {
       }
     } catch (problem) {
       if (controller.signal.aborted) return
-      const uncertain = written || (problem instanceof AuthorityRequestError && problem.requiresReload)
+      // Refused before anything was written: the reader can correct the form.
+      const heldAlready = !written && problem instanceof AuthorityRequestError && problem.code === 'INSTRUMENT_ALREADY_HELD'
+      const uncertain = !heldAlready && (written || (problem instanceof AuthorityRequestError && problem.requiresReload))
       if (uncertain) setRequiresReload(true)
       const code = problem instanceof AuthorityRequestError && problem.code ? ` (${problem.code})` : ''
       setError(uncertain
         ? t('The change could not be fully confirmed. Reload and review the register before another change.', 'La modification n’a pas pu être entièrement confirmée. Rechargez et vérifiez le registre avant une autre modification.') + code
+        : heldAlready
+          ? t('This person already holds a live mandate of this kind under the same instrument text. After the instrument, add “; ” and the decision that grants this one. Nothing was submitted.', 'Cette personne détient déjà un mandat en vigueur de ce type sous le même texte d’instrument. Après l’instrument, ajoutez « ; » et la décision qui accorde celui-ci. Rien n’a été soumis.')
         : problem instanceof z.ZodError
           ? t('Check the required fields. No change was submitted.', 'Vérifiez les champs requis. Aucune modification n’a été soumise.')
           : userFailureText(problem, t('The request was refused.', 'La demande a été refusée.'), failureLanguage(locale)) + code)
@@ -252,11 +256,14 @@ function Workspace({ organizationId, userId }: Props) {
 
   function mandateFields(form: FormData): PreparedMandate['fields'] {
     const unitIds = list(field(form, 'unitIds'))
+    const resourceIds = field(form, 'resourceIds').split(/[\s,]+/).filter(Boolean)
+    if (resourceIds.some((id) => !z.guid().safeParse(id).success))
+      throw new ScreenFailure(t('A case reference is not valid. Nothing was sent.', 'Une référence de dossier n’est pas valide. Rien n’a été envoyé.'))
     return {
       holderUserId: field(form, 'holderUserId'),
       kind: z.enum(MANDATE_KINDS).parse(field(form, 'kind')),
       powers: z.array(z.string().min(1)).min(1).parse(list(field(form, 'powers'))),
-      ...(unitIds.length ? { scope: { unitIds } } : {}),
+      ...(unitIds.length || resourceIds.length ? { scope: { ...(unitIds.length ? { unitIds } : {}), ...(resourceIds.length ? { resourceIds } : {}) } } : {}),
       sourceInstrument: optionalField(form, 'sourceInstrument'),
       justification: optionalField(form, 'justification'),
       effectiveAt: instant(field(form, 'effectiveAt')),
@@ -452,7 +459,13 @@ function Workspace({ organizationId, userId }: Props) {
       <Section id="authority-issue" title={t('Issue a mandate', 'Attribuer un mandat')}>
         <p className="text-sm">{t('Issuance is decided by the active rule. When the rule requires independent approval, request it first; the approved request is bound to this exact mandate.', 'L’attribution est tranchée par la règle active. Lorsque la règle exige une approbation indépendante, demandez-la d’abord; la demande approuvée est liée à ce mandat précis.')}</p>
         <Form busy={busy} onSubmit={(form) => {
-          const fields = mandateFields(form)
+          let fields: PreparedMandate['fields']
+          try {
+            fields = mandateFields(form)
+          } catch (problem) {
+            void op.run(() => Promise.reject(problem))
+            return
+          }
           if (form.get('mode') === 'approval') {
             const id = crypto.randomUUID()
             void op.run(async (signal, accepted) => {
@@ -470,7 +483,9 @@ function Workspace({ organizationId, userId }: Props) {
           <Select label={t('Kind', 'Type')} name="kind" required>{MANDATE_KINDS.map((d) => <option key={d} value={d}>{human(d)}</option>)}</Select>
           <Field label={t('Powers (comma separated)', 'Pouvoirs (séparés par des virgules)')} name="powers" required />
           <Field label={t('Bargaining unit ids in scope (optional)', 'Unités de négociation visées (facultatif)')} name="unitIds" />
+          <Area label={t('Only these cases (case references, one per line; optional)', 'Seulement ces dossiers (références de dossier, une par ligne; facultatif)')} name="resourceIds" />
           <Field label={t('Source instrument', 'Instrument source')} name="sourceInstrument" />
+          <p className="text-sm">{t('For a decision on one case, name that case alone and write the instrument exactly as the adopted procedure names it, then “; ” and the decision that grants this mandate. A person holds one live mandate per instrument text.', 'Pour une décision sur un dossier, nommez ce seul dossier et écrivez l’instrument exactement comme la procédure adoptée le nomme, puis « ; » et la décision qui accorde ce mandat. Une personne détient un seul mandat en vigueur par texte d’instrument.')}</p>
           <Area label={t('Justification', 'Justification')} name="justification" />
           <Field label={t('Effective from', 'En vigueur à compter du')} name="effectiveAt" type="datetime-local" required />
           <Field label={t('Expires at', 'Expire le')} name="expiresAt" type="datetime-local" required />

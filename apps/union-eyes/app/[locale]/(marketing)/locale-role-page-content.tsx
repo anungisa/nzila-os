@@ -108,7 +108,7 @@ export default async function LocaleRolePageContent({
               <ScrollReveal key={row.before}>
                 <div className="grid md:grid-cols-2 gap-4">
                   <div className="p-5 rounded-xl bg-white border border-gray-200">
-                    <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">{tShared('beforeLabel')}</span>
+                    <span className="text-xs font-semibold text-gray-500 uppercase tracking-wider">{tShared('beforeLabel')}</span>
                     <p className="text-gray-600 mt-1 line-through decoration-gray-300">{row.before}</p>
                   </div>
                   <div className="p-5 rounded-xl bg-electric/5 border border-electric/20">

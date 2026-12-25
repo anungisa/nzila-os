@@ -112,7 +112,7 @@ export function SignupForm() {
             className="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:border-electric focus:ring-2 focus:ring-electric/20 outline-none transition-colors"
             placeholder="••••••••"
           />
-          <p className="mt-1 text-xs text-gray-400">{tx('atLeast8CharactersWithUppercase')}</p>
+          <p className="mt-1 text-xs text-gray-500">{tx('atLeast8CharactersWithUppercase')}</p>
         </div>
 
         <button

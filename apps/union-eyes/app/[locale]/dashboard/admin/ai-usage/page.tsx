@@ -30,6 +30,7 @@ import {
   Loader2,
   AlertCircle,
 } from 'lucide-react';
+import { ScrollRegion } from '@/components/ui/scroll-region';
 
 interface AIUsageEntry {
   id: string;
@@ -150,7 +151,7 @@ export default function AIUsagePage() {
             <p>{tx('noAiInvocationsRecordedYet')}</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <ScrollRegion className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b bg-gray-50 text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">
@@ -179,7 +180,7 @@ export default function AIUsagePage() {
                       {entry.origin ?? '—'}
                     </td>
                     <td className="px-4 py-3 text-gray-700">
-                      {entry.model ?? <span className="text-gray-400">—</span>}
+                      {entry.model ?? <span className="text-gray-500">—</span>}
                     </td>
                     <td className="px-4 py-3">
                       {entry.dataClass ? (
@@ -189,23 +190,23 @@ export default function AIUsagePage() {
                           {entry.dataClass}
                         </Badge>
                       ) : (
-                        <span className="text-gray-400">—</span>
+                        <span className="text-gray-500">—</span>
                       )}
                     </td>
                     <td className="px-4 py-3 font-mono text-xs text-gray-500 max-w-[120px] truncate" title={entry.userId ?? ''}>
-                      {entry.userId ?? <span className="text-gray-400">{tx('anonymous')}</span>}
+                      {entry.userId ?? <span className="text-gray-500">{tx('anonymous')}</span>}
                     </td>
                     <td className="px-4 py-3 font-mono text-xs text-gray-500 max-w-[120px] truncate" title={entry.organizationId ?? ''}>
-                      {entry.organizationId ?? <span className="text-gray-400">—</span>}
+                      {entry.organizationId ?? <span className="text-gray-500">—</span>}
                     </td>
-                    <td className="px-4 py-3 font-mono text-xs text-gray-400 max-w-[160px] truncate" title={entry.auditRefId ?? ''}>
-                      {entry.auditRefId ?? <span className="text-gray-300">—</span>}
+                    <td className="px-4 py-3 font-mono text-xs text-gray-500 max-w-[160px] truncate" title={entry.auditRefId ?? ''}>
+                      {entry.auditRefId ?? <span className="text-gray-500">—</span>}
                     </td>
                   </motion.tr>
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollRegion>
         )}
       </Card>
 

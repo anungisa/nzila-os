@@ -205,12 +205,12 @@ function TreeNode({ node, depth, maxDepth, expanded, onToggle, onSelect, selecte
   const code = useCodeLabel();
   const uiLocale = useLocale();
   const typeConfig: Record<string, { label: string; icon: React.ReactElement; color: string }> = {
-    platform: { label: tx('platform'), icon: <Layers className="w-4 h-4" />, color: "text-rose-600" },
+    platform: { label: tx('platform'), icon: <Layers className="w-4 h-4" />, color: "text-rose-700" },
     congress: { label: tx('congress'), icon: <Globe className="w-4 h-4" />, color: "text-blue-600" },
     federation: { label: tx('federation'), icon: <Network className="w-4 h-4" />, color: "text-purple-600" },
-    union: { label: tx('union'), icon: <Building2 className="w-4 h-4" />, color: "text-green-600" },
-    local: { label: tx('local'), icon: <Users className="w-4 h-4" />, color: "text-orange-600" },
-    region: { label: tx('region'), icon: <MapPin className="w-4 h-4" />, color: "text-teal-600" },
+    union: { label: tx('union'), icon: <Building2 className="w-4 h-4" />, color: "text-green-700" },
+    local: { label: tx('local'), icon: <Users className="w-4 h-4" />, color: "text-orange-700" },
+    region: { label: tx('region'), icon: <MapPin className="w-4 h-4" />, color: "text-teal-700" },
     district: { label: tx('district'), icon: <GitBranch className="w-4 h-4" />, color: "text-indigo-600" }
   };
   const childCount = node.children.length;

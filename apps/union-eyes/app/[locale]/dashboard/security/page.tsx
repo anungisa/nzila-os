@@ -170,23 +170,23 @@ export default async function SecurityDashboard({
 
       <Tabs defaultValue={activeTab} className="space-y-4">
         <TabsList>
-          <TabsTrigger value="overview">
+          <TabsTrigger value="overview" asChild>
             <Link href={`/${locale}/dashboard/security`} className="no-underline">{t('tabOverview')}</Link>
           </TabsTrigger>
-          <TabsTrigger value="alerts">
+          <TabsTrigger value="alerts" asChild>
             <Link href={`/${locale}/dashboard/security?tab=alerts`} className="no-underline">
               {t('tabAlerts')} {stats.criticalAlerts + stats.highAlerts > 0 && (
                 <Badge variant="destructive" className="ml-1.5 text-xs">{stats.criticalAlerts + stats.highAlerts}</Badge>
               )}
             </Link>
           </TabsTrigger>
-          <TabsTrigger value="threats">
+          <TabsTrigger value="threats" asChild>
             <Link href={`/${locale}/dashboard/security?tab=threats`} className="no-underline">{t('tabThreats', { count: stats.blockedThreats })}</Link>
           </TabsTrigger>
-          <TabsTrigger value="access">
+          <TabsTrigger value="access" asChild>
             <Link href={`/${locale}/dashboard/security?tab=access`} className="no-underline">{t('tabAccess')}</Link>
           </TabsTrigger>
-          <TabsTrigger value="posture">
+          <TabsTrigger value="posture" asChild>
             <Link href={`/${locale}/dashboard/security?tab=posture`} className="no-underline">{t('tabPosture')}</Link>
           </TabsTrigger>
         </TabsList>
@@ -203,7 +203,7 @@ export default async function SecurityDashboard({
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
-                  <div className={`text-2xl font-bold ${stats.securityScore >= 90 ? 'text-green-600' : stats.securityScore >= 70 ? 'text-yellow-600' : 'text-red-600'}`}>
+                  <div className={`text-2xl font-bold ${stats.securityScore >= 90 ? 'text-green-600' : stats.securityScore >= 70 ? 'text-yellow-700' : 'text-red-600'}`}>
                     {stats.securityScore}%
                   </div>
                   <p className="text-xs text-muted-foreground">{t('checksPassingLabel', { pass: stats.posturePass, total: posture.length })}</p>
@@ -526,7 +526,7 @@ export default async function SecurityDashboard({
                 <CardTitle className="text-sm font-medium">{t('postureWarnTitle')}</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold text-yellow-600">{stats.postureWarn}</div>
+                <div className="text-2xl font-bold text-yellow-700">{stats.postureWarn}</div>
               </CardContent>
             </Card>
             <Card>

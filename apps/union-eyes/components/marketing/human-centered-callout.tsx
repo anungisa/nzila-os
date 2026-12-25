@@ -32,7 +32,7 @@ const variantStyles: Record<CalloutVariant, { bg: string; border: string; icon: 
   solidarity: {
     bg: 'bg-red-50',
     border: 'border-red-200 border-l-red-500',
-    icon: 'text-red-600',
+    icon: 'text-red-700',
   },
   trust: {
     bg: 'bg-emerald-50',

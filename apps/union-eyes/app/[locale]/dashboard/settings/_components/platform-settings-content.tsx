@@ -87,10 +87,10 @@ function Toggle({ checked, onChange, label, disabled = false }: { checked: boole
 }
 
 const STATUS_COLORS: Record<string, string> = {
-  healthy: "bg-green-100 text-green-700",
+  healthy: "bg-green-100 text-green-800",
   degraded: "bg-yellow-100 text-yellow-700",
   down: "bg-red-100 text-red-700",
-  active: "bg-green-100 text-green-700",
+  active: "bg-green-100 text-green-800",
   revoked: "bg-red-100 text-red-700",
 };
 
@@ -101,7 +101,7 @@ export default function PlatformSettingsContent({ initialData }: { initialData: 
     security: { label: tx('security'), icon: Shield, description: tx('authenticationSessionAndAccessControl'), color: "bg-red-100 text-red-700" },
     notifications: { label: tx('notifications'), icon: Bell, description: tx('defaultNotificationChannelsAndDigest'), color: "bg-yellow-100 text-yellow-700" },
     integrations: { label: tx('integrations'), icon: Server, description: tx('thirdPartyServiceConnectionsAnd'), color: "bg-orange-100 text-orange-700" },
-    featureFlags: { label: tx('featureFlags'), icon: ToggleLeft, description: tx('enableOrDisablePlatformFeatures'), color: "bg-green-100 text-green-700" },
+    featureFlags: { label: tx('featureFlags'), icon: ToggleLeft, description: tx('enableOrDisablePlatformFeatures'), color: "bg-green-100 text-green-800" },
     localization: { label: tx('localization'), icon: Globe, description: tx('languageAndRegionalSettings'), color: "bg-blue-100 text-blue-700" },
     apiKeys: { label: tx('apiKeys'), icon: Key, description: tx('platformApiKeyManagement'), color: "bg-purple-100 text-purple-700" },
   };

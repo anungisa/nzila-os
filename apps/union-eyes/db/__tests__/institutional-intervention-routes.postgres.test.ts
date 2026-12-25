@@ -149,7 +149,8 @@ describe.skipIf(!URL)('institutional intervention mandate on the combined schema
       [document, BRANCH, pres.id])
     await operator.query(
       `INSERT INTO document_versions (id, organization_id, document_id, version_no, storage_key, content_hash, uploaded_by, metadata) VALUES (gen_random_uuid(), $1, $2, 1, $3, $4, $5, $6)`,
-      [BRANCH, document, storageKey, sha256, pres.id, JSON.stringify({ sizeBytes: bytes.length })])
+      // The proof of admission as the document library records it.
+      [BRANCH, document, storageKey, sha256, pres.id, JSON.stringify({ byteAdmission: { contentHash: sha256, sizeBytes: bytes.length, mimeType: 'text/plain' } })])
     stored.set(storageKey, bytes)
     expect((await call('rules', pres, { templates: 'default' })).status).toBe(201)
     for (const operation of ['issue', 'revoke']) await adoptRule('governance_review', operation)

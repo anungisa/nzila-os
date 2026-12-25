@@ -223,7 +223,7 @@ export function ReviewQueue() {
                       </TableRow>
                     ) : error ? (
                       <TableRow>
-                        <TableCell colSpan={4} role="alert" className="text-center py-8 text-red-500">
+                        <TableCell colSpan={4} role="alert" className="text-center py-8 text-red-700">
                           {userFailureText(error, tx('failedToLoadReviewQueue'), failureLanguage(locale))}
                         </TableCell>
                       </TableRow>
@@ -302,7 +302,7 @@ export function ReviewQueue() {
                                   <Button variant="outline" size="sm" onClick={() => setReviewingId(null)}>{tx('cancel')}</Button>
                                 </div>
                                 {submitMutation.error && (
-                                  <div role="alert" className="text-sm text-red-500">
+                                  <div role="alert" className="text-sm text-red-700">
                                     {userFailureText(submitMutation.error, tx('failedToSubmitTheReview'), failureLanguage(locale))}
                                   </div>
                                 )}

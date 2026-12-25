@@ -238,10 +238,10 @@ export default async function IntegrationsDashboard({
     : t('health.issues');
 
   const healthColor = healthStatus === 'healthy'
-    ? 'text-green-600'
+    ? 'text-green-700'
     : healthStatus === 'warning'
-    ? 'text-yellow-600'
-    : 'text-red-600';
+    ? 'text-yellow-700'
+    : 'text-red-700';
 
   // Filtered views
   const filteredApiKeys = filterStatus
@@ -263,22 +263,22 @@ export default async function IntegrationsDashboard({
 
       <Tabs defaultValue={activeTab} className="space-y-4">
         <TabsList>
-          <TabsTrigger value="overview">
+          <TabsTrigger value="overview" asChild>
             <Link href={`/${locale}/dashboard/integrations`} className="no-underline">{t('overviewTab')}</Link>
           </TabsTrigger>
-          <TabsTrigger value="api-keys">
+          <TabsTrigger value="api-keys" asChild>
             <Link href={`/${locale}/dashboard/integrations?tab=api-keys`} className="no-underline">
               {t('apiKeysTab', { count: stats.activeApiKeys })}
             </Link>
           </TabsTrigger>
-          <TabsTrigger value="webhooks">
+          <TabsTrigger value="webhooks" asChild>
             <Link href={`/${locale}/dashboard/integrations?tab=webhooks`} className="no-underline">
               {t('webhooksTab')} {stats.errorWebhooks > 0 && (
                 <Badge variant="destructive" className="ml-1.5 text-xs">{stats.errorWebhooks}</Badge>
               )}
             </Link>
           </TabsTrigger>
-          <TabsTrigger value="partners">
+          <TabsTrigger value="partners" asChild>
             <Link href={`/${locale}/dashboard/integrations?tab=partners`} className="no-underline">
               {t('partnersTab', { count: stats.connectedPartners })}
             </Link>
@@ -326,7 +326,7 @@ export default async function IntegrationsDashboard({
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className={`text-2xl font-bold ${stats.webhookSuccessRate >= 99 ? 'text-green-600' : stats.webhookSuccessRate >= 95 ? 'text-yellow-600' : 'text-red-600'}`}>
+                <div className={`text-2xl font-bold ${stats.webhookSuccessRate >= 99 ? 'text-green-600' : stats.webhookSuccessRate >= 95 ? 'text-yellow-700' : 'text-red-600'}`}>
                   {stats.webhookSuccessRate}%
                 </div>
                 <p className="text-xs text-muted-foreground">{t('cards.acrossAllDeliveries')}</p>
@@ -461,7 +461,7 @@ export default async function IntegrationsDashboard({
                           )}
                         </div>
                         {key.expiresAt && (
-                          <p className={`text-xs ${new Date(key.expiresAt) < new Date() ? 'text-red-600' : 'text-muted-foreground'}`}>
+                          <p className={`text-xs ${new Date(key.expiresAt) < new Date() ? 'text-red-700' : 'text-muted-foreground'}`}>
                             {new Date(key.expiresAt) < new Date()
                               ? t('expiredOnDate', { date: new Date(key.expiresAt).toLocaleDateString(uiLocale) })
                               : t('expiresOnDate', { date: new Date(key.expiresAt).toLocaleDateString(uiLocale) })}
@@ -535,7 +535,7 @@ export default async function IntegrationsDashboard({
                             <span>{hook.events.join(', ')}</span>
                           </div>
                           <div className="flex items-center gap-3 text-xs text-muted-foreground flex-wrap">
-                            <span className={deliveryRate >= 99 ? 'text-green-600' : deliveryRate >= 95 ? 'text-yellow-600' : 'text-red-600'}>
+                            <span className={deliveryRate >= 99 ? 'text-green-700' : deliveryRate >= 95 ? 'text-yellow-700' : 'text-red-700'}>
                               {t('deliveryRate', { rate: deliveryRate })}
                             </span>
                             <span>&bull;</span>
@@ -543,7 +543,7 @@ export default async function IntegrationsDashboard({
                             {hook.failureCount > 0 && (
                               <>
                                 <span>&bull;</span>
-                                <span className="text-red-600">{t('failedCount', { count: hook.failureCount })}</span>
+                                <span className="text-red-700">{t('failedCount', { count: hook.failureCount })}</span>
                               </>
                             )}
                             {hook.lastTriggeredAt && (
@@ -559,7 +559,7 @@ export default async function IntegrationsDashboard({
                             {webhookStatusLabel(hook.status)}
                           </Badge>
                           {hook.lastResponseCode && (
-                            <span className={`text-xs font-mono ${hook.lastResponseCode < 300 ? 'text-green-600' : 'text-red-600'}`}>
+                            <span className={`text-xs font-mono ${hook.lastResponseCode < 300 ? 'text-green-700' : 'text-red-700'}`}>
                               {t('httpStatus', { code: hook.lastResponseCode })}
                             </span>
                           )}
@@ -589,7 +589,7 @@ export default async function IntegrationsDashboard({
                 <CardTitle className="text-sm font-medium">{t('status.pending')}</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="text-2xl font-bold text-yellow-600">{stats.pendingPartners}</div>
+                <div className="text-2xl font-bold text-yellow-700">{stats.pendingPartners}</div>
               </CardContent>
             </Card>
             <Card>

@@ -623,7 +623,7 @@
           "file": "e2e/runtime/07-dashboard-stats-scope.spec.ts",
           "titlePath": [
             "R-24: dashboard statistics never exceed what the caller can read",
-            "another tenant and a platform identity see none of the primary organization\u2019s cases"
+            "another tenant and a platform identity see none of the primary organization’s cases"
           ]
         },
         {
@@ -662,7 +662,7 @@
           "file": "e2e/runtime/09-external-counsel-read-path.spec.ts",
           "titlePath": [
             "external representative: default-deny, whitelist projection, per-permission enforcement, revocation",
-            "the grant is exact: another matter, another organization, a missing organization, another external user and the union\u2019s own staff are refused"
+            "the grant is exact: another matter, another organization, a missing organization, another external user and the union’s own staff are refused"
           ]
         },
         {
@@ -678,7 +678,7 @@
           "file": "e2e/runtime/09-external-counsel-read-path.spec.ts",
           "titlePath": [
             "external representative: default-deny, whitelist projection, per-permission enforcement, revocation",
-            "holding the external grant gives no access to the union\u2019s internal records"
+            "holding the external grant gives no access to the union’s internal records"
           ]
         },
         {
@@ -1743,7 +1743,7 @@
         "mobile-chromium",
         "mobile-webkit"
       ],
-      "expectedInstances": 24,
+      "expectedInstances": 27,
       "repeatEach": 1,
       "zeroSkipped": true,
       "runtimeProfile": "default-off",
@@ -1915,6 +1915,27 @@
           "titlePath": [
             "a failed filing request can be retried and then persists"
           ]
+        },
+        {
+          "project": "desktop-chromium",
+          "file": "e2e/runtime-browser/15-step1-journeys.spec.ts",
+          "titlePath": [
+            "a national component and its branches are provisioned once from a reviewed plan, and nobody gains access by it"
+          ]
+        },
+        {
+          "project": "mobile-chromium",
+          "file": "e2e/runtime-browser/15-step1-journeys.spec.ts",
+          "titlePath": [
+            "a national component and its branches are provisioned once from a reviewed plan, and nobody gains access by it"
+          ]
+        },
+        {
+          "project": "mobile-webkit",
+          "file": "e2e/runtime-browser/15-step1-journeys.spec.ts",
+          "titlePath": [
+            "a national component and its branches are provisioned once from a reviewed plan, and nobody gains access by it"
+          ]
         }
       ]
     },
@@ -1937,7 +1958,7 @@
           "file": "e2e/runtime/17-packet-lifecycle-accessibility.spec.ts",
           "titlePath": [
             "served exact packet: executive sign-off, scoped labour-relations recipient and accessible controls",
-            "Demo03 exact transmittal \u00b7 en-CA"
+            "Demo03 exact transmittal · en-CA"
           ]
         },
         {
@@ -1945,7 +1966,7 @@
           "file": "e2e/runtime/17-packet-lifecycle-accessibility.spec.ts",
           "titlePath": [
             "served exact packet: executive sign-off, scoped labour-relations recipient and accessible controls",
-            "Demo03 exact transmittal \u00b7 fr-CA"
+            "Demo03 exact transmittal · fr-CA"
           ]
         },
         {
@@ -1953,7 +1974,7 @@
           "file": "e2e/runtime/17-packet-lifecycle-accessibility.spec.ts",
           "titlePath": [
             "served exact packet: executive sign-off, scoped labour-relations recipient and accessible controls",
-            "Demo03 exact transmittal \u00b7 en-CA"
+            "Demo03 exact transmittal · en-CA"
           ]
         },
         {
@@ -1961,7 +1982,7 @@
           "file": "e2e/runtime/17-packet-lifecycle-accessibility.spec.ts",
           "titlePath": [
             "served exact packet: executive sign-off, scoped labour-relations recipient and accessible controls",
-            "Demo03 exact transmittal \u00b7 fr-CA"
+            "Demo03 exact transmittal · fr-CA"
           ]
         },
         {
@@ -1969,7 +1990,7 @@
           "file": "e2e/runtime/17-packet-lifecycle-accessibility.spec.ts",
           "titlePath": [
             "served exact packet: executive sign-off, scoped labour-relations recipient and accessible controls",
-            "Demo03 exact transmittal \u00b7 en-CA"
+            "Demo03 exact transmittal · en-CA"
           ]
         },
         {
@@ -1977,7 +1998,7 @@
           "file": "e2e/runtime/17-packet-lifecycle-accessibility.spec.ts",
           "titlePath": [
             "served exact packet: executive sign-off, scoped labour-relations recipient and accessible controls",
-            "Demo03 exact transmittal \u00b7 fr-CA"
+            "Demo03 exact transmittal · fr-CA"
           ]
         }
       ],
@@ -2082,42 +2103,42 @@
           "project": "desktop-chromium",
           "file": "e2e/runtime-browser/16-invitation-forms.spec.ts",
           "titlePath": [
-            "invitation forms to first sealed case \u00b7 en-CA"
+            "invitation forms to first sealed case · en-CA"
           ]
         },
         {
           "project": "desktop-chromium",
           "file": "e2e/runtime-browser/16-invitation-forms.spec.ts",
           "titlePath": [
-            "invitation forms to first sealed case \u00b7 fr-CA"
+            "invitation forms to first sealed case · fr-CA"
           ]
         },
         {
           "project": "mobile-chromium",
           "file": "e2e/runtime-browser/16-invitation-forms.spec.ts",
           "titlePath": [
-            "invitation forms to first sealed case \u00b7 en-CA"
+            "invitation forms to first sealed case · en-CA"
           ]
         },
         {
           "project": "mobile-chromium",
           "file": "e2e/runtime-browser/16-invitation-forms.spec.ts",
           "titlePath": [
-            "invitation forms to first sealed case \u00b7 fr-CA"
+            "invitation forms to first sealed case · fr-CA"
           ]
         },
         {
           "project": "mobile-webkit",
           "file": "e2e/runtime-browser/16-invitation-forms.spec.ts",
           "titlePath": [
-            "invitation forms to first sealed case \u00b7 en-CA"
+            "invitation forms to first sealed case · en-CA"
           ]
         },
         {
           "project": "mobile-webkit",
           "file": "e2e/runtime-browser/16-invitation-forms.spec.ts",
           "titlePath": [
-            "invitation forms to first sealed case \u00b7 fr-CA"
+            "invitation forms to first sealed case · fr-CA"
           ]
         }
       ],
@@ -2126,12 +2147,13 @@
     "accessibility": {
       "config": "playwright.accessibility.config.ts",
       "files": [
-        "e2e/accessibility/accessibility-journeys.spec.ts"
+        "e2e/accessibility/accessibility-journeys.spec.ts",
+        "e2e/accessibility/accessibility-pages.spec.ts"
       ],
       "projects": [
         "canonical-chromium"
       ],
-      "expectedInstances": 56,
+      "expectedInstances": 218,
       "repeatEach": 1,
       "zeroSkipped": true,
       "assertions": [
@@ -2140,7 +2162,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "sign-in \u00b7 en-CA \u00b7 desktop"
+            "sign-in · en-CA · desktop"
           ]
         },
         {
@@ -2148,7 +2170,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "sign-in \u00b7 en-CA \u00b7 mobile"
+            "sign-in · en-CA · mobile"
           ]
         },
         {
@@ -2156,7 +2178,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "sign-in \u00b7 fr-CA \u00b7 desktop"
+            "sign-in · fr-CA · desktop"
           ]
         },
         {
@@ -2164,7 +2186,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "sign-in \u00b7 fr-CA \u00b7 mobile"
+            "sign-in · fr-CA · mobile"
           ]
         },
         {
@@ -2172,7 +2194,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "accessibility statement \u00b7 en-CA \u00b7 desktop"
+            "accessibility statement · en-CA · desktop"
           ]
         },
         {
@@ -2180,7 +2202,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "accessibility statement \u00b7 en-CA \u00b7 mobile"
+            "accessibility statement · en-CA · mobile"
           ]
         },
         {
@@ -2188,7 +2210,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "accessibility statement \u00b7 fr-CA \u00b7 desktop"
+            "accessibility statement · fr-CA · desktop"
           ]
         },
         {
@@ -2196,7 +2218,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "accessibility statement \u00b7 fr-CA \u00b7 mobile"
+            "accessibility statement · fr-CA · mobile"
           ]
         },
         {
@@ -2204,7 +2226,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "member case intake \u00b7 en-CA \u00b7 desktop"
+            "member case intake · en-CA · desktop"
           ]
         },
         {
@@ -2212,7 +2234,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "member case intake \u00b7 en-CA \u00b7 mobile"
+            "member case intake · en-CA · mobile"
           ]
         },
         {
@@ -2220,7 +2242,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "member case intake \u00b7 fr-CA \u00b7 desktop"
+            "member case intake · fr-CA · desktop"
           ]
         },
         {
@@ -2228,7 +2250,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "member case intake \u00b7 fr-CA \u00b7 mobile"
+            "member case intake · fr-CA · mobile"
           ]
         },
         {
@@ -2236,7 +2258,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "member case list \u00b7 en-CA \u00b7 desktop"
+            "member case list · en-CA · desktop"
           ]
         },
         {
@@ -2244,7 +2266,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "member case list \u00b7 en-CA \u00b7 mobile"
+            "member case list · en-CA · mobile"
           ]
         },
         {
@@ -2252,7 +2274,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "member case list \u00b7 fr-CA \u00b7 desktop"
+            "member case list · fr-CA · desktop"
           ]
         },
         {
@@ -2260,7 +2282,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "member case list \u00b7 fr-CA \u00b7 mobile"
+            "member case list · fr-CA · mobile"
           ]
         },
         {
@@ -2268,7 +2290,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "member case detail \u00b7 en-CA \u00b7 desktop"
+            "member case detail · en-CA · desktop"
           ]
         },
         {
@@ -2276,7 +2298,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "member case detail \u00b7 en-CA \u00b7 mobile"
+            "member case detail · en-CA · mobile"
           ]
         },
         {
@@ -2284,7 +2306,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "member case detail \u00b7 fr-CA \u00b7 desktop"
+            "member case detail · fr-CA · desktop"
           ]
         },
         {
@@ -2292,7 +2314,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "member case detail \u00b7 fr-CA \u00b7 mobile"
+            "member case detail · fr-CA · mobile"
           ]
         },
         {
@@ -2300,7 +2322,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "steward case list \u00b7 en-CA \u00b7 desktop"
+            "steward case list · en-CA · desktop"
           ]
         },
         {
@@ -2308,7 +2330,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "steward case list \u00b7 en-CA \u00b7 mobile"
+            "steward case list · en-CA · mobile"
           ]
         },
         {
@@ -2316,7 +2338,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "steward case list \u00b7 fr-CA \u00b7 desktop"
+            "steward case list · fr-CA · desktop"
           ]
         },
         {
@@ -2324,7 +2346,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "steward case list \u00b7 fr-CA \u00b7 mobile"
+            "steward case list · fr-CA · mobile"
           ]
         },
         {
@@ -2332,7 +2354,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "steward workbench detail \u00b7 en-CA \u00b7 desktop"
+            "steward workbench detail · en-CA · desktop"
           ]
         },
         {
@@ -2340,7 +2362,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "steward workbench detail \u00b7 en-CA \u00b7 mobile"
+            "steward workbench detail · en-CA · mobile"
           ]
         },
         {
@@ -2348,7 +2370,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "steward workbench detail \u00b7 fr-CA \u00b7 desktop"
+            "steward workbench detail · fr-CA · desktop"
           ]
         },
         {
@@ -2356,7 +2378,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "steward workbench detail \u00b7 fr-CA \u00b7 mobile"
+            "steward workbench detail · fr-CA · mobile"
           ]
         },
         {
@@ -2364,7 +2386,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "steward assigned case link \u00b7 en-CA \u00b7 desktop"
+            "steward assigned case link · en-CA · desktop"
           ]
         },
         {
@@ -2372,7 +2394,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "steward assigned case link \u00b7 en-CA \u00b7 mobile"
+            "steward assigned case link · en-CA · mobile"
           ]
         },
         {
@@ -2380,7 +2402,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "steward assigned case link \u00b7 fr-CA \u00b7 desktop"
+            "steward assigned case link · fr-CA · desktop"
           ]
         },
         {
@@ -2388,7 +2410,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "steward assigned case link \u00b7 fr-CA \u00b7 mobile"
+            "steward assigned case link · fr-CA · mobile"
           ]
         },
         {
@@ -2396,7 +2418,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "admin console \u00b7 en-CA \u00b7 desktop"
+            "admin console · en-CA · desktop"
           ]
         },
         {
@@ -2404,7 +2426,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "admin console \u00b7 en-CA \u00b7 mobile"
+            "admin console · en-CA · mobile"
           ]
         },
         {
@@ -2412,7 +2434,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "admin console \u00b7 fr-CA \u00b7 desktop"
+            "admin console · fr-CA · desktop"
           ]
         },
         {
@@ -2420,7 +2442,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "admin console \u00b7 fr-CA \u00b7 mobile"
+            "admin console · fr-CA · mobile"
           ]
         },
         {
@@ -2428,7 +2450,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "branch officer authority and succession \u00b7 en-CA \u00b7 desktop"
+            "branch officer authority and succession · en-CA · desktop"
           ]
         },
         {
@@ -2436,7 +2458,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "branch officer authority and succession \u00b7 en-CA \u00b7 mobile"
+            "branch officer authority and succession · en-CA · mobile"
           ]
         },
         {
@@ -2444,7 +2466,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "branch officer authority and succession \u00b7 fr-CA \u00b7 desktop"
+            "branch officer authority and succession · fr-CA · desktop"
           ]
         },
         {
@@ -2452,7 +2474,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "branch officer authority and succession \u00b7 fr-CA \u00b7 mobile"
+            "branch officer authority and succession · fr-CA · mobile"
           ]
         },
         {
@@ -2460,7 +2482,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "senior representative with current supervision mandate \u00b7 en-CA \u00b7 desktop"
+            "senior representative with current supervision mandate · en-CA · desktop"
           ]
         },
         {
@@ -2468,7 +2490,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "senior representative with current supervision mandate \u00b7 en-CA \u00b7 mobile"
+            "senior representative with current supervision mandate · en-CA · mobile"
           ]
         },
         {
@@ -2476,7 +2498,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "senior representative with current supervision mandate \u00b7 fr-CA \u00b7 desktop"
+            "senior representative with current supervision mandate · fr-CA · desktop"
           ]
         },
         {
@@ -2484,7 +2506,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "senior representative with current supervision mandate \u00b7 fr-CA \u00b7 mobile"
+            "senior representative with current supervision mandate · fr-CA · mobile"
           ]
         },
         {
@@ -2492,7 +2514,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "steward procedure and source deadlines \u00b7 en-CA \u00b7 desktop"
+            "steward procedure and source deadlines · en-CA · desktop"
           ]
         },
         {
@@ -2500,7 +2522,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "steward procedure and source deadlines \u00b7 en-CA \u00b7 mobile"
+            "steward procedure and source deadlines · en-CA · mobile"
           ]
         },
         {
@@ -2508,7 +2530,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "steward procedure and source deadlines \u00b7 fr-CA \u00b7 desktop"
+            "steward procedure and source deadlines · fr-CA · desktop"
           ]
         },
         {
@@ -2516,7 +2538,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "steward procedure and source deadlines \u00b7 fr-CA \u00b7 mobile"
+            "steward procedure and source deadlines · fr-CA · mobile"
           ]
         },
         {
@@ -2524,7 +2546,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "member health and safety report \u00b7 en-CA \u00b7 desktop"
+            "member health and safety report · en-CA · desktop"
           ]
         },
         {
@@ -2532,7 +2554,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "member health and safety report \u00b7 en-CA \u00b7 mobile"
+            "member health and safety report · en-CA · mobile"
           ]
         },
         {
@@ -2540,7 +2562,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "member health and safety report \u00b7 fr-CA \u00b7 desktop"
+            "member health and safety report · fr-CA · desktop"
           ]
         },
         {
@@ -2548,7 +2570,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "member health and safety report \u00b7 fr-CA \u00b7 mobile"
+            "member health and safety report · fr-CA · mobile"
           ]
         },
         {
@@ -2556,7 +2578,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "admin operational controls \u00b7 en-CA \u00b7 desktop"
+            "admin operational controls · en-CA · desktop"
           ]
         },
         {
@@ -2564,7 +2586,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "admin operational controls \u00b7 en-CA \u00b7 mobile"
+            "admin operational controls · en-CA · mobile"
           ]
         },
         {
@@ -2572,7 +2594,7 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "admin operational controls \u00b7 fr-CA \u00b7 desktop"
+            "admin operational controls · fr-CA · desktop"
           ]
         },
         {
@@ -2580,7 +2602,1303 @@
           "file": "e2e/accessibility/accessibility-journeys.spec.ts",
           "titlePath": [
             "Accessibility: key journeys",
-            "admin operational controls \u00b7 fr-CA \u00b7 mobile"
+            "admin operational controls · fr-CA · mobile"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/claims · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/claims · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/claims/[id] · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/claims/[id] · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/claims/new · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/claims/new · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/claims/workaid · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/claims/workaid · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/documents · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/documents · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/documents/portal · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/documents/portal · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/health-safety/incidents/new · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/health-safety/incidents/new · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/help · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/help · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/matters · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/matters · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/messages · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/messages · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/notifications · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/notifications · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/preferences · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/preferences · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/privacy · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/privacy · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/privacy/equity · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/privacy/equity · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/profile · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/profile · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/settings/communications · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/settings/communications · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/settings/representation · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/settings/representation · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/union · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/union · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/union/reviews · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/union/reviews · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/voting · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/voting · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/clause-library · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/clause-library · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/correspondence · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/correspondence · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/grievances · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/grievances · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/grievances/[id] · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/grievances/[id] · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/health-safety/incidents · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/health-safety/incidents · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/health-safety/incidents/[id] · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/health-safety/incidents/[id] · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/inbox · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/inbox · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/members · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/members · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/members/[id] · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/members/[id] · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/messages/staff · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/messages/staff · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/priorities · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/priorities · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/workbench · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/workbench · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/workbench/workaid · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/workbench/workaid · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/bargaining · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/bargaining · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/bargaining/negotiations/[id] · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/bargaining/negotiations/[id] · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/bargaining/new · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/bargaining/new · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/committees · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/committees · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/committees/[id] · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/committees/[id] · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/continuity-intelligence · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/continuity-intelligence · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/executive · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/executive · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/governance · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/governance · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/governance/authority · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/governance/authority · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/governance/reviews · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/governance/reviews · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/leadership · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/leadership · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/privacy/equity/monitoring · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/privacy/equity/monitoring · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/voting/administration · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/voting/administration · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/finance · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/finance · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/finance/exports · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/finance/exports · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/finance/invoices · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/finance/invoices · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/finance/invoices/[id] · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/finance/invoices/[id] · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/finance/remittances · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/finance/remittances · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/admin/duplicates · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/admin/duplicates · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/admin/knowledge-sources · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/admin/knowledge-sources · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/admin/member-identity-reviews · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/admin/member-identity-reviews · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/admin/members · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/admin/members · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/admin/migrations · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/admin/migrations · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/admin/migrations/[id] · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/admin/migrations/[id] · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/admin/onboarding · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/admin/onboarding · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/admin/organizations · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/admin/organizations · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/admin/organizations/[id] · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/admin/organizations/[id] · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/admin/organizations/[id]/edit · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/admin/organizations/[id]/edit · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/admin/organizations/new · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/admin/organizations/new · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/admin/representation-protocol · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/admin/representation-protocol · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/admin/triage · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/admin/triage · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/audits · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/audits · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/operations/controls · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/operations/controls · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/settings · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/settings · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/settings/data-sharing · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/settings/data-sharing · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/settings/health-safety-intake · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/settings/health-safety-intake · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/settings/institution-exit · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/settings/institution-exit · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/settings/tenant-exit · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/settings/tenant-exit · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/structure · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/structure · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/admin/ai-usage · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/admin/ai-usage · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/admin · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/admin · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/admin/pilots · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/admin/pilots · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/integrations · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/integrations · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/operations · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/operations · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/security · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/security · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/settings/integrations · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/settings/integrations · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/trust · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/trust · fr-CA"
           ]
         }
       ],
@@ -2743,42 +4061,42 @@
           "project": "desktop",
           "file": "e2e/runtime/19-frozen-import-demos.spec.ts",
           "titlePath": [
-            "Demo06 governed external identities, ambiguous quarantine and documentary transfer/eligibility history \u00b7 en-CA"
+            "Demo06 governed external identities, ambiguous quarantine and documentary transfer/eligibility history · en-CA"
           ]
         },
         {
           "project": "desktop",
           "file": "e2e/runtime/19-frozen-import-demos.spec.ts",
           "titlePath": [
-            "Demo06 governed external identities, ambiguous quarantine and documentary transfer/eligibility history \u00b7 fr-CA"
+            "Demo06 governed external identities, ambiguous quarantine and documentary transfer/eligibility history · fr-CA"
           ]
         },
         {
           "project": "tablet",
           "file": "e2e/runtime/19-frozen-import-demos.spec.ts",
           "titlePath": [
-            "Demo06 governed external identities, ambiguous quarantine and documentary transfer/eligibility history \u00b7 en-CA"
+            "Demo06 governed external identities, ambiguous quarantine and documentary transfer/eligibility history · en-CA"
           ]
         },
         {
           "project": "tablet",
           "file": "e2e/runtime/19-frozen-import-demos.spec.ts",
           "titlePath": [
-            "Demo06 governed external identities, ambiguous quarantine and documentary transfer/eligibility history \u00b7 fr-CA"
+            "Demo06 governed external identities, ambiguous quarantine and documentary transfer/eligibility history · fr-CA"
           ]
         },
         {
           "project": "mobile",
           "file": "e2e/runtime/19-frozen-import-demos.spec.ts",
           "titlePath": [
-            "Demo06 governed external identities, ambiguous quarantine and documentary transfer/eligibility history \u00b7 en-CA"
+            "Demo06 governed external identities, ambiguous quarantine and documentary transfer/eligibility history · en-CA"
           ]
         },
         {
           "project": "mobile",
           "file": "e2e/runtime/19-frozen-import-demos.spec.ts",
           "titlePath": [
-            "Demo06 governed external identities, ambiguous quarantine and documentary transfer/eligibility history \u00b7 fr-CA"
+            "Demo06 governed external identities, ambiguous quarantine and documentary transfer/eligibility history · fr-CA"
           ]
         }
       ],
@@ -2803,42 +4121,42 @@
           "project": "desktop",
           "file": "e2e/runtime/19-frozen-import-demos.spec.ts",
           "titlePath": [
-            "Demo07 authorized synthetic import, independent digests and duplicate-free replay \u00b7 en-CA"
+            "Demo07 authorized synthetic import, independent digests and duplicate-free replay · en-CA"
           ]
         },
         {
           "project": "desktop",
           "file": "e2e/runtime/19-frozen-import-demos.spec.ts",
           "titlePath": [
-            "Demo07 authorized synthetic import, independent digests and duplicate-free replay \u00b7 fr-CA"
+            "Demo07 authorized synthetic import, independent digests and duplicate-free replay · fr-CA"
           ]
         },
         {
           "project": "tablet",
           "file": "e2e/runtime/19-frozen-import-demos.spec.ts",
           "titlePath": [
-            "Demo07 authorized synthetic import, independent digests and duplicate-free replay \u00b7 en-CA"
+            "Demo07 authorized synthetic import, independent digests and duplicate-free replay · en-CA"
           ]
         },
         {
           "project": "tablet",
           "file": "e2e/runtime/19-frozen-import-demos.spec.ts",
           "titlePath": [
-            "Demo07 authorized synthetic import, independent digests and duplicate-free replay \u00b7 fr-CA"
+            "Demo07 authorized synthetic import, independent digests and duplicate-free replay · fr-CA"
           ]
         },
         {
           "project": "mobile",
           "file": "e2e/runtime/19-frozen-import-demos.spec.ts",
           "titlePath": [
-            "Demo07 authorized synthetic import, independent digests and duplicate-free replay \u00b7 en-CA"
+            "Demo07 authorized synthetic import, independent digests and duplicate-free replay · en-CA"
           ]
         },
         {
           "project": "mobile",
           "file": "e2e/runtime/19-frozen-import-demos.spec.ts",
           "titlePath": [
-            "Demo07 authorized synthetic import, independent digests and duplicate-free replay \u00b7 fr-CA"
+            "Demo07 authorized synthetic import, independent digests and duplicate-free replay · fr-CA"
           ]
         }
       ],
@@ -2863,42 +4181,42 @@
           "project": "desktop",
           "file": "e2e/runtime/20-frozen-referral-demo.spec.ts",
           "titlePath": [
-            "Demo04 scoped referral, independent adopted policy/calendar trace and approved digested export \u00b7 en-CA"
+            "Demo04 scoped referral, independent adopted policy/calendar trace and approved digested export · en-CA"
           ]
         },
         {
           "project": "desktop",
           "file": "e2e/runtime/20-frozen-referral-demo.spec.ts",
           "titlePath": [
-            "Demo04 scoped referral, independent adopted policy/calendar trace and approved digested export \u00b7 fr-CA"
+            "Demo04 scoped referral, independent adopted policy/calendar trace and approved digested export · fr-CA"
           ]
         },
         {
           "project": "tablet",
           "file": "e2e/runtime/20-frozen-referral-demo.spec.ts",
           "titlePath": [
-            "Demo04 scoped referral, independent adopted policy/calendar trace and approved digested export \u00b7 en-CA"
+            "Demo04 scoped referral, independent adopted policy/calendar trace and approved digested export · en-CA"
           ]
         },
         {
           "project": "tablet",
           "file": "e2e/runtime/20-frozen-referral-demo.spec.ts",
           "titlePath": [
-            "Demo04 scoped referral, independent adopted policy/calendar trace and approved digested export \u00b7 fr-CA"
+            "Demo04 scoped referral, independent adopted policy/calendar trace and approved digested export · fr-CA"
           ]
         },
         {
           "project": "mobile",
           "file": "e2e/runtime/20-frozen-referral-demo.spec.ts",
           "titlePath": [
-            "Demo04 scoped referral, independent adopted policy/calendar trace and approved digested export \u00b7 en-CA"
+            "Demo04 scoped referral, independent adopted policy/calendar trace and approved digested export · en-CA"
           ]
         },
         {
           "project": "mobile",
           "file": "e2e/runtime/20-frozen-referral-demo.spec.ts",
           "titlePath": [
-            "Demo04 scoped referral, independent adopted policy/calendar trace and approved digested export \u00b7 fr-CA"
+            "Demo04 scoped referral, independent adopted policy/calendar trace and approved digested export · fr-CA"
           ]
         }
       ],
@@ -2923,42 +4241,42 @@
           "project": "desktop",
           "file": "e2e/runtime/21-frozen-governance-demo.spec.ts",
           "titlePath": [
-            "Demo08 committee appointment and uncertified draft cannot confer an office \u00b7 en-CA"
+            "Demo08 committee appointment and uncertified draft cannot confer an office · en-CA"
           ]
         },
         {
           "project": "desktop",
           "file": "e2e/runtime/21-frozen-governance-demo.spec.ts",
           "titlePath": [
-            "Demo08 committee appointment and uncertified draft cannot confer an office \u00b7 fr-CA"
+            "Demo08 committee appointment and uncertified draft cannot confer an office · fr-CA"
           ]
         },
         {
           "project": "tablet",
           "file": "e2e/runtime/21-frozen-governance-demo.spec.ts",
           "titlePath": [
-            "Demo08 committee appointment and uncertified draft cannot confer an office \u00b7 en-CA"
+            "Demo08 committee appointment and uncertified draft cannot confer an office · en-CA"
           ]
         },
         {
           "project": "tablet",
           "file": "e2e/runtime/21-frozen-governance-demo.spec.ts",
           "titlePath": [
-            "Demo08 committee appointment and uncertified draft cannot confer an office \u00b7 fr-CA"
+            "Demo08 committee appointment and uncertified draft cannot confer an office · fr-CA"
           ]
         },
         {
           "project": "mobile",
           "file": "e2e/runtime/21-frozen-governance-demo.spec.ts",
           "titlePath": [
-            "Demo08 committee appointment and uncertified draft cannot confer an office \u00b7 en-CA"
+            "Demo08 committee appointment and uncertified draft cannot confer an office · en-CA"
           ]
         },
         {
           "project": "mobile",
           "file": "e2e/runtime/21-frozen-governance-demo.spec.ts",
           "titlePath": [
-            "Demo08 committee appointment and uncertified draft cannot confer an office \u00b7 fr-CA"
+            "Demo08 committee appointment and uncertified draft cannot confer an office · fr-CA"
           ]
         }
       ],
@@ -3140,42 +4458,42 @@
           "project": "desktop",
           "file": "e2e/runtime/23-frozen-national-reporting-demo.spec.ts",
           "titlePath": [
-            "Demo05 exact22-branch approved publication exposes national bands and refuses bulk case access \u00b7 en-CA"
+            "Demo05 exact22-branch approved publication exposes national bands and refuses bulk case access · en-CA"
           ]
         },
         {
           "project": "desktop",
           "file": "e2e/runtime/23-frozen-national-reporting-demo.spec.ts",
           "titlePath": [
-            "Demo05 exact22-branch approved publication exposes national bands and refuses bulk case access \u00b7 fr-CA"
+            "Demo05 exact22-branch approved publication exposes national bands and refuses bulk case access · fr-CA"
           ]
         },
         {
           "project": "tablet",
           "file": "e2e/runtime/23-frozen-national-reporting-demo.spec.ts",
           "titlePath": [
-            "Demo05 exact22-branch approved publication exposes national bands and refuses bulk case access \u00b7 en-CA"
+            "Demo05 exact22-branch approved publication exposes national bands and refuses bulk case access · en-CA"
           ]
         },
         {
           "project": "tablet",
           "file": "e2e/runtime/23-frozen-national-reporting-demo.spec.ts",
           "titlePath": [
-            "Demo05 exact22-branch approved publication exposes national bands and refuses bulk case access \u00b7 fr-CA"
+            "Demo05 exact22-branch approved publication exposes national bands and refuses bulk case access · fr-CA"
           ]
         },
         {
           "project": "mobile",
           "file": "e2e/runtime/23-frozen-national-reporting-demo.spec.ts",
           "titlePath": [
-            "Demo05 exact22-branch approved publication exposes national bands and refuses bulk case access \u00b7 en-CA"
+            "Demo05 exact22-branch approved publication exposes national bands and refuses bulk case access · en-CA"
           ]
         },
         {
           "project": "mobile",
           "file": "e2e/runtime/23-frozen-national-reporting-demo.spec.ts",
           "titlePath": [
-            "Demo05 exact22-branch approved publication exposes national bands and refuses bulk case access \u00b7 fr-CA"
+            "Demo05 exact22-branch approved publication exposes national bands and refuses bulk case access · fr-CA"
           ]
         }
       ]
@@ -3258,42 +4576,568 @@
           "project": "desktop",
           "file": "e2e/runtime/24-frozen-group-evidence-demo.spec.ts",
           "titlePath": [
-            "Demo02 actual triage, independently mandated assignment, group consent and classified synthetic evidence \u00b7 en-CA"
+            "Demo02 actual triage, independently mandated assignment, group consent and classified synthetic evidence · en-CA"
           ]
         },
         {
           "project": "desktop",
           "file": "e2e/runtime/24-frozen-group-evidence-demo.spec.ts",
           "titlePath": [
-            "Demo02 actual triage, independently mandated assignment, group consent and classified synthetic evidence \u00b7 fr-CA"
+            "Demo02 actual triage, independently mandated assignment, group consent and classified synthetic evidence · fr-CA"
           ]
         },
         {
           "project": "tablet",
           "file": "e2e/runtime/24-frozen-group-evidence-demo.spec.ts",
           "titlePath": [
-            "Demo02 actual triage, independently mandated assignment, group consent and classified synthetic evidence \u00b7 en-CA"
+            "Demo02 actual triage, independently mandated assignment, group consent and classified synthetic evidence · en-CA"
           ]
         },
         {
           "project": "tablet",
           "file": "e2e/runtime/24-frozen-group-evidence-demo.spec.ts",
           "titlePath": [
-            "Demo02 actual triage, independently mandated assignment, group consent and classified synthetic evidence \u00b7 fr-CA"
+            "Demo02 actual triage, independently mandated assignment, group consent and classified synthetic evidence · fr-CA"
           ]
         },
         {
           "project": "mobile",
           "file": "e2e/runtime/24-frozen-group-evidence-demo.spec.ts",
           "titlePath": [
-            "Demo02 actual triage, independently mandated assignment, group consent and classified synthetic evidence \u00b7 en-CA"
+            "Demo02 actual triage, independently mandated assignment, group consent and classified synthetic evidence · en-CA"
           ]
         },
         {
           "project": "mobile",
           "file": "e2e/runtime/24-frozen-group-evidence-demo.spec.ts",
           "titlePath": [
-            "Demo02 actual triage, independently mandated assignment, group consent and classified synthetic evidence \u00b7 fr-CA"
+            "Demo02 actual triage, independently mandated assignment, group consent and classified synthetic evidence · fr-CA"
+          ]
+        }
+      ]
+    },
+    "institution-journeys": {
+      "config": "playwright.runtime.config.ts",
+      "files": [
+        "e2e/runtime/25-governed-matters.spec.ts",
+        "e2e/runtime/26-procedural-rules.spec.ts",
+        "e2e/runtime/27-inbound-integration.spec.ts",
+        "e2e/runtime/28-institution-records.spec.ts",
+        "e2e/runtime/29-imported-cases.spec.ts",
+        "e2e/runtime/30-institution-operations.spec.ts",
+        "e2e/runtime/31-parent-intervention.spec.ts"
+      ],
+      "projects": [
+        "desktop"
+      ],
+      "expectedInstances": 69,
+      "repeatEach": 1,
+      "zeroSkipped": true,
+      "runtimeProfile": "default-off",
+      "assertions": [
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/25-governed-matters.spec.ts",
+          "titlePath": [
+            "governed matters over HTTP",
+            "governed-matters: a decision is refused until the organization adopts who takes it, and two responsibilities cannot share one office"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/25-governed-matters.spec.ts",
+          "titlePath": [
+            "governed matters over HTTP",
+            "governed-matters: a jurisdiction dispute goes from the executive to the board to convention, whose decision is final"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/25-governed-matters.spec.ts",
+          "titlePath": [
+            "governed matters over HTTP",
+            "governed-matters: internal membership discipline: hearing, decision and appeal"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/25-governed-matters.spec.ts",
+          "titlePath": [
+            "governed matters over HTTP",
+            "governed-matters: essential services agreement: constituency to effective version"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/25-governed-matters.spec.ts",
+          "titlePath": [
+            "governed matters over HTTP",
+            "governed-matters: workforce adjustment: options, deadline and choice"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/25-governed-matters.spec.ts",
+          "titlePath": [
+            "governed matters over HTTP",
+            "governed-matters: staffing recourse: its own deadline and referral, never a grievance"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/25-governed-matters.spec.ts",
+          "titlePath": [
+            "governed matters over HTTP",
+            "governed-matters: member-authorized access request: authorization, retention and disposal"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/25-governed-matters.spec.ts",
+          "titlePath": [
+            "governed matters over HTTP",
+            "governed-matters: restricted investigation: classified material stays with its handler"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/25-governed-matters.spec.ts",
+          "titlePath": [
+            "governed matters over HTTP",
+            "governed-matters: accommodation: response and outcome"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/25-governed-matters.spec.ts",
+          "titlePath": [
+            "governed matters over HTTP",
+            "governed-matters: statutory human-rights notice: served before it is filed"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/25-governed-matters.spec.ts",
+          "titlePath": [
+            "governed matters over HTTP",
+            "governed-matters: final binding decision on a policy grievance: only the remedies the policy allows"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/25-governed-matters.spec.ts",
+          "titlePath": [
+            "governed matters over HTTP",
+            "governed-matters: referral to the affiliated parent: exhaustion, consent and receipt"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/25-governed-matters.spec.ts",
+          "titlePath": [
+            "governed matters over HTTP",
+            "governed-matters: delegated adjudication exception: no grant under a refusal"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/25-governed-matters.spec.ts",
+          "titlePath": [
+            "governed matters over HTTP",
+            "governed-matters: special meeting: notice, quorum and its declared agenda"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/25-governed-matters.spec.ts",
+          "titlePath": [
+            "governed matters over HTTP",
+            "governed-matters: oath of office: taken only under an approved record"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/25-governed-matters.spec.ts",
+          "titlePath": [
+            "governed matters over HTTP",
+            "governed-matters: referendum record: no vote is run, and no oath belongs to it"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/25-governed-matters.spec.ts",
+          "titlePath": [
+            "governed matters over HTTP",
+            "governed-matters: a member opens only their own release request, never decides it, and a revoked party loses it at once"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/25-governed-matters.spec.ts",
+          "titlePath": [
+            "governed matters over HTTP",
+            "governed-matters: the accommodation report counts matters and names nobody"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/25-governed-matters.spec.ts",
+          "titlePath": [
+            "governed matters over HTTP",
+            "governed-matters: board and executive responsibilities are decided under distinct mandates"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/25-governed-matters.spec.ts",
+          "titlePath": [
+            "governed matters over HTTP",
+            "governed-matters: a committee holds a power only through a live delegation to its own member that ends with its term"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/25-governed-matters.spec.ts",
+          "titlePath": [
+            "governed matters over HTTP",
+            "governed-matters: an election uses one method in its own time zone, waits for its window, and a sole nominee is acclaimed"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/25-governed-matters.spec.ts",
+          "titlePath": [
+            "governed matters over HTTP",
+            "governed-matters: a convention accepts only delegates in the eligibility snapshot, and resolutions close before it"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/26-procedural-rules.spec.ts",
+          "titlePath": [
+            "procedural-rules: each clock counts its own trigger under its own calendar, and says which instrument it read"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/26-procedural-rules.spec.ts",
+          "titlePath": [
+            "procedural-rules: the filing limit runs from awareness and is never guessed from the incident"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/26-procedural-rules.spec.ts",
+          "titlePath": [
+            "procedural-rules: a notice counts from the receipt its instrument prescribes"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/26-procedural-rules.spec.ts",
+          "titlePath": [
+            "procedural-rules: only the instrument a matter was brought under governs it"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/26-procedural-rules.spec.ts",
+          "titlePath": [
+            "procedural-rules: a directive and a statutory classification matter follow their own steps, never the ordinary ones"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/26-procedural-rules.spec.ts",
+          "titlePath": [
+            "procedural-rules: nothing runs until the determinations the instrument asks for are recorded"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/26-procedural-rules.spec.ts",
+          "titlePath": [
+            "procedural-rules: an extension needs both parties, the parent where named, and comes before the deadline"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/26-procedural-rules.spec.ts",
+          "titlePath": [
+            "procedural-rules: an extension or an abeyance is granted by the office the instrument names, for that case"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/26-procedural-rules.spec.ts",
+          "titlePath": [
+            "procedural-rules: one employer representative hears one level, and only a waivable level is skipped"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/26-procedural-rules.spec.ts",
+          "titlePath": [
+            "procedural-rules: a member who withdraws leaves the group matter, its other participants and the record standing"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/26-procedural-rules.spec.ts",
+          "titlePath": [
+            "procedural-rules: a policy matter goes to the final level on two offices, and an employer matter keeps the employer number"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/26-procedural-rules.spec.ts",
+          "titlePath": [
+            "procedural-rules: a missed deadline closes nothing, and only the office named may confirm or excuse it"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/26-procedural-rules.spec.ts",
+          "titlePath": [
+            "procedural-rules: adjudication waits for a finding, the parent approval and the representation the instrument asks for"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/26-procedural-rules.spec.ts",
+          "titlePath": [
+            "procedural-rules: a representative who carries all the cases they may is refused another, for that reason"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/26-procedural-rules.spec.ts",
+          "titlePath": [
+            "procedural-rules: another organization finds neither the matter nor the instrument"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/27-inbound-integration.spec.ts",
+          "titlePath": [
+            "inbound-integration: a valid case is stored with its receipt, and the same event again changes nothing"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/27-inbound-integration.spec.ts",
+          "titlePath": [
+            "inbound-integration: retries sent at once make one case"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/27-inbound-integration.spec.ts",
+          "titlePath": [
+            "inbound-integration: a malformed or unmappable record makes no case and leaves a receipt that quotes none of it"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/27-inbound-integration.spec.ts",
+          "titlePath": [
+            "inbound-integration: a mapping is versioned, previewed before use and never applied unreviewed"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/27-inbound-integration.spec.ts",
+          "titlePath": [
+            "inbound-integration: someone the organization does not recognize is held for a person to decide, once"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/27-inbound-integration.spec.ts",
+          "titlePath": [
+            "inbound-integration: another organization, a member and an unsigned machine are refused before anything is written"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/27-inbound-integration.spec.ts",
+          "titlePath": [
+            "inbound-integration: nothing is published without an approved receiver, and the committed events wait"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/27-inbound-integration.spec.ts",
+          "titlePath": [
+            "inbound-integration: a revoked source brings in nothing more and keeps what it brought"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/28-institution-records.spec.ts",
+          "titlePath": [
+            "institution-records: each fact about a member stands alone with its source, and none opens an account, a case or a vote"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/28-institution-records.spec.ts",
+          "titlePath": [
+            "institution-records: leaving, returning and retiring add to a member’s history and rewrite none of it"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/28-institution-records.spec.ts",
+          "titlePath": [
+            "institution-records: an allocation in dispute completes for nobody until the offices concerned have reviewed it again"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/28-institution-records.spec.ts",
+          "titlePath": [
+            "institution-records: a source number is given to one person by an administrator, never guessed, and never to two"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/28-institution-records.spec.ts",
+          "titlePath": [
+            "institution-records: a new version of an instrument waits for its approval and leaves the one before it as it was"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/28-institution-records.spec.ts",
+          "titlePath": [
+            "institution-records: a final-level grievance is signed under a signing delegation its signatory accepted, never under a title"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/28-institution-records.spec.ts",
+          "titlePath": [
+            "institution-records: each vote takes its voters from the adopted policy, and what cannot be settled goes to a person"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/28-institution-records.spec.ts",
+          "titlePath": [
+            "institution-records: a vote counted elsewhere is recorded with its certifier and decided on the adopted threshold"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/29-imported-cases.spec.ts",
+          "titlePath": [
+            "imported-cases: a trial run plans everything and writes nothing"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/29-imported-cases.spec.ts",
+          "titlePath": [
+            "imported-cases: a date or a step the source does not give is refused, never supplied"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/29-imported-cases.spec.ts",
+          "titlePath": [
+            "imported-cases: a batch is accepted only against what its source declared, and is no one else’s"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/29-imported-cases.spec.ts",
+          "titlePath": [
+            "imported-cases: records are told apart by everything they hold"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/29-imported-cases.spec.ts",
+          "titlePath": [
+            "imported-cases: what the import does not understand waits for an administrator who did not run it"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/29-imported-cases.spec.ts",
+          "titlePath": [
+            "imported-cases: a person is found only through a declared identity, and two answers are no answer"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/29-imported-cases.spec.ts",
+          "titlePath": [
+            "imported-cases: a document is content only once its bytes are what the source declared, received and scanned"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/29-imported-cases.spec.ts",
+          "titlePath": [
+            "imported-cases: work done here is never overwritten, and a reversal puts back only what the import changed"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/30-institution-operations.spec.ts",
+          "titlePath": [
+            "institution-operations: a privacy incident stays open until its review is adopted and every notice it requires is delivered"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/30-institution-operations.spec.ts",
+          "titlePath": [
+            "institution-operations: what a legal hold covers is kept until another administrator releases it"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/30-institution-operations.spec.ts",
+          "titlePath": [
+            "institution-operations: a member asks for their own information, and only an assigned person answers"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/30-institution-operations.spec.ts",
+          "titlePath": [
+            "institution-operations: emergency support needs a live serious incident, a second administrator, and an independent review afterwards"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/30-institution-operations.spec.ts",
+          "titlePath": [
+            "institution-operations: cases taken away are only those the person may export, and the receipt is for the file they received"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/30-institution-operations.spec.ts",
+          "titlePath": [
+            "institution-operations: a source of knowledge that is withdrawn is gone from the next answer"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/30-institution-operations.spec.ts",
+          "titlePath": [
+            "institution-operations: a safety report gives a receipt and nothing else, to anyone"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/31-parent-intervention.spec.ts",
+          "titlePath": [
+            "parent-intervention: the trustee follows the one review the branch named, from acceptance until revocation"
           ]
         }
       ]

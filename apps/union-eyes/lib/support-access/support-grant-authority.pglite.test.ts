@@ -5,6 +5,7 @@ import {drizzle} from 'drizzle-orm/pglite'
 import type {PGlite} from '@electric-sql/pglite'
 import type {RLSTx} from '@/lib/db/with-rls-context'
 import {supportGrantAuthorityFixture} from '@/db/__tests__/support-grant-authority-testkit'
+import {installOfficeStandingFixture} from '@/db/__tests__/private-governance-testkit'
 const port=vi.hoisted(()=>({run:null as null|((actor:{organizationId:string;userId:string},work:(tx:RLSTx)=>Promise<unknown>)=>Promise<unknown>),system:null as null|((work:(tx:RLSTx)=>Promise<unknown>)=>Promise<unknown>),failAudit:false}))
 vi.mock('@/db/db',()=>({db:{}}))
 vi.mock('@/lib/db/with-rls-context',()=>({
@@ -23,6 +24,8 @@ import {persistAtomicAudit} from '@/lib/audit/atomic-audit'
 let f:Awaited<ReturnType<typeof supportGrantAuthorityFixture>>
 beforeAll(async()=>{
  f=await supportGrantAuthorityFixture()
+ // A titled person's standing in their office is read from the matter tables.
+ await installOfficeStandingFixture(f.db)
  const db=drizzle(f.db as unknown as PGlite)
  const tx=new Proxy(db,{get(target,key){if(key==='execute')return async(statement:Parameters<typeof db.execute>[0])=>(await target.execute(statement)).rows;const value=Reflect.get(target,key);return typeof value==='function'?value.bind(target):value}}) as unknown as RLSTx
  port.run=(actor,work)=>{if(actor.organizationId!==f.org)throw new Error('No component foreign transport declared');return f.tenant(actor.userId,()=>work(tx))}

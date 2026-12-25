@@ -16,6 +16,7 @@ import { logger } from '@/lib/logger';
 import { assignSteward } from "@/lib/services/steward-assignment";
 import {prelockProductAssignmentIn, lockAssignmentScope, refreshRepresentativeWorkloads } from '@/lib/cases/assignment-capacity';
 import { AssignmentMatchingError, automaticallyAssignRepresentative } from '@/lib/cases/automatic-assignment';
+import { RepresentativeUnavailableError } from '@/lib/cases/assignment-errors';
 import { requireKernelCaseAction } from '@/lib/cases/case-authorization';
 import { assignPrimaryRepresentative } from "@/lib/services/case-access-service";
 import { AuthorityStoreError } from "@/lib/authority/store/executor";
@@ -117,7 +118,7 @@ export const PATCH = withApi(
         return { assignment, convergenceTaskId };
       });
     } catch (error) {
-      if (error instanceof AssignmentMatchingError) return standardErrorResponse(ErrorCode.CONFLICT, error.message);
+      if (error instanceof AssignmentMatchingError || error instanceof RepresentativeUnavailableError) return standardErrorResponse(ErrorCode.CONFLICT, error.message);
       if (error instanceof AuthorityStoreError && (error.code === 'DENIED' || error.code === 'PRECONDITION' || error.code === 'NOT_FOUND')) {
         return standardErrorResponse(ErrorCode.FORBIDDEN, "The authority kernel did not authorize this assignment");
       }

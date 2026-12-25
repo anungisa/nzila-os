@@ -7,7 +7,7 @@ import { selectedWorkflowRuleIn, computeGrievanceDeadlineIn } from '@/lib/proced
 import { queryRows } from '@/lib/procedural-rules/store'
 import { ProcedureDispositionSchema, ProcedureAdjudicationSchema } from '@/lib/procedural-rules/definition-schema'
 import type { ProcedureAuthorityRequirement } from '@/lib/procedural-rules/types'
-import { assessMandate, ACTIVE_RECUSAL_SQL, ACTIVE_CASE_RESPONDENT_SQL } from '@/lib/authority/common'
+import { assessMandate, citesInstrument, ACTIVE_RECUSAL_SQL, ACTIVE_CASE_RESPONDENT_SQL } from '@/lib/authority/common'
 import { loadHolderMandates, loadActiveIssuanceRule } from '@/lib/authority/store/facts'
 import { activeMembershipSource } from '@/lib/authority/store/active-membership-source'
 import { drizzleExecutor } from '@/lib/authority/store/route-adapter'
@@ -77,7 +77,7 @@ export async function requireDecisionMandateIn(tx: RLSTx, actor: Actor, caseId: 
     conflict('decision_authority_rule_required', 'Adopt an explicit institutional issuance rule for this decision power.')
   const mandates = await loadHolderMandates(exec, actor.organizationId, principal)
   const mandate = mandates.find(row => row.id === mandateId && row.kind === 'executive_office' &&
-    row.powers.includes(requirement.power) && row.sourceInstrument === requirement.sourceInstrument &&
+    row.powers.includes(requirement.power) && citesInstrument(row.sourceInstrument, requirement.sourceInstrument) &&
     Object.keys(row.scope).length === 1 && row.scope.resourceIds?.length === 1 && row.scope.resourceIds[0] === caseId &&
     row.powers.every(power => rule.allowedPowers.includes(power)) && row.requiresAcceptance === true && assessMandate(row, actor.organizationId, now).effective)
   const [source] = await queryRows<{ issuance_rule_id: string; adverse: boolean; recused: boolean }>(tx, sql`

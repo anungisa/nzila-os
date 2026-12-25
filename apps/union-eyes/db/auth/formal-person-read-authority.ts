@@ -45,12 +45,25 @@ export function readBlock(action:'case:read'|'case:read_internal'|'case:export_s
   .replace('  END decision;',()=>emergencyReads+'\n  END decision;')
   .replace('  RETURN allowed;',()=>`  ${result}:=allowed;`)
 }
+/** Both reads of one actor on one case. The sources, locks, standing and restrictions are the same for either action, so they
+ * are established once; only the grants are asked per action. A grant is never assembled from two actions: each pass of the
+ * loop asks every grant source for one action, exactly as the two separate reads did. */
+const memberRead=readBlock('case:read','visible'),declared="DECLARE requested_action CONSTANT text:='case:read';"
+const firstGrant='  IF true AND NOT privileged AND',lastGrant='\n  END decision;'
+for(const anchor of [declared,firstGrant,lastGrant])if(memberRead.split(anchor).length!==2)
+ throw Error('Exact formal identity read grant seam changed: '+anchor.trim())
+if(readBlock('case:read_internal','visible')!==memberRead.replace(declared,()=>declared.replace('case:read','case:read_internal'))
+  .replace("requested_action<>'case:read'",()=>"requested_action<>'case:read_internal'").replace(firstGrant,()=>firstGrant.replace('true','false')))
+ throw Error('The two formal identity reads differ beyond their action')
 export const FORMAL_PERSON_READ_BODY=`
 #variable_conflict use_variable
-DECLARE member_visible boolean:=false;internal_visible boolean:=false;
+DECLARE visible boolean:=false;
 BEGIN
- <<member_read>> ${readBlock('case:read','member_visible')}
- IF member_visible THEN RETURN true; END IF;
- <<internal_read>> ${readBlock('case:read_internal','internal_visible')}
- RETURN internal_visible;
+ <<case_read>> ${memberRead
+  .replace(declared,()=>declared.replace('CONSTANT ',''))
+  .replace(firstGrant,()=>`  FOREACH requested_action IN ARRAY ARRAY['case:read','case:read_internal'] LOOP
+  power:=replace(requested_action,'case:','');
+  IF requested_action='case:read' AND NOT privileged AND`)
+  .replace(lastGrant,()=>'\n  EXIT decision WHEN allowed;\n  END LOOP;'+lastGrant)}
+ RETURN visible;
 END;`

@@ -13,6 +13,7 @@ import { resolve } from 'path';
 
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
+import { planReuseEnabled, reusePlans } from "@nzila/db/plan-reuse";
 import * as schema from "./schema";
 import { getDatabase as getUnifiedDatabase, checkDatabaseHealth } from "@/lib/database/multi-db-client";
 import { logger } from "@/lib/logger";
@@ -66,7 +67,7 @@ function getClient() {
       max: maxConnections,         // Connection pool size (configurable)
       idle_timeout: idleTimeout,   // Idle timeout in seconds (default: 30s)
       connect_timeout: connectTimeout, // Connect timeout in seconds (default: 10s)
-      prepare: false,              // Disable prepared statements
+      prepare: planReuseEnabled(), // Hot statements keep their plan (@nzila/db/plan-reuse)
       keepalive: true,             // Keep connections alive
       debug: false,                // Disable debug logging in production
       connection: {
@@ -74,7 +75,7 @@ function getClient() {
         statement_timeout: queryTimeout,       // Query timeout in milliseconds (default: 30s)
       }
     };
-    _client = postgres(databaseUrl, connectionOptions);
+    _client = reusePlans(postgres(databaseUrl, connectionOptions));
   }
   return _client;
 }

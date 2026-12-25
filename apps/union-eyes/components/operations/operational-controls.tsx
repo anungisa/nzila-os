@@ -10,6 +10,7 @@ import { LegalHoldPanel } from './legal-hold-panel'
 import { PrivacyNoticesPanel } from './privacy-notices-panel'
 import { operationsCopy } from './operations-copy'
 import { apiFailureFrom } from '@/lib/client/api-envelope'
+import { ScrollRegion } from '@/components/ui/scroll-region'
 const incidentSchema = z.object({
   id: z.guid(),
   kind: z.enum(['operational', 'privacy']),
@@ -227,9 +228,9 @@ function Workspace({ copy, organizationId, userId }: { copy: Copy; organizationI
               {copy.owner}: {incident.owner_user_id}
             </p>
             {incident.privacy_review !== null && (
-              <pre className="overflow-auto whitespace-pre-wrap break-words text-sm">
+              <ScrollRegion as="pre" className="overflow-auto whitespace-pre-wrap break-words text-sm">
                 {JSON.stringify(incident.privacy_review, null, 2)}
-              </pre>
+              </ScrollRegion>
             )}
             {incident.kind === 'privacy' && <PrivacyNoticesPanel key={`${organizationId}:${incident.id}:${incident.version}`} incidentId={incident.id} closed={incident.status === 'closed'} french={copy === operationsCopy.fr} api={api} />}
             {incident.status !== 'closed' && (
@@ -299,12 +300,12 @@ function Workspace({ copy, organizationId, userId }: { copy: Copy; organizationI
         </button>
         {receipt && (
           <>
-            <pre
+            <ScrollRegion as="pre"
               aria-label={copy.receipt}
               className="overflow-auto whitespace-pre-wrap break-words text-sm"
             >
               {JSON.stringify(receipt, null, 2)}
-            </pre>
+            </ScrollRegion>
             <button
               className={buttonClass}
               disabled={busy}
@@ -403,9 +404,9 @@ function Workspace({ copy, organizationId, userId }: { copy: Copy; organizationI
           </button>
         </form>
         {diagnostics !== null && (
-          <pre className="overflow-auto whitespace-pre-wrap break-words text-sm">
+          <ScrollRegion as="pre" className="overflow-auto whitespace-pre-wrap break-words text-sm">
             {JSON.stringify(diagnostics, null, 2)}
-          </pre>
+          </ScrollRegion>
         )}
       </section>
     </div>

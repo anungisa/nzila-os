@@ -216,8 +216,10 @@ export async function decideReconciliationItem(input: {
   if (input.decision === 'replay' && !REPLAYABLE.has(row.reason_code)) throw new ReconciliationError('RECONCILIATION_REPLAY_WOULD_RECUR');
   const reason = input.reason.trim();
   if (reason.length < 3 || reason.length > 2000) throw new ReconciliationError('RECONCILIATION_REASON_REQUIRED');
-  const mapping = input.decision === 'replay' ? validateDecisionMapping(row, input.mapping) : null;
-  if (input.decision !== 'replay' && input.mapping && Object.keys(input.mapping).length) throw new ReconciliationError('RECONCILIATION_MAPPING_NOT_PERMITTED');
+  // A choice the reviewer did not make arrives as an absent value, not as a choice.
+  const chosen = Object.fromEntries(Object.entries(input.mapping ?? {}).filter(([, value]) => value !== undefined)) as ImportValueMapping;
+  const mapping = input.decision === 'replay' ? validateDecisionMapping(row, chosen) : null;
+  if (input.decision !== 'replay' && Object.keys(chosen).length) throw new ReconciliationError('RECONCILIATION_MAPPING_NOT_PERMITTED');
 
   // The decision instant is the database's: the storage guard refuses a decision dated after its own clock, and an application clock may run ahead.
   const [{ at: decidedAt }] = (await db.execute(sql`SELECT to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS at`)) as unknown as Array<{ at: string }>;

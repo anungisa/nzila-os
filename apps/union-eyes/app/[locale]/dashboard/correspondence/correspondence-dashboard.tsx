@@ -43,8 +43,8 @@ const STATUS_ICON: Record<CorrespondenceStatus, React.ReactNode> = {
 const PRIORITY_COLORS: Record<string, string> = {
   low: "text-muted-foreground",
   normal: "",
-  high: "text-orange-600",
-  urgent: "text-red-600 font-semibold",
+  high: "text-orange-700",
+  urgent: "text-red-700 font-semibold",
 };
 
 const TABS = ["all", "draft", "pending_review", "approved", "signed", "dispatched"] as const;

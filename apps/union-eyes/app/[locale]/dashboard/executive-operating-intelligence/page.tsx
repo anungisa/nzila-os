@@ -139,7 +139,7 @@ export default async function ExecutiveOperatingIntelligencePage() {
                       </ol>
                     </details>
                   )}
-                  <p className="mt-3 text-xs font-mono text-slate-400">{n.engine}</p>
+                  <p className="mt-3 text-xs font-mono text-slate-500">{n.engine}</p>
                 </li>
               ))}
             </ul>

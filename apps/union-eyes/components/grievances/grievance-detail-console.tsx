@@ -796,7 +796,7 @@ function GrievanceDetailWorkspace({
                         {labelOf('accessRoles', ROLES, assignment.accessRole)}
                       </span>
                       <span
-                        className={`rounded-full px-2 py-0.5 text-xs ${assignment.status === 'active' ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-700'}`}
+                        className={`rounded-full px-2 py-0.5 text-xs ${assignment.status === 'active' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-700'}`}
                       >
                         {labelOf('accessStatuses', ACCESS_STATUSES, assignment.status)}
                       </span>
@@ -878,7 +878,7 @@ function GrievanceDetailWorkspace({
                     type="button"
                     disabled={accessSaving || !collabUserId || !collabPurpose}
                     onClick={grantCollaborator}
-                    className="rounded bg-emerald-600 px-3 py-2 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-50 md:col-span-3"
+                    className="rounded bg-emerald-700 px-3 py-2 text-xs font-medium text-white hover:bg-emerald-800 disabled:opacity-50 md:col-span-3"
                   >
                     {accessSaving ? t('saving') : t('grant')}
                   </button>

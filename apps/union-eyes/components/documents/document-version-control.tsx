@@ -413,7 +413,7 @@ function VersionItem({
                     <User className="h-4 w-4 text-gray-400" />
                     <span className="font-medium">{version.createdBy.name}</span>
                   </div>
-                  <span className="text-gray-400">•</span>
+                  <span className="text-gray-500">•</span>
                 </>
               )}
               {typeof version.size === "number" && (
@@ -421,7 +421,7 @@ function VersionItem({
                   <span className="text-gray-600">
                     {formatFileSize(version.size)}
                   </span>
-                  <span className="text-gray-400">•</span>
+                  <span className="text-gray-500">•</span>
                 </>
               )}
               <span className="text-gray-600">

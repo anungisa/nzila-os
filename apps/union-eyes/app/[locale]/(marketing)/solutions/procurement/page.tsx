@@ -309,7 +309,7 @@ export default async function ProcurementPage({ params }: { params: Promise<{ lo
           <div className="grid sm:grid-cols-2 lg:grid-cols-7 gap-3 text-sm">
             {rolloutPathway.map((stage, index) => (
               <article key={stage} className="p-3 rounded-lg bg-gray-50 border border-gray-100 text-center">
-                <p className="text-[11px] uppercase tracking-widest text-gray-400 mb-2">{copy.phaseLabel} {index + 1}</p>
+                <p className="text-[11px] uppercase tracking-widest text-gray-500 mb-2">{copy.phaseLabel} {index + 1}</p>
                   <p className="font-semibold text-navy text-center">{stage}</p>
               </article>
             ))}
@@ -363,7 +363,7 @@ export default async function ProcurementPage({ params }: { params: Promise<{ lo
             {copy.deploymentTimelines.map((timeline) => (
               <article key={timeline.title} className="p-4 rounded-xl bg-gray-50 border border-gray-100">
                 <h3 className="text-sm font-bold text-navy mb-1">{timeline.title}</h3>
-                <p className="text-[11px] uppercase tracking-widest text-gray-400 mb-2">{timeline.purpose}</p>
+                <p className="text-[11px] uppercase tracking-widest text-gray-500 mb-2">{timeline.purpose}</p>
                 <p className="text-xs text-gray-600 leading-relaxed">{timeline.detail}</p>
               </article>
             ))}
@@ -394,7 +394,7 @@ export default async function ProcurementPage({ params }: { params: Promise<{ lo
           <div className="grid md:grid-cols-2 gap-4">
             {copy.governanceOperationalWalkthroughs.map((walkthrough) => (
               <article key={walkthrough.type} className="p-5 rounded-xl bg-white border border-gray-100">
-                <p className="text-[11px] uppercase tracking-widest text-gray-400 mb-1">{walkthrough.focus}</p>
+                <p className="text-[11px] uppercase tracking-widest text-gray-500 mb-1">{walkthrough.focus}</p>
                 <h3 className="text-sm font-bold text-navy mb-2">{walkthrough.type}</h3>
                 <p className="text-sm text-gray-600 leading-relaxed">{walkthrough.narrative}</p>
               </article>

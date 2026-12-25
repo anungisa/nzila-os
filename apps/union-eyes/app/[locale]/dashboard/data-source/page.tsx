@@ -69,7 +69,7 @@ const ICON_MAP: Record<string, React.ReactNode> = {
 function statusBadge(status: string, t: Awaited<ReturnType<typeof getTranslations>>) {
   switch (status) {
     case 'completed':
-      return <Badge variant="default" className="bg-green-600"><CheckCircle2 className="h-3 w-3 mr-1" />{t('status.completed')}</Badge>;
+      return <Badge variant="default" className="bg-green-700"><CheckCircle2 className="h-3 w-3 mr-1" />{t('status.completed')}</Badge>;
     case 'failed':
       return <Badge variant="destructive"><XCircle className="h-3 w-3 mr-1" />{t('status.failed')}</Badge>;
     case 'running':

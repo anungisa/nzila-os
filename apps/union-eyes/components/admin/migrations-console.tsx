@@ -213,8 +213,8 @@ export default function MigrationsConsole({ organizationId }: { organizationId: 
                   <TableCell className="font-medium">{batch.sourceSystem}</TableCell>
                   <TableCell><StatusBadge status={batch.status} /></TableCell>
                   <TableCell className="text-right">{batch.totalRecords}</TableCell>
-                  <TableCell className="text-right text-green-600">{batch.succeeded}</TableCell>
-                  <TableCell className="text-right text-red-600">{batch.failed}</TableCell>
+                  <TableCell className="text-right text-green-700">{batch.succeeded}</TableCell>
+                  <TableCell className="text-right text-red-700">{batch.failed}</TableCell>
                   <TableCell>{formatDuration(batch.durationMs)}</TableCell>
                   <TableCell>{formatDate(batch.createdAt, uiLocale)}</TableCell>
                   <TableCell>

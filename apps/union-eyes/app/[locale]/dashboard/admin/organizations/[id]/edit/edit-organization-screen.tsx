@@ -494,7 +494,7 @@ export function EditOrganizationScreen() {
         {/* Danger Zone */}
         <Card className="mb-6 border-red-200">
           <CardHeader>
-            <CardTitle className="text-red-600">{t('dangerZoneTitle')}</CardTitle>
+            <CardTitle className="text-red-700">{t('dangerZoneTitle')}</CardTitle>
             <CardDescription>
               {t('dangerZoneDescription')}
             </CardDescription>

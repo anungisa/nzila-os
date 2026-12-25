@@ -217,7 +217,7 @@ export default function MobileMembersPage() {
           ))
         ) : loadError !== null ? (
           <div className="text-center py-12 space-y-3">
-            <p role="alert" className="text-sm text-red-600">
+            <p role="alert" className="text-sm text-red-700">
               {t("loadFailed")}{loadError ? ` ${loadError}` : ''}
             </p>
             <button
@@ -275,13 +275,13 @@ export default function MobileMembersPage() {
                     {member.name && member.email && (
                       <p className="text-sm text-gray-500 truncate">{member.email}</p>
                     )}
-                    <p className="text-xs text-gray-400">{code('role', member.role)}</p>
+                    <p className="text-xs text-gray-500">{code('role', member.role)}</p>
                   </div>
 
                   {/* Status badge */}
                   <span className={cn(
                     'px-2 py-1 text-xs font-medium rounded-full',
-                    member.status === 'active' && 'bg-green-100 text-green-700',
+                    member.status === 'active' && 'bg-green-100 text-green-800',
                     member.status === 'pending' && 'bg-yellow-100 text-yellow-700',
                     member.status !== 'active' && member.status !== 'pending' && 'bg-gray-100 text-gray-600'
                   )}>
@@ -295,7 +295,7 @@ export default function MobileMembersPage() {
               <div className="text-center pt-2 space-y-2">
                 <p className="text-sm text-gray-500">{t("showing", { shown: members.length, total })}</p>
                 {moreError !== null && (
-                  <p role="alert" className="text-sm text-red-600">
+                  <p role="alert" className="text-sm text-red-700">
                     {t("loadFailed")}{moreError ? ` ${moreError}` : ''}
                   </p>
                 )}

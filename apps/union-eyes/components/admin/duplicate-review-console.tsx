@@ -70,9 +70,9 @@ function StatusBadge({ status }: { status: string }) {
 
 function scoreColor(score: number | null): string {
   if (score === null) return "text-muted-foreground";
-  if (score >= 0.9) return "text-red-600 font-bold";
-  if (score >= 0.8) return "text-amber-600 font-semibold";
-  return "text-yellow-600";
+  if (score >= 0.9) return "text-red-700 font-bold";
+  if (score >= 0.8) return "text-amber-700 font-semibold";
+  return "text-yellow-700";
 }
 
 // ─── Component ──────────────────────────────────────────────────────────────
@@ -183,7 +183,7 @@ export default function DuplicateReviewConsole() {
                   <Button
                     size="sm"
                     variant="outline"
-                    className="text-red-600 border-red-200 hover:bg-red-50"
+                    className="text-red-700 border-red-200 hover:bg-red-50"
                     onClick={() => handleAction(group.id, "confirm")}
                     disabled={actionLoading === group.id}
                   >

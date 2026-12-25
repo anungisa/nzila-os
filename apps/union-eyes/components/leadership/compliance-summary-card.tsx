@@ -50,9 +50,9 @@ export interface ComplianceSummaryCardProps {
 
 function adherenceColor(pct: number | null): string {
   if (pct === null) return "text-muted-foreground";
-  if (pct >= 90) return "text-green-600";
-  if (pct >= 70) return "text-amber-600";
-  return "text-red-600";
+  if (pct >= 90) return "text-green-700";
+  if (pct >= 70) return "text-amber-700";
+  return "text-red-700";
 }
 
 const SEVERITY_VARIANT: Record<string, "destructive" | "secondary" | "outline"> = {
@@ -88,7 +88,7 @@ export function ComplianceSummaryCard({
       icon: ShieldCheck,
       label: t("avgResponseTime"),
       value: metrics.avgResponseTime === null ? "—" : `${metrics.avgResponseTime}d`,
-      color: metrics.avgResponseTime === null ? "text-muted-foreground" : metrics.avgResponseTime <= 5 ? "text-green-600" : "text-amber-600",
+      color: metrics.avgResponseTime === null ? "text-muted-foreground" : metrics.avgResponseTime <= 5 ? "text-green-700" : "text-amber-700",
     },
     {
       icon: FileText,
@@ -100,7 +100,7 @@ export function ComplianceSummaryCard({
       icon: AlertTriangle,
       label: t("openAlerts"),
       value: metrics.openAlerts === null ? "—" : String(metrics.openAlerts),
-      color: metrics.openAlerts === null ? "text-muted-foreground" : metrics.openAlerts === 0 ? "text-green-600" : "text-red-600",
+      color: metrics.openAlerts === null ? "text-muted-foreground" : metrics.openAlerts === 0 ? "text-green-700" : "text-red-700",
     },
   ];
 

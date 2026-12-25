@@ -491,7 +491,7 @@ function ScopedNewClaimForm({ identity, canUseVoice, landOnSubmittedCase, return
                     }`}
                   />
                   {errors.title && (
-                    <p className="text-sm text-red-600 mt-1 flex items-center gap-1">
+                    <p className="text-sm text-red-700 mt-1 flex items-center gap-1">
                       <AlertCircle size={14} />
                       {errors.title}
                     </p>
@@ -517,7 +517,7 @@ function ScopedNewClaimForm({ identity, canUseVoice, landOnSubmittedCase, return
                       ))}
                     </select>
                     {errors.category && (
-                      <p className="text-sm text-red-600 mt-1 flex items-center gap-1">
+                      <p className="text-sm text-red-700 mt-1 flex items-center gap-1">
                         <AlertCircle size={14} />
                         {errors.category}
                       </p>
@@ -571,7 +571,7 @@ function ScopedNewClaimForm({ identity, canUseVoice, landOnSubmittedCase, return
                     </div>
                   </div>
                   {errors.description && (
-                    <p className="text-sm text-red-600 mt-1 flex items-center gap-1">
+                    <p className="text-sm text-red-700 mt-1 flex items-center gap-1">
                       <AlertCircle size={14} />
                       {errors.description}
                     </p>
@@ -595,7 +595,7 @@ function ScopedNewClaimForm({ identity, canUseVoice, landOnSubmittedCase, return
                       }`}
                     />
                     {errors.date && (
-                      <p className="text-sm text-red-600 mt-1 flex items-center gap-1">
+                      <p className="text-sm text-red-700 mt-1 flex items-center gap-1">
                         <AlertCircle size={14} />
                         {errors.date}
                       </p>
@@ -723,13 +723,11 @@ function ScopedNewClaimForm({ identity, canUseVoice, landOnSubmittedCase, return
                     )}
                   </motion.button>
 
-                  <Link href={returnHref} className="w-full sm:w-auto sm:shrink-0">
-                    <button
-                      type="button"
-                      className="w-full px-6 py-4 bg-white border-2 border-gray-300 text-gray-700 rounded-lg font-semibold hover:bg-gray-50 transition-colors"
-                    >
-                      {t('common.cancel')}
-                    </button>
+                  <Link
+                    href={returnHref}
+                    className="w-full sm:w-auto sm:shrink-0 px-6 py-4 bg-white border-2 border-gray-300 text-gray-700 text-center rounded-lg font-semibold hover:bg-gray-50 transition-colors"
+                  >
+                    {t('common.cancel')}
                   </Link>
                 </div>
                 <p className="text-xs text-gray-600 text-center pt-1">{t('forms.editAnytime')}</p>

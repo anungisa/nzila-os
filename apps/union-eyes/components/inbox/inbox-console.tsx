@@ -261,14 +261,14 @@ export function InboxConsole() {
             {signals.length === 0 ? (
               <>
                 <p className="text-gray-500 font-medium">{tInbox("empty.noSignalsTitle")}</p>
-                <p className="text-gray-400 text-sm mt-1">
+                <p className="text-gray-500 text-sm mt-1">
                   {tInbox("empty.noSignalsBody")}
                 </p>
               </>
             ) : (
               <>
                 <p className="text-gray-500 font-medium">{tInbox("empty.noMatchesTitle")}</p>
-                <p className="text-gray-400 text-sm mt-1">
+                <p className="text-gray-500 text-sm mt-1">
                   {tInbox("empty.noMatchesBody")}
                 </p>
               </>
@@ -298,7 +298,7 @@ export function InboxConsole() {
                     </Badge>
                   </div>
                   <p className="text-xs text-gray-500 truncate">{signal.preview}</p>
-                  <div className="flex items-center gap-3 mt-1.5 text-[11px] text-gray-400">
+                  <div className="flex items-center gap-3 mt-1.5 text-[11px] text-gray-500">
                     <span className="flex items-center gap-1">
                       <Clock size={10} />
                       {new Date(signal.createdAt).toLocaleDateString(locale)}

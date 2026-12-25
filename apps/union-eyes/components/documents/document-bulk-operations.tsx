@@ -50,6 +50,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { failureLanguage, type FailureLanguage } from "@/lib/client/api-envelope";
+import { ScrollRegion } from "@/components/ui/scroll-region";
 
 type Verb = "download" | "delete" | "move" | "copy" | "tag" | "share";
 
@@ -400,7 +401,7 @@ export function DocumentBulkOperations({
                 {availableTags.length > 0 && (
                   <div>
                     <Label className="mb-2 block">{t.existing}</Label>
-                    <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto">
+                    <ScrollRegion className="flex flex-wrap gap-2 max-h-32 overflow-y-auto">
                       {availableTags.map((tag) => (
                         <Badge
                           key={tag}
@@ -417,7 +418,7 @@ export function DocumentBulkOperations({
                           {tag}
                         </Badge>
                       ))}
-                    </div>
+                    </ScrollRegion>
                   </div>
                 )}
 

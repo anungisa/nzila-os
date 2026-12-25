@@ -290,6 +290,24 @@ describe('governance authority console', () => {
     expect(calls).toEqual([expect.objectContaining({ url: '/api/governance/authority/mandates', body: expect.objectContaining({ holderUserId: 'officer-d', powers: ['approve'] }) })])
   })
 
+  it('limits a mandate to the cases named, and sends nothing for a reference that is not one', async () => {
+    mount()
+    const issue = await section(/Issue a mandate/)
+    fireEvent.change(issue.getByLabelText('Holder'), { target: { value: 'officer-d' } })
+    fireEvent.change(issue.getByLabelText('Kind'), { target: { value: 'executive_office' } })
+    fireEvent.change(issue.getByLabelText('Powers (comma separated)'), { target: { value: 'approve' } })
+    fireEvent.change(issue.getByLabelText('Effective from'), { target: { value: '2026-02-01T09:00' } })
+    fireEvent.change(issue.getByLabelText('Expires at'), { target: { value: '2026-11-01T09:00' } })
+    const cases = issue.getByLabelText(/Only these cases/)
+    fireEvent.change(cases, { target: { value: 'G-2026-14' } })
+    fireEvent.click(issue.getByRole('button', { name: 'Submit' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('A case reference is not valid. Nothing was sent.')
+    expect(calls).toEqual([])
+    fireEvent.change(cases, { target: { value: '22222222-2222-4222-8222-222222222222' } })
+    fireEvent.click(issue.getByRole('button', { name: 'Submit' }))
+    await vi.waitFor(() => expect(calls).toEqual([expect.objectContaining({ url: '/api/governance/authority/mandates', body: expect.objectContaining({ scope: { resourceIds: ['22222222-2222-4222-8222-222222222222'] } }) })]))
+  })
+
   it('keeps prepared mandates in session storage only and clears other tenants and legacy copies', async () => {
     localStorage.setItem(`ue.governance.prepared-mandates.${ORG}.officer-a`, '[]')
     sessionStorage.setItem('ue.governance.prepared-mandates.99999999-9999-4999-8999-999999999999.officer-a', '[]')

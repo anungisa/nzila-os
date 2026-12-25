@@ -257,7 +257,7 @@ export function ClaimListTable({
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     onClick={() => onDelete(claim)}
-                    className="text-red-600"
+                    className="text-red-700"
                   >
                     <Trash className="mr-2 h-4 w-4" />
                     {t('delete')}

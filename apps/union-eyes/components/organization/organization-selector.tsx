@@ -153,7 +153,7 @@ export function OrganizationSelector() {
     return (
       <Button 
         variant="outline" 
-        className="ue-organization-selector justify-between text-red-600"
+        className="ue-organization-selector justify-between text-red-700"
         title={error}
         onClick={() => refreshOrganizations()}
       >
@@ -178,7 +178,7 @@ export function OrganizationSelector() {
     return (
       <Button
         variant="outline"
-        className="ue-organization-selector justify-between text-red-600"
+        className="ue-organization-selector justify-between text-red-700"
         title={settledFallback.message}
         onClick={retry}
       >

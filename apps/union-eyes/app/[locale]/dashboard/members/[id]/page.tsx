@@ -130,15 +130,15 @@ const ROLE_COLORS: Record<string, string> = {
   super_admin: 'text-red-900 bg-red-200 border-red-300',
 }
 const STATUS_COLORS: Record<string, string> = {
-  active: 'text-green-700 bg-green-100 border-green-200',
+  active: 'text-green-800 bg-green-100 border-green-200',
   inactive: NEUTRAL,
   'on-leave': 'text-yellow-700 bg-yellow-100 border-yellow-200',
   on_leave: 'text-yellow-700 bg-yellow-100 border-yellow-200',
 }
 
 const CLAIM_STATUS_COLORS: Record<string, string> = {
-  resolved: 'bg-green-100 text-green-700',
-  closed: 'bg-green-100 text-green-700',
+  resolved: 'bg-green-100 text-green-800',
+  closed: 'bg-green-100 text-green-800',
   rejected: 'bg-red-100 text-red-700',
   under_review: 'bg-blue-100 text-blue-700',
   assigned: 'bg-blue-100 text-blue-700',

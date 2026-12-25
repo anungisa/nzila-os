@@ -395,7 +395,7 @@ export function TopicGraphViz({ graph, categoryFilter = null, onNodeClick }: Pro
             <button
               type="button"
               onClick={() => setSelectedNode(null)}
-              className="ml-auto text-slate-400 hover:text-slate-600 text-xs"
+              className="ml-auto text-slate-500 hover:text-slate-600 text-xs"
               aria-label={tScreen('close')}
             >
               ✕
@@ -416,7 +416,7 @@ export function TopicGraphViz({ graph, categoryFilter = null, onNodeClick }: Pro
               </p>
             )}
             {isIsolated.has(selectedNodeData.id) && (
-              <p className="text-amber-600 font-medium">{tScreen('singleSourceOnlyOneInterviewCovers')}</p>
+              <p className="text-amber-700 font-medium">{tScreen('singleSourceOnlyOneInterviewCovers')}</p>
             )}
           </div>
         </div>
@@ -434,12 +434,12 @@ export function TopicGraphViz({ graph, categoryFilter = null, onNodeClick }: Pro
                 className="inline-block w-2 h-2 rounded-full"
                 style={{ background: color }}
               />
-              <span className="text-slate-500">{categoryLabels[cat] ?? cat}</span>
+              <span className="text-slate-600">{categoryLabels[cat] ?? cat}</span>
             </div>
           ))}
         <div className="flex items-center gap-1.5 mt-1">
           <span className="inline-block w-2 h-2 rounded-full border border-amber-400 border-dashed" />
-          <span className="text-slate-500">{tScreen('isolatedKnowledge')}</span>
+          <span className="text-slate-600">{tScreen('isolatedKnowledge')}</span>
         </div>
       </div>
     </div>
@@ -543,7 +543,7 @@ export function TopicGraphContainer({
 
         <div className="ml-auto text-xs text-muted-foreground">
           {tScreen('countTopicsCount2Connections', { count: graph.nodes.length, count2: graph.edges.length })}{graph.isolatedNodes.length > 0 && (
-            <span className="ml-2 text-amber-600">{tScreen('countIsolated', { count: graph.isolatedNodes.length })}</span>
+            <span className="ml-2 text-amber-700">{tScreen('countIsolated', { count: graph.isolatedNodes.length })}</span>
           )}
         </div>
       </div>

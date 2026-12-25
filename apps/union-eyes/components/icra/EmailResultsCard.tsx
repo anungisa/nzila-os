@@ -168,7 +168,7 @@ export function EmailResultsCard({ assessmentId, locale = 'en-CA' }: EmailResult
           )}
         </form>
       )}
-      <p className="mt-3 text-[11px] leading-relaxed text-stone-400">{copy.privacy}</p>
+      <p className="mt-3 text-[11px] leading-relaxed text-stone-500">{copy.privacy}</p>
     </section>
   );
 }

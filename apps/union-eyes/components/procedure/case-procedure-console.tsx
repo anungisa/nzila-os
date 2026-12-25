@@ -38,6 +38,7 @@ import {
   useProcedureWords,
 } from './controls'
 import { AppendixGroupChoice } from './appendix-register-fields'
+import { CaseMandateChoice } from './case-mandate-choice'
 import { useCodeLabel } from '@/lib/client/code-labels'
 
 type Props = {
@@ -507,7 +508,7 @@ function Workspace({
               </p>
             )}
             {record.permissions.canManage && !record.permissions.primaryArchived && (
-              <FactForm key={editor} rule={selected} busy={locked} submit={saveFact} />
+              <FactForm key={editor} caseId={caseId} rule={selected} busy={locked} submit={saveFact} />
             )}
           </details>
           <details open>
@@ -799,10 +800,12 @@ function factKindLabel(kind: FactKind, t: (en: string, fr: string) => string) {
   return t(...labels[kind])
 }
 function FactForm({
+  caseId,
   rule,
   busy,
   submit,
 }: {
+  caseId: string
   rule?: RuleDisplay
   busy: boolean
   submit: (kind: FactKind, form: FormData) => void
@@ -915,7 +918,7 @@ function FactForm({
             </Select>
             <Field label={t('Union party (joint mediation)', 'Partie syndicale (médiation conjointe)')} name="pauseUnionPartyRef" maxLength={200} />
             <Field label={t('Employer party (joint mediation)', 'Partie patronale (médiation conjointe)')} name="pauseEmployerPartyRef" maxLength={200} />
-            <Field label={t('Empowered mandate id (abeyance)', 'Mandat habilité (mise en suspens)')} name="pauseMandateId" maxLength={36} />
+            <CaseMandateChoice caseId={caseId} name="pauseMandateId" label={t('Your mandate to grant an abeyance', 'Votre mandat pour accorder une mise en suspens')} />
           </>
         )}
         {kind === 'extension' && (
@@ -941,7 +944,7 @@ function FactForm({
               <option value="refused">{t('Refused', 'Refusée')}</option>
             </Select>
             <Field label={t('Decision calendar day', 'Date civile de la décision')} name="decidedOnDay" type="date" />
-            <Field label={t('Empowered mandate id of the decision-maker', 'Mandat habilité du décideur')} name="decisionMandateId" maxLength={36} />
+            <CaseMandateChoice caseId={caseId} name="decisionMandateId" label={t('Your mandate to decide extensions', 'Votre mandat pour trancher les prorogations')} />
             <Check label={t('The decision-maker records that the instrument permits a grant after expiry', 'Le décideur consigne que l’instrument permet un octroi après l’échéance')} name="permittedLate" />
             <Field
               label={t(

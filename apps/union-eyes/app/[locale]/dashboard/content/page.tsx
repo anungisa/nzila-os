@@ -107,16 +107,16 @@ export default async function ContentDashboard({
 
       <Tabs defaultValue={activeTab} className="space-y-4">
         <TabsList>
-          <TabsTrigger value="overview">
+          <TabsTrigger value="overview" asChild>
             <Link href={`/${locale}/dashboard/content`} className="no-underline">{t('tabOverview')}</Link>
           </TabsTrigger>
-          <TabsTrigger value="templates">
+          <TabsTrigger value="templates" asChild>
             <Link href={`/${locale}/dashboard/content?tab=templates`} className="no-underline">{t('tabTemplates', { count: stats.templates.total })}</Link>
           </TabsTrigger>
-          <TabsTrigger value="resources">
+          <TabsTrigger value="resources" asChild>
             <Link href={`/${locale}/dashboard/content?tab=resources`} className="no-underline">{t('tabResources', { count: stats.resources.total })}</Link>
           </TabsTrigger>
-          <TabsTrigger value="training">
+          <TabsTrigger value="training" asChild>
             <Link href={`/${locale}/dashboard/content?tab=training`} className="no-underline">{t('tabTraining', { count: stats.training.total })}</Link>
           </TabsTrigger>
         </TabsList>

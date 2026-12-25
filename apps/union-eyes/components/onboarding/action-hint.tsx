@@ -58,7 +58,7 @@ export function ActionHint({ hintKey, text, className = "" }: ActionHintProps) {
       <span>{text}</span>
       <button
         onClick={() => { dismissHint(hintKey); setVisible(false); }}
-        className="text-gray-400 hover:text-gray-600 ml-1 text-[10px]"
+        className="text-gray-500 hover:text-gray-600 ml-1 text-[10px]"
         aria-label={tx('dismissHint')}
       >
         ✕

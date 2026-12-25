@@ -159,7 +159,7 @@ export default async function LocaleAIWorkbenchPage({
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <Link
               href={`/${locale}/organizational-continuity-risk`}
-              className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-emerald-600 text-white font-semibold rounded-xl hover:bg-emerald-700 transition-colors text-sm"
+              className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-emerald-700 text-white font-semibold rounded-xl hover:bg-emerald-800 transition-colors text-sm"
             >
               {briefingCta} <ArrowRight className="h-4 w-4" />
             </Link>

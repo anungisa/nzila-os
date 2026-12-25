@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import type { LeadershipEmployerTrend } from '@/lib/leadership/dashboard-contract';
+import { ScrollRegion } from '@/components/ui/scroll-region';
 
 // ─── Types ────────────────────────────────────────────────────
 
@@ -90,7 +91,7 @@ export function EmployerHotspotsTable({
           {t("noData")}
         </p>
       ) : (
-        <div className="overflow-auto">
+        <ScrollRegion className="overflow-auto">
           <Table>
             <TableHeader>
               <TableRow>
@@ -116,9 +117,9 @@ export function EmployerHotspotsTable({
                       className={cn(
                         "font-semibold",
                         emp.activeGrievances >= 5
-                          ? "text-red-600"
+                          ? "text-red-700"
                           : emp.activeGrievances >= 3
-                            ? "text-amber-600"
+                            ? "text-amber-700"
                             : "text-foreground"
                       )}
                     >
@@ -168,7 +169,7 @@ export function EmployerHotspotsTable({
               ))}
             </TableBody>
           </Table>
-        </div>
+        </ScrollRegion>
       )}
     </Card>
   );

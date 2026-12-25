@@ -153,10 +153,10 @@ export function StewardRecommendations({
       <CardContent>
         <button onClick={() => void handleAssign()} disabled={assigning !== null || loading} className="mb-3 rounded bg-blue-600 px-3 py-2 text-sm text-white disabled:opacity-50">{copy.automatic}</button>
         {error && (
-          <p className="mb-3 text-sm text-red-600">{error}</p>
+          <p className="mb-3 text-sm text-red-700">{error}</p>
         )}
         {candidates === null && !loading && (
-          <p className="text-sm text-gray-400">
+          <p className="text-sm text-gray-500">
             {t("emptyState")}
           </p>
         )}
@@ -200,7 +200,7 @@ export function StewardRecommendations({
                   <button
                     onClick={() => handleAssign(c.stewardId)}
                     disabled={assigning !== null || loading}
-                    className="rounded bg-green-600 px-3 py-1 text-xs text-white hover:bg-green-700 disabled:opacity-50"
+                    className="rounded bg-green-700 px-3 py-1 text-xs text-white hover:bg-green-800 disabled:opacity-50"
                   >
                     {assigning === c.stewardId ? t("assigning") : t("assignButton")}
                   </button>

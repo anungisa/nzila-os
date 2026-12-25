@@ -38,8 +38,10 @@ function qualifiedPhase(phaseId){
  assert.equal(manifest.schema,'ue.served-phase-manifest.v1')
  if(phaseId==='legacy-runtime-main'){
   const assertions=new Map()
+  // The institution journeys speak HTTP only, so a second screen size proves nothing more: their own phase runs each once, with no skip allowed.
+  const own=new Set(manifest.phases['institution-journeys'].files)
   for(const phase of Object.values(manifest.phases))for(const item of phase.assertions){
-   if(!item.file.startsWith('e2e/runtime/')||/^e2e\/runtime\/(02|14|15)-/.test(item.file))continue
+   if(!item.file.startsWith('e2e/runtime/')||/^e2e\/runtime\/(02|14|15)-/.test(item.file)||own.has(item.file))continue
    for(const project of ['desktop','tablet','mobile']){const entry={...item,project};assertions.set(JSON.stringify(entry),entry)}
   }
   return{config:'playwright.runtime.config.ts',files:[...new Set([...assertions.values()].map(item=>item.file))],projects:['desktop','tablet','mobile'],expectedInstances:assertions.size,repeatEach:1,assertions:[...assertions.values()],allowDeclaredSkips:true}

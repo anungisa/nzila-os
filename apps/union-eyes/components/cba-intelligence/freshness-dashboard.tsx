@@ -54,10 +54,10 @@ const STATUS_CONFIG: Record<
     variant: "default" | "secondary" | "destructive" | "outline";
   }
 > = {
-  fresh: { labelKey: "fresh", color: "text-green-600", chartColor: "#22c55e", icon: CheckCircle2, variant: "default" },
-  aging: { labelKey: "aging", color: "text-yellow-600", chartColor: "#eab308", icon: Clock, variant: "secondary" },
-  stale: { labelKey: "stale", color: "text-orange-600", chartColor: "#f97316", icon: AlertTriangle, variant: "secondary" },
-  expired: { labelKey: "expired", color: "text-red-600", chartColor: "#ef4444", icon: XCircle, variant: "destructive" },
+  fresh: { labelKey: "fresh", color: "text-green-700", chartColor: "#22c55e", icon: CheckCircle2, variant: "default" },
+  aging: { labelKey: "aging", color: "text-yellow-700", chartColor: "#eab308", icon: Clock, variant: "secondary" },
+  stale: { labelKey: "stale", color: "text-orange-700", chartColor: "#f97316", icon: AlertTriangle, variant: "secondary" },
+  expired: { labelKey: "expired", color: "text-red-700", chartColor: "#ef4444", icon: XCircle, variant: "destructive" },
   unknown: { labelKey: "unknown", color: "text-gray-500", chartColor: "#6b7280", icon: HelpCircle, variant: "outline" },
 };
 
@@ -263,7 +263,7 @@ export function FreshnessDashboard() {
             {isLoading ? (
               <div className="text-center py-8 text-muted-foreground">{t("loading")}</div>
             ) : error ? (
-              <div role="alert" className="text-center py-8 text-red-500">{userFailureText(error, t("loadError"), failureLanguage(locale))}</div>
+              <div role="alert" className="text-center py-8 text-red-700">{userFailureText(error, t("loadError"), failureLanguage(locale))}</div>
             ) : sources.length === 0 ? (
               <div className="text-center py-8 text-muted-foreground">{t("noSources")}</div>
             ) : (

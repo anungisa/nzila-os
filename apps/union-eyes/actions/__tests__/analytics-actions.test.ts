@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => {
     loggerError: vi.fn(),
     getOrganizationIdForUser: vi.fn(),
     audit: vi.fn(),
+    hasRole: vi.fn(),
     execute: vi.fn(),
     insertValues: vi.fn(),
   }
@@ -72,6 +73,7 @@ vi.mock('@/lib/ml/predictive-analytics', () => ({
 vi.mock('@nzila/platform-auth/entra/server', () => ({ auth: mocks.auth }))
 vi.mock('next/cache', () => ({ revalidatePath: mocks.revalidatePath }))
 vi.mock('@/lib/logger', () => ({ logger: { error: mocks.loggerError } }))
+vi.mock('@/lib/api-auth-guard', () => ({ hasRole: mocks.hasRole }))
 
 import {
   calculateMetrics as actualcalculateMetrics,
@@ -123,6 +125,7 @@ describe('analytics-actions', () => {
     mocks.metricsFindFirst.mockReturnValue(undefined)
     mocks.insertReturning.mockReturnValue([{ id: 'row-1' }])
     mocks.audit.mockResolvedValue(undefined)
+    mocks.hasRole.mockResolvedValue(true)
     mocks.execute.mockResolvedValue([{resolved_count:0,avg_days:null}])
   })
 
@@ -385,6 +388,14 @@ describe('analytics-actions', () => {
       expect(result.success).toBe(true)
     })
 
+    it('refuses a role below steward and stores nothing', async () => {
+      mocks.hasRole.mockResolvedValue(false)
+      const result = await createKPI(params)
+      expect(result).toMatchObject({ success: false, error: 'Insufficient permissions' })
+      expect(mocks.hasRole).toHaveBeenCalledWith('steward')
+      expect(mocks.insertValues).not.toHaveBeenCalled()
+    })
+
     it('creates a KPI with defaults applied', async () => {
       const result = await createKPI(params)
       expect(result.success).toBe(true)
@@ -470,6 +481,7 @@ describe('analytics direct-action authority boundary', () => {
     mocks.auth.mockResolvedValue({ userId: 'user-1', orgId: ACTION_ORG })
   })
   it('denies every direct analytics mutation for an ordinary member before queries or model calls', async () => {
+    mocks.hasRole.mockResolvedValue(false)
     const results = await Promise.all([
       calculateMetrics({
         metricType: 'claims_volume',

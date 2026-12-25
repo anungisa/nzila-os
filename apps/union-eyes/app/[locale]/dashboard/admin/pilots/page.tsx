@@ -22,6 +22,7 @@ import {
   normalizeCommercialState,
   previousCommercialState,
 } from '@/lib/pilot/commercialization-wave1';
+import { ScrollRegion } from '@/components/ui/scroll-region';
 
 type PilotStatus = 'submitted' | 'review' | 'approved' | 'active' | 'completed' | 'declined';
 
@@ -75,7 +76,7 @@ const statusClass: Record<PilotStatus, string> = {
   review: 'bg-blue-100 text-blue-700 border-blue-200',
   approved: 'bg-emerald-100 text-emerald-700 border-emerald-200',
   active: 'bg-violet-100 text-violet-700 border-violet-200',
-  completed: 'bg-green-100 text-green-700 border-green-200',
+  completed: 'bg-green-100 text-green-800 border-green-200',
   declined: 'bg-rose-100 text-rose-700 border-rose-200',
 };
 
@@ -731,7 +732,7 @@ export default function AdminPilotApplicationsPage() {
               ) : timeline.length === 0 ? (
                 <p className="text-sm text-muted-foreground">{tx('noTimelineEventsRecordedYet')}</p>
               ) : (
-                <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                <ScrollRegion className="space-y-2 max-h-72 overflow-y-auto pr-1">
                   {timeline.slice(0, 30).map((event, idx) => (
                     <div key={`${event.at}-${event.type}-${idx}`} className="rounded-md border p-2">
                       <p className="text-xs text-muted-foreground">
@@ -740,7 +741,7 @@ export default function AdminPilotApplicationsPage() {
                       <p className="text-sm">{event.summary}</p>
                     </div>
                   ))}
-                </div>
+                </ScrollRegion>
               )}
             </CardContent>
           </Card>

@@ -30,8 +30,9 @@ test.describe('Dashboard pages open for their role', () => {
     { role: 'admin', path: '/dashboard/admin' },
     { role: 'steward', path: '/dashboard/inbox' },
     { role: 'steward', path: '/dashboard/grievances' },
-    // The old case list address leads to the current one.
-    { role: 'steward', path: '/dashboard/cases', opensAt: '/dashboard/claims' },
+    // The old case list address leads to each role's current one: a member's own cases, a case handler's workbench.
+    { role: 'steward', path: '/dashboard/cases', opensAt: '/dashboard/workbench' },
+    { role: 'member', path: '/dashboard/cases', opensAt: '/dashboard/claims' },
     { role: 'steward', path: '/dashboard/members' },
     { role: 'member', path: '/dashboard/claims' },
     { role: 'executive', path: '/dashboard/continuity-intelligence' },

@@ -32,6 +32,7 @@ import {
   Sparkles,
   type LucideIcon,
 } from 'lucide-react';
+import { ScrollRegion } from '@/components/ui/scroll-region';
 
 // Icon names safe to pass across the server→client boundary.
 export type EngagementLayerIconName =
@@ -239,7 +240,7 @@ export default function PricingTabs({ locale, copy }: PricingTabsProps) {
     <section className="py-14 bg-white border-b border-slate-200/70">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Tablist — sticky-ish, horizontally scrollable on small screens */}
-        <div
+        <ScrollRegion
           role="tablist"
           aria-label={tx('pricingSections')}
           className="flex flex-wrap gap-2 mb-10 pb-3 border-b border-slate-200/80 overflow-x-auto"
@@ -272,7 +273,7 @@ export default function PricingTabs({ locale, copy }: PricingTabsProps) {
               </button>
             );
           })}
-        </div>
+        </ScrollRegion>
 
         {/* Panels */}
         <div
@@ -358,10 +359,10 @@ function StartHerePanel({ copy, locale }: { copy: PricingTabsCopy; locale: strin
             <div className="mb-1">
               <span className="text-2xl font-bold text-navy">{tier.price}</span>
             </div>
-            <p className="text-xs text-slate-500 italic mb-4">{tier.pricePosture}</p>
+            <p className="text-xs text-slate-600 italic mb-4">{tier.pricePosture}</p>
             <p className="text-sm text-slate-700 leading-relaxed mb-5">{tier.summary}</p>
 
-            <div className="text-xs uppercase tracking-wider text-slate-500 font-semibold mb-2">
+            <div className="text-xs uppercase tracking-wider text-slate-600 font-semibold mb-2">
               {copy.ladderIncludesLabel}
             </div>
             <ul className="space-y-2 mb-5">
@@ -387,7 +388,7 @@ function StartHerePanel({ copy, locale }: { copy: PricingTabsCopy; locale: strin
         ))}
       </div>
 
-      <p className="text-xs text-slate-500 mt-6 max-w-3xl leading-relaxed italic">{copy.sectionLadderFooter}</p>
+      <p className="text-xs text-slate-600 mt-6 max-w-3xl leading-relaxed italic">{copy.sectionLadderFooter}</p>
     </div>
   );
 }
@@ -408,24 +409,24 @@ function EngagementLayersPanel({ copy, locale }: { copy: PricingTabsCopy; locale
                   <Icon className="h-5 w-5 text-navy" />
                 </div>
                 <div className="flex-1">
-                  <div className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold mb-1">
+                  <div className="text-[10px] uppercase tracking-wider text-slate-600 font-semibold mb-1">
                     {tier.layer}
                   </div>
                   <h3 className="text-lg font-semibold text-navy leading-tight">{tier.name}</h3>
-                  <p className="text-xs text-slate-500 font-medium mt-1 uppercase tracking-wider">
+                  <p className="text-xs text-slate-600 font-medium mt-1 uppercase tracking-wider">
                     {tier.posture}
                   </p>
                 </div>
               </div>
 
-              <p className="text-xs text-slate-500 italic mb-4">{tier.feels}</p>
+              <p className="text-xs text-slate-600 italic mb-4">{tier.feels}</p>
 
               <p className="text-sm text-slate-700 leading-relaxed mb-5">
                 <span className="font-semibold text-navy">{copy.fitPrefix}</span>
                 {tier.fit}
               </p>
 
-              <div className="text-xs uppercase tracking-wider text-slate-500 font-semibold mb-2">
+              <div className="text-xs uppercase tracking-wider text-slate-600 font-semibold mb-2">
                 {copy.deliverablesLabel}
               </div>
               <ul className="space-y-2 mb-5">
@@ -438,11 +439,11 @@ function EngagementLayersPanel({ copy, locale }: { copy: PricingTabsCopy; locale
               </ul>
 
               <div className="mt-auto pt-4 border-t border-slate-200/70">
-                <div className="text-xs uppercase tracking-wider text-slate-500 font-semibold mb-1">
+                <div className="text-xs uppercase tracking-wider text-slate-600 font-semibold mb-1">
                   {copy.investmentLabel}
                 </div>
                 <p className="text-sm font-semibold text-navy">{tier.range}</p>
-                <p className="text-xs text-slate-500 mt-1 leading-relaxed">{copy.rangeNote}</p>
+                <p className="text-xs text-slate-600 mt-1 leading-relaxed">{copy.rangeNote}</p>
               </div>
             </article>
           );
@@ -489,7 +490,7 @@ function JourneyPanel({ copy }: { copy: PricingTabsCopy }) {
                 {step.stage}
               </div>
               <div>
-                <div className="text-[10px] uppercase tracking-wider text-slate-500 font-semibold">
+                <div className="text-[10px] uppercase tracking-wider text-slate-600 font-semibold">
                   {copy.stageLabel} {step.stage}
                 </div>
                 <div className="text-sm font-semibold text-navy leading-tight">{step.name}</div>
@@ -518,7 +519,7 @@ function WhyPanel({ copy }: { copy: PricingTabsCopy }) {
           {copy.continuityFragility.map((item) => (
             <article key={item.title} className="institution-panel calm-elevation p-5">
               <h3 className="text-sm font-semibold text-navy mb-2">{item.title}</h3>
-              <p className="text-xs text-slate-500 leading-relaxed">{item.body}</p>
+              <p className="text-xs text-slate-600 leading-relaxed">{item.body}</p>
             </article>
           ))}
         </div>
@@ -531,7 +532,7 @@ function WhyPanel({ copy }: { copy: PricingTabsCopy }) {
           {copy.engagementMoments.map((item) => (
             <article key={item.title} className="institution-panel calm-elevation p-5">
               <h3 className="text-sm font-semibold text-navy mb-2">{item.title}</h3>
-              <p className="text-xs text-slate-500 leading-relaxed">{item.body}</p>
+              <p className="text-xs text-slate-600 leading-relaxed">{item.body}</p>
             </article>
           ))}
         </div>
@@ -554,7 +555,7 @@ function ProcurementPanel({ copy, locale }: { copy: PricingTabsCopy; locale: str
         {copy.procurementCommitments.map((item) => (
           <article key={item.title} className="institution-panel calm-elevation p-5">
             <h3 className="text-sm font-semibold text-navy mb-2">{item.title}</h3>
-            <p className="text-xs text-slate-500 leading-relaxed">{item.body}</p>
+            <p className="text-xs text-slate-600 leading-relaxed">{item.body}</p>
           </article>
         ))}
       </div>

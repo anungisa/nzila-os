@@ -213,7 +213,7 @@ export function SourceRegistryTable() {
                 </TableRow>
               ) : error ? (
                 <TableRow>
-                  <TableCell colSpan={8} role="alert" className="text-center py-8 text-red-500">
+                  <TableCell colSpan={8} role="alert" className="text-center py-8 text-red-700">
                     {userFailureText(error, tx('failedToLoadSources'), failureLanguage(locale))}
                   </TableCell>
                 </TableRow>

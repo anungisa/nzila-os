@@ -126,7 +126,7 @@ export default async function PilotGovernancePage() {
         </ul>
       </section>
 
-      <p className="mt-10 text-xs text-gray-400">{tx('authorityDocsNzilaRolloutGovernancePilot')}</p>
+      <p className="mt-10 text-xs text-gray-500">{tx('authorityDocsNzilaRolloutGovernancePilot')}</p>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import {requirePrivateQualifiedTest} from '../../../../tooling/scripts/lib/ue-c01-private-run.cjs'
 import { execFileSync } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -352,6 +352,45 @@ test('documents: the member library is named in both languages, and an unknown d
   const missing = await page.context().request.get('/api/documents/repository/11111111-1111-4111-8111-111111111199')
   expect(missing.status()).toBe(404)
   EVIDENCE.push({ journey: 'document-library', project: testInfo.project.name, missingStatus: missing.status() })
+})
+
+test('a national component and its branches are provisioned once from a reviewed plan, and nobody gains access by it', async () => {
+  const route = '/api/admin/organizations/bulk-import'
+  const tag = stamp()
+  const national = randomUUID()
+  const plan = [
+    { id: national, name: `Synthetic national component ${tag}`, slug: `national-${tag}`, organizationType: 'region', parentId: null, externalCode: `N-${tag}`, provinceTerritory: 'Synthetic' },
+    ...Array.from({ length: 22 }, (_, index) => ({ id: randomUUID(), name: `Synthetic branch ${index + 1} ${tag}`, slug: `branch-${index + 1}-${tag}`, organizationType: 'local', parentId: national,
+      externalCode: `B${index + 1}-${tag}`, provinceTerritory: 'Synthetic' })),
+  ]
+  const count = async () => Number((await sql<{ n: string }>(`SELECT count(*) AS n FROM organizations WHERE id = ANY($1::uuid[])`, [plan.map((row) => row.id)]))[0].n)
+  for (const userId of [U.adminPrimary.userId, U.platformOperator.userId]) {
+    const refused = await (await runtimeRequestAs(userId, PRIMARY)).post(route, { data: { mode: 'preview', organizations: plan } })
+    expect(refused.status(), `a title provisions nothing: ${await refused.text()}`).toBe(403)
+  }
+  const { context, userId } = await appointDisposableExecutive()
+  const send = async (body: Record<string, unknown>) => { const response = await context.post(route, { data: body }); return { status: response.status(), body: await response.json() } }
+  const preview = await send({ mode: 'preview', organizations: plan })
+  expect(preview.status, JSON.stringify(preview.body)).toBe(200)
+  const digest = (preview.body.data?.digest ?? preview.body.digest) as string
+  expect(digest).toMatch(/^[a-f0-9]{64}$/)
+  expect(await count(), 'a preview writes nothing').toBe(0)
+  expect((await send({ mode: 'apply', organizations: plan })).status, 'nothing is applied unreviewed').toBe(409)
+  expect((await send({ mode: 'apply', organizations: plan.slice(0, 22), expectedDigest: digest })).status, 'nor a plan other than the one reviewed').toBe(409)
+  expect(await count()).toBe(0)
+  const applied = await send({ mode: 'apply', organizations: plan, expectedDigest: digest })
+  expect(applied.status, JSON.stringify(applied.body)).toBe(200)
+  const rows = await sql<{ status: string; parent_id: string | null; members: string }>(
+    `SELECT status, parent_id::text, (SELECT count(*) FROM organization_members m WHERE m.organization_id = o.id) AS members FROM organizations o WHERE id = ANY($1::uuid[])`, [plan.map((row) => row.id)])
+  expect(rows).toHaveLength(23)
+  expect(rows.filter((row) => row.parent_id === national)).toHaveLength(22)
+  expect(new Set(rows.map((row) => row.status)), 'they start inactive').toEqual(new Set(['inactive']))
+  expect(rows.every((row) => Number(row.members) === 0), 'and without members').toBe(true)
+  await send({ mode: 'apply', organizations: plan, expectedDigest: digest })
+  expect(await count(), 'the same plan again creates nothing more').toBe(23)
+  const own = await (await runtimeRequestAs(U.adminPrimary.userId, PRIMARY)).get('/api/organizations')
+  expect(await own.text(), 'a tenant sees none of them').not.toContain(tag)
+  expect((await sql(`SELECT 1 FROM public.audit_logs WHERE user_id = $1 AND action LIKE 'platform.organization%'`, [userId])).length).toBeGreaterThan(0)
 })
 
 test('a platform executive creates an organization, and removing the appointment ends that authority', async ({ page }, testInfo) => {

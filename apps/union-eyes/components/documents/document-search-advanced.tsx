@@ -42,6 +42,7 @@ import {
 } from "@/components/ui/popover";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
+import { ScrollRegion } from '@/components/ui/scroll-region';
 
 export interface SearchFilters {
   query: string;
@@ -256,7 +257,7 @@ export function DocumentSearchAdvanced({
                 {tags.length > 0 && (
                   <div>
                     <Label className="mb-2 block">{tx('tags')}</Label>
-                    <div className="flex flex-wrap gap-2 max-h-32 overflow-y-auto">
+                    <ScrollRegion className="flex flex-wrap gap-2 max-h-32 overflow-y-auto">
                       {tags.map((tag) => (
                         <Badge
                           key={tag}
@@ -275,7 +276,7 @@ export function DocumentSearchAdvanced({
                           {tag}
                         </Badge>
                       ))}
-                    </div>
+                    </ScrollRegion>
                   </div>
                 )}
 

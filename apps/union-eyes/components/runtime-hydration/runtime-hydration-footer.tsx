@@ -131,7 +131,7 @@ export interface RuntimeHydrationFooterProps {
 
 function RefList({ refs, empty }: { refs?: readonly RuntimeRef[]; empty: string }) {
   if (!refs || refs.length === 0) {
-    return <span className="text-slate-400">{empty}</span>;
+    return <span className="text-slate-600">{empty}</span>;
   }
   return (
     <ul className="mt-1 flex flex-wrap gap-1.5">
@@ -151,7 +151,7 @@ function RefList({ refs, empty }: { refs?: readonly RuntimeRef[]; empty: string 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="rounded-md border border-slate-200 bg-slate-50/60 p-3">
-      <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+      <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-600">
         {title}
       </p>
       <div className="mt-1.5 text-xs text-slate-700">{children}</div>
@@ -168,35 +168,35 @@ export function RuntimeProvenancePanel(props: RuntimeProvenancePanelProps) {
       <dl className="space-y-1">
         {props.sourceAdapter && (
           <div>
-            <dt className="inline text-slate-500">{tx('sourceAdapter')}</dt>{' '}
+            <dt className="inline text-slate-600">{tx('sourceAdapter')}</dt>{' '}
             <dd className="inline font-mono text-slate-800">{props.sourceAdapter}</dd>
           </div>
         )}
         {props.substrateVersion && (
           <div>
-            <dt className="inline text-slate-500">{tx('substrateVersion')}</dt>{' '}
+            <dt className="inline text-slate-600">{tx('substrateVersion')}</dt>{' '}
             <dd className="inline font-mono text-slate-800">{props.substrateVersion}</dd>
           </div>
         )}
         {props.contractVersion && (
           <div>
-            <dt className="inline text-slate-500">{tx('contractVersion')}</dt>{' '}
+            <dt className="inline text-slate-600">{tx('contractVersion')}</dt>{' '}
             <dd className="inline font-mono text-slate-800">{props.contractVersion}</dd>
           </div>
         )}
         {props.projectedAt && (
           <div>
-            <dt className="inline text-slate-500">{tx('projectedAt')}</dt>{' '}
+            <dt className="inline text-slate-600">{tx('projectedAt')}</dt>{' '}
             <dd className="inline font-mono text-slate-800">{props.projectedAt}</dd>
           </div>
         )}
       </dl>
       <div className="mt-2">
-        <p className="text-[11px] text-slate-500">{tx('evidenceRefs')}</p>
+        <p className="text-[11px] text-slate-600">{tx('evidenceRefs')}</p>
         <RefList refs={props.evidenceRefs} empty={tx('noEvidenceReferencesAttached')} />
       </div>
       <div className="mt-2">
-        <p className="text-[11px] text-slate-500">{tx('lineageRefs')}</p>
+        <p className="text-[11px] text-slate-600">{tx('lineageRefs')}</p>
         <RefList refs={props.lineageRefs} empty={tx('noLineageReferencesAttached')} />
       </div>
     </Section>
@@ -210,19 +210,19 @@ export function RuntimeChronologyOverlay(props: RuntimeChronologyOverlayProps) {
       <dl className="space-y-1">
         {props.epoch && (
           <div>
-            <dt className="inline text-slate-500">{tx('governanceEpoch')}</dt>{' '}
+            <dt className="inline text-slate-600">{tx('governanceEpoch')}</dt>{' '}
             <dd className="inline text-slate-800">{props.epoch}</dd>
           </div>
         )}
         {props.anchorOccurredAt && (
           <div>
-            <dt className="inline text-slate-500">{tx('anchorOccurredAt')}</dt>{' '}
+            <dt className="inline text-slate-600">{tx('anchorOccurredAt')}</dt>{' '}
             <dd className="inline font-mono text-slate-800">{props.anchorOccurredAt}</dd>
           </div>
         )}
         {props.chronologyWindow && (props.chronologyWindow.from || props.chronologyWindow.to) && (
           <div>
-            <dt className="inline text-slate-500">{tx('window')}</dt>{' '}
+            <dt className="inline text-slate-600">{tx('window')}</dt>{' '}
             <dd className="inline font-mono text-slate-800">
               {props.chronologyWindow.from ?? '…'} → {props.chronologyWindow.to ?? '…'}
             </dd>
@@ -230,7 +230,7 @@ export function RuntimeChronologyOverlay(props: RuntimeChronologyOverlayProps) {
         )}
       </dl>
       <div className="mt-2">
-        <p className="text-[11px] text-slate-500">{tx('precedingGovernanceEvents')}</p>
+        <p className="text-[11px] text-slate-600">{tx('precedingGovernanceEvents')}</p>
         <RefList
           refs={props.precedingEventRefs}
           empty={tx('noPrecedingGovernanceEventsAttached')}
@@ -246,28 +246,28 @@ export function RuntimeContinuityOverlay(props: RuntimeContinuityOverlayProps) {
     <Section title={tx('continuity')}>
       {props.continuityCohortRef && (
         <p className="mb-1">
-          <span className="text-slate-500">{tx('continuityCohort')}</span>{' '}
+          <span className="text-slate-600">{tx('continuityCohort')}</span>{' '}
           <span className="font-mono text-slate-800">
             {props.continuityCohortRef.label ?? props.continuityCohortRef.id}
           </span>
         </p>
       )}
       <div className="mt-1">
-        <p className="text-[11px] text-slate-500">{tx('successionBreakpoints')}</p>
+        <p className="text-[11px] text-slate-600">{tx('successionBreakpoints')}</p>
         <RefList
           refs={props.successionBreakpointRefs}
           empty={tx('noSuccessionBreakpointsInScope')}
         />
       </div>
       <div className="mt-2">
-        <p className="text-[11px] text-slate-500">{tx('unresolvedTransitions')}</p>
+        <p className="text-[11px] text-slate-600">{tx('unresolvedTransitions')}</p>
         <RefList
           refs={props.unresolvedTransitionRefs}
           empty={tx('noUnresolvedTransitionsDetected')}
         />
       </div>
       <div className="mt-2">
-        <p className="text-[11px] text-slate-500">{tx('organizationalMemoryGaps')}</p>
+        <p className="text-[11px] text-slate-600">{tx('organizationalMemoryGaps')}</p>
         <RefList refs={props.memoryGapRefs} empty={tx('noOrganizationalMemoryGapsRecorded')} />
       </div>
     </Section>
@@ -279,19 +279,19 @@ export function RuntimeTopologyOverlay(props: RuntimeTopologyOverlayProps) {
   return (
     <Section title={tx('topology')}>
       <div>
-        <p className="text-[11px] text-slate-500">{tx('ancestorEntities')}</p>
+        <p className="text-[11px] text-slate-600">{tx('ancestorEntities')}</p>
         <RefList refs={props.ancestorRefs} empty={tx('noAncestorEntitiesProjected')} />
       </div>
       <div className="mt-2">
-        <p className="text-[11px] text-slate-500">{tx('descendantEntities')}</p>
+        <p className="text-[11px] text-slate-600">{tx('descendantEntities')}</p>
         <RefList refs={props.descendantRefs} empty={tx('noDescendantEntitiesProjected')} />
       </div>
       <div className="mt-2">
-        <p className="text-[11px] text-slate-500">{tx('affiliations')}</p>
+        <p className="text-[11px] text-slate-600">{tx('affiliations')}</p>
         <RefList refs={props.affiliationRefs} empty={tx('noAffiliationsAttached')} />
       </div>
       <div className="mt-2">
-        <p className="text-[11px] text-slate-500">{tx('delegations')}</p>
+        <p className="text-[11px] text-slate-600">{tx('delegations')}</p>
         <RefList refs={props.delegationRefs} empty={tx('noDelegationsAttached')} />
       </div>
     </Section>
@@ -315,7 +315,7 @@ export function RuntimeExplainabilityOverlay(props: RuntimeExplainabilityOverlay
 function CountRow({ label, value }: { label: string; value: number }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
-      <span className="text-slate-500">{label}</span>
+      <span className="text-slate-600">{label}</span>
       <span className="font-mono text-slate-800">{value}</span>
     </div>
   );
@@ -327,13 +327,13 @@ export function RuntimeCognitionOverlay(props: RuntimeCognitionOverlayProps) {
     <Section title={tx('continuityCognition')}>
       {props.unresolvedTransitionSummary && (
         <div className="mb-2">
-          <p className="text-[11px] uppercase tracking-wide text-slate-500">{tx('unresolvedTransitions')}</p>
+          <p className="text-[11px] uppercase tracking-wide text-slate-600">{tx('unresolvedTransitions')}</p>
           <CountRow
             label={tx('inWindow')}
             value={props.unresolvedTransitionSummary.totalCount}
           />
           {props.unresolvedTransitionSummary.oldestOccurredAt && (
-            <p className="text-[11px] text-slate-500">{tx('oldestOpenedAt')}{' '}
+            <p className="text-[11px] text-slate-600">{tx('oldestOpenedAt')}{' '}
               <span className="font-mono text-slate-700">
                 {props.unresolvedTransitionSummary.oldestOccurredAt}
               </span>
@@ -351,7 +351,7 @@ export function RuntimeCognitionOverlay(props: RuntimeCognitionOverlayProps) {
       )}
       {props.breakpointSummary && (
         <div className="mb-2">
-          <p className="text-[11px] uppercase tracking-wide text-slate-500">{tx('continuityBreakpoints')}</p>
+          <p className="text-[11px] uppercase tracking-wide text-slate-600">{tx('continuityBreakpoints')}</p>
           <CountRow label={tx('total')} value={props.breakpointSummary.totalCount} />
           <CountRow
             label={tx('bracketedByOrganizationalMemory')}
@@ -365,7 +365,7 @@ export function RuntimeCognitionOverlay(props: RuntimeCognitionOverlayProps) {
       )}
       {props.lineageBreakSummary && (
         <div className="mb-2">
-          <p className="text-[11px] uppercase tracking-wide text-slate-500">{tx('lineageDiscontinuities')}</p>
+          <p className="text-[11px] uppercase tracking-wide text-slate-600">{tx('lineageDiscontinuities')}</p>
           <CountRow label={tx('total')} value={props.lineageBreakSummary.totalCount} />
           {props.lineageBreakSummary.byReason &&
             Object.entries(props.lineageBreakSummary.byReason).map(([reason, n]) => (
@@ -375,7 +375,7 @@ export function RuntimeCognitionOverlay(props: RuntimeCognitionOverlayProps) {
       )}
       {props.memoryGapSummary && (
         <div className="mb-2">
-          <p className="text-[11px] uppercase tracking-wide text-slate-500">{tx('organizationalMemoryGaps')}</p>
+          <p className="text-[11px] uppercase tracking-wide text-slate-600">{tx('organizationalMemoryGaps')}</p>
           <CountRow label={tx('entriesWithGaps')} value={props.memoryGapSummary.totalCount} />
           <CountRow label={tx('missingEvidence')} value={props.memoryGapSummary.missingEvidenceCount} />
           <CountRow
@@ -386,14 +386,14 @@ export function RuntimeCognitionOverlay(props: RuntimeCognitionOverlayProps) {
         </div>
       )}
       <div className="mt-2">
-        <p className="text-[11px] text-slate-500">{tx('successionPathwayChronological')}</p>
+        <p className="text-[11px] text-slate-600">{tx('successionPathwayChronological')}</p>
         <RefList
           refs={props.successionPathwayRefs}
           empty={tx('noSuccessionStepsInScope')}
         />
       </div>
       <div className="mt-2">
-        <p className="text-[11px] text-slate-500">{tx('proceduralFragilityRefsEntitiesCoOccurring')}</p>
+        <p className="text-[11px] text-slate-600">{tx('proceduralFragilityRefsEntitiesCoOccurring')}</p>
         <RefList
           refs={props.proceduralFragilityRefs}
           empty={tx('noProceduralFragilityRefsIn')}
@@ -414,7 +414,7 @@ export function RuntimeHydrationFooter(props: RuntimeHydrationFooterProps) {
       data-testid="runtime-hydration-footer"
     >
       <header className="mb-4">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-500">{tx('runtimeHydration')}</p>
+        <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-600">{tx('runtimeHydration')}</p>
         <h2 className="mt-1 text-base font-semibold text-slate-900">
           {tx('surfaceOrganizationalSubstrateProvenance', { surface: props.surface })}</h2>
         <p className="mt-1 max-w-3xl text-xs leading-relaxed text-slate-600">{tx('thePanelsBelowDiscloseTheSubstrate')}</p>

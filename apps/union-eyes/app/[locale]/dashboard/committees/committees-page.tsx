@@ -80,6 +80,6 @@ export function CommitteesPage({ userRole }: { userRole: string }) {
   }
 
   return (
-    <p className="text-sm text-gray-400 py-8 text-center">{tx('selectAnOrganizationToManageCommittees')}</p>
+    <p className="text-sm text-gray-500 py-8 text-center">{tx('selectAnOrganizationToManageCommittees')}</p>
   );
 }

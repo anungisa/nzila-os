@@ -124,7 +124,7 @@ export function ResetPasswordForm() {
             className="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm focus:border-electric focus:ring-2 focus:ring-electric/20 outline-none transition-colors"
             placeholder="••••••••"
           />
-          <p className="mt-1 text-xs text-gray-400">
+          <p className="mt-1 text-xs text-gray-500">
             {t('passwordRule')}
           </p>
         </div>

@@ -334,7 +334,7 @@ function MetricCard({ title, value, change, changeType, icon, description }: Met
         {change && (
           <p className={cn(
             "text-xs flex items-center gap-1 mt-1",
-            changeType === "negative" ? "text-red-600" : "text-green-600"
+            changeType === "negative" ? "text-red-700" : "text-green-700"
           )}>
             <TrendingUp className="w-3 h-3" />
             {change}

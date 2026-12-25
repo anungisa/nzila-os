@@ -493,7 +493,7 @@ export function CommitteeWorkspace({
                               <p className="text-xs text-muted-foreground flex items-center gap-1">
                                 <Clock size={10} />{tx('dueFormatday', { formatDay: formatDay(item.dueDate, locale, "numeric") })}
                                 {(item.carryCount ?? 0) > 0 && (
-                                  <span className="text-orange-500">{tx('carriedCarrycountX', { carryCount: item.carryCount ?? 0 })}</span>
+                                  <span className="text-orange-700">{tx('carriedCarrycountX', { carryCount: item.carryCount ?? 0 })}</span>
                                 )}
                               </p>
                             )}
@@ -615,7 +615,7 @@ export function CommitteeWorkspace({
                             {item.title}
                           </p>
                           {(item.carryCount ?? 0) > 0 && (
-                            <Badge variant="outline" className="text-xs text-orange-500">{tx('carriedCarrycountX2', { carryCount: item.carryCount ?? 0 })}</Badge>
+                            <Badge variant="outline" className="text-xs text-orange-700">{tx('carriedCarrycountX2', { carryCount: item.carryCount ?? 0 })}</Badge>
                           )}
                         </div>
                         {item.description && (

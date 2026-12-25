@@ -56,7 +56,7 @@ const fetcher = (url: string) => {
 const typeConfig: Record<OrganizationType, { icon: React.ReactElement; color: string }> = {
   congress: { icon: <Globe className="w-4 h-4" />, color: "text-blue-700 bg-blue-100 border-blue-200" },
   federation: { icon: <Network className="w-4 h-4" />, color: "text-purple-700 bg-purple-100 border-purple-200" },
-  union: { icon: <Building2 className="w-4 h-4" />, color: "text-green-700 bg-green-100 border-green-200" },
+  union: { icon: <Building2 className="w-4 h-4" />, color: "text-green-800 bg-green-100 border-green-200" },
   local: { icon: <Users className="w-4 h-4" />, color: "text-orange-700 bg-orange-100 border-orange-200" },
   region: { icon: <MapPin className="w-4 h-4" />, color: "text-teal-700 bg-teal-100 border-teal-200" },
   district: { icon: <Network className="w-4 h-4" />, color: "text-indigo-700 bg-indigo-100 border-indigo-200" },
@@ -64,7 +64,7 @@ const typeConfig: Record<OrganizationType, { icon: React.ReactElement; color: st
 };
 
 const statusConfig: Record<OrganizationStatus, { color: string; dotColor: string }> = {
-  active: { color: "text-green-700 bg-green-100 border-green-200", dotColor: "bg-green-500" },
+  active: { color: "text-green-800 bg-green-100 border-green-200", dotColor: "bg-green-500" },
   inactive: { color: "text-gray-700 bg-gray-100 border-gray-200", dotColor: "bg-gray-500" },
   suspended: { color: "text-red-700 bg-red-100 border-red-200", dotColor: "bg-red-500" },
   archived: { color: "text-slate-700 bg-slate-100 border-slate-200", dotColor: "bg-slate-500" }

@@ -69,7 +69,7 @@ export function OutcomesConsole() {
           </CardHeader>
           <CardContent>
             <p className="text-2xl font-bold">—</p>
-            <p className="text-xs text-gray-400 mt-1">{tOut("summary.recentClosuresDescription")}</p>
+            <p className="text-xs text-gray-500 mt-1">{tOut("summary.recentClosuresDescription")}</p>
           </CardContent>
         </Card>
 
@@ -82,7 +82,7 @@ export function OutcomesConsole() {
           </CardHeader>
           <CardContent>
             <p className="text-2xl font-bold">—</p>
-            <p className="text-xs text-gray-400 mt-1">{tOut("summary.resolutionRateDescription")}</p>
+            <p className="text-xs text-gray-500 mt-1">{tOut("summary.resolutionRateDescription")}</p>
           </CardContent>
         </Card>
 
@@ -95,7 +95,7 @@ export function OutcomesConsole() {
           </CardHeader>
           <CardContent>
             <p className="text-2xl font-bold">—</p>
-            <p className="text-xs text-gray-400 mt-1">{tOut("summary.avgTimeToCloseDescription")}</p>
+            <p className="text-xs text-gray-500 mt-1">{tOut("summary.avgTimeToCloseDescription")}</p>
           </CardContent>
         </Card>
       </div>
@@ -113,7 +113,7 @@ export function OutcomesConsole() {
               <div>
                 <p className="text-lg font-bold text-gray-900">—</p>
                 <p className="text-xs text-gray-500">{tOut("effectiveness.recommendationSuccess")}</p>
-                <p className="text-[11px] text-gray-400 mt-0.5">{tOut("effectiveness.recommendationSuccessHint")}</p>
+                <p className="text-[11px] text-gray-500 mt-0.5">{tOut("effectiveness.recommendationSuccessHint")}</p>
               </div>
             </div>
             <div className="flex items-start gap-2">
@@ -121,7 +121,7 @@ export function OutcomesConsole() {
               <div>
                 <p className="text-lg font-bold text-gray-900">—</p>
                 <p className="text-xs text-gray-500">{tOut("effectiveness.actionTaken")}</p>
-                <p className="text-[11px] text-gray-400 mt-0.5">{tOut("effectiveness.actionTakenHint")}</p>
+                <p className="text-[11px] text-gray-500 mt-0.5">{tOut("effectiveness.actionTakenHint")}</p>
               </div>
             </div>
             <div className="flex items-start gap-2">
@@ -129,7 +129,7 @@ export function OutcomesConsole() {
               <div>
                 <p className="text-lg font-bold text-gray-900">—</p>
                 <p className="text-xs text-gray-500">{tOut("effectiveness.feedbackCoverage")}</p>
-                <p className="text-[11px] text-gray-400 mt-0.5">{tOut("effectiveness.feedbackCoverageHint")}</p>
+                <p className="text-[11px] text-gray-500 mt-0.5">{tOut("effectiveness.feedbackCoverageHint")}</p>
               </div>
             </div>
           </div>

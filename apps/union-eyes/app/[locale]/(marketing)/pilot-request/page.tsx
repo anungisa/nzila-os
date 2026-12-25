@@ -621,19 +621,19 @@ export default function LocalePilotRequestPage() {
                 <h3 className="font-semibold text-gray-900 mb-3">{resultsCopy.continuityOverviewTitle}</h3>
                 <div className="grid md:grid-cols-2 gap-3 text-sm text-gray-700">
                   <article className="p-3 rounded bg-gray-50 border border-gray-100">
-                    <p className="text-xs uppercase tracking-widest text-gray-400 mb-1">{resultsCopy.continuityPosture}</p>
+                    <p className="text-xs uppercase tracking-widest text-gray-500 mb-1">{resultsCopy.continuityPosture}</p>
                     <p>{assessment.continuityOverview.continuityPosture}</p>
                   </article>
                   <article className="p-3 rounded bg-gray-50 border border-gray-100">
-                    <p className="text-xs uppercase tracking-widest text-gray-400 mb-1">{resultsCopy.governanceCoherence}</p>
+                    <p className="text-xs uppercase tracking-widest text-gray-500 mb-1">{resultsCopy.governanceCoherence}</p>
                     <p>{assessment.continuityOverview.governanceCoherence}</p>
                   </article>
                   <article className="p-3 rounded bg-gray-50 border border-gray-100">
-                    <p className="text-xs uppercase tracking-widest text-gray-400 mb-1">{resultsCopy.operationalStability}</p>
+                    <p className="text-xs uppercase tracking-widest text-gray-500 mb-1">{resultsCopy.operationalStability}</p>
                     <p>{assessment.continuityOverview.operationalStability}</p>
                   </article>
                   <article className="p-3 rounded bg-gray-50 border border-gray-100">
-                    <p className="text-xs uppercase tracking-widest text-gray-400 mb-1">{resultsCopy.organizationalMemoryHealth}</p>
+                    <p className="text-xs uppercase tracking-widest text-gray-500 mb-1">{resultsCopy.organizationalMemoryHealth}</p>
                     <p>{assessment.continuityOverview.institutionalMemoryHealth}</p>
                   </article>
                 </div>
@@ -686,7 +686,7 @@ export default function LocalePilotRequestPage() {
                 <div className="grid gap-3 md:grid-cols-2">
                   {leadershipTransitionArr.map((item) => (
                     <article key={item.scenario} className="p-4 rounded-lg bg-gray-50 border border-gray-100">
-                      <p className="text-[11px] uppercase tracking-widest text-gray-400 mb-1">{item.focus}</p>
+                      <p className="text-[11px] uppercase tracking-widest text-gray-500 mb-1">{item.focus}</p>
                       <h4 className="text-sm font-semibold text-gray-900 mb-1">{item.scenario}</h4>
                       <p className="text-xs text-gray-600 mb-1">{item.livedSignal}</p>
                       <p className="text-xs text-gray-700"><span className="font-medium text-gray-900">{t('phase6.stabilizationMoveLabel')}</span> {item.stabilizationMove}</p>
@@ -714,7 +714,7 @@ export default function LocalePilotRequestPage() {
                   <div className="space-y-2">
                     {onboardingContinuityArr.map((item) => (
                       <div key={item.scenario} className="p-3 rounded-md bg-gray-50 border border-gray-100">
-                        <p className="text-[11px] uppercase tracking-widest text-gray-400 mb-1">{item.focus}</p>
+                        <p className="text-[11px] uppercase tracking-widest text-gray-500 mb-1">{item.focus}</p>
                         <p className="text-sm font-medium text-gray-900">{item.scenario}</p>
                         <p className="text-xs text-gray-600 mt-1">{item.continuityGuide}</p>
                       </div>
@@ -727,7 +727,7 @@ export default function LocalePilotRequestPage() {
                   <div className="space-y-2">
                     {federationScaleArr.map((item) => (
                       <div key={item.area} className="p-3 rounded-md bg-gray-50 border border-gray-100">
-                        <p className="text-[11px] uppercase tracking-widest text-gray-400 mb-1">{item.focus}</p>
+                        <p className="text-[11px] uppercase tracking-widest text-gray-500 mb-1">{item.focus}</p>
                         <p className="text-sm font-medium text-gray-900">{item.area}</p>
                         <p className="text-xs text-gray-600 mt-1">{item.realism}</p>
                       </div>
@@ -741,7 +741,7 @@ export default function LocalePilotRequestPage() {
                 <div className="grid gap-2 md:grid-cols-2">
                   {executiveDecisionArr.map((item) => (
                     <article key={item.decision} className="p-3 rounded-md bg-white border border-blue-100">
-                      <p className="text-[11px] uppercase tracking-widest text-blue-400 mb-1">{item.continuityFocus}</p>
+                      <p className="text-[11px] uppercase tracking-widest text-blue-600 mb-1">{item.continuityFocus}</p>
                       <p className="text-sm font-medium text-gray-900">{item.decision}</p>
                       <p className="text-xs text-gray-600 mt-1">{item.pathway}</p>
                     </article>

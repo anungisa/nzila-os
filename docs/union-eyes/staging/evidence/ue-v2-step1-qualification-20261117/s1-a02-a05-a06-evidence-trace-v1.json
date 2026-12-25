@@ -17586,7 +17586,7 @@
           "method": "PATCH",
           "route": "/api/pilot/onboarding",
           "boundary": "GUARDED_SESSION",
-          "routeTestFiles": 1
+          "routeTestFiles": 2
         }
       ],
       "v2BrowserChecks": [],

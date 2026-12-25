@@ -173,6 +173,9 @@ export const GENERIC_FAILURE: Readonly<Record<FailureLanguage, string>> = {
 const BARE_SERVER_MESSAGES: ReadonlySet<string> = new Set(['Unauthorized', 'Forbidden', 'Not found', 'Internal server error']);
 
 const FRENCH_SERVER_MESSAGES: Readonly<Record<string, string>> = {
+  // Assignment
+  'This representative is not available for new cases.': 'Cette personne n’est pas disponible pour de nouveaux dossiers.',
+  'This representative has reached their limit of open cases.': 'Cette personne a atteint sa limite de dossiers ouverts.',
   // Representation protocol and triage designations
   'A protocol must be approved by someone other than its author.': 'Un protocole est approuvé par une autre personne que son auteur.',
   'This protocol version is no longer awaiting approval.': 'Cette version du protocole n’est plus en attente d’approbation.',

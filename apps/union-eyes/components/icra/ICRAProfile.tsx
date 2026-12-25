@@ -176,7 +176,7 @@ function DimensionBar({ dim }: { dim: DimensionScore }) {
         <span className="font-medium text-stone-700">
           {label}
           {isRisk && (
-            <span className="ml-1.5 rounded-full bg-stone-100 px-1.5 py-0.5 text-[10px] text-stone-500">{tx('riskAdjusted')}</span>
+            <span className="ml-1.5 rounded-full bg-stone-100 px-1.5 py-0.5 text-[10px] text-stone-600">{tx('riskAdjusted')}</span>
           )}
         </span>
         <span className="tabular-nums text-stone-500">{dim.score}/100</span>
@@ -236,9 +236,9 @@ function InsightBlock({
       <div className="space-y-5 px-7 py-7 md:px-8">
         {/* Eyebrow row */}
         <header className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[10px] font-semibold uppercase tracking-[0.22em]">
-          <span className="font-mono tabular-nums text-stone-400">{tx('insightValueValue2', { value: String(index + 1).padStart(2, '0'), value2: String(total).padStart(2, '0') })}
+          <span className="font-mono tabular-nums text-stone-500">{tx('insightValueValue2', { value: String(index + 1).padStart(2, '0'), value2: String(total).padStart(2, '0') })}
           </span>
-          <span className="text-stone-300">·</span>
+          <span className="text-stone-500">·</span>
           <span className="text-stone-600">{meta.label}</span>
           <span className={`ml-auto rounded-full px-2.5 py-1 ${severityChip}`}>
             {severityLabel}
@@ -262,7 +262,7 @@ function InsightBlock({
         <footer className="space-y-3 border-t border-stone-100 pt-4">
           {insight.dimensionsInvolved.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-stone-400">{tx('dimensions')}</span>
+              <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-stone-500">{tx('dimensions')}</span>
               {insight.dimensionsInvolved.map((d) => (
                 <span
                   key={d}
@@ -275,7 +275,7 @@ function InsightBlock({
           )}
           {insight.affectedSections && insight.affectedSections.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-stone-400">{tx('surfacesIn')}</span>
+              <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-stone-500">{tx('surfacesIn')}</span>
               {insight.affectedSections.map((s) => (
                 <span
                   key={s}
@@ -287,7 +287,7 @@ function InsightBlock({
             </div>
           )}
           {insight.evidenceBasis && (
-            <p className="font-mono text-[10.5px] leading-relaxed text-stone-400">{tx('evidenceBasisEvidencebasis', { evidenceBasis: insight.evidenceBasis })}
+            <p className="font-mono text-[10.5px] leading-relaxed text-stone-500">{tx('evidenceBasisEvidencebasis', { evidenceBasis: insight.evidenceBasis })}
             </p>
           )}
         </footer>
@@ -337,7 +337,7 @@ function StewardshipSignalList({ signals }: { signals: StewardshipSignal[] }) {
           >
             <span className={`h-2 w-2 rounded-full shrink-0 ${dotColor(sig.severity)}`} />
             <span className="text-sm text-stone-800">{sig.label}</span>
-            <span className="ml-auto text-[10px] uppercase tracking-wide text-stone-400">
+            <span className="ml-auto text-[10px] uppercase tracking-wide text-stone-500">
               {sig.severity}
             </span>
           </div>
@@ -379,7 +379,7 @@ export function ICRAProfile({
             {maturityBand.ociBandName ?? maturityBand.name}
           </div>
           {maturityBand.operationalPattern && (
-            <div className="text-xs text-stone-400 tracking-wide">
+            <div className="text-xs text-stone-500 tracking-wide">
               {COPY.results.operationalPatternLabel}:{' '}
               <span className="font-medium text-stone-500">{maturityBand.operationalPattern}</span>
             </div>
@@ -388,7 +388,7 @@ export function ICRAProfile({
         <p className="mx-auto max-w-xl text-sm text-stone-600 leading-relaxed">
           {maturityBand.summary}
         </p>
-        <p className="text-xs text-stone-400">
+        <p className="text-xs text-stone-500">
           {tx('answeredquestioncountQuestionsAnsweredQuestionBankV', { answeredQuestionCount: profile.answeredQuestionCount, questionBankVersion: profile.questionBankVersion })}
         </p>
       </div>
@@ -397,7 +397,7 @@ export function ICRAProfile({
       {insights.length > 0 && (
         <section className="space-y-6">
           <header className="space-y-3 border-b border-stone-200 pb-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-stone-400">{tx('partICrossDimensionalFindings')}</p>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-stone-500">{tx('partICrossDimensionalFindings')}</p>
             <h2 className="font-sans text-2xl font-semibold leading-tight tracking-tight text-stone-900 md:text-[1.7rem]">
               {COPY.results.insightsTitle}
             </h2>
@@ -435,7 +435,7 @@ export function ICRAProfile({
             </h2>
             <span className="text-2xl font-bold tabular-nums text-stone-700">
               {burdenIndex.score}
-              <span className="text-sm font-normal text-stone-400">/100</span>
+              <span className="text-sm font-normal text-stone-500">/100</span>
             </span>
           </div>
           <p className="text-xs text-stone-500">{COPY.results.burdenIndexSub}</p>
@@ -470,7 +470,7 @@ export function ICRAProfile({
       {/* ── Maturity band characteristics ── */}
       <section className="space-y-6">
         <header className="space-y-3 border-b border-stone-200 pb-5">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-stone-400">{tx('partIiTheStructuralRealityOf')}</p>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-stone-500">{tx('partIiTheStructuralRealityOf')}</p>
           <h2 className="font-sans text-2xl font-semibold leading-tight tracking-tight text-stone-900 md:text-[1.7rem]">{tx('howInstitutionsInTheNameBand', { name: maturityBand.ociBandName ?? maturityBand.name })}</h2>
           <p className="max-w-2xl text-sm leading-relaxed text-stone-600">{tx('theseThreeLensesOperationalGovernanceAnd')}</p>
         </header>
@@ -503,7 +503,7 @@ export function ICRAProfile({
               className={`group relative overflow-hidden rounded-2xl border border-stone-200 bg-white px-6 py-6 shadow-[0_1px_0_0_rgba(0,0,0,0.02)] before:absolute before:inset-y-0 before:left-0 before:w-0.75 ${col.accent}`}
             >
               <header className="mb-4 space-y-1.5">
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.22em] text-stone-400">
+                <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.22em] text-stone-500">
                   {col.kicker}
                 </p>
                 <h3 className="font-sans text-base font-semibold tracking-tight text-stone-900">
@@ -514,7 +514,7 @@ export function ICRAProfile({
               <ol className="space-y-3 text-[13.5px] leading-relaxed text-stone-700">
                 {col.items.map((c, i) => (
                   <li key={i} className="flex gap-3">
-                    <span className="mt-0.75 inline-block w-5 shrink-0 font-mono text-[11px] tabular-nums text-stone-400">
+                    <span className="mt-0.75 inline-block w-5 shrink-0 font-mono text-[11px] tabular-nums text-stone-500">
                       {String(i + 1).padStart(2, '0')}
                     </span>
                     <span>{c}</span>
@@ -570,7 +570,7 @@ export function ICRAProfile({
         !visible('modernization_risk')) && (
         <section className="space-y-6">
           <header className="space-y-3 border-b border-stone-200 pb-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-stone-400">{tx('partIvLeadershipBriefingReportChapter')}</p>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-stone-500">{tx('partIvLeadershipBriefingReportChapter')}</p>
             <h2 className="font-sans text-2xl font-semibold leading-tight tracking-tight text-stone-900 md:text-[1.7rem]">{tx('theChaptersOfYourFullContinuity')}</h2>
             <p className="max-w-2xl text-sm leading-relaxed text-stone-600">{tx('theReflectionAboveNamesWhatIs')}</p>
           </header>
@@ -647,7 +647,7 @@ export function ICRAProfile({
       {observations.length > 0 && (
         <section className="space-y-6">
           <header className="space-y-3 border-b border-stone-200 pb-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-stone-400">{tx('partIiiSectionLevelObservations')}</p>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-stone-500">{tx('partIiiSectionLevelObservations')}</p>
             <h2 className="font-sans text-2xl font-semibold leading-tight tracking-tight text-stone-900 md:text-[1.7rem]">
               {COPY.results.observationsTitle}
             </h2>
@@ -687,9 +687,9 @@ export function ICRAProfile({
                     <span aria-hidden className={`absolute inset-y-0 left-0 w-0.75 ${accent}`} />
                     <div className="space-y-3 px-7 py-6 md:px-8">
                       <header className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[10px] font-semibold uppercase tracking-[0.22em]">
-                        <span className="font-mono tabular-nums text-stone-400">{tx('observationValueCount', { value: String(i + 1).padStart(2, '0'), count: String(arr.length).padStart(2, '0') })}
+                        <span className="font-mono tabular-nums text-stone-500">{tx('observationValueCount', { value: String(i + 1).padStart(2, '0'), count: String(arr.length).padStart(2, '0') })}
                         </span>
-                        <span className="text-stone-300">·</span>
+                        <span className="text-stone-500">·</span>
                         <span className="text-stone-600">{meta.label}</span>
                         <span className={`ml-auto rounded-full px-2.5 py-1 ${sevChip}`}>
                           {sevLabel}
@@ -700,7 +700,7 @@ export function ICRAProfile({
                         {meta.framing}
                       </p>
                       {obs.evidence && obs.evidence.length > 0 && (
-                        <p className="font-mono text-[10.5px] leading-relaxed text-stone-400">{tx('evidenceEvidence', { evidence: obs.evidence.join('; ') })}
+                        <p className="font-mono text-[10.5px] leading-relaxed text-stone-500">{tx('evidenceEvidence', { evidence: obs.evidence.join('; ') })}
                         </p>
                       )}
                     </div>

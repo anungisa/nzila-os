@@ -27,6 +27,7 @@ interface PageProps {
 export default async function NegotiationDetailPage({ params }: PageProps) {
   const { locale } = await params;
   const t = await getTranslations({ locale, namespace: 'bargainingNegotiationsDetailPage' });
+  const title = (await getTranslations({ locale, namespace: 'pageTitles' }))('negotiation.title');
   await requireUser();
   if (!(await hasMinRole('bargaining_committee'))) redirect(`/${locale}/dashboard`);
 
@@ -38,7 +39,7 @@ export default async function NegotiationDetailPage({ params }: PageProps) {
           {t('backToDashboard')}
         </Link>
       </Button>
-      <CapabilityUnavailable locale={locale} capability="UE-BARGAINING-NEGOTIATION-DETAIL" />
+      <CapabilityUnavailable locale={locale} capability="UE-BARGAINING-NEGOTIATION-DETAIL" pageTitle={title} />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import type { RLSTx } from '@/lib/db/with-rls-context'
 import {lockCaseAssignmentReadSet} from '@/lib/authority/store/read-lock'
 import { drizzleExecutor } from '@/lib/authority/store/route-adapter'
-import { AuthorityStoreError } from '@/lib/authority/store/executor'
+import { RepresentativeUnavailableError } from './assignment-errors'
 
 /** Parent case row, organization routing lock, then profile rows: every primary-assignment writer uses this order. */
 export async function lockAssignmentScope(tx: RLSTx, organizationId: string) {
@@ -35,9 +35,9 @@ export async function requireRepresentativeCapacity(tx: RLSTx, organizationId: s
   if (profiles.length === 0) return
   const profile = profiles[0]!
   if (profiles.length !== 1 || !profile.active || !Number.isSafeInteger(profile.max_caseload) || profile.max_caseload < 1)
-    throw new AuthorityStoreError('PRECONDITION', 'Representative availability or capacity is not valid')
+    throw new RepresentativeUnavailableError('This representative is not available for new cases.')
   const open = (await representativeWorkloads(tx, organizationId, [userId], caseId)).get(userId) ?? 0
-  if (open >= profile.max_caseload) throw new AuthorityStoreError('PRECONDITION', 'Representative has reached the configured capacity')
+  if (open >= profile.max_caseload) throw new RepresentativeUnavailableError('This representative has reached their limit of open cases.')
 }
 
 /** Keep the old display counter aligned with the authoritative relationships, including the outgoing representative. */

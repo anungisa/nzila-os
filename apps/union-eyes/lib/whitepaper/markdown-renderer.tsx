@@ -1,5 +1,6 @@
 import type * as React from 'react';
 import Image from 'next/image';
+import { ScrollRegion } from '@/components/ui/scroll-region';
 
 /**
  * Lightweight markdown renderer used by the shared whitepaper route.
@@ -256,7 +257,7 @@ function renderInline(text: string, keyPrefix: string): React.ReactNode[] {
       nodes.push(
         <span key={`${keyPrefix}-tm-${key}-${i++}`} className="whitespace-nowrap">
           {m[1]}
-          <sup className="ml-px align-super text-[0.6em] font-medium text-slate-500">™</sup>
+          <sup className="ml-px align-super text-[0.6em] font-medium text-slate-600">™</sup>
         </span>,
       );
       last = m.index + m[0].length;
@@ -465,7 +466,7 @@ export function renderWhitepaperMarkdown(
           key={key}
           className="my-3 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm"
         >
-          <div className="overflow-x-auto">
+          <ScrollRegion className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-[0.95rem] leading-6 text-slate-700">
               <thead>
                 <tr className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-600">
@@ -497,7 +498,7 @@ export function renderWhitepaperMarkdown(
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollRegion>
         </figure>,
       );
       return;
@@ -551,12 +552,12 @@ export function renderWhitepaperMarkdown(
 
     if (block.kind === 'code') {
       nodes.push(
-        <pre
+        <ScrollRegion as="pre"
           key={key}
           className="overflow-x-auto rounded-xl border border-slate-200 bg-slate-900 px-5 py-4 text-[0.85rem] leading-6 text-slate-100"
         >
           <code>{block.content}</code>
-        </pre>,
+        </ScrollRegion>,
       );
     }
   });

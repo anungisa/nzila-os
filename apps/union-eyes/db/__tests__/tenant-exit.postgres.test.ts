@@ -144,6 +144,8 @@ type Who = keyof typeof people
 const actor = (who: Who) => ({
   userId: people[who],
   organizationId: who === 'outsider' ? FOREIGN : ORG,
+  // As the session names them: the routes hand over the role as well, and no sealed record may depend on it.
+  role: 'steward' as const,
 })
 let operator: pg.Client,
   runtime: ReturnType<typeof postgres>,

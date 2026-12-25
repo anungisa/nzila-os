@@ -154,6 +154,8 @@ async function lockExitReadSet(tx: RLSTx, actor: TenantExitActor, row: RequestRo
   })
   if ((await census()).some((id) => !principals.includes(id))) fail('authority_changed')
 }
+/** Whose record it is, and nothing else a session may say about them: a sealed record names exactly these. */
+const whose = ({ organizationId, userId }: TenantExitActor): TenantExitActor => ({ organizationId, userId })
 async function ensureExport(tx: RLSTx, actor: TenantExitActor, caseId: string) {
   return (
     (await decideCase(tx, { ...actor, caseId, action: 'case:export_sealed_evidence' })).effect ===
@@ -539,7 +541,7 @@ export async function downloadTenantExitArtifactIn(tx: RLSTx, actor: TenantExitA
 export const TENANT_EXIT_DOWNLOAD_PART_BYTES = 256 * 1024
 export async function downloadTenantExitArtifactPartIn(tx: RLSTx, actor: TenantExitActor, id: string, rawCheckpoint?: unknown) {
   const value = await authorizedArtifact(tx, actor, id)
-  const binding = { ...actor, requestId: id, artifactId: value.artifact.id }
+  const binding = { ...whose(actor), requestId: id, artifactId: value.artifact.id }
   const artifact = { sha256: value.artifact.plaintext_sha256, bytes: value.artifact.plaintext_bytes }
   const prior = rawCheckpoint === undefined ? null : readExitPartCheckpoint(rawCheckpoint, binding, artifact)
   if (rawCheckpoint !== undefined && !prior) fail('conflict')
@@ -567,7 +569,7 @@ export async function downloadTenantExitArtifactPartIn(tx: RLSTx, actor: TenantE
 /** Recover only a MAC-authenticated own checkpoint; arbitrary audit markers cannot advance it. */
 export async function resumeTenantExitArtifactIn(tx: RLSTx, actor: TenantExitActor, id: string) {
   const value = await authorizedArtifact(tx, actor, id)
-  const binding = { ...actor, requestId: id, artifactId: value.artifact.id }
+  const binding = { ...whose(actor), requestId: id, artifactId: value.artifact.id }
   const artifact = { sha256: value.artifact.plaintext_sha256, bytes: value.artifact.plaintext_bytes }
   const { rows } = await drizzleExecutor(tx).query<{ checkpoint: unknown }>(`SELECT details->'checkpoint' AS checkpoint
     FROM public.audit_logs WHERE organization_id=$1::uuid AND user_id=$2 AND resource_id=$3
@@ -630,7 +632,7 @@ export async function acknowledgeTenantExitTransferIn(
   const proof = sealExitReceipt({
     purpose: 'ue_tenant_exit_self_receipt_v1',
     version: 1,
-    ...actor,
+    ...whose(actor),
     requestId: id,
     artifactId: input.artifactId,
     sha256: input.sha256,

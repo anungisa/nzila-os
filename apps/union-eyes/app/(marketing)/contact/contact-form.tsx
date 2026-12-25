@@ -236,7 +236,7 @@ export function ContactForm() {
         )}
       </Button>
 
-      <p className="text-xs text-slate-500 text-center">
+      <p className="text-xs text-slate-600 text-center">
         {t.rich('privacy', {
           policy: (words) => <Link href="/legal/privacy" className="underline hover:text-slate-700">{words}</Link>,
         })}

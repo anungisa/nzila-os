@@ -209,7 +209,7 @@ export function IngestionMonitor() {
                 </TableRow>
               ) : error ? (
                 <TableRow>
-                  <TableCell colSpan={7} role="alert" className="text-center py-8 text-red-500">
+                  <TableCell colSpan={7} role="alert" className="text-center py-8 text-red-700">
                     {userFailureText(error, tx('failedToLoadIngestionJobs'), failureLanguage(locale))}
                   </TableCell>
                 </TableRow>
@@ -247,7 +247,7 @@ export function IngestionMonitor() {
                             <span className="text-muted-foreground ml-1">{tx('documentsnewNewDocumentsupdatedUpdated', { documentsNew: job.documentsNew, documentsUpdated: job.documentsUpdated })}</span>
                           )}
                           {job.documentsFailed > 0 && (
-                            <span className="text-red-500 ml-1">
+                            <span className="text-red-700 ml-1">
                               {tx('documentsfailedFailed', { documentsFailed: job.documentsFailed })}</span>
                           )}
                         </div>
@@ -261,7 +261,7 @@ export function IngestionMonitor() {
                       <TableCell>
                         {job.errorMessage && (
                           <span
-                            className="text-xs text-red-500 truncate block max-w-50"
+                            className="text-xs text-red-700 truncate block max-w-50"
                             title={job.errorMessage}
                           >
                             {job.errorMessage}

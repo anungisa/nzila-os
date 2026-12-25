@@ -39,12 +39,12 @@ export default function LroRatingsPage() {
   return (
     <div className="container mx-auto py-6 space-y-6">
       <div className="flex items-center gap-4">
-        <Link href="/dashboard/stewards">
-          <Button variant="outline" size="sm">
+        <Button variant="outline" size="sm" asChild>
+          <Link href="/dashboard/stewards">
             <ArrowLeft className="mr-2 h-4 w-4" />
             {t("back")}
-          </Button>
-        </Link>
+          </Link>
+        </Button>
         <div>
           <h1 className="text-2xl font-bold tracking-tight">{t("title")}</h1>
           <p className="text-muted-foreground">

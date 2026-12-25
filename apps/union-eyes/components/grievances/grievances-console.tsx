@@ -255,7 +255,7 @@ export function GrievancesConsole() {
     "step-2": { label: t('grievances.statusStep2'), color: "text-orange-700 bg-orange-100 border-orange-200", icon: <Flag className="w-3 h-3" /> },
     "step-3": { label: t('grievances.statusStep3'), color: "text-red-700 bg-red-100 border-red-200", icon: <Flag className="w-3 h-3" /> },
     "arbitration": { label: t('grievances.statusArbitration'), color: "text-pink-700 bg-pink-100 border-pink-200", icon: <Gavel className="w-3 h-3" /> },
-    "resolved": { label: t('grievances.statusResolved'), color: "text-green-700 bg-green-100 border-green-200", icon: <CheckCircle className="w-3 h-3" /> },
+    "resolved": { label: t('grievances.statusResolved'), color: "text-green-800 bg-green-100 border-green-200", icon: <CheckCircle className="w-3 h-3" /> },
     "withdrawn": { label: t('grievances.statusWithdrawn'), color: "text-gray-700 bg-gray-100 border-gray-200", icon: <XCircle className="w-3 h-3" /> },
     "other": { label: "", color: "text-gray-700 bg-gray-100 border-gray-200", icon: <Flag className="w-3 h-3" /> },
   };

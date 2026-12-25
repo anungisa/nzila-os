@@ -10,6 +10,7 @@ import {
   type ExitRequestView,
 } from '@/lib/tenant-exit/client'
 import { tenantExitRequestSchema, type TenantExitRequestInput } from '@/lib/tenant-exit/contract'
+import { ScrollRegion } from '@/components/ui/scroll-region'
 const COPY = {
   en: {
     title: 'Export selected case records',
@@ -351,7 +352,7 @@ function TenantExitActorPanel({ identity, locale }: TenantExitPanelProps) {
             <fieldset disabled={busy || !!pending}>
               <legend className="font-semibold">{t.cases}</legend>
               {!cases.length && <p>{t.empty}</p>}
-              <div className="max-h-80 space-y-2 overflow-y-auto">
+              <ScrollRegion className="max-h-80 space-y-2 overflow-y-auto">
                 {cases.map((row) => (
                   <label key={row.id} className="flex gap-2">
                     <input
@@ -369,7 +370,7 @@ function TenantExitActorPanel({ identity, locale }: TenantExitPanelProps) {
                     <span>{row.claimNumber ?? row.id.slice(0, 8)}</span>
                   </label>
                 ))}
-              </div>
+              </ScrollRegion>
               <p>
                 {selected.length} {t.selected}
               </p>

@@ -10,7 +10,7 @@ export default function NotFound() {
   const locale = useLocale();
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-4">
+    <main id="main-content" tabIndex={-1} className="flex min-h-screen items-center justify-center bg-background p-4">
       <div className="w-full max-w-md space-y-6 text-center">
         <div className="flex justify-center">
           <div className="rounded-full bg-blue-100 p-3">
@@ -32,6 +32,6 @@ export default function NotFound() {
           </Button>
         </div>
       </div>
-    </div>
+    </main>
   );
 }

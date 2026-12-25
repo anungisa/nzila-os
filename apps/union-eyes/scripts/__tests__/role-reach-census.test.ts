@@ -7,6 +7,8 @@
 import { describe, expect, it } from 'vitest'
 import { ADMINISTRATION_PAGES, PERSONAL_PAGES, mayOpenPage, pagesFor } from '@/lib/dashboard/page-directory'
 import { linksIn, onlyForwards } from '../lib/nav-census/role-reach'
+import { REACHED_PAGES } from '../../e2e/accessibility/pages'
+import { UE_TEST_USERS } from '../../tests/fixtures/test-users'
 import { runCensus } from '../runtime/role-reach-census'
 import { CONDITIONAL, UNLINKED } from '../runtime/role-reach-records'
 
@@ -48,6 +50,12 @@ describe('the application', () => {
     expect(report.reached).toBeGreaterThan(900)
   })
 
+  it('is checked for accessibility on every page a click reaches, as someone it admits', () => {
+    const { reachedBy } = runCensus()
+    expect(REACHED_PAGES.map(({ route }) => route).sort()).toEqual(Object.keys(reachedBy).sort())
+    for (const { route, user, role } of REACHED_PAGES) expect(reachedBy[route], `${route} as ${user}`).toContain(role ?? UE_TEST_USERS[user].role)
+  })
+
   it('records a reason for every exception', () => {
     for (const { reason } of UNLINKED) expect(reason.length).toBeGreaterThan(30)
     for (const { condition } of CONDITIONAL) expect(condition.length).toBeGreaterThan(30)
@@ -71,7 +79,9 @@ describe('the page directory', () => {
     expect(hrefs('admin')).toEqual(expect.arrayContaining(['/dashboard/settings', '/dashboard/settings/data-sharing', '/dashboard/operations/controls', '/dashboard/bargaining',
       '/dashboard/admin/migrations', '/dashboard/admin/duplicates', '/dashboard/admin/ai-usage', '/dashboard/correspondence']))
     for (const platform of ['/dashboard/admin', '/dashboard/admin/pilots', '/dashboard/admin/governance']) expect(hrefs('admin')).not.toContain(platform)
-    expect(hrefs('platform_lead')).toEqual(expect.arrayContaining(['/dashboard/admin', '/dashboard/admin/pilots', '/dashboard/admin/governance']))
+    expect(hrefs('platform_lead')).toEqual(expect.arrayContaining(['/dashboard/admin', '/dashboard/admin/pilots']))
+    // Its data refuses every role that can open the page, so no list offers it.
+    expect(hrefs('platform_lead')).not.toContain('/dashboard/admin/governance')
   })
 
   it('offers nothing without a role', () => {

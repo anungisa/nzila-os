@@ -23,6 +23,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { ScrollRegion } from "@/components/ui/scroll-region";
 
 // ─── Types ────────────────────────────────────────────────────
 
@@ -117,7 +118,7 @@ export function GrievanceTrendsChart({
       ) : (
         <div className="space-y-4">
           {/* Bar chart */}
-          <div
+          <ScrollRegion
             className="flex items-end gap-1 h-[200px] overflow-x-auto pb-2"
             role="img"
             aria-label={tx('grievanceTrendsBarChart')}
@@ -149,7 +150,7 @@ export function GrievanceTrendsChart({
                 </span>
               </div>
             ))}
-          </div>
+          </ScrollRegion>
 
           {/* Category breakdown */}
           {categories.length > 0 && (

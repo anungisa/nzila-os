@@ -28,6 +28,7 @@ import {
  
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { failureLanguage, userFailureText } from "@/lib/client/api-envelope";
+import { ScrollRegion } from '@/components/ui/scroll-region';
 
 interface Organization {
   id: string;
@@ -196,7 +197,7 @@ export function ClauseSharingControls({
             <div className="space-y-3">
               <Label className="text-base font-semibold">{tx('grantAccessTo')}</Label>
               <p className="text-sm text-muted-foreground">{tx('selectSpecificOrganizationsThatCanAccess')}</p>
-              <div className="border rounded-md p-4 max-h-[200px] overflow-y-auto space-y-2">
+              <ScrollRegion className="border rounded-md p-4 max-h-[200px] overflow-y-auto space-y-2">
                 {availableOrganizations.map((org) => (
                   <div key={org.id} className="flex items-center space-x-2">
                     <Checkbox
@@ -215,7 +216,7 @@ export function ClauseSharingControls({
                     </Label>
                   </div>
                 ))}
-              </div>
+              </ScrollRegion>
             </div>
           )}
 

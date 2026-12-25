@@ -59,7 +59,7 @@ export function ImpactMetricCard({
             <span
               className={cn(
                 'text-sm font-medium',
-                isPositive ? 'text-emerald-600' : 'text-slate-500'
+                isPositive ? 'text-emerald-700' : 'text-slate-500'
               )}
             >
               {calculatedImprovement}
@@ -92,9 +92,9 @@ export function ImpactMetricCard({
       <div className="flex items-center justify-between mb-4">
         <div>
           <p className="text-xs text-slate-500 mb-1">{tx('before')}</p>
-          <p className="text-2xl font-bold text-slate-400">
+          <p className="text-2xl font-bold text-slate-500">
             {formatNumber(before, locale)}
-            <span className="text-sm font-normal text-slate-400 ml-1">{unit}</span>
+            <span className="text-sm font-normal text-slate-500 ml-1">{unit}</span>
           </p>
         </div>
 

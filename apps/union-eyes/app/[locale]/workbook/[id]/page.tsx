@@ -83,7 +83,7 @@ export default async function WorkbookHubPage({
                       {fr ? 'Disponible' : 'Open'}
                     </span>
                   ) : (
-                    <span className="text-[0.65rem] font-medium uppercase tracking-wider text-stone-400">
+                    <span className="text-[0.65rem] font-medium uppercase tracking-wider text-stone-500">
                       {fr ? 'Facilit\u00e9' : 'Facilitated'}
                     </span>
                   )}

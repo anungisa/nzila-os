@@ -214,7 +214,7 @@ const statusConfig: Record<CaseStatus, { icon: React.ReactElement; color: string
   },
   approved: { 
     icon: <CheckCircle className="w-4 h-4" />, 
-    color: "text-green-700 bg-green-100 border-green-200",
+    color: "text-green-800 bg-green-100 border-green-200",
     dotColor: "bg-green-500"
   },
   rejected: { 

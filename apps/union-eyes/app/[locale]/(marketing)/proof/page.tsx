@@ -1154,7 +1154,7 @@ export default async function ProofPage({
                       <div className="w-10 h-10 rounded-xl bg-electric/10 flex items-center justify-center mb-4">
                         <Icon className="h-5 w-5 text-electric" />
                       </div>
-                      <p className="text-xs font-semibold uppercase tracking-widest text-gray-400 mb-2">{item.purpose}</p>
+                      <p className="text-xs font-semibold uppercase tracking-widest text-gray-500 mb-2">{item.purpose}</p>
                       <h3 className="text-base font-bold text-navy mb-2">{item.title}</h3>
                       <p className="text-sm text-gray-600 leading-relaxed">{item.note}</p>
                     </article>
@@ -1167,7 +1167,7 @@ export default async function ProofPage({
               <div className="grid md:grid-cols-2 gap-4 mb-8">
                 {localizedGovernanceOperationalWalkthroughs.map((walkthrough) => (
                   <article key={walkthrough.type} className="p-5 rounded-2xl border border-gray-100 bg-white">
-                    <p className="text-[11px] uppercase tracking-widest text-gray-400 mb-2">{walkthrough.focus}</p>
+                    <p className="text-[11px] uppercase tracking-widest text-gray-500 mb-2">{walkthrough.focus}</p>
                     <h3 className="text-base font-bold text-navy mb-2">{walkthrough.type}</h3>
                     <p className="text-sm text-gray-600 leading-relaxed">{walkthrough.narrative}</p>
                   </article>
@@ -1185,7 +1185,7 @@ export default async function ProofPage({
                         <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-electric/10 text-electric text-xs font-bold">
                           {index + 1}
                         </span>
-                        <p className="text-[11px] uppercase tracking-widest text-gray-400">{copy.phaseLabel}</p>
+                        <p className="text-[11px] uppercase tracking-widest text-gray-500">{copy.phaseLabel}</p>
                       </div>
                       <h3 className="text-sm font-bold text-navy mb-3 leading-tight">{stage.stage}</h3>
                       <div className="space-y-2 text-sm text-gray-600">
@@ -1281,7 +1281,7 @@ export default async function ProofPage({
               <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
                 {localizedLeadershipTransitionContinuityScenarios.map((item) => (
                   <article key={item.scenario} className="p-5 rounded-2xl bg-white border border-gray-100 shadow-sm">
-                    <p className="text-xs font-semibold uppercase tracking-widest text-gray-400 mb-2">{item.focus}</p>
+                    <p className="text-xs font-semibold uppercase tracking-widest text-gray-500 mb-2">{item.focus}</p>
                     <h3 className="text-base font-bold text-navy mb-2">{item.scenario}</h3>
                     <p className="text-sm text-gray-600 mb-2">{item.livedSignal}</p>
                     <p className="text-sm text-navy"><span className="font-semibold">{copy.stabilizationMoveLabel}: </span>{item.stabilizationMove}</p>
@@ -1308,7 +1308,7 @@ export default async function ProofPage({
                 <div className="space-y-3">
                   {localizedInstitutionalContinuityEventWalkthroughs.map((item) => (
                     <article key={item.event} className="p-4 rounded-xl border border-gray-100 bg-gray-50">
-                      <p className="text-xs uppercase tracking-widest text-gray-400 mb-1">{item.continuityFocus}</p>
+                      <p className="text-xs uppercase tracking-widest text-gray-500 mb-1">{item.continuityFocus}</p>
                       <h4 className="text-sm font-bold text-navy mb-1">{item.event}</h4>
                       <p className="text-sm text-gray-600">{item.livedWalkthrough}</p>
                     </article>
@@ -1323,7 +1323,7 @@ export default async function ProofPage({
                 <div className="space-y-3">
                   {localizedOperationalDisruptionModels.map((item) => (
                     <article key={item.area} className="p-4 rounded-xl border border-gray-100 bg-white">
-                      <p className="text-xs uppercase tracking-widest text-gray-400 mb-1">{item.focus}</p>
+                      <p className="text-xs uppercase tracking-widest text-gray-500 mb-1">{item.focus}</p>
                       <h4 className="text-sm font-bold text-navy mb-1">{item.area}</h4>
                       <p className="text-sm text-gray-600 mb-1">{item.signal}</p>
                       <p className="text-xs text-gray-700"><span className="font-semibold">{copy.stabilizeWithLabel}: </span>{item.mitigation}</p>
@@ -1347,7 +1347,7 @@ export default async function ProofPage({
                 <div className="space-y-3">
                   {localizedOnboardingContinuityIntelligenceScenarios.map((item) => (
                     <article key={item.scenario} className="p-4 rounded-xl border border-gray-100 bg-white">
-                      <p className="text-xs uppercase tracking-widest text-gray-400 mb-1">{item.focus}</p>
+                      <p className="text-xs uppercase tracking-widest text-gray-500 mb-1">{item.focus}</p>
                       <h4 className="text-sm font-bold text-navy mb-1">{item.scenario}</h4>
                       <p className="text-sm text-gray-600">{item.continuityGuide}</p>
                     </article>
@@ -1362,7 +1362,7 @@ export default async function ProofPage({
                 <div className="space-y-3">
                   {localizedFederationScaleContinuityScenarios.map((item) => (
                     <article key={item.area} className="p-4 rounded-xl border border-gray-100 bg-white">
-                      <p className="text-xs uppercase tracking-widest text-gray-400 mb-1">{item.focus}</p>
+                      <p className="text-xs uppercase tracking-widest text-gray-500 mb-1">{item.focus}</p>
                       <h4 className="text-sm font-bold text-navy mb-1">{item.area}</h4>
                       <p className="text-sm text-gray-600">{item.realism}</p>
                     </article>
@@ -1386,7 +1386,7 @@ export default async function ProofPage({
                 <div className="space-y-3">
                   {localizedInstitutionalMemoryDisruptionModels.map((item) => (
                     <article key={item.area} className="p-4 rounded-xl border border-gray-100 bg-white">
-                      <p className="text-xs uppercase tracking-widest text-gray-400 mb-1">{item.focus}</p>
+                      <p className="text-xs uppercase tracking-widest text-gray-500 mb-1">{item.focus}</p>
                       <h4 className="text-sm font-bold text-navy mb-1">{item.area}</h4>
                       <p className="text-sm text-gray-600">{item.awareness}</p>
                     </article>
@@ -1397,7 +1397,7 @@ export default async function ProofPage({
                 <div className="space-y-3">
                   {localizedExecutiveDecisionPathwaySystems.map((item) => (
                     <article key={item.decision} className="p-4 rounded-xl border border-gray-100 bg-gray-50">
-                      <p className="text-xs uppercase tracking-widest text-gray-400 mb-1">{item.continuityFocus}</p>
+                      <p className="text-xs uppercase tracking-widest text-gray-500 mb-1">{item.continuityFocus}</p>
                       <h4 className="text-sm font-bold text-navy mb-1">{item.decision}</h4>
                       <p className="text-sm text-gray-600">{item.pathway}</p>
                     </article>
@@ -1439,7 +1439,7 @@ export default async function ProofPage({
               {localizedInstitutionalBeforeAfterMap.map((item, index) => (
                 <div key={item} className="flex items-center justify-between p-3 rounded-xl border border-gray-100 bg-gray-50">
                   <span className="text-sm font-semibold text-navy">{item}</span>
-                  <span className="text-xs text-gray-400">{copy.stepWord} {index + 1}</span>
+                  <span className="text-xs text-gray-500">{copy.stepWord} {index + 1}</span>
                 </div>
               ))}
             </div>
@@ -1449,7 +1449,7 @@ export default async function ProofPage({
             <div className="space-y-3">
               {localizedOrganizationalMaturitySnapshots.map((snapshot) => (
                 <article key={snapshot.dimension} className="p-4 rounded-xl border border-gray-100 bg-white">
-                  <p className="text-[11px] uppercase tracking-widest text-gray-400 mb-1">{snapshot.focus}</p>
+                  <p className="text-[11px] uppercase tracking-widest text-gray-500 mb-1">{snapshot.focus}</p>
                   <h3 className="text-sm font-bold text-navy mb-1">{snapshot.dimension}</h3>
                   <p className="text-sm text-gray-600">{snapshot.snapshot}</p>
                 </article>
@@ -1466,7 +1466,7 @@ export default async function ProofPage({
                   <div className="flex items-start justify-between gap-4">
                     <div>
                       <h3 className="text-sm font-bold text-navy mb-1">{timeline.title}</h3>
-                      <p className="text-xs uppercase tracking-widest text-gray-400">{timeline.purpose}</p>
+                      <p className="text-xs uppercase tracking-widest text-gray-500">{timeline.purpose}</p>
                     </div>
                     <Clock3 className="h-4 w-4 text-gray-300 shrink-0" />
                   </div>

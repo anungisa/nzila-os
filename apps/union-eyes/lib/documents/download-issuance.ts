@@ -85,6 +85,13 @@ function recordedSize(value: unknown): number | null {
   return value;
 }
 
+/** The size a version was admitted with: recorded on the version itself, or with the proof of its scan for a document added to the library. */
+function admittedVersionSize(metadata: unknown): number | null {
+  const recorded = (value: unknown): unknown => (value && typeof value === 'object' && 'sizeBytes' in value ? value.sizeBytes : undefined);
+  const admission = metadata && typeof metadata === 'object' && 'byteAdmission' in metadata ? metadata.byteAdmission : undefined;
+  return recordedSize(recorded(metadata) ?? recorded(admission) ?? null);
+}
+
 /**
  * `tx` is the caller's own transaction for `input.organizationId`: the reads, the access record and (through it) the
  * decision to issue a link are one unit, and a bulk caller opens one transaction per document so that a failure on
@@ -208,11 +215,7 @@ export async function locateDocumentDownload(
     contentHash = latestVersion ? latestVersion.contentHash : row.sha256 ?? row.checksum ?? null;
     if (contentHash !== null && !/^[a-f0-9]{64}$/.test(contentHash)) return { kind: 'storage_unverified' };
     if (latestVersion && contentHash === null) return { kind: 'storage_unverified' };
-    const metadata = latestVersion?.metadata;
-    sizeBytes = latestVersion
-      ? metadata && typeof metadata === 'object' && 'sizeBytes' in metadata
-        ? recordedSize(metadata.sizeBytes) : null
-      : recordedSize(row.sizeBytes ?? row.fileSize);
+    sizeBytes = latestVersion ? admittedVersionSize(latestVersion.metadata) : recordedSize(row.sizeBytes ?? row.fileSize);
   } catch {
     return { kind: 'storage_unverified' };
   }

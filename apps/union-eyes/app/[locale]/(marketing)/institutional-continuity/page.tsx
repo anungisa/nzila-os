@@ -342,7 +342,7 @@ export default async function InstitutionalContinuityPage({
           <div className="grid sm:grid-cols-2 lg:grid-cols-7 gap-3">
             {rolloutPathway.map((stage, idx) => (
               <article key={stage} className="p-4 rounded-xl bg-white border border-gray-100 text-center">
-                <p className="text-[11px] tracking-widest uppercase text-gray-400 mb-2">{tx('phaseIdx', { idx: idx + 1 })}</p>
+                <p className="text-[11px] tracking-widest uppercase text-gray-500 mb-2">{tx('phaseIdx', { idx: idx + 1 })}</p>
                 <p className="text-xs sm:text-sm font-semibold text-navy leading-relaxed">{stage}</p>
               </article>
             ))}
@@ -430,7 +430,7 @@ export default async function InstitutionalContinuityPage({
           <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
             {evidence.map((item) => (
               <article key={item.title} className="p-5 rounded-2xl bg-white border border-gray-100 shadow-sm">
-                <p className="text-xs font-semibold uppercase tracking-widest text-gray-400 mb-2">{item.purpose}</p>
+                <p className="text-xs font-semibold uppercase tracking-widest text-gray-500 mb-2">{item.purpose}</p>
                 <h3 className="text-base font-bold text-navy mb-2">{item.title}</h3>
                 <p className="text-sm text-gray-600 leading-relaxed">{item.note}</p>
               </article>
@@ -447,7 +447,7 @@ export default async function InstitutionalContinuityPage({
                 {institutionalBeforeAfterMap.map((stage, index) => (
                   <article key={stage} className="p-3 rounded-lg border border-gray-100 bg-gray-50 flex items-center justify-between">
                     <span className="text-sm font-semibold text-navy">{stage}</span>
-                    <span className="text-xs text-gray-400">{tx('stepIndex', { index: index + 1 })}</span>
+                    <span className="text-xs text-gray-500">{tx('stepIndex', { index: index + 1 })}</span>
                   </article>
                 ))}
               </div>
@@ -456,7 +456,7 @@ export default async function InstitutionalContinuityPage({
               <div className="space-y-2">
                 {institutionalRolloutSimulationFlow.map((stage, index) => (
                   <article key={stage} className="p-3 rounded-lg border border-gray-100 bg-white">
-                    <p className="text-xs uppercase tracking-widest text-gray-400 mb-1">{tx('phaseIndex', { index: index + 1 })}</p>
+                    <p className="text-xs uppercase tracking-widest text-gray-500 mb-1">{tx('phaseIndex', { index: index + 1 })}</p>
                     <p className="text-sm font-semibold text-navy">{stage}</p>
                   </article>
                 ))}

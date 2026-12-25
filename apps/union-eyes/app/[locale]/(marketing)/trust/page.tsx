@@ -482,7 +482,7 @@ export default async function TrustPage({
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
             {leadershipTransitionArr.map((item) => (
               <article key={item.scenario} className="rounded-xl border border-slate-200 bg-white p-5">
-                <p className="mb-1 text-[11px] tracking-widest text-slate-400 uppercase">{item.focus}</p>
+                <p className="mb-1 text-[11px] tracking-widest text-slate-500 uppercase">{item.focus}</p>
                 <h3 className="mb-2 text-sm font-bold text-slate-900">{item.scenario}</h3>
                 <p className="mb-2 text-sm text-slate-600">{item.livedSignal}</p>
                 <p className="text-xs text-slate-700"><span className="font-semibold">{t('phase6.stabilizationMoveLabel')}</span> {item.stabilizationMove}</p>
@@ -510,7 +510,7 @@ export default async function TrustPage({
             <div className="space-y-3">
               {operationalDisruptionArr.map((item) => (
                 <div key={item.area} className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-                  <p className="mb-1 text-xs tracking-widest text-slate-400 uppercase">{item.focus}</p>
+                  <p className="mb-1 text-xs tracking-widest text-slate-500 uppercase">{item.focus}</p>
                   <p className="mb-1 text-sm font-semibold text-slate-900">{item.area}</p>
                   <p className="mb-1 text-sm text-slate-600">{item.signal}</p>
                   <p className="text-xs text-slate-700"><span className="font-semibold">{t('phase6.stabilizeWithLabel')}</span> {item.mitigation}</p>
@@ -585,7 +585,7 @@ export default async function TrustPage({
           <div className="mb-6 grid gap-4 md:grid-cols-2">
             {governanceOperationalArr.map((walkthrough) => (
               <article key={walkthrough.type} className="rounded-xl border border-slate-200 bg-slate-50 p-5">
-                <p className="mb-1 text-[11px] tracking-widest text-slate-400 uppercase">{walkthrough.focus}</p>
+                <p className="mb-1 text-[11px] tracking-widest text-slate-500 uppercase">{walkthrough.focus}</p>
                 <h3 className="mb-2 text-sm font-bold text-slate-900">{walkthrough.type}</h3>
                 <p className="text-sm text-slate-600">{walkthrough.narrative}</p>
               </article>

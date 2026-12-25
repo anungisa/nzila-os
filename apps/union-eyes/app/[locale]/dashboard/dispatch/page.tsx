@@ -452,7 +452,7 @@ export default function DispatchPage() {
             <button
               onClick={() => handleAssign(selectedRequest, chosen)}
               disabled={chosen.length === 0 || saving}
-              className="rounded bg-green-600 px-3 py-2 text-sm text-white hover:bg-green-700 disabled:opacity-50"
+              className="rounded bg-green-700 px-3 py-2 text-sm text-white hover:bg-green-800 disabled:opacity-50"
             >
               {t('offerSelectedButton', { count: chosen.length })}
             </button>

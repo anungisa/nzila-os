@@ -115,13 +115,13 @@ const getSeverityColor = (severity: string) => {
   switch (severity) {
     case "fatal":
     case "critical":
-      return "text-red-600 bg-red-50 dark:bg-red-950/30";
+      return "text-red-700 bg-red-50 dark:bg-red-950/30";
     case "serious":
-      return "text-orange-600 bg-orange-50 dark:bg-orange-950/30";
+      return "text-orange-700 bg-orange-50 dark:bg-orange-950/30";
     case "moderate":
       return "text-yellow-700 bg-yellow-50 dark:bg-yellow-950/30";
     case "minor":
-      return "text-green-600 bg-green-50 dark:bg-green-950/30";
+      return "text-green-700 bg-green-50 dark:bg-green-950/30";
     default:
       return "text-gray-600 bg-gray-50 dark:bg-gray-950/30";
   }

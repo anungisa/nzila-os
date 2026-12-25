@@ -178,7 +178,7 @@ function ContactInfoItem({
         {icon}
       </div>
       <div>
-        <p className="text-sm font-medium text-slate-500 uppercase tracking-wide">{label}</p>
+        <p className="text-sm font-medium text-slate-600 uppercase tracking-wide">{label}</p>
         {href ? (
           <a href={href} className="text-slate-900 hover:text-blue-600 transition-colors">
             {value}

@@ -227,7 +227,7 @@ export function BenchmarkView({ canSaveSnapshot = false }: { canSaveSnapshot?: b
           </div>
         )}
         {error && (
-          <div role="alert" className="text-center py-8 text-red-500">
+          <div role="alert" className="text-center py-8 text-red-700">
             {userFailureText(error, t("errorLoad"), failureLanguage(locale))}
           </div>
         )}
@@ -342,13 +342,13 @@ export function BenchmarkView({ canSaveSnapshot = false }: { canSaveSnapshot?: b
             </div>
 
             {saveError && (
-              <div role="alert" className="text-sm text-red-500">
+              <div role="alert" className="text-sm text-red-700">
                 {saveError}
               </div>
             )}
 
             {showHistory && historyError && (
-              <div role="alert" className="text-sm text-red-500">
+              <div role="alert" className="text-sm text-red-700">
                 {userFailureText(historyError, t("errorHistory"), failureLanguage(locale))}
               </div>
             )}

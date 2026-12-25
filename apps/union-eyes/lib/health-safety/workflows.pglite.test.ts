@@ -5,6 +5,7 @@ import {PgDialect} from 'drizzle-orm/pg-core'
 import {afterAll,beforeAll,describe,expect,it,vi} from 'vitest'
 import type {RLSTx} from '@/lib/db/with-rls-context'
 import {healthSafetyWorkflowFixture} from '@/db/__tests__/health-safety-workflow-testkit'
+import {installOfficeStandingFixture} from '@/db/__tests__/private-governance-testkit'
 const port=vi.hoisted(()=>({run:null as null|((actor:{organizationId:string;userId:string},work:(tx:RLSTx)=>Promise<unknown>)=>Promise<unknown>),failAction:''}))
 vi.mock('@/db/db',()=>({db:{}}))
 vi.mock('@/lib/db/with-rls-context',()=>({withRLSContext:(actor:{organizationId:string;userId:string},work:(tx:RLSTx)=>Promise<unknown>)=>{if(!port.run)throw Error('Actual canonical component transaction missing');return port.run(actor,work)}}))
@@ -15,7 +16,7 @@ import {listCommitteeContexts,proposeCommitteeContext,handleCommitteeContext,rea
 let f:Awaited<ReturnType<typeof healthSafetyWorkflowFixture>>
 const actor=(userId=f.actor)=>({organizationId:f.org,userId})
 const report=()=>({incidentType:'injury',severity:'minor',incidentDate:new Date().toISOString(),locationDescription:'PRIVATE-LOCATION',description:'PRIVATE-MEDICAL-NARRATIVE',whatHappened:'PRIVATE-WITNESS',reportedByName:'PRIVATE-REPORTER'})
-beforeAll(async()=>{f=await healthSafetyWorkflowFixture();port.run=f.run;vi.stubEnv('UE_CANONICAL_BOOTSTRAP_V2','1')},60000)
+beforeAll(async()=>{f=await healthSafetyWorkflowFixture();await installOfficeStandingFixture(f.db);port.run=f.run;vi.stubEnv('UE_CANONICAL_BOOTSTRAP_V2','1')},60000)
 afterAll(async()=>{port.run=null;vi.unstubAllEnvs();await f?.db.close()})
 describe('actual source context and intake follow-through product',()=>{
  it('refuses invalid calendar, wall-clock, offset and conflicting time aliases before any incident/follow-through/audit',async()=>{

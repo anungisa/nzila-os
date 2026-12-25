@@ -178,7 +178,7 @@ const ROLE_STYLE: Record<string, { color: string; icon: ReactElement }> = {
 const UNKNOWN_ROLE_STYLE = { color: "text-gray-700 bg-gray-100 border-gray-200", icon: <Users className="w-3 h-3" /> };
 
 const STATUS_STYLE: Record<string, { color: string; dotColor: string }> = {
-  active: { color: "text-green-700 bg-green-100 border-green-200", dotColor: "bg-green-500" },
+  active: { color: "text-green-800 bg-green-100 border-green-200", dotColor: "bg-green-500" },
   inactive: { color: "text-gray-700 bg-gray-100 border-gray-200", dotColor: "bg-gray-500" },
   "on-leave": { color: "text-yellow-700 bg-yellow-100 border-yellow-200", dotColor: "bg-yellow-500" },
 };
@@ -488,7 +488,7 @@ export default function MembersConsole({ organizationId: orgIdProp }: { organiza
                   type="button"
                   onClick={exportDirectory}
                   disabled={filteredMembers.length === 0}
-                  className="flex items-center gap-2 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex items-center gap-2 px-4 py-2 bg-green-700 text-white rounded-lg hover:bg-green-800 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Download className="w-4 h-4" />
                   {copy.exportMembers(filteredMembers.length)}
@@ -682,7 +682,7 @@ export default function MembersConsole({ organizationId: orgIdProp }: { organiza
                                 {member.phone !== null && (
                                   <a
                                     href={`tel:${member.phone}`}
-                                    className="flex items-center gap-2 px-6 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors"
+                                    className="flex items-center gap-2 px-6 py-3 bg-green-700 text-white rounded-lg hover:bg-green-800 transition-colors"
                                   >
                                     <Phone className="w-5 h-5" />
                                     {copy.call}

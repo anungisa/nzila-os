@@ -340,7 +340,7 @@ export function AnalyticsDashboard(_props: AnalyticsDashboardProps) {
                       </div>
                       {trend.insights !== null && <p className="text-sm text-muted-foreground">{trend.insights}</p>}
                       {trend.anomalyCount !== null && trend.anomalyCount > 0 && (
-                        <p className="text-sm text-orange-600">{t('anomaliesDetected', { count: trend.anomalyCount })}</p>
+                        <p className="text-sm text-orange-700">{t('anomaliesDetected', { count: trend.anomalyCount })}</p>
                       )}
                     </div>
                   ))}

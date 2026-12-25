@@ -330,6 +330,19 @@ function mandateRequest(i: IssueMandateInput): Partial<IssuanceRequest> {
   }
 }
 
+/**
+ * The database keeps one live mandate per person, kind and instrument text. Said before an approval is asked for, not after it was given. The issuer sees the mandates
+ * they may see; the database still decides.
+ */
+async function requireFreeInstrument(exec: SqlExecutor, i: IssueMandateInput, sourceInstrument: string): Promise<void> {
+  const { rows } = await exec.query<Row>(
+    `SELECT id FROM public.ue_authority_mandates
+      WHERE organization_id = $1 AND principal_user_id = $2 AND kind = $3 AND source_instrument = $4 AND status = 'active' AND id IS DISTINCT FROM $5::uuid`,
+    [i.organizationId, i.holderUserId, i.kind, sourceInstrument, i.supersedesId ?? null],
+  )
+  if (rows.length) throw new AuthorityStoreError('PRECONDITION', 'INSTRUMENT_ALREADY_HELD: this person already holds a live mandate of this kind under the same instrument')
+}
+
 /** Opens the independent approval an issuance rule requires, bound to the exact instrument id that will be issued. */
 export async function requestIssuanceApproval(
   exec: SqlExecutor,
@@ -343,6 +356,7 @@ export async function requestIssuanceApproval(
   })
   if (decision.effect !== 'allow' || !rule) return refuse(decision)
   if (rule.requiredIndependentApprovals < 1) throw new AuthorityStoreError('PRECONDITION', 'this issuance does not require an approval')
+  await requireFreeInstrument(exec, i, i.sourceInstrument ?? rule.sourceInstrument)
   return openApprovalRequest(exec, {
     organizationId: i.organizationId,
     subjectType: `issuance:${i.kind}`,
@@ -364,6 +378,7 @@ export async function issueMandate(exec: SqlExecutor, deps: EnforcementDeps, i: 
     domain: i.kind, operation: 'issue', request: mandateRequest(i), approvalRequestId: i.approvalRequestId, instrumentId: id,
   })
   if (decision.effect !== 'allow' || !rule) return refuse(decision)
+  await requireFreeInstrument(exec, i, i.sourceInstrument ?? rule.sourceInstrument)
   let approvedBy: string | null = null
   if (i.kind === 'emergency_access' && i.approvalRequestId) {
     const a = await loadIssuanceApproval(exec, i.organizationId, i.approvalRequestId)
@@ -701,6 +716,8 @@ export async function succeedOffice(
 ): Promise<{ revokedMandates: string[]; revokedDelegations: string[]; mandateId: string }> {
   requireUuids(i.organizationId)
   requirePrincipals(i.issuerUserId, i.outgoingUserId)
+  // Before anything is read: a caller who is not the issuer they name is not told whether the office is vacant either.
+  await bindSessionActor(exec, i.issuerUserId, 'issuer')
   const held = (await exec.query<Row>(
     `SELECT id::text AS id, (status = 'active' AND (expires_at IS NULL OR expires_at > now())) AS current
        FROM public.ue_authority_mandates WHERE organization_id = $1 AND principal_user_id = $2 AND kind = 'executive_office' AND revoked_at IS NULL`,

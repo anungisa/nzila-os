@@ -30,10 +30,5 @@ export default async function FinanceLayout({
     redirect('/dashboard')
   }
   const locale = (await params)?.locale
-  return (
-    <CapabilityUnavailable
-      locale={locale}
-      capability={locale?.startsWith('fr') ? 'Finances et cotisations' : 'Finance and dues'}
-    />
-  )
+  return <CapabilityUnavailable locale={locale} pageTitle={locale?.startsWith('fr') ? 'Finances et cotisations' : 'Finance and dues'} />
 }

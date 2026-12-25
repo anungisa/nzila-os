@@ -128,7 +128,8 @@ test.describe("Labor continuity intelligence page", () => {
 
     await searchInput.fill("");
     await sectorInput.fill("");
-    await expect(exportLink).toHaveAttribute("href", /\/api\/cba-intelligence\/agreements\/export$/);
+    // Only the reader's language is left once the filters are cleared.
+    await expect(exportLink).toHaveAttribute("href", /\/api\/cba-intelligence\/agreements\/export\?locale=en-CA$/);
 
     await selectTab(primaryTabList, "Benchmark");
     await expect(page.getByPlaceholder("Paste agreement UUID...")).toBeVisible();

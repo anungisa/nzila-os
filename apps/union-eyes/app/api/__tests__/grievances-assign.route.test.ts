@@ -231,6 +231,16 @@ describe('grievances/[id]/assign route', () => {
     expect(m.processAssignmentConvergence).not.toHaveBeenCalled();
   });
 
+  it('names a representative at their limit as the reason, not the officer\'s authority', async () => {
+    const { RepresentativeUnavailableError } = await import('@/lib/cases/assignment-errors');
+    m.assignPrimaryRepresentative.mockRejectedValueOnce(new RepresentativeUnavailableError('This representative has reached their limit of open cases.'));
+    const { PATCH } = await loadRoute();
+    const response = await PATCH(assignRequest());
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ message: 'This representative has reached their limit of open cases.' });
+    expect(m.tx.update).not.toHaveBeenCalled();
+  });
+
   it('waits for a competing deadline writer before any assignment, authority, audit or convergence mutation', async () => {
     let release!: () => void;
     let entered!: () => void;

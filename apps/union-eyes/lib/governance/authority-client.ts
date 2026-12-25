@@ -37,6 +37,8 @@ export const InstrumentView = z.object({
   revokedAt: iso.nullable(),
   effective: z.boolean(),
   reasons: z.array(z.string()),
+  resourceIds: z.array(z.string()).default([]),
+  sourceInstrument: z.string().nullable().default(null),
 })
 export type InstrumentDisplay = z.infer<typeof InstrumentView>
 
