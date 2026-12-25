@@ -154,6 +154,7 @@ const PAGE_ACCESS_MATRIX: PageRule[] = [
 
   // ── Admin dues (any authenticated, API gates admin-level) ──────────────
   { path: 'admin/knowledge-sources/page.tsx',             minRole: 'admin',                description: 'Sources the assistant may use, and their withdrawal' },
+  { path: 'admin/contact-messages/page.tsx',             minRole: 'platform_lead',        description: 'Messages of the public contact form; the API asks for platform staff authority itself' },
   { path: 'admin/representation-protocol/page.tsx',       minRole: 'admin',                description: 'Representation protocol: draft, approval and history' },
   { path: 'admin/triage/page.tsx',                        minRole: 'admin',                description: 'Records waiting for an administrator, among them undelivered mandatory notices' },
   { path: 'admin/dues/page.tsx',                         minRole: 'member',               description: 'Admin dues overview' },

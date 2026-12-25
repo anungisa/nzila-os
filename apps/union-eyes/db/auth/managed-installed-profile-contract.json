@@ -630,8 +630,8 @@
       "user_management.user_sessions",
       "user_management.users"
     ],
-    "programmesSha256": "136402c945eacd984f78ea892c464e8ce3e64a8af3309305657dcb058e9f4156",
-    "sourceSha256": "a2ae2ba90ae9deb09d19a8935db0767410d2289cae56efa854a5fc64499b58f8",
+    "programmesSha256": "d2c9d632871df19d154e9a33a5ab22799e399ee769ff7746aad68a3d09cfb4bc",
+    "sourceSha256": "117420abd770a428b1f0fe8fb25682425147632533843e98488c311ff23e0c1f",
     "schemaTypesSha256": "0740bb768056f786a09802a0bddcc29a5aff91cd88f8083f42b720cdc31fab4c",
     "physicalSourceSha256": "82d7ee6977345d13546e1c9bd91f56f73e6b82cbcba82b244b85fe0f854cf515"
   },
@@ -130129,6 +130129,16 @@
       },
       {
         "phase": "policy",
+        "object": "public.mobile_devices.ue_v2_delete",
+        "sqlSha256": "5c865a0e9659f9ef6f5df6afb7eb933ad8657b0db4c0c2787046f5e611a172cc"
+      },
+      {
+        "phase": "policy",
+        "object": "public.push_devices.ue_v2_delete",
+        "sqlSha256": "872920d6a2ffa27b6ac677cb485117c46960720abb417f04b393c23c6533c9e1"
+      },
+      {
+        "phase": "policy",
         "object": "public.alert_executions.ue_v2_insert",
         "sqlSha256": "351338670435f0d0c5727e7ba80e60ffb9da3986be3d61936cdba7a74dd9ac54"
       },
@@ -130158,6 +130168,11 @@
         "sqlSha256": "06d5d4aca306df0344dd5eec7aef0e90fd571bc307c57a2a54f510b8821e6c81"
       },
       {
+        "phase": "policy",
+        "object": "public.compliance_alerts.ue_v2_insert",
+        "sqlSha256": "e2c3771a038732414c9f9c12961895a710aa03831f0015f2c3147bfbdde8e801"
+      },
+      {
         "phase": "replace-policy",
         "object": "public.deadline_reassignment_convergence.ue_v2_insert",
         "sqlSha256": "7ee8466cdae66496d8e12d850d5b0cacc79996cd1f8556f156ab58a422ca2029"
@@ -130166,6 +130181,11 @@
         "phase": "policy",
         "object": "public.deadline_reassignment_convergence.ue_v2_insert",
         "sqlSha256": "075d3980cc5f1ebc461dff841293239668a3eb975dc39859d4a703052bb9f5d6"
+      },
+      {
+        "phase": "policy",
+        "object": "public.employer_reports.ue_v2_insert",
+        "sqlSha256": "4efffde7a4f5b2390fd29082107f391e70618b2b702ac11a9050a5312621ef77"
       },
       {
         "phase": "replace-policy",
@@ -130724,6 +130744,11 @@
       },
       {
         "phase": "policy",
+        "object": "public.contact_submissions.ue_v2_system_delete",
+        "sqlSha256": "1dfeb7c18f060642919d69ed2a07c41639f62a60c47fa2e2c3737a7ce81b53c5"
+      },
+      {
+        "phase": "policy",
         "object": "public.ue_historical_proof_census_state.ue_v2_system_insert",
         "sqlSha256": "8103239deb27fbf35cbc1db049f05f64edb75bad05c4075e895270549ee84057"
       },
@@ -130823,6 +130848,11 @@
         "sqlSha256": "f34529cd4636bf07effc155cbe2ee87790102246ae3eacd5988847dcb1e3eb8b"
       },
       {
+        "phase": "policy",
+        "object": "public.compliance_alerts.ue_v2_update",
+        "sqlSha256": "04f1643984b3e9237675bd50cf66ccae5d16390e0e4124dfcc37066d82075e7d"
+      },
+      {
         "phase": "replace-policy",
         "object": "public.employers.ue_v2_update",
         "sqlSha256": "d8ca3c3463df3d720a9c03aa77d5a4b73977434aeda680c85ad30775962d1f77"
@@ -130854,6 +130884,11 @@
       },
       {
         "phase": "policy",
+        "object": "public.pension_benefit_claims.ue_v2_update",
+        "sqlSha256": "fee411da9d3d6d3e078a9ee1df94d0623ac77c37acfb3efa701e900d959b55cc"
+      },
+      {
+        "phase": "policy",
         "object": "public.procedural_holiday_calendars.ue_v2_update",
         "sqlSha256": "5caa03acda9f3255c983fb43efe63b4d9bf18a97634cf6b55c53533a47708efd"
       },
@@ -130861,6 +130896,21 @@
         "phase": "policy",
         "object": "public.procedural_rule_sets.ue_v2_update",
         "sqlSha256": "b7f5dd51f9614d68ac3b3d4b1eec5f46a0395478f1471ee6383e7d51f97ba5c6"
+      },
+      {
+        "phase": "policy",
+        "object": "public.push_devices.ue_v2_update",
+        "sqlSha256": "938706fbdf97acef7446fe4dba1fac77e32a79f963b18101bbe9994500a568ac"
+      },
+      {
+        "phase": "policy",
+        "object": "public.survey_responses.ue_v2_update",
+        "sqlSha256": "528f27f0b293261b9e0dc66ddb989a37a6511b8df45ed8ee911d16fb5acb967e"
+      },
+      {
+        "phase": "policy",
+        "object": "public.training_programs.ue_v2_update",
+        "sqlSha256": "965f673d7d09f7db9810facb15a542b90752b5d07341082fc4f5bc55f57a37ee"
       },
       {
         "phase": "policy",
@@ -158840,7 +158890,7 @@
       {
         "phase": "target-acl",
         "object": "public.TABLE compliance_alerts",
-        "sqlSha256": "af9198563e4b6571263804f525c760d7ff12e73f1ef24ed496a3a3c780e415a5",
+        "sqlSha256": "ee24b0f856a377fa420755250894d0a46483dc066e153f98bba7865d52ae4a30",
         "role": "ue_v2_owner"
       },
       {
@@ -159176,7 +159226,7 @@
       {
         "phase": "target-acl",
         "object": "public.TABLE contact_submissions",
-        "sqlSha256": "f6cfbf20a5dad86f128aa75f6b17828c958baaa285ee3f972d749061dc71858c",
+        "sqlSha256": "f27c2fcc6ab243ffdbb1d3013cd9f6e7cddcfd478c41dd889206e35d930489ea",
         "role": "ue_v2_owner"
       },
       {
@@ -166802,7 +166852,7 @@
       {
         "phase": "target-acl",
         "object": "public.TABLE employer_reports",
-        "sqlSha256": "884e3d986af6ed5d0412f3b25728908daa5c533cad6c38db130d4551b71b67e8",
+        "sqlSha256": "16cadb159aa5bfc28ac0033924f7e547136ae651bbbf1123cb9e63abdf9a9788",
         "role": "ue_v2_owner"
       },
       {
@@ -183644,7 +183694,7 @@
       {
         "phase": "target-acl",
         "object": "public.TABLE mobile_devices",
-        "sqlSha256": "325b669d03503ad0a277269b3e8146e60a9ecea9344762b759ff81ade7a41351",
+        "sqlSha256": "53aeae9f71be43d9817a52dacb9a0eddf4015724dfaa6985bb62b23d438ccf2b",
         "role": "ue_v2_owner"
       },
       {
@@ -188450,7 +188500,7 @@
       {
         "phase": "target-acl",
         "object": "public.TABLE pension_benefit_claims",
-        "sqlSha256": "1c87a944a97101d27fd99c063b9799495e83757e28d3fc8622f4e36172688351",
+        "sqlSha256": "fd023b65901add7715f701e93e1e8a257ae8ed8dac73a5c967e9e80cd6221cd2",
         "role": "ue_v2_owner"
       },
       {
@@ -192722,7 +192772,7 @@
       {
         "phase": "target-acl",
         "object": "public.TABLE push_devices",
-        "sqlSha256": "520868bfd50073704b5e4b3fe50931cd3f5a7aba20475599b7656e674255e1a8",
+        "sqlSha256": "45d08f78d4a7351f836a3f67334803a007a20219921cf14c01526ebb01243e39",
         "role": "ue_v2_owner"
       },
       {
@@ -200612,7 +200662,7 @@
       {
         "phase": "target-acl",
         "object": "public.TABLE survey_responses",
-        "sqlSha256": "409d4c8a3bcb6e4b42ac07ddc27fb35d20c299b2faac9ca2657e1fb7b138f8f5",
+        "sqlSha256": "a449d403903f5ca01dfd810928deb5be9ddb8ee17521252678675478ce55b32f",
         "role": "ue_v2_owner"
       },
       {
@@ -201524,7 +201574,7 @@
       {
         "phase": "target-acl",
         "object": "public.TABLE training_programs",
-        "sqlSha256": "4ec4a8a75abb7dd6e3bdd9addf53304ff3be6e76431f67a4be9634a1ee1ebba8",
+        "sqlSha256": "0390a7e2c98dbb0a182f71f46ef5ee972382e458c83842b64b8a6f21f0eff5e8",
         "role": "ue_v2_owner"
       },
       {
@@ -219240,7 +219290,7 @@
       }
     ]
   },
-  "managedGeometryArtifactSha256": "6add7decf7e85d774e1a37796304b9cd2e49ec26194435ba19dd32323c5e02c6",
+  "managedGeometryArtifactSha256": "7035e24f551d87e187c2dac491fe583868948d4380d8861322a9860615c264da",
   "originalMetadata": {
     "receiptDigest": "d52fb15ed7b7312cf90c093b7d6bf585b4e8e11cfab1208544d72cf9327b6903",
     "metadataDigest": "dc87163c33687fe9083721978b7edb98dccc3920e2e9e29dc6e8c2d277e0a8d3",

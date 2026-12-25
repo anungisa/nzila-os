@@ -123,7 +123,11 @@ describe.skipIf(!URL)('the cognition and executive dashboard reads on the combin
       const recent = await adapter!.scoreOrgRecentCases(ORG_A, 30)
       const alone = await adapter!.scoreGrievanceRisk(ORG_A, ids.a1)
       const together = recent.find((risk) => risk.caseId === ids.a1)
-      const facts = (risk: typeof together) => ({ tier: risk?.riskTier, action: risk?.recommendedAction, factors: risk?.topFactors })
+      // The age of the case is part of the score and goes on growing between the two readings, by milliseconds.
+      const facts = (risk: typeof together) => ({
+        tier: risk?.riskTier, action: risk?.recommendedAction,
+        factors: risk?.topFactors.map((factor) => ({ ...factor, contribution: Number(factor.contribution.toFixed(4)) })),
+      })
       expect(together).toBeDefined()
       expect(facts(together)).toEqual(facts(alone!))
     })

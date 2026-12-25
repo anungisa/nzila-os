@@ -1,7 +1,7 @@
 {
   "version": "UE_117_COMPLETE_CURRENT_POLICY_SOURCE/2",
   "classification": "INDEPENDENT_COMPLETE_CURRENT_SOURCE_PG16_SCOPED_POLICY_PROJECTION",
-  "fullSourceProgrammeSha256": "136402c945eacd984f78ea892c464e8ce3e64a8af3309305657dcb058e9f4156",
+  "fullSourceProgrammeSha256": "d2c9d632871df19d154e9a33a5ab22799e399ee769ff7746aad68a3d09cfb4bc",
   "scope": [
     "public.audit_logs",
     "public.case_authority_scopes",
