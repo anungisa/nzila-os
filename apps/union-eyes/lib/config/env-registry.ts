@@ -494,8 +494,8 @@ const ENTRIES: EnvEntry[] = [
   ...section('intake', 'public-intake', [
     { name: 'TURNSTILE_SECRET_KEY', kind: 'secret', required: 'production', minLength: 16, whenMissing: 'fail-closed', provisionedBy: bicep('turnstile-secret-key'), description: 'Cloudflare Turnstile secret that verifies the bot challenge of the public intake and ICRA forms. Unset in a deployed environment, every challenge fails and the forms answer 503.' },
         { name: 'NEXT_PUBLIC_TURNSTILE_SITE_KEY', kind: 'config', required: 'production', whenMissing: 'fail-closed', provisionedBy: dockerfile, description: 'Cloudflare Turnstile site key rendered by the public forms (build argument). Unset, the widget is not rendered and the forms cannot be submitted.' },
-    knob('TRUSTED_PROXY_HOPS', '1 trusted proxy hop when reading the client address of a public intake request', 'Number of trusted reverse-proxy hops in front of the app (public intake client address).', '1'),
-    knob('UE_TRUSTED_PROXY_HOPS', '1 trusted proxy hop when recording a signer network address', 'Number of trusted reverse-proxy hops in front of the app (e-signature signer address).', '1'),
+    { ...knob('TRUSTED_PROXY_HOPS', '1 trusted proxy hop when reading the address a request came from', 'Reverse proxies in front of the app: the caller address is read at that place from the right of X-Forwarded-For. Production 2 (Front Door, ingress), staging 1. Too high lets a caller choose their address.', '1'), provisionedBy: [bicep(), workflow] },
+    knob('UE_TRUSTED_PROXY_HOPS', 'TRUSTED_PROXY_HOPS, then 1, when recording a signer network address', 'Overrides TRUSTED_PROXY_HOPS for the e-signature signer address only.', '1'),
     knob('OCI_PUBLIC_SECTOR_MODE', 'off; the ICRA scoring uses the private-sector weighting', 'Switches the ICRA scoring to the public-sector weighting.'),
   ]),
   ...section('compliance', 'compliance', [

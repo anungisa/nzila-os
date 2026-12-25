@@ -44,5 +44,7 @@ describe('signer network address', () => {
     expect(trustedProxyHops({ UE_TRUSTED_PROXY_HOPS: '0' })).toBe(1)
     expect(trustedProxyHops({ UE_TRUSTED_PROXY_HOPS: '99' })).toBe(1)
     expect(trustedProxyHops({})).toBe(1)
+    expect(trustedProxyHops({ TRUSTED_PROXY_HOPS: '2' })).toBe(2)
+    expect(trustedProxyHops({ UE_TRUSTED_PROXY_HOPS: '1', TRUSTED_PROXY_HOPS: '2' })).toBe(1)
   })
 })

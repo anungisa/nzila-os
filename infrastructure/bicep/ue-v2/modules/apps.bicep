@@ -211,6 +211,8 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
             { name: 'NEXT_PUBLIC_SITE_URL', value: effectiveSiteUrl }
             { name: 'AUTH_URL', value: appUrl }
             { name: 'AUTH_TRUST_HOST', value: 'true' }
+            // Production: Front Door, then this ingress. Staging: this ingress only.
+            { name: 'TRUSTED_PROXY_HOPS', value: deploymentEnvironment == 'prod' ? '2' : '1' }
             // At most two revisions x two replicas during rollout. Seven distinct
             // pools per process x one connection = 28, leaving seven ordinary
             // slots on staging's 50-connection server after 15 reserved slots.

@@ -368,6 +368,28 @@ async function authenticateEnterprisePeople(input: EnterpriseRunInput) {
   return loggedIn
 }
 
+/**
+ * Every generated request leaves from one address, and the product admits a bounded number of writes a minute from one address. The
+ * unmeasured checks before a stage make more writes than that, so they are spaced below the limit, with one whole window left empty
+ * before them (sign-in already wrote) and after them (the stage must start with its own allowance). The limit itself, the measured
+ * schedule, its weights and its thresholds are untouched, and the generator never claims another address.
+ */
+export const ADDRESS_WRITE_WINDOW_MS = 60_000
+export const PREFLIGHT_WRITES_PER_WINDOW = 240
+
+export function preflightWritePacer(clock: { now(): number; sleep(ms: number): Promise<unknown> } = { now: () => performance.now(), sleep }) {
+  let next = 0
+  return {
+    async write(method: string) {
+      if (method === 'GET') return
+      const wait = next - clock.now()
+      if (wait > 0) await clock.sleep(wait)
+      next = clock.now() + ADDRESS_WRITE_WINDOW_MS / PREFLIGHT_WRITES_PER_WINDOW
+    },
+    emptyWindow: () => clock.sleep(ADDRESS_WRITE_WINDOW_MS),
+  }
+}
+
 export async function runEnterpriseAuthenticatedLoad(input: EnterpriseRunInput) {
   const base = assertOwnedLocalOrigin(input.origin)
   assertProfilesWellFormed()
@@ -428,6 +450,8 @@ export async function runEnterpriseAuthenticatedLoad(input: EnterpriseRunInput) 
     createdCases.set(claimId, { claimId, organizationId: person.organizationId, userId: person.userId })
   }
   let tenantDenials = 0
+  const pacer = preflightWritePacer()
+  await pacer.emptyWindow()
   for (const person of people) {
     for (const [method, path, body] of [
       ['GET', `/api/cases/${person.foreignCaseId}`, undefined],
@@ -437,6 +461,7 @@ export async function runEnterpriseAuthenticatedLoad(input: EnterpriseRunInput) 
         { text: 'Must be refused', isInternal: true },
       ],
     ] as const) {
+      await pacer.write(method)
       const result = await request(base, person, path, method, body)
       assert.ok([403, 404].includes(result.status), 'FOREIGN_CASE_ACCESS_NOT_DENIED')
       tenantDenials++
@@ -446,6 +471,7 @@ export async function runEnterpriseAuthenticatedLoad(input: EnterpriseRunInput) 
       (operation) => operation.persona === person.persona,
     )) {
       const prepared = enterpriseRequest(operation, person, 0, input.confidentialMarkers)
+      await pacer.write(operation.method)
       const result = await request(base, person, prepared.path, operation.method, prepared.body)
       assert.ok(
         result.status >= 200 && result.status < 300,
@@ -455,6 +481,7 @@ export async function runEnterpriseAuthenticatedLoad(input: EnterpriseRunInput) 
       if (operation.id === 'member.case-intake.write') rememberIntake(person, result.body)
     }
   }
+  await pacer.emptyWindow()
   const observations: CapacityObservation[] = [
     admissionCapacity,
     await observeEnterpriseCapacity(input.seed, input.nextPid),

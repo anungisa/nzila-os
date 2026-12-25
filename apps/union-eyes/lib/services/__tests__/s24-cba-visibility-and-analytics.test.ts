@@ -85,6 +85,6 @@ describe('Gate 0 batch B80: CBA review visibility, analytics honesty and organiz
   it('verified: the public contact form keys its limit on the trusted-hop address, not the first forwarded entry', () => {
     const request = (headers: Record<string, string>) => new Request('http://localhost/api/contact', { headers })
     expect(clientAddress(request({ 'x-forwarded-for': '6.6.6.6, 203.0.113.9' }))).toBe('203.0.113.9')
-    expect(clientAddress(request({ 'cf-connecting-ip': '198.51.100.4', 'x-forwarded-for': '6.6.6.6' }))).toBe('198.51.100.4')
+    expect(clientAddress(request({ 'cf-connecting-ip': '6.6.6.6', 'x-forwarded-for': '198.51.100.4' }))).toBe('198.51.100.4')
   })
 })

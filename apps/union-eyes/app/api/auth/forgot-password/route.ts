@@ -10,16 +10,11 @@ import { NextRequest, NextResponse } from 'next/server'
 import { forgotPassword } from '@nzila/platform-auth/password'
 import { sendPasswordResetEmail, logEmailDeliveryFailure } from '@/lib/auth-emails'
 import { forgotPasswordBodySchema } from './schemas'
+import { trustedClientAddress } from '@nzila/platform-auth/client-address'
 
 export const runtime = 'nodejs'
 
-function extractIp(r: NextRequest): string | undefined {
-  return (
-    r.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
-    r.headers.get('x-real-ip') ??
-    undefined
-  )
-}
+const extractIp = (r: NextRequest): string | undefined => trustedClientAddress(r.headers) ?? undefined
 
 const RESET_TOKEN_EXPIRY_MS = 60 * 60 * 1000
 

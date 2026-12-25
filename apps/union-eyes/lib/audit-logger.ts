@@ -23,6 +23,7 @@ import { db } from '@/db';
 import { logger } from './logger';
 import { withRLSContext } from './db/with-rls-context';
 import { currentStateContextEnabled } from './auth/canonical-bootstrap';
+import { trustedClientAddress } from '@nzila/platform-auth/client-address';
 
 /**
  * Standard audit event types
@@ -442,12 +443,7 @@ export async function auditAdminAction(params: {
  * Helper to extract IP address from Next.js request
  */
 export function getClientIp(request: Request): string | undefined {
-  const headers = new Headers(request.headers);
-  return (
-    headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    headers.get('x-real-ip') ||
-    undefined
-  );
+  return trustedClientAddress(new Headers(request.headers)) ?? undefined;
 }
 
 /**

@@ -9,6 +9,7 @@ import {
   getCorrespondenceById,
   requestRevision,
 } from "@/lib/services/correspondence-service";
+import { trustedClientAddress } from "@nzila/platform-auth/client-address";
 
 const revisionSchema = z.object({
   reason: z.string().min(3).max(2000),
@@ -34,7 +35,7 @@ export const POST = withApi(
       actorUserId: userId!,
       actorName: user?.name ?? undefined,
       actorRole: user?.role ?? undefined,
-      ipAddress: request.headers.get("x-forwarded-for") ?? undefined,
+      ipAddress: trustedClientAddress(request.headers) ?? undefined,
       userAgent: request.headers.get("user-agent") ?? undefined,
     });
 

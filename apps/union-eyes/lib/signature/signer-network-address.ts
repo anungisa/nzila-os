@@ -3,7 +3,7 @@
  *
  * The first value of X-Forwarded-For is whatever the client chose to send. Each trusted proxy appends the address it received the
  * connection from, so the address that matters is counted from the right: with N trusted proxy hops it is the Nth entry from the end.
- * UE_TRUSTED_PROXY_HOPS says how many (default 1). Fewer entries than hops means the header was not produced by the trusted chain
+ * UE_TRUSTED_PROXY_HOPS says how many; without it, TRUSTED_PROXY_HOPS, which every other reader uses (default 1). Fewer entries than hops means the header was not produced by the trusted chain
  * and no address is recorded rather than a guessed one. The way the address was obtained is recorded with it.
  */
 export interface SignerNetworkAddress {
@@ -17,7 +17,7 @@ const IPV6 = /^[0-9a-f:]+$/i
 const plausible = (value: string): boolean => (IPV4.test(value) && value.split('.').every((part) => Number(part) <= 255)) || (value.includes(':') && IPV6.test(value))
 
 export function trustedProxyHops(env: Record<string, string | undefined> = process.env): number {
-  const parsed = Number.parseInt(env.UE_TRUSTED_PROXY_HOPS ?? '1', 10)
+  const parsed = Number.parseInt(env.UE_TRUSTED_PROXY_HOPS ?? env.TRUSTED_PROXY_HOPS ?? '1', 10)
   return Number.isInteger(parsed) && parsed >= 1 && parsed <= 5 ? parsed : 1
 }
 

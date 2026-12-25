@@ -4626,12 +4626,13 @@
         "e2e/runtime/29-imported-cases.spec.ts",
         "e2e/runtime/30-institution-operations.spec.ts",
         "e2e/runtime/31-parent-intervention.spec.ts",
-        "e2e/runtime/32-people-letters-and-deadlines.spec.ts"
+        "e2e/runtime/32-people-letters-and-deadlines.spec.ts",
+        "e2e/runtime/33-offices-administration-and-export.spec.ts"
       ],
       "projects": [
         "desktop"
       ],
-      "expectedInstances": 74,
+      "expectedInstances": 78,
       "repeatEach": 1,
       "zeroSkipped": true,
       "runtimeProfile": "default-off",
@@ -5174,6 +5175,34 @@
           "file": "e2e/runtime/32-people-letters-and-deadlines.spec.ts",
           "titlePath": [
             "institution-people: a member’s equity answers are theirs alone, and are reported only as totals too large to name anyone"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/33-offices-administration-and-export.spec.ts",
+          "titlePath": [
+            "institution-offices: one person holds a different part in each organization, and carries nothing from one into the other"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/33-offices-administration-and-export.spec.ts",
+          "titlePath": [
+            "institution-offices: a temporary excluded appointment pauses the officer’s offices, and only another office restores them"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/33-offices-administration-and-export.spec.ts",
+          "titlePath": [
+            "institution-offices: a representation protocol is approved by an administrator who did not write it, and only administrators read the record"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/33-offices-administration-and-export.spec.ts",
+          "titlePath": [
+            "institution-offices: the person who handles a case takes its file away sealed, and nobody else gets one"
           ]
         }
       ]

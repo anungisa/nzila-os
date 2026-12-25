@@ -242,6 +242,8 @@ resource ueApp 'Microsoft.App/containerApps@2024-03-01' = {
           env: concat([
             { name: 'NODE_ENV', value: 'production' }
             { name: 'PORT', value: '3000' }
+            // Production: Front Door, then this ingress. Elsewhere: this ingress only.
+            { name: 'TRUSTED_PROXY_HOPS', value: environment == 'prod' ? '2' : '1' }
             { name: 'UE_ENVIRONMENT', value: environment == 'prod' ? 'production' : environment }
             { name: 'NEXT_PUBLIC_APP_ENV', value: environment == 'prod' ? 'production' : environment }
             { name: 'NZILA_MODE', value: environment == 'prod' ? 'production' : environment }

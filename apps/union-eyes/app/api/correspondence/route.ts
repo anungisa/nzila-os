@@ -12,6 +12,7 @@ import {
   createCorrespondence,
   listCorrespondence,
 } from "@/lib/services/correspondence-service";
+import { trustedClientAddress } from "@nzila/platform-auth/client-address";
 
 // ── Validation ─────────────────────────────────────────────────────────────
 
@@ -105,7 +106,7 @@ export const POST = withApi(
       recipients: body.recipients,
       actorName: user?.name ?? undefined,
       actorRole: user?.role ?? undefined,
-      ipAddress: request.headers.get("x-forwarded-for") ?? undefined,
+      ipAddress: trustedClientAddress(request.headers) ?? undefined,
       userAgent: request.headers.get("user-agent") ?? undefined,
     });
 

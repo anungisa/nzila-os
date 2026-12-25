@@ -11,14 +11,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { requestMagicLink, verifyMagicLink } from './service'
+import { trustedClientAddress } from '../client-address'
 
-function extractIp(request: NextRequest): string | undefined {
-  return (
-    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
-    request.headers.get('x-real-ip') ??
-    undefined
-  )
-}
+const extractIp = (request: NextRequest): string | undefined => trustedClientAddress(request.headers) ?? undefined
 
 function extractUserAgent(request: NextRequest): string | undefined {
   return request.headers.get('user-agent') ?? undefined

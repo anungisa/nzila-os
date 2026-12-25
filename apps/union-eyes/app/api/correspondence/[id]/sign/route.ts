@@ -9,6 +9,7 @@ import {
   getCorrespondenceById,
   signCorrespondence,
 } from "@/lib/services/correspondence-service";
+import { trustedClientAddress } from "@nzila/platform-auth/client-address";
 
 const signSchema = z.object({
   signatureId: z.guid(),
@@ -35,7 +36,7 @@ export const POST = withApi(
       actorUserId: userId!,
       actorName: user?.name ?? undefined,
       actorRole: user?.role ?? undefined,
-      ipAddress: request.headers.get("x-forwarded-for") ?? undefined,
+      ipAddress: trustedClientAddress(request.headers) ?? undefined,
       userAgent: request.headers.get("user-agent") ?? undefined,
     });
 

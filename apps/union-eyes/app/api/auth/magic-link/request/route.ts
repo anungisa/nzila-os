@@ -11,16 +11,11 @@ import { NextRequest, NextResponse } from 'next/server'
 import { requestMagicLink } from '@nzila/platform-auth/magic-link'
 import { sendMagicLinkEmail, logEmailDeliveryFailure } from '@/lib/auth-emails'
 import { magicLinkRequestBodySchema } from './schemas'
+import { trustedClientAddress } from '@nzila/platform-auth/client-address'
 
 export const runtime = 'nodejs'
 
-function extractIp(r: NextRequest): string | undefined {
-  return (
-    r.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
-    r.headers.get('x-real-ip') ??
-    undefined
-  )
-}
+const extractIp = (r: NextRequest): string | undefined => trustedClientAddress(r.headers) ?? undefined
 
 export async function POST(request: NextRequest) {
   try {

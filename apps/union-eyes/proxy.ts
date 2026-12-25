@@ -42,6 +42,7 @@
  * See: docs/security/RLS_AUTH_RBAC_ALIGNMENT.md for complete architecture
  */
 
+import { trustedClientAddress } from '@nzila/platform-auth/client-address';
 import { createRouteMatcher } from '@nzila/platform-auth/entra/server';
 import { NextRequest, NextResponse } from "next/server";
 import createIntlMiddleware from 'next-intl/middleware';
@@ -83,29 +84,8 @@ function withRequestId(response: NextResponse, requestId: string): NextResponse 
   return response;
 }
 
-/**
- * Extract the real client IP from the request, respecting common proxy headers.
- *
- * Header priority (most-specific to least-specific):
- *   cf-connecting-ip  — Cloudflare's verified single-IP header
- *   x-real-ip         — nginx / generic reverse-proxy single-IP header
- *   x-forwarded-for   — standard hop-list; take the first (leftmost) value
- *
- * Falls back to 'unknown' when no IP header is present (e.g. direct Edge
- * Runtime invocations in test environments).
- */
-function getClientIp(req: Pick<NextRequest, 'headers'>): string {
-  const cfIp = req.headers.get('cf-connecting-ip');
-  if (cfIp) return cfIp;
-  const realIp = req.headers.get('x-real-ip');
-  if (realIp) return realIp;
-  const forwarded = req.headers.get('x-forwarded-for');
-  if (forwarded) {
-    const first = forwarded.split(',')[0]?.trim();
-    if (first) return first;
-  }
-  return 'unknown';
-}
+/** The address every bucket is keyed on: what the trusted proxies recorded, never what the caller typed. One bucket for whoever has none. */
+const getClientIp = (req: Pick<NextRequest, 'headers'>): string => trustedClientAddress(req.headers) ?? 'unknown';
 
 function getPreferredLocaleFromRequest(req: Pick<NextRequest, 'headers'>): string {
   return preferredLocale(req.headers.get('cookie'), req.headers.get('accept-language'));

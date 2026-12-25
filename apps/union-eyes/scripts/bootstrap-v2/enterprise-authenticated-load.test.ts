@@ -12,11 +12,14 @@ import {
   enterpriseRequest,
   assessEnterpriseIntakePersistence,
   observeEnterpriseIntakePersistence,
+  preflightWritePacer,
+  ADDRESS_WRITE_WINDOW_MS,
   type EnterpriseIntakeObservation,
 } from './enterprise-authenticated-load'
 import { WORKLOAD_MIX } from './enterprise-load-profiles'
 import { validateIntakeRequest } from '../../../../packages/cupe-vocabulary/src/intake-schema'
 import { prepareEnterpriseAssignments } from './enterprise-load-authority'
+import { API_GROUP_LIMITS, IP_CEILING_MULTIPLIER } from '../../lib/rate-limit/proxy-api-guard'
 
 const dataset = buildSyntheticDataset('enterprise-authenticated-load-contract', NATIONAL_PROFILE)
 
@@ -218,4 +221,24 @@ it('refuses missing canonical governance principals before any login and restore
   } finally {
     fetch.mockRestore()
   }
+})
+
+it('spaces the unmeasured writes so that no minute from the one address reaches the product limit, and never delays a read', async () => {
+  let clock = 0
+  const pacer = preflightWritePacer({ now: () => clock, sleep: async (ms) => { clock += ms } })
+  const writes: number[] = []
+  for (let index = 0; index < 1500; index += 1) {
+    const before = clock
+    await pacer.write('GET')
+    expect(clock).toBe(before)
+    await pacer.write(index % 2 ? 'POST' : 'PATCH')
+    writes.push(clock)
+  }
+  const limit = API_GROUP_LIMITS.mutations.max * IP_CEILING_MULTIPLIER
+  expect(ADDRESS_WRITE_WINDOW_MS).toBe(API_GROUP_LIMITS.mutations.windowMs)
+  const busiest = Math.max(...writes.map((start) => writes.filter((at) => at >= start && at < start + ADDRESS_WRITE_WINDOW_MS).length))
+  expect(busiest).toBeLessThan(limit)
+  const last = clock
+  await pacer.emptyWindow()
+  expect(clock - last).toBe(API_GROUP_LIMITS.mutations.windowMs)
 })

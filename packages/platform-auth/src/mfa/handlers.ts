@@ -21,14 +21,9 @@ import {
   disableMfa,
   getMfaStatus,
 } from './service'
+import { trustedClientAddress } from '../client-address'
 
-function extractIp(r: NextRequest): string | undefined {
-  return (
-    r.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
-    r.headers.get('x-real-ip') ??
-    undefined
-  )
-}
+const extractIp = (r: NextRequest): string | undefined => trustedClientAddress(r.headers) ?? undefined
 function extractUserAgent(r: NextRequest): string | undefined {
   return r.headers.get('user-agent') ?? undefined
 }

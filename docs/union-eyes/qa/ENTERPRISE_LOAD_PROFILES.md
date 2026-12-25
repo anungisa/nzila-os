@@ -173,16 +173,17 @@ stdout/stderr in memory against actual fixture secrets, dynamically issued authe
 markers before any raw-log persistence. Only counts and stream digests leave that inspector; raw log chunks are never saved.
 Private contexts, MFA/password material, cookie values and vault state remain outside the artifact upload allowlist.
 
-Measured `enterprise-100` stage, candidate `143fb2db9`, 4-core hosted runner:
+Measured `enterprise-100` stages on a 4-core hosted runner:
 
-| Measure | Result | Objective |
-|---|---:|---:|
-| Throughput | 16.12 requests/s; scheduled-throughput ratio 0.484 | ≥ 0.95 |
-| Error rate (case-note writes ending at the 15 s client timeout) | 0.64% | ≤ 0.1% |
-| Boundary violations | 0 | 0 |
-| Member intakes persisted with their creation audit | 297 of 297 | all |
+| Measure | Candidate `143fb2db9` | Candidate `e17825fd3` | Objective |
+|---|---:|---:|---:|
+| Throughput, requests/s | 16.12 | 27.2 | |
+| Scheduled-throughput ratio | 0.484 | 0.816 | ≥ 0.95 |
+| Error rate | 0.64% | 0.092% | ≤ 0.1% |
+| Boundary violations | 0 | 0 | 0 |
+| Member intakes persisted with their creation audit | 297 of 297 | 419 of 419 | all |
 
-Only the branch roll-up met its latency objectives. `enterprise-500` and `enterprise-1000` did not reach a measured stage. A
+Neither stage passed. On `143fb2db9` only the branch roll-up met its latency objectives; on `e17825fd3` no operation did. `enterprise-500` and `enterprise-1000` did not reach a measured stage. A
 successful job would mean the proposed engineering targets were measured and met. It could not approve those targets, establish
 production capacity or accept Step 2.
 
@@ -212,6 +213,10 @@ load stage has been measured with these changes yet, so no objective is claimed 
 1. **Rerun `enterprise-100` with the section 5.4 changes**, with the generator on a separate host and the application at its deployed
    instance count and database size. Thresholds and weights must not be changed to get a run through.
 2. **Execution of `enterprise-500` and `enterprise-1000`** only on a sized disposable environment. A workstation that cannot meet
-   `enterprise-100` gives no information about them. All three profiles authenticate from a single loopback address, so the per-address API and
-   organization-switch limits apply to the whole population. A run from one address is a statement about one address.
+   `enterprise-100` gives no information about them. All three profiles send everybody from a single loopback address, so the per-address API and
+   organization-switch limits apply to the whole population. A run from one address is a statement about one address. The product
+   admits 300 writes and 6,000 reads a minute from one address: `enterprise-100` needs about 250 and 1,650, while the two larger
+   profiles need more than both. They therefore also need a generator with several real addresses, as the branches have. The
+   generator does not claim addresses it does not have, and the limits are not raised for it. Its unmeasured checks before a stage
+   are spaced below the write limit, with an empty minute before and after them.
 3. **Approval of the thresholds above.**

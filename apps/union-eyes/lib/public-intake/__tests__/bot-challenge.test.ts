@@ -42,7 +42,7 @@ describe('bot challenge for public writes', () => {
     it('takes the token from the body, strips it from what the route sees and passes the client address', async () => {
       vi.stubEnv('TURNSTILE_SECRET_KEY', 'secret-for-test')
       m.verify.mockResolvedValue({ success: true, notConfigured: false })
-      const intake = await guardPublicIntake(post({ name: 'x', turnstileToken: 'tok' }, { 'cf-connecting-ip': '198.51.100.4' }), { bucket: 'write', challenge: true })
+      const intake = await guardPublicIntake(post({ name: 'x', turnstileToken: 'tok' }, { 'x-forwarded-for': '198.51.100.4' }), { bucket: 'write', challenge: true })
       expect(intake).toEqual({ ok: true, json: { name: 'x' } })
       expect(m.verify).toHaveBeenCalledWith('tok', '198.51.100.4')
       vi.unstubAllEnvs()

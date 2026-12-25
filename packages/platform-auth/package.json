@@ -16,6 +16,7 @@
     "./authorization-context": "./src/authorization-context.ts",
     "./source-disclosure": "./src/source-disclosure.ts",
     "./guards": "./src/guards.ts",
+    "./client-address": "./src/client-address.ts",
     "./middleware": "./src/middleware.ts",
     "./entra": "./src/entra/index.ts",
     "./entra/config": "./src/entra/config.ts",

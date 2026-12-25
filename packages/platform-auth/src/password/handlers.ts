@@ -33,16 +33,11 @@ import {
   getAuthUser,
 } from './auth-service'
 import { clearSessionCookie } from './session'
+import { trustedClientAddress } from '../client-address'
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
-function extractIp(request: NextRequest): string | undefined {
-  return (
-    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ??
-    request.headers.get('x-real-ip') ??
-    undefined
-  )
-}
+const extractIp = (request: NextRequest): string | undefined => trustedClientAddress(request.headers) ?? undefined
 
 function extractUserAgent(request: NextRequest): string | undefined {
   return request.headers.get('user-agent') ?? undefined
