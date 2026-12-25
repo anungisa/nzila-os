@@ -316,7 +316,7 @@ jobs:
   v2-engineering-runtime:
     name: V2 production build, real login, four browser profiles and full casework load
     runs-on: ubuntu-24.04 # pinned: ubuntu-latest moved to 26.04, where Playwright Chromium and setup-python 3.11.14 are unavailable
-    timeout-minutes: 240
+    timeout-minutes: 340
     permissions:
       contents: read
       id-token: write # official hosted identity for bounded unused SDK capacity preparation
@@ -455,7 +455,7 @@ jobs:
 
       - name: Execute all general source-owned phases on the same measured runtime
         if: always() && steps.qualified_runtime.outcome == 'success'
-        timeout-minutes: 90
+        timeout-minutes: 170 # every phase of the manifest; at 90 the last phases were cut off (2026-12-23)
         env:
           NODE_OPTIONS: --max-old-space-size=6144
           TSX_TSCONFIG_PATH: apps/union-eyes/tsconfig.json
