@@ -176,6 +176,13 @@ const FRENCH_SERVER_MESSAGES: Readonly<Record<string, string>> = {
   // Documents
   'A privileged or highly sensitive document must be filed on the case it belongs to. Outside a case nobody could open it. To keep it to yourself, choose the representative confidential label.':
     'Un document privilégié ou très sensible doit être versé au dossier auquel il appartient. Hors d’un dossier, personne ne pourrait l’ouvrir. Pour le garder pour vous, choisissez l’étiquette « Confidentiel au représentant ».',
+  // Pilot applications
+  'Pilot applications can be read by the platform executive, or by platform staff whose mandate includes managing pilots, while they act from the platform organization.':
+    'Les demandes de projet pilote peuvent être consultées par la direction de la plateforme, ou par le personnel de la plateforme dont le mandat comprend la gestion des projets pilotes et qui agit depuis l’organisation de la plateforme.',
+  // Finishing the member profile
+  'Your member profile requires administrator review.': 'Votre profil de membre doit être examiné par l’administration.',
+  'Your account needs a valid contact email before membership setup can finish.':
+    'Votre compte doit comporter une adresse courriel valide pour terminer l’inscription.',
   // A member’s access
   'Another administrator must change your own access': 'Une autre personne administratrice doit modifier votre propre accès.',
   'This person’s access was not fully ended. End it again now.': 'L’accès de cette personne n’a pas été entièrement retiré. Retirez-le de nouveau maintenant.',

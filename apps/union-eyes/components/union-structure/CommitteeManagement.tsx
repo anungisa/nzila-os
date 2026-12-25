@@ -86,9 +86,9 @@ const COMMITTEE_TYPE_CODES = ["bargaining", "grievance", "health_safety", "polit
 const COMMITTEE_STATUS_CODES = ["active", "inactive", "archived"];
 
 const STATUS_COLORS: Record<string, string> = {
-  active: "bg-green-500",
-  inactive: "bg-gray-500",
-  archived: "bg-gray-400",
+  active: "bg-green-700",
+  inactive: "bg-gray-600",
+  archived: "bg-gray-700",
 };
 
 const labelOf = (labels: Record<string, string>, code: string) => labels[code] ?? humanize(code);
@@ -486,7 +486,7 @@ export function CommitteeManagement({
                     <TableCell>
                       <Badge
                         variant="outline"
-                        className={`${STATUS_COLORS[committee.status] ?? "bg-gray-500"} text-white`}
+                        className={`${STATUS_COLORS[committee.status] ?? "bg-gray-600"} text-white`}
                       >
                         {labelOf(committeeStatuses, committee.status)}
                       </Badge>

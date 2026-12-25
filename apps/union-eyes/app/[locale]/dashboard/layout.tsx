@@ -23,6 +23,7 @@ import {
   ensureOrganizationMembership,
   isSeedMembershipLinkingAllowed,
   loadOrCreateProfile,
+  readDashboardStanding,
   readOrganizationProvince,
 } from '@/lib/dashboard/layout-bootstrap';
 
@@ -51,10 +52,11 @@ export default async function DashboardLayout({ children }: { children: ReactNod
         return redirect('/pilot-request');
       throw error;
     }
-    const [organizationProvince, role] = [await readOrganizationProvince(context.organizationId), await exercisableRole(context)];
+    const standing = await readDashboardStanding({ organizationId: context.organizationId, userId: context.userId });
+    const role = await exercisableRole(context);
     return <OperationalShell userEmail={context.email}
-      userRole={role as UserRole} organizationProvince={organizationProvince}>
-      <MemberDirectoryBootstrap enabled={hasDirectoryMembership(context.role)} scopeKey={`${context.organizationId}:${context.userId}`}>
+      userRole={role as UserRole} organizationProvince={standing.provinceTerritory}>
+      <MemberDirectoryBootstrap enabled={hasDirectoryMembership(context.role) && !standing.directoryProfileComplete} scopeKey={`${context.organizationId}:${context.userId}`}>
         {children}<RetiredCapabilityNotice />
       </MemberDirectoryBootstrap></OperationalShell>;
   }

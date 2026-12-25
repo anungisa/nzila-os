@@ -316,7 +316,8 @@ export function canAccessDashboardPath(pathname: string, experience: DashboardEx
   // The selected local role determines collection/intake eligibility, while
   // the APIs decide each record. Workspace seniority must neither remove an
   // own-member journey nor admit arbitrary case management subroutes.
-  if (role != null && ['/dashboard/claims', '/dashboard/claims/new', '/dashboard/claims/workaid'].includes(pathname)) {
+  // `/dashboard/cases` is the former address of the list and only forwards to it.
+  if (role != null && ['/dashboard/claims', '/dashboard/cases', '/dashboard/claims/new', '/dashboard/claims/workaid'].includes(pathname)) {
     return caseSurfaceForRoles([role]) !== null;
   }
   // A navigation experience cannot remove a locally authorized letter route or

@@ -209,6 +209,29 @@ export async function ensureOrganizationMembership(input: {
   return 'provisioned';
 }
 
+/**
+ * The organization's province, and whether the person's directory profile there is already complete, read in one transaction of the
+ * organization's own context. The dashboard asks before it writes: when the profile exists the browser has nothing to finish, so opening a
+ * page spends none of the write allowance that everybody behind one network address shares (lib/rate-limit/proxy-api-guard.ts). A missing,
+ * inactive or deleted profile is not complete, and the explicit request that finishes or refuses it still runs.
+ */
+export function readDashboardStanding(input: { organizationId: string; userId: string }): Promise<{ provinceTerritory: string | null; directoryProfileComplete: boolean }> {
+  return withRLSContext({ organizationId: input.organizationId }, async (tx) => {
+    const [row] = await tx
+      .select({
+        provinceTerritory: organizations.provinceTerritory,
+        directoryProfileComplete: sql<boolean>`EXISTS (
+          SELECT 1 FROM organization_members own_member JOIN profiles own_profile ON own_profile.user_id = own_member.user_id
+           WHERE own_member.organization_id::text = ${input.organizationId} AND own_member.user_id = ${input.userId}
+             AND own_member.status = 'active' AND own_member.deleted_at IS NULL)`,
+      })
+      .from(organizations)
+      .where(eq(organizations.id, input.organizationId))
+      .limit(1);
+    return { provinceTerritory: row?.provinceTerritory ?? null, directoryProfileComplete: row?.directoryProfileComplete === true };
+  });
+}
+
 /** The organization's province or territory (the Quebec bilingual banner depends on it), read in the organization's own context. */
 export function readOrganizationProvince(organizationId: string): Promise<string | null> {
   return withRLSContext({ organizationId }, async (tx) => {

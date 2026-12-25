@@ -44,14 +44,14 @@ describe('admin pilot applications queue', () => {
     render(<AdminPilotApplicationsPage />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Pilot applications could not be loaded');
     expect(screen.queryByText('No pilot applications found.')).not.toBeInTheDocument();
-    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
-  it('says the queue could not be loaded when the route refuses', async () => {
-    serve(() => ({ ok: false, status: 403, body: { error: 'Forbidden' } }));
+  it('says who may read the queue when the route refuses, once and without a status number', async () => {
+    serve(() => ({ ok: false, status: 403, body: { error: 'Pilot applications can be read by the platform executive, or by platform staff whose mandate includes managing pilots, while they act from the platform organization.' } }));
     render(<AdminPilotApplicationsPage />);
-    expect(await screen.findByRole('alert')).toHaveTextContent('Pilot applications could not be loaded');
-    expect(toast.error).toHaveBeenCalledWith('Failed to load applications (403)');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Pilot applications can be read by the platform executive');
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   it('shows an empty queue as empty only when the list is empty', async () => {

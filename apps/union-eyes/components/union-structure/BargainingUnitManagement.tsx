@@ -318,14 +318,14 @@ export function BargainingUnitManagement({
 
   const getStatusColor = (status: string) => {
     const colors: Record<string, string> = {
-      active: "bg-green-500",
-      under_certification: "bg-yellow-500",
-      decertified: "bg-red-500",
-      merged: "bg-blue-500",
-      inactive: "bg-gray-500",
-      archived: "bg-gray-400",
+      active: "bg-green-700",
+      under_certification: "bg-yellow-700",
+      decertified: "bg-red-700",
+      merged: "bg-blue-700",
+      inactive: "bg-gray-600",
+      archived: "bg-gray-700",
     };
-    return colors[status] || "bg-gray-500";
+    return colors[status] || "bg-gray-600";
   };
 
   const getUnitTypeLabel = (type: string) => {

@@ -54,6 +54,14 @@ describe('canonical dashboard admission', () => {
     expect(mocks.role).not.toHaveBeenCalled()
   })
 
+  it('asks the browser to finish nothing once the directory profile is complete', async () => {
+    mocks.select.mockReturnValue({ from: () => ({ where: () => ({ limit: async () => [{ provinceTerritory: 'QC', directoryProfileComplete: true }] }) }) })
+    const rendered = await DashboardLayout({ children: 'native-member-content' })
+    expect(rendered).toEqual(expect.objectContaining({ props: expect.objectContaining({ organizationProvince: 'QC',
+      children: expect.objectContaining({ props: expect.objectContaining({ enabled: false }) }) }) }))
+    expect(mocks.rls).toHaveBeenCalledTimes(1)
+  })
+
   it('fails closed on revoked membership instead of defaulting to an organization or role', async () => {
     mocks.binding.mockRejectedValue(new Error('MEMBERSHIP_REQUIRED'))
     await expect(DashboardLayout({ children: 'protected' })).rejects.toThrow('MEMBERSHIP_REQUIRED')

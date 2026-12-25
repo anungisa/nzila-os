@@ -53,9 +53,9 @@ const entryOf = (typed: string): string | null => {
 }
 
 /** An elision typed without its apostrophe: "l equipe", "d approvisionnement", "qu une". */
-export const LOST_APOSTROPHE = /(?<![\p{L}\d'’.&])([ldnsjmtc]|qu|jusqu|lorsqu|puisqu) (?=[aeiouyàâéèêëîïôûœ]\p{L}|[aày] |h(?:abit|armon|eure|erit|éri|istoi|onor|umain|ypoth))/giu
-/** "a" for "à" where the verb cannot stand. */
-export const LOST_GRAVE = /(?<!\p{L})(?:a travers|a (?:long|court|moyen) terme|aller a|grâce a|quant a|mises? a (?:jour|l|niveau)|jusqu.a|face a (?:l|la|un|une|des)|conforme a|suite a)(?!\p{L})/giu
+export const LOST_APOSTROPHE = /(?<![\p{L}\d'’.&])([ldnsjmtc]|qu|jusqu|lorsqu|puisqu) (?=[aeiouyàâéèêëîïôûœ]\p{L}|[aày] |h(?:abit|armon|eure|erit|éri|istoi?r|onor|umain|ypoth))/giu
+/** "a" for "à" where the verb cannot stand, and "des" for "dès" where no plural can follow. */
+export const LOST_GRAVE = /(?<!\p{L})(?:a travers|a (?:long|court|moyen) terme|aller a|grâce a|quant a|mises? a (?:jour|l|niveau)|jusqu.a|face a (?:l|la|un|une|des)|conforme a|suite a|a (?:jour|partir|venir|soutenir|suivre|traiter|revoir|faire)|des (?:l[ea] (?:départ|début|première)|que|qu.|lors|maintenant|aujourd))(?!\p{L})/giu
 
 /** What a French text is missing: each word, elision or "à" as it was typed. Argument names and markup are not read. */
 export function missingAccents(text: string): string[] {

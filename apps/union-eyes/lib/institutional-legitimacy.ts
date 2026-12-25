@@ -839,7 +839,7 @@ export const institutionalMemoryDisruptionModels = {
       area: 'Concentration des connaissances',
       focus: 'Dépendance de continuité',
       awareness:
-        'Le risque de continuité augmente quand l historique opérationnel critique est détenu par un petit groupe d’individus.',
+        'Le risque de continuité augmente quand l’historique opérationnel critique est détenu par un petit groupe d’individus.',
     },
     {
       area: 'Processus informels',

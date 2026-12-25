@@ -79,7 +79,7 @@ export default function NewNegotiationPage() {
       });
 
       if (!response.ok) {
-        throw await readApiFailure(response, tx('failedToCreateNegotiationStatus', { status: response.status }));
+        throw await readApiFailure(response, tx('errorCreatingNegotiationPleaseTryAgain'));
       }
 
       // The route answers { success, data: { data: <the new negotiation> } }: the framework's envelope around the generic writer's own { data }.

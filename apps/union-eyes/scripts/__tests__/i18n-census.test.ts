@@ -125,6 +125,7 @@ describe('French typed without its accents', () => {
     expect(missingAccents('Aucune pression de vente. Posez vos questions sur le deploiement, la securite et l adequation avec votre equipe.')).toEqual(['deploiement', 'securite', 'adequation', 'equipe', 'l'])
     expect(missingAccents('Autres facons de nous joindre a travers le pays')).toEqual(['facons', 'a travers'])
     expect(missingAccents('Preuves d approvisionnement')).toEqual(['d'])
+    expect(missingAccents('Gardez l historique a jour des le départ')).toEqual(['l', 'a jour', 'des le départ'])
   })
 
   it('leaves alone text that has them, a word that is right either way, an argument name and an address', () => {

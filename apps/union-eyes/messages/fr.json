@@ -1566,7 +1566,7 @@
   },
   "reportsCenter": {
     "title": "Rapports",
-    "subtitle": "Créez des rapports personnalisés, planifiez des exportations et partagez des insights",
+    "subtitle": "Créez des rapports personnalisés, planifiez des exportations et partagez des analyses",
     "createReport": "Créer un rapport",
     "tabs": {
       "myReports": "Mes rapports",
@@ -2667,16 +2667,16 @@
       "invalidResponse": "Le service a renvoyé des données que ce tableau de bord ne peut pas afficher. Réessayez ou contactez le soutien.",
       "connection": "Impossible de joindre le service du tableau de bord. Vérifiez votre connexion et réessayez."
     },
-    "title": "Tableau de bord du leadership",
+    "title": "Tableau de bord de la direction",
     "subtitle": "Vue d'ensemble exécutive des opérations de griefs et de la conformité",
     "loading": "Chargement de la vue d'ensemble exécutive...",
     "refresh": "Rafraîchir",
     "empty": {
       "title": "Aucune donnée de tableau de bord",
-      "description": "Les indicateurs de leadership apparaîtront une fois que les données de griefs seront disponibles."
+      "description": "Les indicateurs de la direction apparaîtront une fois que les données de griefs seront disponibles."
     },
     "export": {
-      "title": "Rapport de leadership syndical",
+      "title": "Rapport de la direction syndicale",
       "kpi": {
         "activeGrievances": "Griefs actifs",
         "resolvedThisMonth": "Résolus ce mois-ci",
@@ -2757,27 +2757,27 @@
   },
   "stewardRatingsPage": {
     "back": "Retour",
-    "title": "Évaluations de satisfaction des LRO",
+    "title": "Évaluations de satisfaction des représentants",
     "subtitle": "Retour d'information des membres sur la performance des représentants"
   },
   "stewardsDashboardPage": {
     "activeCases": "Cas actifs",
     "activeCasesLabel": "{count} cas actifs",
-    "activeStewards": "Stewards actifs",
+    "activeStewards": "Délégués actifs",
     "capacityFreeLabel": "{percent}% de capacité libre",
     "completed": "Terminé",
     "escalatedBadge": "Échelonné",
     "escalations": "Échelonnements",
     "inProgress": "En cours",
     "memberLabel": "Membre : {name}",
-    "pageSubtitle": "Superviser les stewards et gérer les échelonnements de cas",
-    "pageTitle": "Tableau de bord du chef steward",
+    "pageSubtitle": "Superviser les délégués et gérer les échelonnements de cas",
+    "pageTitle": "Tableau de bord du délégué en chef",
     "pendingEscalations": "Échelonnements en attente",
-    "pendingEscalationsDescription": "Cas nécessitant une révision par le chef steward",
+    "pendingEscalationsDescription": "Cas nécessitant une révision par le délégué en chef",
     "requireReview": "Nécessite une révision",
-    "stewardLabel": "Steward : {name}",
-    "stewardWorkloadDescription": "Répartition de la charge de travail et vérification de la capacité — s'assurer qu'aucun steward n'est surchargé",
-    "stewardWorkloadTitle": "Aperçu de la charge de travail des stewards",
+    "stewardLabel": "Délégué : {name}",
+    "stewardWorkloadDescription": "Répartition de la charge de travail et vérification de la capacité — s'assurer qu'aucun délégué n'est surchargé",
+    "stewardWorkloadTitle": "Aperçu de la charge de travail des délégués",
     "stewardsLabel": "Délégués",
     "successRate": "Taux de réussite",
     "successRateTrend": "+5% par rapport au mois dernier",
@@ -3011,7 +3011,7 @@
     "metaTitle": "Connexion",
     "metaDescription": "Accédez à UnionEyes pour le traitement des cas, l'intelligence et les services aux membres.",
     "appName": "UnionEyes",
-    "tagline": "Un système de décision pour le leadership syndical",
+    "tagline": "Un système de décision pour les directions syndicales",
     "subtitle": "De l'accueil à l'issue - traitement des cas, intelligence et services aux membres dans un seul système."
   },
   "signInPage": {
@@ -3025,7 +3025,7 @@
     "metaTitle": "Inscription",
     "metaDescription": "Créez votre compte UnionEyes pour accéder aux services de gestion de cas, d'intelligence et aux services aux membres.",
     "appName": "UnionEyes",
-    "tagline": "Un système de décision pour le leadership syndical",
+    "tagline": "Un système de décision pour les directions syndicales",
     "subtitle": "De l'accueil à l'issue - gestion de cas, intelligence et services aux membres dans un seul système."
   },
   "adminMembersPage": {
@@ -3602,7 +3602,7 @@
     "strengthenSolidarityLabel": "Renforcer la solidarité",
     "strengthenSolidarityDescription": "Aider d'autres syndicats à améliorer leurs processus",
     "enableDataSharingTitle": "Activer le partage de données",
-    "enableDataSharingDescription": "Choisissez quelles données contribuer aux insights du mouvement",
+    "enableDataSharingDescription": "Choisissez quelles données contribuer aux analyses du mouvement",
     "consentHistoryTitle": "Historique des consentements",
     "consentHistoryDescription": "Activité de partage de données de votre organisation (10 derniers enregistrements)",
     "consentRevokedStatus": "Consentement révoqué",
@@ -4404,7 +4404,7 @@
     },
     "welcome": {
       "title": "Bienvenue dans Éducation & Formation",
-      "description": "Notre programme éducatif offre une formation complète pour les membres du syndicat, les délégués et les responsables. De la formation de base des délégués à l'évolution vers le leadership avancé, nous fournissons les compétences nécessaires pour être un représentant syndical efficace.",
+      "description": "Notre programme éducatif offre une formation complète pour les membres du syndicat, les délégués et les responsables. De la formation de base des délégués au perfectionnement des dirigeants, nous fournissons les compétences nécessaires pour être un représentant syndical efficace.",
       "featuresTitle": "Caractéristiques Principales :",
       "features": {
         "clc": "Cours de certification approuvés par le CTC",
@@ -4423,7 +4423,7 @@
         "description": "Cours essentiels pour les délégués nouvellement élus couvrant les bases du syndicat, la gestion des griefs et le soutien aux membres."
       },
       "advanced": {
-        "title": "Leadership Avancé",
+        "title": "Perfectionnement des dirigeants",
         "description": "Planification stratégique, négociation de contrats et mobilisation pour les leaders syndicaux expérimentés."
       },
       "specialized": {
@@ -5281,7 +5281,7 @@
       "closed": "Fermé"
     },
     "escalateToGrievance": "Élever au niveau de grief",
-    "lroBestPractices": "Meilleures pratiques LRO",
+    "lroBestPractices": "Meilleures pratiques des représentants",
     "lroTips": {
       "review": "Examiner et assigner les cas en attente dans les 24 heures",
       "notes": "Mettre à jour régulièrement les notes de cas pour suivre les progrès",
@@ -5289,7 +5289,7 @@
       "contact": "Contacter rapidement les membres pour recueillir des informations supplémentaires",
       "coordinate": "Coordonner avec les RH et la direction si nécessaire"
     },
-    "viewLroGuidelines": "Voir les directives LRO",
+    "viewLroGuidelines": "Voir les directives aux représentants",
     "expand": "Développer",
     "collapse": "Réduire"
   },
@@ -5326,7 +5326,7 @@
     },
     "roles": {
       "admin": "Admin",
-      "lro": "LRO",
+      "lro": "Représentant",
       "steward": "Représentant",
       "member": "Membre"
     },
@@ -7321,7 +7321,7 @@
     "whereTookPlace": "Où cela a eu lieu",
     "anyWitnessesDocumentation": "Des témoins ou des documents à l'appui",
     "howAffected": "Comment cela vous a affecté ou a affecté d'autres personnes",
-    "submitCase": "Soumettre l'intake",
+    "submitCase": "Soumettre la demande",
     "submitting": "Création...",
     "privacyNotice": "Votre dossier sera examiné de manière confidentielle par votre représentant syndical. Vous recevrez des mises à jour par email à",
     "editAnytime": "Vous pouvez mettre à jour cela à tout moment après la création."
@@ -7440,19 +7440,19 @@
           "desc": "Continuité stratégique"
         },
         "governance": {
-          "name": "Leadership de gouvernance",
+          "name": "Direction de la gouvernance",
           "desc": "Modernisation de la gouvernance"
         },
         "operations": {
-          "name": "Leadership des opérations",
+          "name": "Direction des opérations",
           "desc": "Coordination interéquipes"
         },
         "technology": {
-          "name": "Leadership technologique",
+          "name": "Direction des technologies",
           "desc": "IA sécuritaire en entreprise"
         },
         "labour": {
-          "name": "Leadership politique et travail",
+          "name": "Direction politique et syndicale",
           "desc": "Supervision humaine"
         },
         "procurement": {
@@ -7510,19 +7510,19 @@
         "metaDescription": "Soutien pratique en continuité et gouvernance pour les équipes syndicales exécutives, gouvernance, opérations, technologie, politiques et approvisionnement."
       },
       "executive": {
-        "metaTitle": "Leadership exécutif syndical | Solutions",
-        "metaDescription": "Préserver la continuité stratégique, guider les transitions de leadership et maintenir la cohérence organisationnelle. UnionEyes pour le leadership exécutif syndical."
+        "metaTitle": "Haute direction syndicale | Solutions",
+        "metaDescription": "Préserver la continuité stratégique, guider les changements de direction et maintenir la cohérence organisationnelle. UnionEyes pour la haute direction syndicale."
       },
       "governance": {
-        "metaTitle": "Leadership de la gouvernance | Solutions",
+        "metaTitle": "Direction de la gouvernance | Solutions",
         "metaDescription": "Modernisez la gouvernance avec une intelligence explicable, des garde-fous de continuité et un contexte décisionnel prêt pour l’audit."
       },
       "labour": {
-        "metaTitle": "Leadership syndical | Solutions",
-        "metaDescription": "Soutenez le leadership syndical avec une coordination orientée continuité, des recommandations explicables et des flux de gouvernance transparents."
+        "metaTitle": "Direction syndicale | Solutions",
+        "metaDescription": "Soutenez la direction syndicale avec une coordination orientée continuité, des recommandations explicables et des flux de gouvernance transparents."
       },
       "operations": {
-        "metaTitle": "Leadership des opérations | Solutions",
+        "metaTitle": "Direction des opérations | Solutions",
         "metaDescription": "Renforcez la continuité opérationnelle avec des flux pratiques, une intelligence révisable par des humains et une exécution alignée sur la gouvernance."
       },
       "procurement": {
@@ -7530,7 +7530,7 @@
         "metaDescription": "Donnez aux équipes d’approvisionnement une portée claire, une adoption progressive et des preuves de gouvernance prêtes pour la revue."
       },
       "technology": {
-        "metaTitle": "Leadership technologique | Solutions",
+        "metaTitle": "Direction des technologies | Solutions",
         "metaDescription": "Outillez les responsables technologiques avec une intégration claire, une gouvernance IA bornée et des parcours de mise en œuvre auditables."
       }
     },
@@ -7591,7 +7591,7 @@
       "module3Desc": "Facturation au niveau parent, allocation locale, suivi des cotisations et rapprochement du trésor.",
       "module4": "Portail des membres et engagement",
       "module4Desc": "Réclamations en libre-service, visibilité des cotisations, gestion des documents et communications.",
-      "module5": "Intelligence et insights",
+      "module5": "Intelligence et analyses",
       "module5Desc": "Triage assisté par l'IA, rapports personnalisés, analyse des tendances et tableaux de bord exécutifs — toujours optionnels, toujours gouvernés.",
       "socialProofBadge": "En production",
       "socialProofHeading": "Approuvé par les syndicats canadiens",
@@ -7753,7 +7753,7 @@
         "body": "Merci pour votre intérêt pour UnionEyes. Notre équipe de déploiement examinera votre demande et vous contactera dans les 2 à 3 jours ouvrables pour discuter de la portée."
       },
       "phase6": {
-        "leadershipTitle": "Scénarios de continuité lors des transitions de leadership",
+        "leadershipTitle": "Scénarios de continuité lors des changements de direction",
         "frictionTitle": "Flux de simulation des frictions de gouvernance",
         "onboardingTitle": "Intelligence de continuité pour l’intégration",
         "federationTitle": "Scénarios de continuité à l’échelle fédérative",
@@ -7823,10 +7823,10 @@
       "executiveIntelligence": "Renseignements exécutifs",
       "operationalCoherence": "Cohérence opérationnelle",
       "explainableIntelligence": "Intelligence explicable",
-      "executiveLeadership": "Leadership exécutif",
-      "governanceLeadership": "Leadership de gouvernance",
-      "operationsLeadership": "Leadership des opérations",
-      "technologyLeadership": "Leadership technologique",
+      "executiveLeadership": "Haute direction",
+      "governanceLeadership": "Direction de la gouvernance",
+      "operationsLeadership": "Direction des opérations",
+      "technologyLeadership": "Direction des technologies",
       "policyAndLabour": "Politique et travail",
       "procurement": "Approvisionnement",
       "trustCenter": "Centre de confiance",
@@ -8124,7 +8124,7 @@
       "defensibilityDesc": "Scellage des preuves, chaîne de garde des griefs et enregistrements à preuve de falsification. Lorsque vos décisions sont contestées, la plateforme fournit la preuve.",
       "phase6": {
         "tabScenario": "Intelligence de scénarios",
-        "leadershipTitle": "Scénarios de continuité lors des transitions de leadership",
+        "leadershipTitle": "Scénarios de continuité lors des changements de direction",
         "leadershipDesc": "Ces scénarios reflètent des transitions organisationnelles réelles et montrent des réponses calmes qui préservent la cohérence de gouvernance.",
         "frictionTitle": "Flux de simulation des frictions de gouvernance",
         "disruptionTitle": "Modélisation des perturbations opérationnelles",
@@ -8939,7 +8939,7 @@
       "desiredOutcomeLabel": "Résultat souhaité",
       "desiredOutcomePlaceholder": "Quelle résolution le membre recherche-t-il ?",
       "cancelButton": "Annuler",
-      "createButton": "Soumettre l'intake"
+      "createButton": "Soumettre la demande"
     },
     "edit": {
       "heading": "Modifier l'affaire",
@@ -10046,7 +10046,7 @@
       "fair": "Passable",
       "needsImprovement": "Doit s'améliorer"
     },
-    "loading": "Chargement des données de performance LRO...",
+    "loading": "Chargement des données de rendement des représentants…",
     "empty": {
       "title": "Aucune évaluation pour le moment",
       "description": "Les enquêtes de satisfaction apparaîtront ici après la clôture des dossiers."
@@ -10057,11 +10057,11 @@
       "recommendRate": "Taux de recommandation"
     },
     "rankings": {
-      "title": "Classements de performance LRO",
+      "title": "Classement du rendement des représentants",
       "description": "Basé sur {totalReviews} enquêtes de satisfaction auprès de {representatives} représentants"
     },
     "lro": {
-      "fallbackName": "LRO {idShort}",
+      "fallbackName": "Représentant {idShort}",
       "reviews": "{count} avis",
       "recommend": "{percent}% recommandent"
     }
@@ -11124,7 +11124,7 @@
         },
         "reports": {
           "title": "Voir les Rapports",
-          "description": "Tableau de bord analytique et insights"
+          "description": "Tableau de bord et analyses"
         },
         "members": {
           "title": "Portefeuilles Membres",
@@ -11357,7 +11357,7 @@
     },
     "pilot": {
       "label": "Posture pilote",
-      "posture": "Ceci est un breffage de continuité, non une prise de contact commerciale. Le formulaire ci-dessous encadre un pilote borné dont la réussite se mesure en stabilisation opérationnelle — moins d'engagements abandonnés, une escalade plus claire, et un registre organisationnel qui survit aux transitions de leadership. Les travailleurs ne sont jamais l'objet d'évaluation du pilote."
+      "posture": "Ceci est un breffage de continuité, non une prise de contact commerciale. Le formulaire ci-dessous encadre un pilote borné dont la réussite se mesure en stabilisation opérationnelle — moins d'engagements abandonnés, une escalade plus claire, et un registre organisationnel qui survit aux changements de direction. Les travailleurs ne sont jamais l'objet d'évaluation du pilote."
     },
     "ontology": {
       "label": "Ontologie organisationnelle",
@@ -11447,12 +11447,12 @@
     },
     "continuity": {
       "eyebrow": "Continuité organisationnelle",
-      "heading": "Une intendance qui survit aux changements de leadership.",
+      "heading": "Une intendance qui survit aux changements de direction.",
       "lede": "La continuité n’est pas une fonctionnalité. C’est la discipline organisationnelle qui consiste à préserver le contexte procédural, les décisions et le raisonnement à chaque transition.",
       "pillars": [
         {
           "title": "Préservation de la mémoire organisationnelle",
-          "desc": "Conserver le contexte de gouvernance, les décisions et le raisonnement à travers chaque succession de leadership et chaque transition. La continuité de l’intendance survit à toute personne."
+          "desc": "Conserver le contexte de gouvernance, les décisions et le raisonnement à chaque changement de direction et à chaque transition. La continuité de l’intendance survit à toute personne."
         },
         {
           "title": "Coordination de gouvernance fédérée",
@@ -11494,12 +11494,12 @@
     "labourSafeAi": {
       "eyebrow": "IA respectueuse du travail",
       "heading": "Une intelligence d’assistance sous supervision humaine structurelle.",
-      "body1": "L’intelligence recommande. Les intendants et les représentants décident. La révisabilité, l’explicabilité et la transparence procédurale sont requises — non optionnelles.",
+      "body1": "L’intelligence recommande. Les délégués et les représentants décident. La révisabilité, l’explicabilité et la transparence procédurale sont requises — non optionnelles.",
       "body2": "Aucun classement individuel de performance. Aucun profilage comportemental. Aucune action procédurale autonome. Une IA respectueuse de la gouvernance par conception.",
       "principles": [
         "La supervision humaine est structurelle, non optionnelle — chaque recommandation est dirigée vers un réviseur attitré.",
         "L’explicabilité et la révisabilité sont requises pour chaque résultat d’intelligence d’assistance.",
-        "IA respectueuse de la gouvernance : l’intelligence d’assistance soutient les intendants et les représentants, sans jamais s’y substituer.",
+        "IA respectueuse de la gouvernance : l’intelligence d’assistance soutient les délégués et les représentants, sans jamais s’y substituer.",
         "Transparence procédurale : des chaînes de preuves complètes pour chaque interaction de gouvernance."
       ]
     },
@@ -11534,11 +11534,11 @@
     },
     "svg": {
       "continuity": {
-        "ariaLabel": "Chronologie de continuité organisationnelle à travers la succession du leadership",
-        "stewardA": "Intendant·e A",
+        "ariaLabel": "Chronologie de continuité organisationnelle au fil des changements de direction",
+        "stewardA": "Délégué·e A",
         "handoff": "Transition",
-        "stewardB": "Intendant·e B",
-        "stewardC": "Intendant·e C",
+        "stewardB": "Délégué·e B",
+        "stewardC": "Délégué·e C",
         "caption": "Mémoire organisationnelle préservée à travers la succession"
       },
       "federation": {

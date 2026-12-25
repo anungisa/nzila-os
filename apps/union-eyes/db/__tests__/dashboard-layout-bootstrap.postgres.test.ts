@@ -256,6 +256,21 @@ describe.skipIf(!URL)('the dashboard layout bootstrap on the combined schema, as
       expect(await bootstrap!.readOrganizationProvince(randomUUID())).toBeNull()
     })
 
+    it('finds the person\'s own directory profile complete only when it is active, theirs, in that organization, and anchored', async () => {
+      const reader = `province-reader-qc-${tag}`
+      const standing = (organizationId = QC_ORG, userId = reader) => bootstrap!.readDashboardStanding({ organizationId, userId })
+      expect(await standing()).toEqual({ provinceTerritory: 'QC', directoryProfileComplete: false })
+      await admin.query('INSERT INTO profiles (user_id, email) VALUES ($1, $2) ON CONFLICT (user_id) DO NOTHING', [reader, `${reader}@example.test`])
+      expect((await standing()).directoryProfileComplete).toBe(false)
+      if (!(await membersOf(reader)).length) await insertMember(admin, QC_ORG, { userId: reader, role: 'member' })
+      expect(await standing()).toEqual({ provinceTerritory: 'QC', directoryProfileComplete: true })
+      expect((await standing(QC_ORG, other)).directoryProfileComplete).toBe(false)
+      for (const change of ["status = 'inactive'", "status = 'active', deleted_at = now()"]) {
+        await admin.query(`UPDATE organization_members SET ${change} WHERE user_id = $1`, [reader])
+        expect((await standing()).directoryProfileComplete).toBe(false)
+      }
+    })
+
     it('control: another organization\'s context cannot read it, and no organization at all reads nothing', async () => {
       const asOther = await harness.tenant(RUNTIME_ROLE, OTHER_ORG, `province-reader-other-${tag}`, (tx) => tx.select({ id: schema!.organizations.id }).from(schema!.organizations))
       expect(asOther.map((row) => row.id)).toEqual([OTHER_ORG])

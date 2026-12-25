@@ -46,14 +46,14 @@ interface NegotiationsAnswer {
 const PAGE_SIZE = 50;
 
 const statusColors: Record<string, string> = {
-  scheduled: "bg-gray-500",
-  active: "bg-blue-500",
-  impasse: "bg-orange-500",
-  conciliation: "bg-yellow-500",
-  tentative: "bg-purple-500",
-  ratified: "bg-green-500",
-  rejected: "bg-red-500",
-  strike_lockout: "bg-red-700",
+  scheduled: "bg-gray-600",
+  active: "bg-blue-700",
+  impasse: "bg-orange-700",
+  conciliation: "bg-yellow-700",
+  tentative: "bg-purple-700",
+  ratified: "bg-emerald-700",
+  rejected: "bg-red-700",
+  strike_lockout: "bg-red-800",
   completed: "bg-green-700",
   abandoned: "bg-gray-700",
 };

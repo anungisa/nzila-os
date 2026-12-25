@@ -161,7 +161,7 @@ function getUpcomingTopicTitle(slug: string, fallback: string, locale: string) {
 
   const titles: Record<string, string> = {
     'board-succession-risk-scoring': 'Évaluer le risque de relève au conseil sans compromis de surveillance',
-    'designing-continuity-protocols': 'Concevoir des protocoles de continuité qui survivent au roulement du leadership',
+    'designing-continuity-protocols': 'Concevoir des protocoles de continuité qui survivent au roulement des dirigeants',
     'explainable-intelligence-policy-workflows': 'Comment opérationnaliser une intelligence explicable dans les flux de politiques',
     'explainable-intelligence-procurement-standard': 'Norme d’approvisionnement pour les contrats d’IA sûre pour le travail',
   };
@@ -215,7 +215,7 @@ export function InsightsDoctrinePageView({ locale, contextMode = 'executive' }: 
         {
           stage: 'Impact sur la continuité',
           detail:
-            'Le roulement du leadership et l’exécution décentralisée peuvent déstabiliser la livraison lorsque les systèmes de continuité sont informels.',
+            'Le roulement des dirigeants et l’exécution décentralisée peuvent déstabiliser la livraison lorsque les systèmes de continuité sont informels.',
         },
         {
           stage: 'Visibilité opérationnelle',

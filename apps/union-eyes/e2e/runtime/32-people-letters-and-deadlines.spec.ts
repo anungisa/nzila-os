@@ -35,9 +35,18 @@ function bearer(email: string): string {
   expect(sent.length, `an invitation was sent to ${email}`).toBeGreaterThan(0);
   return sent.at(-1)!.token;
 }
-const invite = async (email: string) => String((await institution.must('administrator', '/api/auth/invite/create', { email, role: 'member' })).inviteId);
+const invite = async (email: string, role: 'member' | 'steward' = 'member') => String((await institution.must('administrator', '/api/auth/invite/create', { email, role })).inviteId);
 const manage = (action: 'reissue' | 'revoke', inviteId: string, who: Person = 'administrator') => institution.post(who, '/api/auth/invite/manage', { action, inviteId });
 const accept = (guest: APIRequestContext, token: string) => guest.post('/api/auth/invite/accept', { data: { token, firstName: 'Synthetic', lastName: `Guest ${run}` } });
+/** Someone who accepted their own invitation, in their own session, working in the institution. */
+async function joined(guest: APIRequestContext, token: string): Promise<string> {
+  const accepted = await accept(guest, token);
+  expect(accepted.status(), await accepted.text()).toBe(200);
+  expect((await guest.post('/api/organizations/switch', { data: { organizationId: institution.organizationId } })).status()).toBe(200);
+  // What the dashboard does on a person's first visit: they appear in the institution's directory.
+  expect((await guest.post('/api/members/self/bootstrap', { data: {} })).ok()).toBe(true);
+  return String((await accepted.json()).user.id);
+}
 
 /** A case the member files, supervised by the officer who assigns it. */
 async function filed(count: number): Promise<string[]> {
@@ -72,11 +81,8 @@ test('institution-people: a reissued invitation has one live link, a revoked one
     expect((await manage('reissue', withdrawnId)).status, 'C03 a revoked invitation is not revived').toBe(409);
     expect((await accept(guest, bearer(withdrawn))).status()).toBe(400);
 
-    const accepted = await accept(guest, newLink);
-    expect(accepted.status(), await accepted.text()).toBe(200);
-    const userId = String((await accepted.json()).user.id);
-    expect((await guest.post('/api/organizations/switch', { data: { organizationId: institution.organizationId } })).status()).toBe(200);
-    expect((await guest.get('/api/v1/claims')).status(), 'the new member is in').toBe(200);
+    const userId = await joined(guest, newLink);
+    expect((await guest.get('/api/claims')).status(), 'the new member is in').toBe(200);
 
     const [membership] = await queryOwnedRuntime<{ id: string }>('SELECT id::text FROM public.organization_members WHERE user_id=$1 AND organization_id=$2::uuid', [userId, institution.organizationId]);
     const path = `/api/members/${membership.id}/access`;
@@ -93,7 +99,7 @@ test('institution-people: a reissued invitation has one live link, a revoked one
     const ended = await change('administrator', 'end');
     expect(ended.status, ended.code).toBe(200);
     expect(ended.data).toMatchObject({ access: 'ended' });
-    expect([401, 403], 'C06 the open session ends at once').toContain((await guest.get('/api/v1/claims')).status());
+    expect([401, 403], 'C06 the open session ends at once').toContain((await guest.get('/api/claims')).status());
     expect([401, 403, 404], 'C06 nor can they enter again').toContain((await guest.post('/api/organizations/switch', { data: { organizationId: institution.organizationId } })).status());
     expect((await change('administrator', 'end')).status, 'ending it again is safe').toBe(200);
     const restored = await change('administrator', 'restore');
@@ -107,27 +113,34 @@ test('institution-people: a reissued invitation has one live link, a revoked one
 });
 
 test('institution-people: cases go to recorded expertise first, then to whoever has room, and never past anyone’s limit', async () => {
+  // The specialist is a representative the institution has just invited.
+  const email = `synthetic.specialist.${run}@nzila.test`;
+  await invite(email, 'steward');
+  const session = await request.newContext({ baseURL: process.env.PLAYWRIGHT_BASE_URL });
+  undo.push(() => session.dispose());
+  const specialistId = await joined(session, bearer(email));
+  const generalistId = PEOPLE.handler.userId;
   const { profiles } = (await institution.get('administrator', '/api/assignment-profiles')).data as { profiles: { userId: string; openCases: number; active: boolean }[] };
-  const profile = (who: Person, specialization: string, maxCaseload: number, active = true) =>
-    institution.must('administrator', '/api/assignment-profiles', { userId: PEOPLE[who].userId, specialization, maxCaseload, active }, 200, 'PUT');
-  const others = profiles.filter((entry) => entry.active && entry.userId !== PEOPLE.steward.userId && entry.userId !== PEOPLE.handler.userId);
-  expect(others, 'only the two representatives of this journey are matched').toEqual([]);
+  const profile = (userId: string, specialization: string, maxCaseload: number, active = true) =>
+    institution.must('administrator', '/api/assignment-profiles', { userId, specialization, maxCaseload, active }, 200, 'PUT');
+  const others = profiles.filter((entry) => entry.active && entry.userId !== generalistId);
+  expect(others, 'nobody else is matched').toEqual([]);
   // One more discipline case for the specialist and one more of any kind for the generalist, over what each already carries.
-  const room = async (who: Person, specialization: string) => {
-    const { openCases } = await profile(who, specialization, 1000);
-    await profile(who, specialization, Number(openCases) + 1);
+  const room = async (userId: string, specialization: string) => {
+    const { openCases } = await profile(userId, specialization, 1000);
+    await profile(userId, specialization, Number(openCases) + 1);
   };
-  await room('steward', 'discipline');
-  await room('handler', 'general');
-  undo.push(() => profile('handler', 'general', 1000), () => profile('steward', 'discipline', 1000, false));
+  await room(specialistId, 'discipline');
+  await room(generalistId, 'general');
+  undo.push(() => profile(generalistId, 'general', 1000), () => profile(specialistId, 'discipline', 1000, false));
 
   const [first, second, third] = await filed(3);
   const match = (caseId: string, who: Person = 'officer') => institution.post(who, `/api/cases/${caseId}/assign`, { automatic: true });
   expect([403, 404], 'C09 a member assigns nothing').toContain((await match(first, 'member')).status);
   const specialist = await match(first);
   expect(specialist.status, specialist.code).toBe(200);
-  expect(specialist.data.assignedTo, 'C09 recorded expertise first').toBe(PEOPLE.steward.userId);
-  expect((await match(second)).data.assignedTo, 'C09 the specialist is full').toBe(PEOPLE.handler.userId);
+  expect(specialist.data.assignedTo, 'C09 recorded expertise first').toBe(specialistId);
+  expect((await match(second)).data.assignedTo, 'C09 the specialist is full').toBe(generalistId);
   const none = await match(third);
   expect(none.status, 'C09 nobody has room').toBe(409);
   expect(none.code).toBe('NO_ELIGIBLE_MATCH');
@@ -138,22 +151,27 @@ test('institution-people: cases go to recorded expertise first, then to whoever 
   // The representative keeps the dates of the case they now hold; the member reads them and nobody else does.
   const deadlines = `/api/cases/${first}/deadlines`;
   const deadline = { id: randomUUID(), title: `Synthetic reply due ${run}`, dueDay: dayAhead(30) };
+  const keep = async (method: 'POST' | 'PATCH', body: Record<string, unknown>) => {
+    const answer = await session.fetch(deadlines, { method, data: body });
+    const json = await answer.json();
+    return { status: answer.status(), deadline: (json.data ?? json).deadline as { version: number; dueDay: string; status: string } };
+  };
   expect((await institution.post('member', deadlines, deadline)).status, 'C21 a member sets no date').toBe(403);
-  const created = await institution.post('steward', deadlines, deadline);
-  expect(created.status, created.code).toBe(201);
-  expect(created.data.deadline).toMatchObject({ dueDay: deadline.dueDay, status: 'pending' });
-  expect((await institution.post('steward', deadlines, deadline)).status, 'C21 the same request again adds nothing').toBe(200);
-  expect((await institution.post('steward', deadlines, { ...deadline, title: 'Something else' })).status).toBe(409);
-  const amend = (change: Record<string, unknown>) => institution.call('steward', 'PATCH', deadlines, { id: deadline.id, ...change });
-  const moved = await amend({ action: 'reschedule', dueDay: dayAhead(45), version: created.data.deadline.version });
-  expect(moved.status, moved.code).toBe(200);
-  expect((await amend({ action: 'complete', version: created.data.deadline.version })).status, 'C21 a stale version').toBe(409);
+  const created = await keep('POST', deadline);
+  expect(created.status).toBe(201);
+  expect(created.deadline).toMatchObject({ dueDay: deadline.dueDay, status: 'pending' });
+  expect((await keep('POST', deadline)).status, 'C21 the same request again adds nothing').toBe(200);
+  expect((await keep('POST', { ...deadline, title: 'Something else' })).status).toBe(409);
+  const amend = (change: Record<string, unknown>) => keep('PATCH', { id: deadline.id, ...change });
+  const moved = await amend({ action: 'reschedule', dueDay: dayAhead(45), version: created.deadline.version });
+  expect(moved.status).toBe(200);
+  expect((await amend({ action: 'complete', version: created.deadline.version })).status, 'C21 a stale version').toBe(409);
   const seen = await institution.get('member', deadlines);
   expect(seen.data).toMatchObject({ canManage: false, deadlines: [{ id: deadline.id, dueDay: dayAhead(45) }] });
   expect([403, 404]).toContain((await institution.get('foreigner', deadlines)).status);
-  const done = await amend({ action: 'complete', version: moved.data.deadline.version });
-  expect(done.status, done.code).toBe(200);
-  expect((await amend({ action: 'reschedule', dueDay: dayAhead(60), version: done.data.deadline.version })).status, 'C21 a finished date stays finished').toBe(409);
+  const done = await amend({ action: 'complete', version: moved.deadline.version });
+  expect(done.status).toBe(200);
+  expect((await amend({ action: 'reschedule', dueDay: dayAhead(60), version: done.deadline.version })).status, 'C21 a finished date stays finished').toBe(409);
 });
 
 test('institution-people: a letter is approved by someone other than its author, signed by its signer, and recorded as mailed once', async () => {

@@ -23,6 +23,7 @@ import {
   previousCommercialState,
 } from '@/lib/pilot/commercialization-wave1';
 import { ScrollRegion } from '@/components/ui/scroll-region';
+import { useProcedureWords } from '@/components/procedure/controls';
 
 type PilotStatus = 'submitted' | 'review' | 'approved' | 'active' | 'completed' | 'declined';
 
@@ -80,14 +81,46 @@ const statusClass: Record<PilotStatus, string> = {
   declined: 'bg-rose-100 text-rose-700 border-rose-200',
 };
 
+const STATUS_WORDS: Record<PilotStatus, [string, string]> = {
+  submitted: ['Submitted', 'Reçue'],
+  review: ['In review', 'À l’étude'],
+  approved: ['Approved', 'Approuvée'],
+  active: ['Active', 'En cours'],
+  completed: ['Completed', 'Terminée'],
+  declined: ['Declined', 'Refusée'],
+};
+
+const COMMERCIAL_WORDS: Record<CommercialState, [string, string]> = {
+  lead: ['Lead', 'Contact initial'],
+  qualified: ['Qualified', 'Demande qualifiée'],
+  pilot: ['Pilot', 'Projet pilote'],
+  proposal: ['Proposal', 'Proposition'],
+  approved: ['Approved', 'Approuvé'],
+  contract_sent: ['Contract sent', 'Contrat envoyé'],
+  contract_signed: ['Contract signed', 'Contrat signé'],
+  invoice_issued: ['Invoice issued', 'Facture émise'],
+  pilot_active: ['Pilot active', 'Projet pilote en cours'],
+  pilot_complete: ['Pilot complete', 'Projet pilote terminé'],
+  subscription_offered: ['Subscription offered', 'Abonnement proposé'],
+  subscription_active: ['Subscription active', 'Abonnement en vigueur'],
+};
+
+const EVENT_WORDS: Record<TimelineEventRecord['type'], [string, string]> = {
+  commercial_transition: ['Commercial state', 'État commercial'],
+  artifact_version: ['Documents', 'Documents'],
+  reference_version: ['Reference', 'Référence'],
+  intelligence: ['Assessment', 'Évaluation'],
+};
+
 export default function AdminPilotApplicationsPage() {
   const tx = useTranslations('screens.pilotsPage');
+  const words = useProcedureWords();
   const uiLocale = useLocale();
   const params = useParams();
   const locale = (params.locale as string) ?? 'en-CA';
   const [applications, setApplications] = useState<PilotApplicationRecord[]>([]);
   const [loading, setLoading] = useState(true);
-  const [loadFailed, setLoadFailed] = useState(false);
+  const [loadFailure, setLoadFailure] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [proposalDraft, setProposalDraft] = useState('');
   const [search, setSearch] = useState('');
@@ -136,11 +169,11 @@ export default function AdminPilotApplicationsPage() {
 
   async function loadApplications() {
     setLoading(true);
-    setLoadFailed(false);
+    setLoadFailure(null);
     try {
       const response = await fetch('/api/pilot/apply', { cache: 'no-store' });
       if (!response.ok) {
-        throw new ScreenFailure(tx('failedToLoadApplicationsStatus', { status: response.status }));
+        throw await readApiFailure(response, tx('failedToLoadPilotApplications'));
       }
       // The collection route is a CRUD list: { success, data: { data: rows, pagination } }. A body that is not that is an error, never an empty queue.
       const rows = (envelopeRows(await response.json()) as PilotApplicationRecord[]).sort((a, b) => {
@@ -153,8 +186,7 @@ export default function AdminPilotApplicationsPage() {
         setSelectedId(rows[0].id);
       }
     } catch (error) {
-      setLoadFailed(true);
-      toast.error(userFailureText(error, tx('failedToLoadPilotApplications'), failureLanguage(locale)));
+      setLoadFailure(userFailureText(error, tx('pilotApplicationsCouldNotBeLoaded'), failureLanguage(locale)));
     } finally {
       setLoading(false);
     }
@@ -284,12 +316,12 @@ export default function AdminPilotApplicationsPage() {
         body: JSON.stringify(body),
       });
       if (!response.ok) {
-        throw await readApiFailure(response, tx('failedToUpdateStatusStatus', { status: response.status }));
+        throw await readApiFailure(response, tx('unableToUpdateStatus'));
       }
 
       setApplications((prev) => prev.map((app) => (app.id === id ? { ...app, ...body } : app)));
       setOperationalRefresh((value) => value + 1);
-      toast.success(tx('pilotApplicationMovedToNextstatus', { nextStatus }));
+      toast.success(tx('pilotApplicationMovedToNextstatus', { nextStatus: words(...STATUS_WORDS[nextStatus]) }));
     } catch (error) {
       toast.error(userFailureText(error, tx('unableToUpdateStatus'), failureLanguage(locale)));
     } finally {
@@ -311,7 +343,7 @@ export default function AdminPilotApplicationsPage() {
     try {
       const response = await fetch(`/api/pilot/apply/${selected.id}/proposal`, { cache: 'no-store' });
       if (!response.ok) {
-        throw new ScreenFailure(tx('unableToGenerateProposalStatus', { status: response.status }));
+        throw await readApiFailure(response, tx('unableToDownloadProposalPackage'));
       }
       const payload = (await response.json()) as { data?: { markdown?: string } };
       const markdown = payload.data?.markdown;
@@ -336,7 +368,7 @@ export default function AdminPilotApplicationsPage() {
     try {
       const response = await fetch(`/api/pilot/apply/${selected.id}/package-export`, { cache: 'no-store' });
       if (!response.ok) {
-        throw new ScreenFailure(tx('unableToExportPilotPackage2', { status: response.status }));
+        throw await readApiFailure(response, tx('unableToExportPilotPackage'));
       }
       const payload = (await response.json()) as { data?: { bundleMarkdown?: string; fileName?: string } };
       const markdown = payload.data?.bundleMarkdown;
@@ -373,12 +405,12 @@ export default function AdminPilotApplicationsPage() {
       });
 
       if (!response.ok) {
-        throw await readApiFailure(response, tx('unableToUpdateCommercialState2', { status: response.status }));
+        throw await readApiFailure(response, tx('unableToUpdateCommercialState'));
       }
 
       await loadApplications();
       setOperationalRefresh((value) => value + 1);
-      toast.success(tx('commercialStateMovedToNext', { next }));
+      toast.success(tx('commercialStateMovedToNext', { next: words(...COMMERCIAL_WORDS[next]) }));
     } catch (error) {
       toast.error(userFailureText(error, tx('unableToUpdateCommercialState'), failureLanguage(locale)));
     } finally {
@@ -400,7 +432,7 @@ export default function AdminPilotApplicationsPage() {
         {STATUS_ORDER.map((status) => (
           <Card key={status}>
             <CardContent className="pt-4">
-              <p className="text-xs uppercase tracking-wide text-muted-foreground">{status}</p>
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">{words(...STATUS_WORDS[status])}</p>
               <p className="text-2xl font-semibold">{counts[status]}</p>
             </CardContent>
           </Card>
@@ -420,8 +452,8 @@ export default function AdminPilotApplicationsPage() {
           <CardContent className="space-y-3">
             {loading ? (
               <p className="text-sm text-muted-foreground">{tx('loadingPilotApplications')}</p>
-            ) : loadFailed ? (
-              <p role="alert" className="text-sm text-destructive">{tx('pilotApplicationsCouldNotBeLoaded')}</p>
+            ) : loadFailure ? (
+              <p role="alert" className="text-sm text-destructive">{loadFailure}</p>
             ) : filtered.length === 0 ? (
               <p className="text-sm text-muted-foreground">{tx('noPilotApplicationsFound')}</p>
             ) : (
@@ -439,7 +471,7 @@ export default function AdminPilotApplicationsPage() {
                       <p className="font-medium">{app.organizationName}</p>
                       <p className="text-xs text-muted-foreground">{app.contactName} · {app.contactEmail}</p>
                     </div>
-                    <Badge className={statusClass[app.status]}>{app.status}</Badge>
+                    <Badge className={statusClass[app.status]}>{words(...STATUS_WORDS[app.status])}</Badge>
                   </div>
                   <p className="mt-2 text-xs text-muted-foreground">
                     {tx('membercountMembersReadinessA', { memberCount: app.memberCount, a: app.readinessScore ?? tx('nA') })}
@@ -517,7 +549,7 @@ export default function AdminPilotApplicationsPage() {
                           key={state}
                           className={selectedCommercialState === state ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}
                         >
-                          {state}
+                          {words(...COMMERCIAL_WORDS[state])}
                         </Badge>
                       ))}
                     </div>
@@ -573,7 +605,7 @@ export default function AdminPilotApplicationsPage() {
                     <Card>
                       <CardContent className="pt-4">
                         <p className="text-xs text-muted-foreground">{tx('commercialState')}</p>
-                        <p className="font-medium">{selectedCommercialState}</p>
+                        <p className="font-medium">{words(...COMMERCIAL_WORDS[selectedCommercialState])}</p>
                       </CardContent>
                     </Card>
                     <Card>
@@ -682,7 +714,7 @@ export default function AdminPilotApplicationsPage() {
                         onClick={() => updateStatus(selected.id, status)}
                         disabled={savingStatusId === selected.id || selected.status === status}
                       >
-                        {status}
+                        {words(...STATUS_WORDS[status])}
                       </Button>
                     ))}
                   </div>
@@ -736,7 +768,7 @@ export default function AdminPilotApplicationsPage() {
                   {timeline.slice(0, 30).map((event, idx) => (
                     <div key={`${event.at}-${event.type}-${idx}`} className="rounded-md border p-2">
                       <p className="text-xs text-muted-foreground">
-                        {new Date(event.at).toLocaleString(uiLocale)} · {event.type} · {event.source}
+                        {new Date(event.at).toLocaleString(uiLocale)} · {EVENT_WORDS[event.type] ? words(...EVENT_WORDS[event.type]) : event.type} · {event.source}
                       </p>
                       <p className="text-sm">{event.summary}</p>
                     </div>

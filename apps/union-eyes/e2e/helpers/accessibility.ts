@@ -108,7 +108,7 @@ export async function walkTabOrder(page: Page, maxStops?: number): Promise<Focus
     if (stops.length > 0 && stop.key === stops[0].key && stops.some(previous => previous.key !== stop.key)) { completed = true; break; }
     stops.push(stop);
   }
-  if (!completed) throw Error(`ACCESSIBILITY_KEYBOARD_TRAVERSAL_INCOMPLETE:${budget}`);
+  if (!completed) throw Error(`ACCESSIBILITY_KEYBOARD_TRAVERSAL_INCOMPLETE:${budget}:${stops.slice(-8).map(({ key, tag, name }) => `${key} ${tag} ${name}`).join(' | ')}`);
   const unreached = await unreachedControls(page);
   await page.evaluate(() => { const w = window as unknown as { __ueLastFocus?: Element | null }; w.__ueLastFocus = null; });
   if (unreached.length) throw Error(`ACCESSIBILITY_CONTROLS_UNREACHABLE_BY_KEYBOARD:${unreached.slice(0, 10).join(' | ')}`);

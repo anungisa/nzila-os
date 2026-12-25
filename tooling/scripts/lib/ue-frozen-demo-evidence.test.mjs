@@ -27,11 +27,18 @@ function supplement(){
  return{schema:'UE_UX05_REHEARSAL_CELL/1',cellId:'Demo-01/fr-CA/mobile',demoId:'Demo-01',locale:'fr-CA',project:'mobile',viewport,scenarioRunId:uuid(7),candidateSha:candidate,servedBuild,buildEnvironment:'owned_local_canonical',sourceFingerprint:fingerprint,databaseFingerprint:fingerprint,measuredViewport:{width:390,height:844,clientWidth:390,scrollWidth:390},domLanguage:'fr-CA',browserObservation:{viewport,measuredViewport:{width:390,height:844,clientWidth:390,scrollWidth:390},domLanguage:'fr-CA',accessibility:{axe:{blockingViolations:[],violations:[]},keyboard:{tabStopCount:1,missingVisibleFocus:[],trap:null},geometry:{width:390,height:844}}},actorCapacity:'Synthetic source unit only',expected:'Synthetic source unit only',actual:{actorUserId,initialOwnOpenCaseCount:0,initialState:{memberships:[{user_id:actorUserId,is_active:true}],openClaims:[]},authentication:{loginStatus:200,mfaStatus:200,confirmedUserId:actorUserId,selectedOrganizationId:uuid(80)},caseId:uuid(17),filing:{claimId:uuid(17)},proof:{claimId:uuid(17)},persisted:{claim_id:uuid(17)},safeAcknowledgement:{heading:'Synthetic acknowledgement',message:'Synthetic source unit'},boundary:{actorUserId,targetCaseId,targetOwnerUserId:'another-member',read:{status:404,body:{code:'NOT_FOUND'}},attach:{status:404,body:{code:'NOT_FOUND'}},list:{status:200,caseIds:[uuid(17)]},before:{claim_id:targetCaseId,member_id:'another-member'},after:{claim_id:targetCaseId,member_id:'another-member'}}},httpOrDbReceipt:true,disposition:'EXECUTED',acceptance:'NOT_ASSERTED',qualification:'SERVED_COHORT_EXECUTION_ONLY'}
 }
 const proof=body=>({identity:identity(),name:'ux05-rehearsal-cell.json',bytes:Buffer.from(JSON.stringify(body))})
-test('frozen ten scripts and original24/372 matrix remain byte exact; no phase25',()=>{
+test('frozen ten scripts and the reviewed served matrix remain byte exact; the demo rehearsal is not one of its phases',()=>{
  const source=readFileSync(path.join(root,'apps/union-eyes/lib/reality/demo-scenarios.ts'),'utf8'),scripts=[...source.matchAll(/^    script: '([^']*)',$/gm)].map(match=>match[1])
  assert.equal(scripts.length,10);assert.deepEqual(Object.values(FROZEN_DEMO_EXPECTATIONS).map(row=>row[1]),scripts);assert.equal(hash(scripts.join('\n')),FROZEN_SCRIPT_SHA256)
- const bytes=readFileSync(path.join(root,'apps/union-eyes/e2e/helpers/served-phase-manifest.json')),manifest=JSON.parse(bytes)
- assert.equal(hash(bytes),'8f01c75b5c7f9358b9dd0d4128cb16a60bbe79f55154973e216f9a1beaa1472d');assert.equal(Object.keys(manifest.phases).length,24);assert.equal(Object.values(manifest.phases).reduce((total,phase)=>total+phase.expectedInstances,0),372)
+ const bytes=readFileSync(path.join(root,'apps/union-eyes/e2e/helpers/served-phase-manifest.json')),{phases}=JSON.parse(bytes)
+ assert.equal(hash(bytes),'9821addea899bd621e9a801322c66d321003db2c1ecbd6b510c38bb6041333a4');assert.equal(Object.values(phases).reduce((total,phase)=>total+phase.expectedInstances,0),611)
+ assert.equal(phases[SUPPLEMENT_PHASE],undefined)
+ // The original 24 phases held 372 instances. Two of them grew (every reachable page, three more journeys) and one phase was added; the other 22 are the original bytes.
+ const grown={'step1-journeys':27,accessibility:218,'institution-journeys':74}
+ for(const[name,instances]of Object.entries(grown))assert.equal(phases[name].expectedInstances,instances)
+ const untouched=Object.entries(phases).filter(([name])=>!(name in grown))
+ assert.equal(untouched.length,22);assert.equal(untouched.reduce((total,[,phase])=>total+phase.expectedInstances,0),372-24-56)
+ assert.equal(hash(JSON.stringify(untouched)),'9ad9f252db5b974b983ac6cf1341841306b0dc3d73b4d950ce3a7e8b39f63810')
 })
 test('separate manifest has exactly12 actual named cells, strict locales/geometry and no extras',()=>{
  const titles={'Demo-01':'qualified MFA filing and unrelated-member boundary','Demo-08':'qualified independent appointment and atomic succession','Demo-09':'qualified five refusal gates after exact packet'}

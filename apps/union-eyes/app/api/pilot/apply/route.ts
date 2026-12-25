@@ -42,7 +42,7 @@ export const GET = async (
   context?: { params?: Record<string, string> | Promise<Record<string, string>> },
 ) => {
   if (!(await hasPilotPlatformAuthority())) {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    return NextResponse.json({ error: 'Pilot applications can be read by the platform executive, or by platform staff whose mandate includes managing pilots, while they act from the platform organization.' }, { status: 403 });
   }
   return withSystemContext((_tx) => listPilotApplications(request, context));
 };

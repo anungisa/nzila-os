@@ -85,7 +85,7 @@ const surfaces = {
     },
     {
       icon: Users,
-      title: 'Suivi de la continuité du leadership',
+      title: 'Suivi de la continuité de la direction',
       desc: 'Suivez la préparation à la succession, le transfert de connaissances et la préparation à la continuité dans toute l’organisation.',
     },
     {

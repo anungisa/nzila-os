@@ -71,7 +71,7 @@ const PAGE_COPY = {
     challenges: [
       'La connaissance disparaît quand des dirigeantes ou dirigeants quittent leurs fonctions',
       'Les nouvelles directions prennent des mois à reconstruire le contexte nécessaire',
-      'Les décisions de gouvernance manquent d historique, et les mêmes erreurs se répètent',
+      'Les décisions de gouvernance manquent d’historique, et les mêmes erreurs se répètent',
       'La continuité stratégique devient fragile à chaque transition',
     ],
     outcomesHeading: 'Ce que les directions exécutives gagnent avec UnionEyes',

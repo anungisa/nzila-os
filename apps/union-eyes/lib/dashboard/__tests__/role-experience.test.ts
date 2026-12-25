@@ -134,7 +134,8 @@ describe('lib/dashboard/role-experience', () => {
     it.each(Object.values(UserRole))('admits %s to exact local case surfaces only, across both pilot modes', role => {
       const expected = (TENANT_LOCAL_ROLES as readonly string[]).includes(role);
       for (const pilot of [false, true]) {
-        for (const path of ['/dashboard/claims', '/dashboard/claims/new', '/dashboard/claims/workaid']) {
+        // `/dashboard/cases` forwards to the list: refusing it would send an old bookmark home instead.
+        for (const path of ['/dashboard/claims', '/dashboard/cases', '/dashboard/claims/new', '/dashboard/claims/workaid']) {
           expect(canAccessDashboardPath(path, getDashboardExperience(role), pilot, role), path).toBe(expected);
         }
       }

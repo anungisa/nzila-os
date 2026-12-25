@@ -291,7 +291,7 @@ test('procedural-rules: a representative who carries all the cases they may is r
   try {
     const full = await served.assign(caseId);
     expect(full.status, 'REP-18 it is their workload, not the officer’s authority').toBe(409);
-    expect(JSON.stringify([full.code, full.data])).toMatch(/CAPACITY/);
+    expect(JSON.stringify([full.code, full.data])).toMatch(/limit of open cases/);
   } finally { await served.capacity(1000); }
   expect((await served.assign(caseId)).status).toBe(200);
 });

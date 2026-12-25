@@ -6,6 +6,10 @@ import { describe, expect, it } from 'vitest'
 const LANDMARK_OWNERS = [
   'app/[locale]/continuity-assessment/results/[id]/layout.tsx',
   'app/[locale]/continuity-assessment/start/layout.tsx',
+  // Shown in place of the shell, never inside it: the dashboard has its own error page, without a landmark.
+  'app/[locale]/error.tsx',
+  'app/[locale]/not-found.tsx',
+  'app/global-error.tsx',
   'app/[locale]/governance-entropy-workbook/layout.tsx',
   'app/[locale]/organizational-continuity-risk/layout.tsx',
   'app/[locale]/page.tsx',

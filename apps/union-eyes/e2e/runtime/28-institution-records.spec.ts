@@ -151,6 +151,7 @@ test('institution-records: a new version of an instrument waits for its approval
 
 test('institution-records: a final-level grievance is signed under a signing delegation its signatory accepted, never under a title', async () => {
   await institution.adoptRule('delegation', 'issue');
+  await institution.adoptRule('delegation', 'revoke');
   await served.prepare({ individual: 1 });
   const caseId = served.grievance();
   const sign = (signingDelegationId: string, who: Person = 'treasurer') => served.record(caseId, 'final_level_handoff', {

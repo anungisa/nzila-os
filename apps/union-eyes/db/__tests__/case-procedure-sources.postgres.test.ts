@@ -914,7 +914,7 @@ it('holds an ordinary document classification through actual signing, then appli
   const intakeId=await stageDocumentFile('handler','ordinary-classification-race.txt');
   const created=await requestAs('handler',()=>createRepositoryDocument(jsonDocumentRequest({intakeId,title:'Synthetic ordinary document',filename:'f.txt',documentType:'evidence',privacyLabel:'public_internal'})));expect(created.status).toBe(200);const documentId=(await created.json()).data.id as string;
   let release!:()=>void,signal!:()=>void,readerPid=0,writerPid=0;const held=new Promise<void>(resolve=>{release=resolve}),ready=new Promise<void>(resolve=>{signal=resolve});
-  const writer=await prepareNativeContender('handler',async tx=>{writerPid=Number((await tx.execute(sql`SELECT pg_backend_pid() pid`))[0].pid);declareCaller('handler');return relabelDocument(new NextRequest('https://app.example.test',{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({privacyLabel:'privileged'})}),{params:{id:documentId}})});
+  const writer=await prepareNativeContender('handler',async tx=>{writerPid=Number((await tx.execute(sql`SELECT pg_backend_pid() pid`))[0].pid);declareCaller('handler');return relabelDocument(new NextRequest('https://app.example.test',{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({privacyLabel:'lro_confidential'})}),{params:{id:documentId}})});
   let reader:Promise<unknown>|undefined;
   try{
     state.signHook=async()=>{signal();await held};reader=as('member',async tx=>{readerPid=Number((await tx.execute(sql`SELECT pg_backend_pid() pid`))[0].pid);return issueDocumentDownload(tx,{organizationId:ORG,userId:people.member,documentId,isStaff:false,route:'owned-native-ordinary-classification-race'})});
