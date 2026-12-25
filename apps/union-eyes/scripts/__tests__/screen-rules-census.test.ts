@@ -36,6 +36,11 @@ describe('the keyboard reaches it', () => {
     expect(kinds(`const a = <div onClick={open}>{t('open')}</div>`)).toEqual(['CLICK_ONLY'])
     expect(kinds(`const a = <button onClick={open}>{t('open')}</button>`)).toEqual([])
   })
+
+  it('finds a badge that filters on a click, and accepts a toggle button that looks like one', () => {
+    expect(kinds('const a = <Badge onClick={() => toggle(tag)}>{words(tag)}</Badge>')).toEqual(['CLICK_ONLY'])
+    expect(kinds('const a = <button type="button" aria-pressed={on} className={badgeVariants()} onClick={() => toggle(tag)}>{words(tag)}</button>')).toEqual([])
+  })
 })
 
 describe('the words are in the language of the reader', () => {
@@ -49,6 +54,24 @@ describe('the words are in the language of the reader', () => {
     expect(kinds(`const a = <span>{row.status.replace(/_/g, ' ')}</span>`)).toEqual(['RAW_CODE'])
     expect(kinds(`const fr = locale === 'fr'`)).toEqual(['EXACT_LOCALE'])
     expect(kinds(`const fr = locale.startsWith('fr')`)).toEqual([])
+  })
+
+  it('finds a stored code drawn as it is stored, and accepts it looked up, or drawn because the table does not know it', () => {
+    expect(kinds('const a = <Badge>{item.status}</Badge>')).toEqual(['RAW_CODE'])
+    expect(kinds('const a = <p>{`${t("state")}: ${event.eventType}`}</p>')).toEqual(['RAW_CODE'])
+    expect(kinds('const a = <p>{open ? item.priority : t("none")} {row.reasonCode ?? "-"} {row.role.toUpperCase()}</p>')).toEqual(['RAW_CODE', 'RAW_CODE', 'RAW_CODE'])
+    expect(kinds(`const a = <p>{code('status', item.status)} {copy.status} {labels[item.status] ?? item.status}</p>`)).toEqual([])
+    expect(kinds('const a = <p>{WORDS[item.status] ? t(WORDS[item.status]) : item.status} {t.has(item.role) ? t(item.role) : item.role}</p>')).toEqual([])
+    // A condition that only compares the code has looked nothing up.
+    expect(kinds(`const a = <p>{item.status === 'open' ? t('open') : item.status}</p>`)).toEqual(['RAW_CODE'])
+  })
+
+  it('finds a choice named by the value it sends, and accepts one named by words', () => {
+    expect(kinds('const a = types.map((type) => <option key={type} value={type}>{type}</option>)')).toEqual(['RAW_CODE'])
+    expect(kinds('const a = types.map((type) => <SelectItem value={type}>{type}</SelectItem>)')).toEqual(['RAW_CODE'])
+    expect(kinds('const a = types.map((type) => <TabsTrigger value={type}>{type}</TabsTrigger>)')).toEqual(['RAW_CODE'])
+    expect(kinds(`const a = types.map((type) => <option value={type}>{code('type', type)}</option>)`)).toEqual([])
+    expect(kinds('const a = people.map((person) => <option value={person.id}>{person.name}</option>)')).toEqual([])
   })
 
   it('finds English words written on the screen, and accepts the English side of a choice', () => {

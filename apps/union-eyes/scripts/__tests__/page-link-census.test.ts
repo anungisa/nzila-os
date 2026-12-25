@@ -54,6 +54,21 @@ describe('reading the links out of source', () => {
   })
 })
 
+describe('relative links', () => {
+  const pages = pageRoutesOf(['[locale]/dashboard/knowledge-transfer/page.tsx'])
+
+  it('reads them in every place that navigates, and judges them relative even when a page of that name exists', () => {
+    const found = links('const a = <Link href="../knowledge-transfer" />; const b = <Link href={`../knowledge-transfer/${id}`} />; router.push("./new"); redirect("members/new"); const c = <a href="contact" />; const d = <Link href="../" />')
+    expect(found.map(({ path }) => path)).toEqual(['../knowledge-transfer', `../knowledge-transfer/${DYNAMIC}`, './new', 'members/new', 'contact', '../'])
+    for (const { path } of found) expect(judgeLink(path, pages, ['en-CA']), path).toBe('RELATIVE')
+  })
+
+  it('leaves a query or a fragment of the same page, another address, an unknown start, and a table whose reader adds the start', () => {
+    expect(links('const a = <Link href="?tab=x" />; const b = <a href="#top" />; const c = <a href="tel:+16135550100" />; const d = <Link href={`${base}/new`} />; const e = { href: "solutions/procurement", url: "name" }')).toEqual([])
+    expect(links('const e = { href: "../solutions" }')).toEqual([{ path: '../solutions', via: 'href' }])
+  })
+})
+
 describe('the pages a file name stands for', () => {
   it('drops route groups, reads the locale, and reads dynamic and catch-all segments', () => {
     expect(pageRouteOf('[locale]/dashboard/members/page.tsx')).toMatchObject({ localized: true, segments: [{ kind: 'literal', value: 'dashboard' }, { kind: 'literal', value: 'members' }] })
@@ -116,11 +131,11 @@ describe('judging a path against the pages', () => {
   })
 })
 
-// Paths in the frontend that no page serves: each is a link that ends in a 404. The ceiling can only fall; the end is zero.
+// Links that are relative, or whose path no page serves: each can end in a 404. The ceiling can only fall; the end is zero.
 const CEILING = 0
 
 describe('the frontend against the pages that exist', () => {
-  it('holds the paths no page serves at or below the ceiling', () => {
+  it('holds the relative links and the paths no page serves at or below the ceiling', () => {
     const report = runCensus()
     expect(report.files).toBeGreaterThan(1000)
     expect(report.pages).toBeGreaterThan(300)

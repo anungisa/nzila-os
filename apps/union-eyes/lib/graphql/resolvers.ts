@@ -540,8 +540,10 @@ export const resolvers = {
     // Insurance Sync
     syncInsuranceProvider: async (
       _parent: unknown,
-      { provider }: { provider: string }
+      { provider }: { provider: string },
+      context: YogaInitialContext
     ) => {
+      const organizationId = requireContextOrganization(context);
       try {
         // Map GraphQL provider enum to integration provider
         const providerMap: Record<string, IntegrationProvider> = {
@@ -558,7 +560,7 @@ export const resolvers = {
         }
 
         const factory = IntegrationFactory.getInstance();
-        const adapter = await factory.getIntegration('org_123', integrationProvider);
+        const adapter = await factory.getIntegration(organizationId, integrationProvider);
 
         // Perform sync
         const syncResult = await adapter.sync({

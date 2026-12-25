@@ -9,7 +9,7 @@ import {computeTotp} from '@nzila/platform-auth/mfa'
 import {prepareFrozenDemo,demoData,demoArray} from '../helpers/frozen-demo-runtime'
 import {rehearsalCell,rehearsalObject as object,rehearsalId as id,readPacketPrerequisite,validateRehearsalReceipt,rehearsalAttachment,type RehearsalDemo,type RehearsalLocale} from '../helpers/frozen-demo-rehearsal'
 import {runtimeRequestAs,loginRuntimePage} from '../helpers/runtime-auth'
-import {registerOptionalCookieRejection} from '../helpers/auth'
+import {registerOptionalCookieRejection,settleOptionalCookieNotice} from '../helpers/auth'
 import {runAxe,blockingViolations,walkTabOrder,findKeyboardTrap} from '../helpers/accessibility'
 import {inspectCanonicalFiling} from '../../scripts/runtime/db-inspect'
 import {requireCommittedFilingProof} from '../../scripts/runtime/filing-proof-evidence'
@@ -45,8 +45,8 @@ async function record(page:Page,info:TestInfo,d:Demo,demoId:RehearsalDemo,locale
  await info.attach(rehearsalAttachment,{body:JSON.stringify(receipt),contentType:'application/json'})
 }
 async function observePage(page:Page){
- // Auto-waiting lets the optional cookie notice, a modal dialog, be declined before the page itself is measured.
- await expect(page.getByRole('main')).toBeVisible()
+ // The optional cookie notice is a modal dialog that opens a moment after the page: decline it first, or the keyboard walk measures the notice.
+ await settleOptionalCookieNotice(page);await expect(page.getByRole('main')).toBeVisible()
  // Measure the finished page: contrast sampled during the entry fade is not the contrast anyone reads.
  await waitForVisualReadiness(page)
  const axe=await runAxe(page),blocking=blockingViolations(axe.violations);expect(blocking).toEqual([])

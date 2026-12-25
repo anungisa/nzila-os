@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useTranslations } from 'next-intl'
+import { useCodeLabel } from '@/lib/client/code-labels'
 import { Button } from '@/components/ui/button'
 import {
   inboundAdminRequest,
@@ -41,6 +42,7 @@ const PREFIX = '/api/admin/integrations/inbound/'
 
 export function InboundIntegrationConsole() {
   const t = useTranslations('inboundIntegrationAdmin')
+  const word = useCodeLabel()
   const [sources, setSources] = useState<Choice[] | null>(null)
   const [nextAfter, setNextAfter] = useState<string | null>(null)
   const [selected, setSelected] = useState('')
@@ -74,6 +76,9 @@ export function InboundIntegrationConsole() {
     current && !sources?.some((source) => source.sourceKey === current.source.sourceKey)
       ? [...(sources ?? []), current.source]
       : sources
+  // Only an existing case that no link names yet can be approved here; any other quarantined record can only be set aside, with a reason.
+  const reviewReason = current?.receipts.find((receipt) => receipt.id === reviewReceipt)?.reasonCode
+  const linkable = reviewReason === 'UNLINKED_ENTITY_EXISTS'
   const mapping = current?.mappings.find((item) => item.version === Number(version))
   const active = current?.source.status === 'active'
   const sourcePath = `${PREFIX}sources/${encodeURIComponent(selected)}/`
@@ -711,7 +716,7 @@ export function InboundIntegrationConsole() {
                     <td>{receipt.mappingVersion}</td>
                     <td>
                       {t(`status.${receipt.status}`)}
-                      {receipt.reasonCode ? ` · ${receipt.reasonCode}` : ''}
+                      {receipt.reasonCode ? ` · ${word('inboundReason', receipt.reasonCode)}` : ''}
                     </td>
                     <td>{receipt.attempts}</td>
                     <td>
@@ -746,10 +751,17 @@ export function InboundIntegrationConsole() {
           {reviewReceipt && (
             <fieldset className="border p-3 rounded space-y-3">
               <legend>{t('reviewQuarantine')}</legend>
-              <p>{t('originalRequired')}</p>
-              <Button variant="outline" disabled={busy} onClick={() => void findCandidate()}>
-                {t('findCandidate')}
-              </Button>
+              {reviewReason === 'MEMBER_IDENTITY_UNRESOLVED' && (
+                <p>{t('memberUnresolvedHelp', { source: selected })}</p>
+              )}
+              {linkable && (
+                <>
+                  <p>{t('originalRequired')}</p>
+                  <Button variant="outline" disabled={busy} onClick={() => void findCandidate()}>
+                    {t('findCandidate')}
+                  </Button>
+                </>
+              )}
               {candidate && <p>{candidate.title}</p>}
               <label className="block">
                 {t('reason')}
@@ -761,12 +773,14 @@ export function InboundIntegrationConsole() {
                 />
               </label>
               <div className="flex flex-wrap gap-3">
-                <Button
-                  disabled={busy || !candidate || !reason.trim()}
-                  onClick={() => void resolve('approved')}
-                >
-                  {t('approve')}
-                </Button>
+                {linkable && (
+                  <Button
+                    disabled={busy || !candidate || !reason.trim()}
+                    onClick={() => void resolve('approved')}
+                  >
+                    {t('approve')}
+                  </Button>
+                )}
                 <Button
                   variant="outline"
                   disabled={busy || !reason.trim()}
@@ -782,7 +796,7 @@ export function InboundIntegrationConsole() {
             <ul>
               {current.deliveries.map((delivery) => (
                 <li key={delivery.id}>
-                  {delivery.id.slice(0, 8)} · {delivery.status} ·{' '}
+                  {delivery.id.slice(0, 8)} · {word('inboundDeliveryStatus', delivery.status)} ·{' '}
                   {delivery.receiptId?.slice(0, 8) ?? t('noReceipt')}
                 </li>
               ))}

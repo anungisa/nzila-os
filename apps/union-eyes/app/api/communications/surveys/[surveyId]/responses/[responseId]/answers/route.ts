@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { withApi, ApiError, zUUID } from '@/lib/api/framework';
 import { withRLSContext } from '@/lib/db/with-rls-context';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
+import { surveyResponseAudit } from '@/lib/communications/survey-response-audit';
 import { RESPONSE_CAPABILITY_HEADER, verifyResponseCapability } from '@/lib/communications/survey-response-capability';
 import { surveyResponses, surveyQuestionnaireVersions, surveyAnswers } from '@/db/schema';
 import { and, eq } from 'drizzle-orm';
@@ -126,14 +127,10 @@ export const POST = withApi(
         })
         .returning();
 
-      await persistAtomicAudit(tx, {
-        organizationId,
-        userId,
-        action: 'survey.answer.submitted',
-        resourceType: 'survey_answers',
-        resourceId: answer.id,
-        details: { surveyId: surveyId.data, responseId: response.id, questionId: question.id },
-      });
+      await persistAtomicAudit(tx, surveyResponseAudit({
+        organizationId, surveyId: surveyId.data, anonymous: response.userId === null, userId, action: 'survey.answer.submitted', resourceType: 'survey_answers', resourceId: answer.id,
+        details: { responseId: response.id, questionId: question.id },
+      }));
 
       return { id: answer.id, questionId: answer.questionId, answeredAt: answer.answeredAt };
     });

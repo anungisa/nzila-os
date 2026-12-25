@@ -1,6 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from 'next-intl';
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { useState, useEffect, useCallback } from "react";
 import {
   Copy,
@@ -79,6 +80,7 @@ function scoreColor(score: number | null): string {
 
 export default function DuplicateReviewConsole() {
   const tx = useTranslations('screens.duplicateReviewConsole');
+  const code = useCodeLabel();
   const uiLocale = useLocale();
   const [data, setData] = useState<DuplicatesResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -230,7 +232,7 @@ export default function DuplicateReviewConsole() {
                         <Badge variant="outline">{tx('duplicate')}</Badge>
                       )}
                     </TableCell>
-                    <TableCell>{m.recordType}</TableCell>
+                    <TableCell>{code('importRecordType', m.recordType)}</TableCell>
                     <TableCell className="font-mono text-xs">{m.recordId}</TableCell>
                     <TableCell className={scoreColor(m.similarityScore)}>
                       {m.similarityScore !== null ? (m.similarityScore * 100).toFixed(0) + "%" : "—"}

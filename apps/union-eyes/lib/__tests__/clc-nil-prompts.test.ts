@@ -59,7 +59,7 @@ describe('CLC NIL Prompt Contracts', () => {
   describe('buildSectorSignalsInput', () => {
     it('wraps signal data with dataType and format', () => {
       const signals = [
-        { sector: 'Healthcare', clauseCount: 50, precedentCount: 12, totalCitations: 30, totalViews: 200, uniqueOrgs: 3, topClauseTypes: [{ clauseType: 'wages', count: 20 }] },
+        { sector: 'Healthcare', clauseCount: 50, precedentCount: 12, totalCitations: 30, uniqueOrgs: 3, topClauseTypes: [{ clauseType: 'wages', count: 20 }] },
       ];
       const result = buildSectorSignalsInput(signals);
       expect(result).toHaveProperty('dataType', 'sector-signals');
@@ -86,7 +86,6 @@ describe('CLC NIL Prompt Contracts', () => {
         totalClauses: 200,
         totalPrecedents: 50,
         totalCitations: 120,
-        totalViews: 800,
         uniqueOrgs: 8,
         topCited: [{ id: 'c1', title: 'Wage parity clause', type: 'clause' as const, citationCount: 15, sector: 'Healthcare' }],
         clauseTypeDistribution: [{ name: 'wages', value: 80 }],

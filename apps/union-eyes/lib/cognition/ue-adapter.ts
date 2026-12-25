@@ -5,16 +5,13 @@
  * cognition input shapes WITHOUT leaking drizzle/postgres-js types into
  * the package itself. This keeps `@nzila/ue-cognition` framework-free.
  */
-import { and, desc, eq, gte, sql } from 'drizzle-orm';
-import {
-  memory as cognitionMemory,
-  type CognitionSubject,
-  type MemoryEvent,
-} from '@nzila/platform-cognition-core';
+import { and, asc, desc, eq, gte, inArray } from 'drizzle-orm';
+import type { CognitionSubject, MemoryEvent } from '@nzila/platform-cognition-core';
 import {
   computeCaseRisk,
   computeStewardWorkload,
   type CaseRiskInput,
+  type CaseRiskSnapshot,
   type StewardWorkloadInput,
 } from '@nzila/ue-cognition';
 import { withRLSContext, type RLSTx } from '@/lib/db/with-rls-context';
@@ -89,6 +86,7 @@ function mapEventToMemory(
 /**
  * Score case risk for a single grievance. Pulls events from
  * `grievance_events` and assigned-steward workload ratio when available.
+ * The score is computed and returned; neither it nor the events it reads are kept anywhere else.
  * Every statement runs in the organization's own transaction: outside one the handle has no organization and row-level security shows nothing.
  */
 export function scoreGrievanceRisk(
@@ -103,71 +101,47 @@ async function scoreGrievanceRiskIn(
   organizationId: string,
   grievanceId: string,
 ): Promise<ReturnType<typeof computeCaseRisk> | null> {
-  const [g] = await tx
+  const rows = await tx
     .select()
     .from(grievances)
     .where(and(eq(grievances.id, grievanceId), eq(grievances.organizationId, organizationId), productionGrievanceCondition()))
     .limit(1);
-  if (!g) return null;
+  return (await scoreRowsIn(tx, organizationId, rows))[0] ?? null;
+}
 
-  const subject = caseSubject(organizationId, g.id);
-
-  const evs = await tx
-    .select({ id: grievanceEvents.id, eventType: grievanceEvents.eventType, createdAt: grievanceEvents.createdAt })
+/** Scores the given grievances with one read of their events and one of their stewards, however many there are. */
+async function scoreRowsIn(tx: RLSTx, organizationId: string, rows: readonly (typeof grievances.$inferSelect)[]): Promise<CaseRiskSnapshot[]> {
+  if (rows.length === 0) return [];
+  const events = await tx
+    .select({ id: grievanceEvents.id, grievanceId: grievanceEvents.grievanceId, eventType: grievanceEvents.eventType, createdAt: grievanceEvents.createdAt })
     .from(grievanceEvents)
-    .where(eq(grievanceEvents.grievanceId, g.id))
-    .orderBy(desc(grievanceEvents.createdAt));
-
-  const memoryEvents = evs
-    .map((e) => mapEventToMemory(subject, e))
-    .reverse();
-
-  // Persist to cognition-core memory for replay/audit.
-  for (const ev of memoryEvents) {
-    try {
-      cognitionMemory.recordMemoryEvent({
-        subject: ev.subject,
-        kind: ev.kind,
-        source: ev.source,
-        type: ev.type,
-        payload: ev.payload,
-        salience: ev.salience,
-        tags: ev.tags,
-        occurredAt: ev.occurredAt,
-      });
-    } catch {
-      // memory store may already contain this id under a different shape;
-      // failures here must not block scoring.
-    }
-  }
-
+    .where(inArray(grievanceEvents.grievanceId, rows.map((g) => g.id)))
+    .orderBy(asc(grievanceEvents.createdAt));
   // Steward workload ratio (best-effort).
-  let workloadRatio: number | null = null;
-  if (g.unionRepId) {
-    const [sw] = await tx
-      .select({ current: stewards.currentCaseload, max: stewards.maxCaseload })
-      .from(stewards)
-      .where(and(eq(stewards.userId, g.unionRepId), eq(stewards.orgId, organizationId)))
-      .limit(1);
-    if (sw && sw.max && sw.max > 0) {
-      workloadRatio = (sw.current ?? 0) / sw.max;
-    }
-  }
+  const representatives = [...new Set(rows.map((g) => g.unionRepId).filter((id): id is string => Boolean(id)))];
+  const workloads = representatives.length === 0 ? [] : await tx
+    .select({ userId: stewards.userId, current: stewards.currentCaseload, max: stewards.maxCaseload })
+    .from(stewards)
+    .where(and(inArray(stewards.userId, representatives), eq(stewards.orgId, organizationId)));
 
-  const input: CaseRiskInput = {
-    caseId: g.id,
-    caseKind: 'grievance',
-    subject,
-    filedDate: (g.filedDate ?? g.incidentDate ?? new Date()).toISOString(),
-    status: g.status ?? 'unknown',
-    stepStage: g.step,
-    responseDeadline: g.responseDeadline ? g.responseDeadline.toISOString() : null,
-    assignedStewardWorkloadRatio: workloadRatio,
-    attachmentsCount: 0,
-    requiredDocumentCount: 0,
-    events: memoryEvents,
-  };
-  return computeCaseRisk(input);
+  return rows.map((g) => {
+    const subject = caseSubject(organizationId, g.id);
+    const workload = workloads.find((row) => row.userId === g.unionRepId);
+    const input: CaseRiskInput = {
+      caseId: g.id,
+      caseKind: 'grievance',
+      subject,
+      filedDate: (g.filedDate ?? g.incidentDate ?? new Date()).toISOString(),
+      status: g.status ?? 'unknown',
+      stepStage: g.step,
+      responseDeadline: g.responseDeadline ? g.responseDeadline.toISOString() : null,
+      assignedStewardWorkloadRatio: workload?.max && workload.max > 0 ? (workload.current ?? 0) / workload.max : null,
+      attachmentsCount: 0,
+      requiredDocumentCount: 0,
+      events: events.filter((event) => event.grievanceId === g.id).map((event) => mapEventToMemory(subject, event)),
+    };
+    return computeCaseRisk(input);
+  });
 }
 
 /**
@@ -214,21 +188,15 @@ export function scoreOrgRecentCases(organizationId: string, windowDays: number) 
   const since = new Date(Date.now() - windowDays * 86_400_000);
   return withRLSContext({ organizationId }, async (tx) => {
     const rows = await tx
-      .select({ id: grievances.id })
+      .select()
       .from(grievances)
       .where(and(
         eq(grievances.organizationId, organizationId),
         gte(grievances.updatedAt, since),
         productionGrievanceCondition(),
       ))
+      .orderBy(desc(grievances.updatedAt))
       .limit(200);
-    const out: Array<NonNullable<Awaited<ReturnType<typeof scoreGrievanceRiskIn>>>> = [];
-    for (const r of rows) {
-      const snap = await scoreGrievanceRiskIn(tx, organizationId, r.id);
-      if (snap) out.push(snap);
-    }
-    return out;
+    return scoreRowsIn(tx, organizationId, rows);
   });
 }
-
-void sql

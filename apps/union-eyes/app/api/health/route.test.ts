@@ -139,9 +139,11 @@ describe('health route: HTTP status', () => {
   })
 
   it('answers 503 when the database does not answer', async () => {
-    execute.mockRejectedValue(new Error('connection refused'))
+    execute.mockRejectedValue(new Error('connect ECONNREFUSED pg.internal:5432'))
     const result = await probe()
     expect(result.checks.database?.status).toBe('fail')
+    // The answer is public: the reason, which names a host, stays in the log.
+    expect(JSON.stringify(result)).not.toContain('pg.internal')
     expect(result).toMatchObject({ status: 503, ok: false })
   })
 

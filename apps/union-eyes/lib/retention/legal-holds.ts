@@ -7,7 +7,8 @@ import { sql } from 'drizzle-orm'
 import { z } from 'zod'
 import type { RLSTx } from '@/lib/db/with-rls-context'
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit'
-import { DATA_CLASS_IDS } from './data-classes'
+import { ApiError } from '@/lib/api/errors'
+import { DATA_CLASS_IDS, DATA_CLASSES } from './data-classes'
 import { legalHoldSql, lockRetentionDecision } from './sql'
 
 export class LegalHoldError extends Error {
@@ -66,6 +67,21 @@ export async function releaseLegalHold(tx: RLSTx, actor: { organizationId: strin
     details: { dataClasses: current.data_classes, placedBy: current.placed_by },
   })
   return released
+}
+
+/** The data class a table's rows belong to, as the classification names its locations; null for a table no class names. */
+export const dataClassOfTable = (table: string): string | null =>
+  DATA_CLASSES.find((entry) => entry.locations.includes(`public.${table}`))?.id ?? null
+
+/**
+ * Refuses a deletion that a live hold covers. Every handler that deletes a row or a stored object of a classified record asks here, in the
+ * transaction that deletes it: the lock is the one holds are placed under, so a hold cannot land between the answer and the deletion.
+ * A record without an identifier of its own in the class (`resourceId: null`) is covered by the holds on the whole class.
+ */
+export async function refuseWhileHeld(tx: RLSTx, organizationId: string, records: ReadonlyArray<{ dataClass: string; resourceId: string | null }>): Promise<void> {
+  await lockRetentionDecision(tx, organizationId)
+  for (const { dataClass, resourceId } of records)
+    if (await legalHoldActive(tx, organizationId, dataClass, resourceId)) throw ApiError.conflict('This record is under a legal hold and cannot be deleted')
 }
 
 /** Whether a live hold covers the class (and resource): the predicate the storage guards apply. */

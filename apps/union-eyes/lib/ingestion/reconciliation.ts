@@ -369,7 +369,8 @@ type PriorState = Partial<{ status: string; priority: string | null; title: stri
  * administrator's own case authority (the case-domain guard decides); a case it refuses is reported, never forced. Each case is
  * reversed in its own savepoint. A document follows its cases: once every case that carries it is reversed, one the batch added is
  * retired and one it changed is put back. Timeline events, historical records and document links and versions are append-only, so
- * those the batch added to an existing case stay; they are reported (historyKept) and the verification names them. The reversal is
+ * those the batch added to an existing case stay; they are reported (historyKept), the verification names them, and the case shows
+ * them apart as added by a reversed import (lib/cases/imported-history.ts). The reversal is
  * its own sealed batch in the chain.
  */
 export async function reverseIngestionBatch(input: { organizationId: string; subjectBatchId: string; reason: string; reversedBy: string }): Promise<ReversalResult> {

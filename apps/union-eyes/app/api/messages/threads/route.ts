@@ -8,7 +8,7 @@ import { withApi } from '@/lib/api/with-api';
 import { ApiError } from '@/lib/api/errors';
 import { withRLSContext } from '@/lib/db/with-rls-context';
 import { getCaseActor } from '@/lib/cases/case-authorization';
-import { createMemberThread, listThreads, MAX_BODY, MAX_SUBJECT } from '@/lib/messaging/thread-access';
+import { createMemberThread, MAX_BODY, MAX_SUBJECT, THREAD_PAGE, threadPage } from '@/lib/messaging/thread-access';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,12 +18,13 @@ const createSchema = z.object({
   clientRequestId: z.guid().optional(),
 });
 
+const querySchema = z.object({ limit: z.coerce.number().int().min(1).max(100_000).default(THREAD_PAGE) });
+
 export const GET = withApi(
-  { auth: { required: true, minRole: 'member' }, openapi: { tags: ['Messages'], summary: 'List my conversations' } },
-  async () => {
+  { auth: { required: true, minRole: 'member' }, query: querySchema, openapi: { tags: ['Messages'], summary: 'List my conversations' } },
+  async ({ query }) => {
     const actor = await getCaseActor();
-    const threads = await withRLSContext(async (tx) => listThreads(tx, actor));
-    return { threads };
+    return withRLSContext(async (tx) => threadPage(tx, actor, query.limit));
   },
 );
 

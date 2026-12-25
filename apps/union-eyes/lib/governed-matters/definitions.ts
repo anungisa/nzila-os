@@ -26,6 +26,16 @@ const lastIndex = (ctx: ActContext, act: string) => ctx.history.map((h) => h.act
 /** A step that depends on how the earlier one was DECIDED, not merely that it was: the newest decision must be the favourable one. */
 const onlyAfter = (act: string, outcome: string, refusal: Words) => (ctx: ActContext): Words | null =>
   recorded(ctx, act).at(-1)?.payload.outcome === outcome ? null : refusal
+/** Closing ends every right of appeal, so it waits for the adopted appeal period unless the last appeal there is has been decided. */
+const appealsExhausted = (ctx: ActContext): Words | null => {
+  if (openAppeal(ctx)) return noOpenAppeal(ctx)
+  const last = ctx.history.findLast((h) => h.act === 'decided' || h.act === 'appeal_decided')
+  if (last?.act === 'appeal_decided' && last.payload.forum !== 'board') return null
+  const period = needs(ctx, 'appealDays')
+  if (typeof period !== 'number') return period
+  return ctx.now.getTime() - Date.parse(last?.recordedAt ?? '') >= period * DAY_MS ? null
+    : ['the appeal period has not ended: the matter closes after it, or once an appeal is decided', 'le délai d’appel n’est pas expiré : le dossier se ferme après ce délai, ou une fois l’appel tranché']
+}
 /** The appeal still waiting for its decision, if any. */
 const openAppeal = (ctx: ActContext) => (lastIndex(ctx, 'appealed') > lastIndex(ctx, 'appeal_decided') ? recorded(ctx, 'appealed').at(-1)! : null)
 /** One decision per opening: after it, the way to change the result is an appeal, or a decision to reopen. */
@@ -39,6 +49,13 @@ export const isTimeZone = (value: string) => {
     return false
   }
 }
+
+export const MATTER_ROLES = ['handler', 'body_member', 'subject', 'representative', 'observer'] as const
+export type MatterRole = (typeof MATTER_ROLES)[number]
+/** Who records a step unless it says otherwise: those who handle the matter or sit on its body. An observer reads. */
+export const RECORDERS: readonly MatterRole[] = ['handler', 'body_member']
+const APPELLANTS: readonly MatterRole[] = ['subject', 'representative', 'handler']
+const EVERY_PARTY: readonly MatterRole[] = ['handler', 'body_member', 'subject', 'representative']
 
 /** A refusal in English and in French: what failed, as the person recording the act reads it. */
 export type Words = readonly [en: string, fr: string]
@@ -54,6 +71,12 @@ export interface ActDefinition {
   terminal?: boolean
   /** Only a designated handler (party role) may record it. */
   handlerOnly?: boolean
+  /** The roster roles that may record a step that is not a decision; a decision is admitted by its mandate. Absent: RECORDERS. */
+  recordedBy?: readonly MatterRole[]
+  /** Acts whose author may not record this one: whoever decided does not hear the appeal. */
+  independentOf?: readonly string[]
+  /** One decision taken by several bodies, each under its own adopted authority: the policy names `<act>:<body>`. */
+  bodies?: { field: string; names: readonly string[] }
   /** A type-specific rule over the history, the opening and the organization's adopted parameters; a refusal names what failed. */
   check?: (ctx: ActContext) => Words | null
 }
@@ -78,6 +101,10 @@ export interface MatterTypeDefinition {
   subjectPermanent?: boolean
   /** Groups of decisions belonging to distinct authority domains: the adopted policy must name a different mandate kind for each. */
   separatedDecisions?: readonly (readonly string[])[]
+  /** Decisions, as the policy names them, that may share a mandate kind but never the same kind and power. */
+  distinctAuthorities?: readonly (readonly string[])[]
+  /** Fields of the opening that only these roles read; every other party is told that something is withheld. */
+  restrictedOpening?: { fields: readonly string[]; readers: readonly MatterRole[] }
   opening: z.ZodTypeAny
   acts: Readonly<Record<string, ActDefinition>>
 }
@@ -104,13 +131,15 @@ const TYPES: MatterTypeDefinition[] = [
     openerRole: 'handler',
     subjectRequired: false,
     // Those who decided a dispute never hear its appeal.
-    separatedDecisions: [['decided', 'appeal_decided']],
+    separatedDecisions: [['decided', 'appeal_decided:board'], ['decided', 'appeal_decided:convention']],
+    distinctAuthorities: [['appeal_decided:board', 'appeal_decided:convention']],
     opening: z.object({ claimantComponentRef: ref, respondentComponentRef: ref, summary: text }).strict(),
     acts: {
       decided: { ...decided([], z.enum(['claimant', 'respondent', 'shared', 'dismissed'])), check: decidedOnce },
       appealed: {
         payload: z.object({ forum: z.enum(['board', 'convention']), grounds: text }).strict(),
         after: ['decided'],
+        recordedBy: APPELLANTS,
         // The board hears the first appeal and convention the second; convention's decision is final.
         check: (ctx) => {
           if (openAppeal(ctx)) return noOpenAppeal(ctx)
@@ -124,13 +153,15 @@ const TYPES: MatterTypeDefinition[] = [
         payload: z.object({ forum: z.enum(['board', 'convention']), outcome: z.enum(['upheld', 'varied', 'overturned']), reasons: text }).strict(),
         after: ['appealed'],
         decision: true,
+        bodies: { field: 'forum', names: ['board', 'convention'] },
+        independentOf: ['decided', 'appeal_decided'],
         check: (ctx) => {
           const appeal = openAppeal(ctx)
           if (!appeal) return ['no appeal is waiting for a decision', 'aucun appel n’est en attente de décision']
           return appeal.payload.forum === ctx.payload.forum ? null : ['the forum the appeal was made to decides it', 'l’instance saisie de l’appel est celle qui le tranche']
         },
       },
-      closed: { payload: z.object({ finalDisposition: text }).strict(), after: ['decided'], terminal: true, check: noOpenAppeal },
+      closed: { payload: z.object({ finalDisposition: text }).strict(), after: ['decided'], terminal: true, check: appealsExhausted },
     },
   },
   {
@@ -144,12 +175,13 @@ const TYPES: MatterTypeDefinition[] = [
       hearing_scheduled: { payload: z.object({ hearingDay: day, bodyRef: ref }).strict() },
       hearing_held: { payload: z.object({ summary: text }).strict(), after: ['hearing_scheduled'], evidenceRequired: true },
       decided: { ...decided(['hearing_held'], z.enum(['dismissed', 'reprimand', 'suspension', 'expulsion', 'other'])), check: decidedOnce },
-      appealed: { payload: z.object({ grounds: text }).strict(), after: ['decided'], check: noOpenAppeal },
+      appealed: { payload: z.object({ grounds: text }).strict(), after: ['decided'], recordedBy: APPELLANTS, check: noOpenAppeal },
       appeal_decided: {
         ...decided(['appealed'], z.enum(['upheld', 'varied', 'overturned'])),
+        independentOf: ['decided', 'appeal_decided'],
         check: (ctx) => (openAppeal(ctx) ? null : ['no appeal is waiting for a decision', 'aucun appel n’est en attente de décision']),
       },
-      closed: { payload: z.object({ finalDisposition: text }).strict(), after: ['decided'], terminal: true, check: noOpenAppeal },
+      closed: { payload: z.object({ finalDisposition: text }).strict(), after: ['decided'], terminal: true, check: appealsExhausted },
     },
   },
   {
@@ -162,8 +194,8 @@ const TYPES: MatterTypeDefinition[] = [
       .refine((v) => v.toDay >= v.fromDay, 'the release must end on or after its first day'),
     acts: {
       decided: decided([], z.enum(['approved', 'refused'])),
-      evidence_recorded: { payload: z.object({ description: text }).strict(), after: ['decided'], evidenceRequired: true },
-      closed: { payload: none, after: ['decided'], terminal: true },
+      evidence_recorded: { payload: z.object({ description: text }).strict(), after: ['decided'], evidenceRequired: true, recordedBy: EVERY_PARTY },
+      closed: { payload: none, after: ['decided'], terminal: true, recordedBy: EVERY_PARTY },
     },
   },
   {
@@ -205,7 +237,7 @@ const TYPES: MatterTypeDefinition[] = [
     acts: {
       options_recorded: { payload: z.object({ options: z.array(ref).min(1).max(20) }).strict() },
       deadline_set: { payload: z.object({ deadlineDay: day, purpose: text }).strict(), after: ['options_recorded'] },
-      choice_recorded: { payload: z.object({ option: ref }).strict(), after: ['options_recorded'], evidenceRequired: true },
+      choice_recorded: { payload: z.object({ option: ref }).strict(), after: ['options_recorded'], evidenceRequired: true, recordedBy: EVERY_PARTY },
       decided: decided(['options_recorded'], z.enum(['confirmed', 'varied', 'refused'])),
       closed: { payload: none, after: ['decided'], terminal: true },
     },
@@ -231,7 +263,7 @@ const TYPES: MatterTypeDefinition[] = [
     subjectRequired: true,
     opening: z.object({ institutionRef: ref, purpose: text }).strict(),
     acts: {
-      authorization_recorded: { payload: z.object({ scope: text }).strict(), evidenceRequired: true },
+      authorization_recorded: { payload: z.object({ scope: text }).strict(), evidenceRequired: true, recordedBy: EVERY_PARTY },
       request_sent: { payload: z.object({ sentDay: day }).strict(), after: ['authorization_recorded'] },
       material_received: {
         payload: z.object({ receivedDay: day, retentionRule: z.enum(['until_matter_closed', 'fixed_period']), retainUntilDay: day.nullable() }).strict()
@@ -267,6 +299,7 @@ const TYPES: MatterTypeDefinition[] = [
     label: { en: 'Accommodation', fr: 'Mesures d’adaptation' },
     openerRole: 'handler',
     subjectRequired: true,
+    restrictedOpening: { fields: ['restrictedMedicalDetail'], readers: ['handler', 'representative', 'subject'] },
     opening: z.object({ needSummary: text, restrictedMedicalDetail: z.string().trim().max(4000).nullable() }).strict(),
     acts: {
       employer_response_recorded: { payload: z.object({ summary: text }).strict(), evidenceRequired: true },
@@ -529,6 +562,7 @@ const TYPES: MatterTypeDefinition[] = [
       appeal_recorded: {
         payload: z.object({ grounds: text }).strict(),
         after: ['result_recorded'],
+        recordedBy: EVERY_PARTY,
         check: (ctx) => {
           const window = needs(ctx, 'appealDays')
           if (typeof window !== 'number') return window
@@ -618,13 +652,13 @@ const TYPES: MatterTypeDefinition[] = [
   },
 ]
 
-const role = z.enum(['handler', 'body_member', 'subject', 'representative', 'observer'])
+const role = z.enum(MATTER_ROLES)
 
 /** Acts every type shares. Roster changes are recorded acts; a note is never a decision. */
 export const COMMON_ACTS: Readonly<Record<string, ActDefinition>> = {
   party_granted: { payload: z.object({ principalUserId: ref, role }).strict(), handlerOnly: true },
   party_revoked: { payload: z.object({ principalUserId: ref, role }).strict(), handlerOnly: true },
-  note_recorded: { payload: z.object({ note: text }).strict() },
+  note_recorded: { payload: z.object({ note: text }).strict(), recordedBy: EVERY_PARTY },
   reopened: { payload: z.object({ reason: text }).strict(), decision: true },
 }
 

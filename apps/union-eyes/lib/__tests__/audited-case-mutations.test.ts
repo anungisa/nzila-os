@@ -52,12 +52,18 @@ describe('audited-case-mutations', () => {
       action: 'create',
       previousState: undefined,
       newState: { status: 'submitted' },
+      outcome: 'success',
       details: {
         event: 'case.created',
         caseId: 'case-1',
         source: 'api',
       },
     });
+  });
+
+  it('records a refused access as a failure, never as something that succeeded', async () => {
+    await auditCaseMutation({ event: CaseAuditEvent.CASE_ACCESS_DENIED, userId: 'user-1', organizationId: 'org-1', caseId: 'case-1', action: 'update' });
+    expect(mocks.auditDataMutation).toHaveBeenCalledWith(expect.objectContaining({ outcome: 'failure' }));
   });
 
   it('auditCaseMutation includes previousState for transitions', async () => {

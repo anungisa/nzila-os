@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PGlite } from '@electric-sql/pglite';
 import { pensionMembers } from '@/db/schema';
+import { isPensionAdministrator } from '@/lib/pension/pension-authority';
 import { createTableDatabase } from './support/pglite-tables';
 
 // DEF-0B10-PEN-RETIREMENT-ELIGIBILITY-LISTS-EVERY-PENSION-ENROLMENT-OF-THE-ORGANIZATION-TO-ANY-MEMBER
@@ -21,7 +22,7 @@ vi.mock('@/lib/api/framework', async () => {
       state.config = cfg;
       return (c: unknown) => handler(c);
     },
-    ApiError: { badRequest: make(400) },
+    ApiError: { badRequest: make(400), forbidden: make(403) },
   };
 });
 
@@ -39,9 +40,9 @@ async function enrol(org: string, name: string, years: string) {
   );
 }
 
-const call = async (organizationId: string | undefined, query = '') => {
+const call = async (organizationId: string | undefined, query = '', role = 'secretary_treasurer') => {
   const { GET } = await import('../pension/retirement-eligibility/route');
-  return (GET as any)({ request: new Request(`http://localhost/api/pension/retirement-eligibility${query}`), organizationId, userId: 'officer-1' });
+  return (GET as any)({ request: new Request(`http://localhost/api/pension/retirement-eligibility${query}`), organizationId, userId: 'officer-1', user: { role } });
 };
 
 beforeAll(async () => {
@@ -64,6 +65,16 @@ describe('GET /api/pension/retirement-eligibility', () => {
   it('requires at least an officer, not the member floor', async () => {
     await import('../pension/retirement-eligibility/route');
     expect((state.config as { auth: { minRole: string } }).auth.minRole).toBe('officer');
+  });
+
+  it('refuses an officer who holds no pension administration role, and reads nothing', async () => {
+    for (const role of ['officer', 'vice_president', 'president']) {
+      const allowed = isPensionAdministrator(role);
+      const answer = call(ORG_A, '?threshold=25', role);
+      if (allowed) await expect(answer).resolves.toBeDefined();
+      else await expect(answer).rejects.toMatchObject({ status: 403 });
+    }
+    expect(isPensionAdministrator('officer')).toBe(false);
   });
 
   it('lists only the caller organization at the stated threshold, most service first, and says it is not an eligibility determination', async () => {

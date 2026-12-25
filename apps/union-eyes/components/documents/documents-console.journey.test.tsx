@@ -8,9 +8,9 @@ import { DocumentsConsole } from './documents-console';
 const DOC = '11111111-1111-4111-8111-111111111111';
 const language = vi.hoisted(() => ({ locale: 'en', organizationId: 'org-1' }));
 
-vi.mock('next-intl', () => ({
+vi.mock('next-intl', async () => ({
   useLocale: () => language.locale,
-  useTranslations: () => (key: string) => key,
+  useTranslations: (await import('@/tests/support/catalog-next-intl')).withCodeLabels(() => (key: string) => key),
 }))
 
 vi.mock('@/lib/hooks/use-organization', () => ({

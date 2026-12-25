@@ -6,6 +6,7 @@
  * Authority: docs/nzila-finalization/master-finalization-index.md
  */
 import { getTranslations } from 'next-intl/server';
+import { codeKey } from '@/lib/client/code-labels';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 
@@ -27,6 +28,8 @@ interface Cert {
   areas: { area: string; state: string }[];
   anchors?: Record<string, string>;
 }
+
+const STATE_KEYS: Record<string, string> = { PROVEN: 'stateProven', 'N/A': 'stateNotApplicable' };
 
 const REPO_ROOT_CANDIDATES = [
   path.resolve(process.cwd(), '..', '..'),
@@ -107,8 +110,8 @@ export default async function FinalGoPilotPage() {
         <ul className="mt-3 space-y-1 text-sm text-gray-700">
           {cert?.areas.map((a) => (
             <li key={a.area}>
-              <span className="text-gray-500">{a.area}:</span>{' '}
-              <span className="font-medium">{a.state}</span>
+              <span className="text-gray-500">{tx.has(`areaNames.${codeKey(a.area)}`) ? tx(`areaNames.${codeKey(a.area)}`) : a.area}:</span>{' '}
+              <span className="font-medium">{STATE_KEYS[a.state] ? tx(STATE_KEYS[a.state]) : a.state}</span>
             </li>
           ))}
         </ul>

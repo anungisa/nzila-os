@@ -17,6 +17,7 @@
  */
 
 import { useTranslations } from 'next-intl';
+import { useCodeLabel } from '@/lib/client/code-labels';
 import type {
   ContinuityInsight,
   ContinuityObservation,
@@ -320,6 +321,7 @@ function ContinuitySignalList({ signals }: { signals: ContinuitySignal[] }) {
 
 function StewardshipSignalList({ signals }: { signals: StewardshipSignal[] }) {
   const tx = useTranslations('screens.iCRAProfile');
+  const code = useCodeLabel();
   if (signals.length === 0) return null;
   const dotColor = (severity: StewardshipSignal['severity']) =>
     severity === 'elevated' ? 'bg-red-400' : severity === 'moderate' ? 'bg-amber-400' : 'bg-stone-300';
@@ -338,7 +340,7 @@ function StewardshipSignalList({ signals }: { signals: StewardshipSignal[] }) {
             <span className={`h-2 w-2 rounded-full shrink-0 ${dotColor(sig.severity)}`} />
             <span className="text-sm text-stone-800">{sig.label}</span>
             <span className="ml-auto text-[10px] uppercase tracking-wide text-stone-500">
-              {sig.severity}
+              {code('signalSeverity', sig.severity)}
             </span>
           </div>
         ))}

@@ -162,7 +162,7 @@ async function loadIntegrationById(organizationId: string, integrationId: string
     .limit(1);
 
   if (!config) {
-    throw new IntegrationError('Integration was not found for the authenticated organization', IntegrationProvider.CUSTOM, 'CONFIG_NOT_FOUND');
+    throw ApiError.notFound('Integration');
   }
 
   return config;

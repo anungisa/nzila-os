@@ -128,6 +128,8 @@ const claimTypeLabels: Record<string, string> = {
   discrimination_race: 'discrimination', discrimination_gender: 'discrimination',
   discrimination_age: 'discrimination', discrimination_disability: 'discrimination',
   harassment_sexual: 'harassment', harassment_workplace: 'harassment',
+  discrimination_other: 'discrimination', harassment_verbal: 'harassment', harassment_physical: 'harassment',
+  wage_dispute: 'wageHour', contract_dispute: 'contractViolation', retaliation: 'retaliation', wrongful_termination: 'termination', other: 'other',
   workplace_safety: 'safety', contract_violation: 'contractViolation',
 };
 

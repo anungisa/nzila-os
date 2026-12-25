@@ -15,8 +15,8 @@ const approvedReview = {
   reviewDate: '2026-10-04',
   approvedBy: 'approver@example.test',
   approvedAt: '2026-10-04T17:30:00.000Z',
-  evidence: REQUIRED_EVIDENCE.map((requirement) => ({
-    kind: 'export', requirement, reference: 'held privately', sha256: 'a'.repeat(64),
+  evidence: REQUIRED_EVIDENCE.map((requirement, index) => ({
+    kind: 'export', requirement, reference: 'held privately', sha256: String(index).repeat(64),
   })),
   findings: Object.fromEntries(REQUIRED_FINDINGS.map((name) => [name, 0])),
   controls: Object.fromEntries(REQUIRED_CONTROLS.map((name) => [name, true])),
@@ -69,10 +69,21 @@ describe('quarterly access review validation', () => {
   })
 
   it('accepts a file of the repository or a digest, and nothing else', () => {
-    const evidence = approvedReview.evidence.map(({ sha256: _digest, ...artifact }) => artifact)
+    const evidence = approvedReview.evidence.map(({ sha256: _digest, ...artifact }, index) => ({ ...artifact, reference: `reports/evidence-${index}.csv` }))
     expect(validateAccessReview({ ...approvedReview, evidence }, quarter, () => true)).toEqual([])
     expect(validateAccessReview({ ...approvedReview, evidence }, quarter, () => false)).toHaveLength(REQUIRED_EVIDENCE.length)
     expect(validateAccessReview({ ...approvedReview, evidence: evidence.map((item) => ({ ...item, reference: '/etc/hosts' })) }, quarter)).toHaveLength(REQUIRED_EVIDENCE.length)
+  })
+
+  it('rejects one artifact cited for two items, and a packet cited as its own evidence', () => {
+    const same = approvedReview.evidence.map((item) => ({ ...item, sha256: 'a'.repeat(64) }))
+    expect(validateAccessReview({ ...approvedReview, evidence: same }, quarter)).toHaveLength(REQUIRED_EVIDENCE.length - 1)
+    const file = approvedReview.evidence.map(({ sha256: _digest, ...item }, index) => ({ ...item, reference: index < 2 ? 'README.md' : `reports/evidence-${index}.csv` }))
+    expect(validateAccessReview({ ...approvedReview, evidence: file }, quarter, () => true)).toEqual([
+      `One artifact is cited for two items: ${REQUIRED_EVIDENCE[0]}; ${REQUIRED_EVIDENCE[1]}.`,
+    ])
+    const packet = file.map((item, index) => ({ ...item, reference: index === 0 ? 'reports/compliance/access-review/2026-Q4.json' : `reports/evidence-${index}.csv` }))
+    expect(validateAccessReview({ ...approvedReview, evidence: packet }, quarter, () => true)).toEqual([`A review packet is not evidence for itself: ${REQUIRED_EVIDENCE[0]}.`])
   })
 
   it('rejects missing findings, control results and exceptions', () => {

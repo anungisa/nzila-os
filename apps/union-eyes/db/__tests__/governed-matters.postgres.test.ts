@@ -32,6 +32,7 @@ const routes: Routes | null = URL
       adoption: (await import('@/app/api/governance/authority/rules/[id]/adoption/route')) as never,
       activate: (await import('@/app/api/governance/authority/rules/[id]/activate/route')) as never,
       mandates: (await import('@/app/api/governance/authority/mandates/route')) as never,
+      mandateState: (await import('@/app/api/governance/authority/mandates/[id]/state/route')) as never,
       mandateApproval: (await import('@/app/api/governance/authority/mandates/[id]/approval-request/route')) as never,
       mandateAccept: (await import('@/app/api/governance/authority/mandates/[id]/accept/route')) as never,
       decisions: (await import('@/app/api/governance/authority/approvals/[id]/decisions/route')) as never,
@@ -339,6 +340,27 @@ describe.skipIf(!URL)('governed matters on the canonical schema', () => {
       return harness.tenant('union_eyes_runtime', actor.organizationId, actor.id, (tx) => liveMembershipRoleIn(tx as never, actor.organizationId, actor.id))
     }
     expect(await bylaws(vp)).toBe('served')
+    // The checks that read the live administrator membership themselves, outside any route wrapper: membership facts, history, transfers, reviews.
+    const administers = async (actor: typeof pres) => {
+      const scope = { organizationId: actor.organizationId, actorUserId: actor.id }
+      const [{ isActiveOrganizationAdministrator }, { organizationMemberAdminIn, readMemberLifecycleIn }, { readMemberTransfersIn }] = await Promise.all([
+        import('@/lib/auth/organization-admin'), import('@/lib/membership/lifecycle/service'), import('@/lib/membership/lifecycle/transfers')])
+      const asked = <T>(work: (tx: never) => Promise<T>) =>
+        harness.tenant('union_eyes_runtime', actor.organizationId, actor.id, (tx) => work(tx as never)).catch((error) => (error as { status?: number }).status ?? String(error))
+      return {
+        profile: await asked((tx) => isActiveOrganizationAdministrator(tx, { userId: actor.id, organizationId: actor.organizationId })),
+        gate: await asked((tx) => organizationMemberAdminIn(tx, scope, false).then(() => true)),
+        facts: await asked((tx) => readMemberLifecycleIn(tx, scope, memberId).then(() => true)),
+        transfers: await asked((tx) => readMemberTransfersIn(tx, scope).then((page) => page.canManage)),
+      }
+    }
+    const memberId = randomUUID()
+    await admin.query(`INSERT INTO organization_members (exempt_from_per_capita, id, user_id, organization_id, role, status, is_primary, name, email, joined_at, created_at, updated_at)
+      VALUES (false, $1, $2, $3, 'member', 'active', true, 'Synthetic member', $4, now(), now(), now())`, [memberId, other.id, BRANCH, `synthetic-${tag}@example.test`])
+    const title = (role: string) => admin.query(`UPDATE user_management.organization_users SET role = $3 WHERE organization_id = $1 AND user_id = $2`, [BRANCH, vp.id, role])
+    await title('admin')
+    expect(await administers(vp)).toMatchObject({ profile: true, gate: true, facts: true, transfers: true })
+    await title('vice_president')
     expect((await open(pres, { matterType: 'excluded_management_appointment', title: 'Acting payroll manager', subjectMemberUserId: vp.id,
       opening: { position: 'Acting payroll manager', reason: 'Temporary vacancy in management', effectiveFromDay: '2026-08-01', effectiveUntilDay: '2026-07-01' } })).code).toBe('INVALID_OPENING')
     const opened = await open(pres, { matterType: 'excluded_management_appointment', title: 'Acting payroll manager', subjectMemberUserId: vp.id,
@@ -357,6 +379,9 @@ describe.skipIf(!URL)('governed matters on the canonical schema', () => {
     expect(await bylaws(treas)).toBe('served')
     // Nor does a decision that reads the live title inside its own transaction still see the office.
     expect(await liveRole(vp)).toBe('member')
+    await title('admin')
+    expect(await administers(vp)).toMatchObject({ profile: false, gate: 403, facts: 403, transfers: false })
+    await title('vice_president')
     expect(await liveRole(treas)).toBe('secretary_treasurer')
     // Nor does it open a matter as handler, which takes an office the person can exercise now.
     expect((await open(vp, { matterType: 'human_rights_notice', title: 'Opened by a suspended officer', subjectMemberUserId: null,
@@ -472,6 +497,7 @@ describe.skipIf(!URL)('governed matters on the canonical schema', () => {
 
   const OFFICE = { mandateKind: 'executive_office', power: 'approve' }
   const BOARD = { mandateKind: 'governance_review', power: 'issue_finding' }
+  const CONVENTION = { mandateKind: 'governance_review', power: 'request_corrective_action' }
   async function adoptMatters(types: Record<string, { decisions: Record<string, { mandateKind: string; power: string }>; parameters?: Record<string, number> }>) {
     const params = { kind: 'policy', key: 'governed-matters' }
     const appended = await call('versions', pres, { params, body: { content: { schema: 'ue.governed-matters.v1', types }, sourceInstrument: 'Synthetic executive resolution', namedApproverIds: [vp.id] } })
@@ -496,24 +522,87 @@ describe.skipIf(!URL)('governed matters on the canonical schema', () => {
   const byBoard = () => ({ decisionMandateId: boardSeat })
 
   it('a jurisdiction dispute is decided by the executive, appealed to the board and then to convention, and its record reads back in order', async () => {
-    await adoptMatters({ jurisdiction_dispute: { decisions: { decided: OFFICE, appeal_decided: BOARD } } })
-    const id = await begin('jurisdiction_dispute', { claimantComponentRef: 'Local 1', respondentComponentRef: 'Local 2', summary: 'Synthetic boundary dispute' })
+    await adoptMatters({ jurisdiction_dispute: { decisions: { decided: OFFICE, 'appeal_decided:board': BOARD, 'appeal_decided:convention': CONVENTION }, parameters: { appealDays: 30 } } })
+    expect((await call('rules', pres, { body: { domain: 'governance_review', operation: 'issue', issuerCapacities: ['executive'], allowedPowers: [BOARD.power, CONVENTION.power], maxTermDays: 365, requiresAcceptance: true, requiredIndependentApprovals: 1 } })).status).toBe(201)
+    await adopt('governance_review', 'issue')
+    const convention = randomUUID()
+    const seat = { holderUserId: off.id, kind: CONVENTION.mandateKind, powers: [CONVENTION.power], scope: { resourceIds: [BRANCH] }, sourceInstrument: 'Synthetic constitution art. 40 (convention)', effectiveAt: minutesAgo(), expiresAt: daysAhead(200) }
+    const asked = await call('mandateApproval', pres, { params: { id: convention }, body: { ...seat, namedApproverIds: [vp.id] } })
+    expect([asked.status, asked.code]).toEqual([201, undefined])
+    expect((await call('decisions', vp, { params: { id: asked.data.approvalRequestId }, body: { decision: 'approved' } })).status).toBe(201)
+    expect((await call('mandates', pres, { body: { ...seat, id: convention, approvalRequestId: asked.data.approvalRequestId } })).status).toBe(201)
+    expect((await call('mandateAccept', off, { params: { id: convention } })).status).toBe(200)
+    const id = await begin('jurisdiction_dispute', { claimantComponentRef: 'Local 1', respondentComponentRef: 'Local 2', summary: 'Synthetic boundary dispute' }, null, [vp, stew, off])
     expect(await step(stew, id, 'decided', { outcome: 'claimant', reasons: 'Board seat attempt' }, byBoard())).toBe('DECISION_MANDATE_NOT_HELD')
     expect(await step(vp, id, 'decided', { outcome: 'claimant', reasons: 'Historic territory' }, byOffice())).toBe(201)
+    expect(await step(pres, id, 'closed', { finalDisposition: 'Closed before anyone could appeal' })).toBe('PRECONDITION_FAILED')
     expect(await step(pres, id, 'appealed', { forum: 'convention', grounds: 'Skipping the board' })).toBe('PRECONDITION_FAILED')
     expect(await step(pres, id, 'appealed', { forum: 'board', grounds: 'Boundary misread' })).toBe(201)
     expect(await step(pres, id, 'closed', { finalDisposition: 'Closed over an open appeal' })).toBe('PRECONDITION_FAILED')
     // Those who decided do not hear the appeal.
-    expect(await step(vp, id, 'appeal_decided', { forum: 'board', outcome: 'upheld', reasons: 'My own decision' }, byOffice())).toBe('DECISION_MANDATE_NOT_HELD')
+    expect(await step(vp, id, 'appeal_decided', { forum: 'board', outcome: 'upheld', reasons: 'My own decision' }, byOffice())).toBe('DECIDED_EARLIER')
     expect(await step(stew, id, 'appeal_decided', { forum: 'board', outcome: 'varied', reasons: 'Split territory' }, byBoard())).toBe(201)
     expect(await step(pres, id, 'appealed', { forum: 'convention', grounds: 'Final appeal' })).toBe(201)
-    expect(await step(stew, id, 'appeal_decided', { forum: 'convention', outcome: 'upheld', reasons: 'Convention vote recorded' }, byBoard())).toBe(201)
+    // Nor does the board hear the appeal from its own decision, and its seat is not the convention's.
+    expect(await step(stew, id, 'appeal_decided', { forum: 'convention', outcome: 'upheld', reasons: 'Board attempt' }, byBoard())).toBe('DECIDED_EARLIER')
+    expect(await step(off, id, 'appeal_decided', { forum: 'convention', outcome: 'upheld', reasons: 'Another seat' }, byBoard())).toBe('DECISION_MANDATE_NOT_HELD')
+    expect(await step(off, id, 'appeal_decided', { forum: 'convention', outcome: 'upheld', reasons: 'Convention vote recorded' }, { decisionMandateId: convention })).toBe(201)
     expect(await step(pres, id, 'closed', { finalDisposition: 'Territory split as varied' })).toBe(201)
     const record = (await read(vp, id)).data
     expect(record.closed).toBe(true)
     expect((record.acts as { act: string }[]).map((a) => a.act).filter((a) => a !== 'party_granted'))
       .toEqual(['opened', 'decided', 'appealed', 'appeal_decided', 'appealed', 'appeal_decided', 'closed'])
   }, 120_000)
+
+  it('the respondent and an observer read a disciplinary matter but record neither its hearing nor its end, and its decider hears no appeal', async () => {
+    await adoptMatters({ internal_discipline: { decisions: { decided: OFFICE, appeal_decided: BOARD }, parameters: { appealDays: 0 } } })
+    const id = await begin('internal_discipline', { charges: 'Synthetic breach', constitutionalRefs: ['Art. 12'] }, mem.id)
+    expect(await step(pres, id, 'party_granted', { principalUserId: off.id, role: 'observer' })).toBe(201)
+    const hearing: Array<[string, Record<string, unknown>]> = [['hearing_scheduled', { hearingDay: '2026-05-01', bodyRef: 'Trial committee' }], ['hearing_held', { summary: 'Heard both sides' }]]
+    for (const [name, payload] of hearing) {
+      for (const reader of [mem, off]) expect([name, await step(reader, id, name, payload)]).toEqual([name, 'ROLE_CANNOT_RECORD'])
+      expect(await step(pres, id, name, payload)).toBe(201)
+    }
+    expect(await step(off, id, 'note_recorded', { note: 'An observer reads' })).toBe('ROLE_CANNOT_RECORD')
+    expect(await step(mem, id, 'note_recorded', { note: 'My answer to the charge' })).toBe(201)
+    expect(await step(vp, id, 'decided', { outcome: 'reprimand', reasons: 'On the evidence' }, byOffice())).toBe(201)
+    for (const reader of [mem, off]) expect(await step(reader, id, 'closed', { finalDisposition: 'Closed by a reader' })).toBe('ROLE_CANNOT_RECORD')
+    expect(await step(stew, id, 'appealed', { grounds: 'The body appeals for them' })).toBe('ROLE_CANNOT_RECORD')
+    expect(await step(mem, id, 'appealed', { grounds: 'A witness was refused' })).toBe(201)
+    expect(await step(vp, id, 'appeal_decided', { outcome: 'upheld', reasons: 'My own decision' }, byOffice())).toBe('DECIDED_EARLIER')
+    expect(await step(stew, id, 'appeal_decided', { outcome: 'varied', reasons: 'Too severe' }, byBoard())).toBe(201)
+    expect(await step(pres, id, 'closed', { finalDisposition: 'Reprimand withdrawn' })).toBe(201)
+  }, 120_000)
+
+  it('medical detail reaches the member and those who represent them, and nobody else on the matter', async () => {
+    const id = await begin('accommodation', { needSummary: 'Ergonomic workstation', restrictedMedicalDetail: 'Synthetic lumbar condition' }, mem.id, [vp])
+    for (const [person, role] of [[off, 'observer'], [treas, 'representative']] as const) expect(await step(pres, id, 'party_granted', { principalUserId: person.id, role })).toBe(201)
+    for (const reader of [pres, treas, mem]) expect((await read(reader, id)).data.acts[0].payload.restrictedMedicalDetail).toBe('Synthetic lumbar condition')
+    for (const reader of [vp, off]) {
+      const seen = (await read(reader, id)).data
+      expect(seen.acts[0]).toMatchObject({ payload: { needSummary: 'Ergonomic workstation' }, withheld: ['restrictedMedicalDetail'] })
+      expect(JSON.stringify(seen)).not.toContain('lumbar')
+    }
+    // Nor does recording an act answer with it.
+    const recorded = await act(vp, id, await revisionOf(id), { act: 'employer_response_recorded', payload: { summary: 'Workstation offered' }, evidenceRef: 'owned:synthetic/evidence' })
+    expect(recorded.status).toBe(201)
+    expect(JSON.stringify(recorded.data)).not.toContain('lumbar')
+    await adoptMatters({ accommodation: { decisions: { decided: OFFICE } } })
+    expect(await step(treas, id, 'decided', { outcome: 'accommodated', reasons: 'Deciding for my own client' }, byOffice())).toBe('REPRESENTATIVE_DECISION')
+  }, 120_000)
+
+  it('the report counts every matter its reader handles, past the page a list answers with, and the list goes on from its last matter', async () => {
+    const handler = who('officer')
+    await harness.setRole(handler.id, handler.organizationId, handler.role)
+    const total = 205
+    // The storage guards accept each of these through the service itself; the owner writes no row here.
+    for (let index = 0; index < total; index += 1) expect((await open(handler, { matterType: 'board_resolution', title: `Synthetic ${index}`, subjectMemberUserId: null, opening: { responsibility: 'board', summary: 'Counted', equityGrantRef: null } })).status).toBe(201)
+    expect((await call('report', handler, { method: 'GET', search: '?matterType=board_resolution' })).data).toMatchObject({ total, open: total, closed: 0, byLastAct: { opened: total } })
+    const first = (await call('matters', handler, { method: 'GET' })).data as unknown as Array<{ id: string }>
+    const rest = (await call('matters', handler, { method: 'GET', search: `?before=${first.at(-1)!.id}` })).data as unknown as Array<{ id: string }>
+    expect([first.length, rest.length]).toEqual([200, total - 200])
+    expect(new Set([...first, ...rest].map((m) => m.id)).size).toBe(total)
+  }, 300_000)
 
   const day = '2026-05-01'
   const decision = (outcome: string) => ({ outcome, reasons: 'Synthetic reasons' })
@@ -616,8 +705,13 @@ describe.skipIf(!URL)('governed matters on the canonical schema', () => {
     expect((await install(randomUUID())).code).toBe('VACANCY_NOT_DECLARED')
     expect(await issued()).toBe(0)
     expect(await step(pres, id, 'nomination_recorded', { nomineeUserId: successor.id, nominatorRef: 'Nomination 1' })).toBe(201)
+    // A second nominee, prepared before the office is filled.
+    expect(await step(pres, id, 'nomination_recorded', { nomineeUserId: treas.id, nominatorRef: 'Nomination 2' })).toBe(201)
+    const rival = await prepare(treas.id)
     expect((await install(id)).status).toBe(201)
     expect(await issued()).toBe(1)
+    // One vacancy fills one office: the other nominee is refused although nobody has recorded the installation yet.
+    expect((await install(id, rival)).code).toBe('VACANCY_ALREADY_FILLED')
     const filled = (successionRef: string) => step(pres, id, 'successor_installed', { successorUserId: successor.id, successionRef })
     expect(await filled(randomUUID())).toBe('SUCCESSOR_NOT_INSTALLED')
     // Issued is not installed: the successor accepts first.
@@ -627,5 +721,10 @@ describe.skipIf(!URL)('governed matters on the canonical schema', () => {
     expect((await read(pres, id)).data.closed).toBe(true)
     // A filled vacancy fills nothing else.
     expect((await install(id)).code).toBe('VACANCY_NOT_DECLARED')
+    // The office is vacated: issuing its next mandate directly would go around the vacancy, with or without an approval.
+    await adopt('executive_office', 'revoke')
+    expect((await call('mandateState', pres, { params: { id: incoming.id }, body: { change: 'revoke' } })).status).toBe(200)
+    expect((await call('mandates', pres, { body: { ...rival, kind: 'executive_office' } })).code).toBe('OFFICE_NEEDS_SUCCESSION')
+    expect(Number((await admin.query(`SELECT count(*)::int AS n FROM ue_authority_mandates WHERE id = $1`, [rival.id])).rows[0].n)).toBe(0)
   }, 180_000)
 })

@@ -24,9 +24,9 @@ import { refusalWords } from './refusal-words'
 import { activeMembershipSource } from '@/lib/authority/store/active-membership-source'
 import {
   admitAct,
-  governedMatterPolicySchema,
   GOVERNED_MATTER_POLICY_KEY,
   isClosed,
+  readGovernedMatterPolicy,
   rosterOf,
   type GovernedMatterPolicy,
   type RecordedAct,
@@ -78,6 +78,8 @@ export interface MatterActView {
   decisionMandateId: string | null
   recordedBy: string
   recordedAt: string
+  /** Fields this reader's role may not read. Their values never leave the store. */
+  withheld?: string[]
 }
 
 export interface MatterView extends MatterSummary {
@@ -88,9 +90,7 @@ export interface MatterView extends MatterSummary {
 async function adoptedPolicy(tx: RLSTx, organizationId: string): Promise<GovernedMatterPolicy | null> {
   const history = await readInstrumentHistory(drizzleExecutor(tx), { organizationId, kind: 'policy', key: GOVERNED_MATTER_POLICY_KEY })
   if (!history.current) return null
-  const parsed = governedMatterPolicySchema.safeParse(history.current.content)
-  // An adopted but unreadable policy confers nothing: decisions fail closed.
-  return parsed.success ? parsed.data : null
+  return readGovernedMatterPolicy(history.current.content)
 }
 
 async function audit(tx: RLSTx, actor: MatterActor, action: string, resourceId: string, operationId: string, details: Record<string, unknown>) {
@@ -152,10 +152,16 @@ export function derivedOperation(operationId: string, purpose: string): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${((parseInt(h[16], 16) & 3) | 8).toString(16)}${h.slice(17, 20)}-${h.slice(20, 32)}`
 }
 
-async function readActs(tx: RLSTx, matterId: string): Promise<MatterActView[]> {
-  const list = rows<Record<string, unknown>>(await tx.execute(sql`SELECT revision,act,payload,evidence_ref,decision_mandate_id,recorded_by,recorded_at
-    FROM public.ue_governed_matter_acts WHERE matter_id=${matterId}::uuid ORDER BY revision`))
-  return list.map((r) => ({
+/** The acts of each matter named, in order. A matter whose acts the caller may not read has no entry. */
+async function readActsOf(tx: RLSTx, matterIds: readonly string[]): Promise<Map<string, MatterActView[]>> {
+  const found = new Map<string, MatterActView[]>()
+  if (!matterIds.length) return found
+  const list = rows<Record<string, unknown>>(await tx.execute(sql`SELECT matter_id,revision,act,payload,evidence_ref,decision_mandate_id,recorded_by,recorded_at
+    FROM public.ue_governed_matter_acts WHERE ${sqlIn(sql`matter_id`, matterIds)} ORDER BY matter_id,revision`))
+  for (const r of list) found.set(String(r.matter_id), [...(found.get(String(r.matter_id)) ?? []), actView(r)])
+  return found
+}
+const actView = (r: Record<string, unknown>): MatterActView => ({
     revision: Number(r.revision),
     act: String(r.act),
     payload: (typeof r.payload === 'string' ? JSON.parse(r.payload) : r.payload) as Record<string, unknown>,
@@ -163,8 +169,7 @@ async function readActs(tx: RLSTx, matterId: string): Promise<MatterActView[]> {
     decisionMandateId: (r.decision_mandate_id as string | null) ?? null,
     recordedBy: String(r.recorded_by),
     recordedAt: iso(r.recorded_at),
-  }))
-}
+  })
 
 async function readMatterRow(tx: RLSTx, actor: MatterActor, matterId: string) {
   const [row] = rows<Record<string, unknown>>(await tx.execute(sql`SELECT id,matter_type,title,subject_member_user_id,opened_by,opened_at
@@ -176,7 +181,7 @@ async function readMatterRow(tx: RLSTx, actor: MatterActor, matterId: string) {
 
 function summarize(row: Record<string, unknown>, acts: MatterActView[], actor: MatterActor): MatterView {
   const type = typeOf(String(row.matter_type))
-  const history: RecordedAct[] = acts.map((a) => ({ act: a.act, revision: a.revision, payload: a.payload, recordedAt: a.recordedAt }))
+  const history: RecordedAct[] = acts.map((a) => ({ act: a.act, revision: a.revision, payload: a.payload, recordedAt: a.recordedAt, recordedBy: a.recordedBy }))
   const roster = rosterOf(history)
   const last = acts[acts.length - 1]
   return {
@@ -195,25 +200,53 @@ function summarize(row: Record<string, unknown>, acts: MatterActView[], actor: M
   }
 }
 
-export async function readMatterIn(tx: RLSTx, actor: MatterActor, matterId: string): Promise<MatterView> {
+/** The matter as the rules read it, restricted fields included. It is never what a caller is answered. */
+async function matterRecordIn(tx: RLSTx, actor: MatterActor, matterId: string): Promise<MatterView> {
   const row = await readMatterRow(tx, actor, matterId)
-  const acts = await readActs(tx, matterId)
-  if (acts.length === 0) throw new GovernedMatterError(404, 'MATTER_NOT_FOUND')
+  const acts = (await readActsOf(tx, [matterId])).get(matterId)
+  if (!acts) throw new GovernedMatterError(404, 'MATTER_NOT_FOUND')
   return summarize(row, acts, actor)
 }
 
-export async function listMattersIn(tx: RLSTx, actor: MatterActor, filter: { matterType?: string } = {}): Promise<MatterSummary[]> {
+export async function readMatterIn(tx: RLSTx, actor: MatterActor, matterId: string): Promise<MatterView> {
+  const matter = await matterRecordIn(tx, actor, matterId)
+  const restricted = typeOf(matter.matterType).restrictedOpening
+  if (!restricted || (restricted.readers as readonly (string | null)[]).includes(matter.myRole)) return matter
+  return {
+    ...matter,
+    acts: matter.acts.map((act) => act.act !== 'opened' ? act : {
+      ...act,
+      payload: Object.fromEntries(Object.entries(act.payload).filter(([field]) => !restricted.fields.includes(field))),
+      withheld: restricted.fields.filter((field) => field in act.payload),
+    }),
+  }
+}
+
+/** The caller's matters, newest first, a batch at a time: every one the store holds for them is reached. */
+async function* mattersOf(tx: RLSTx, actor: MatterActor, matterType: string | undefined, before?: string): AsyncGenerator<MatterView> {
+  for (let last = before, more = true; more;) {
+    const list = rows<Record<string, unknown>>(await tx.execute(sql`SELECT m.id,m.matter_type,m.title,m.subject_member_user_id,m.opened_by,m.opened_at
+      FROM public.ue_governed_matters m WHERE m.organization_id=${actor.organizationId}::uuid
+      ${matterType ? sql`AND m.matter_type=${matterType}` : sql``}
+      ${last ? sql`AND (m.opened_at,m.id) < (SELECT p.opened_at,p.id FROM public.ue_governed_matters p WHERE p.id=${last}::uuid)` : sql``}
+      ORDER BY m.opened_at DESC, m.id DESC LIMIT ${MATTER_PAGE}`))
+    const acts = await readActsOf(tx, list.map((row) => String(row.id)))
+    // The opener of a matter whose roster was never opened, or a revoked party, reads no acts: not theirs to see.
+    for (const row of list) if (acts.has(String(row.id))) yield summarize(row, acts.get(String(row.id))!, actor)
+    last = list.length ? String(list.at(-1)!.id) : undefined
+    more = list.length === MATTER_PAGE
+  }
+}
+
+/** One page of the caller's matters. A full page may be followed by another: ask again with its last matter as `before`. */
+export const MATTER_PAGE = 200
+export async function listMattersIn(tx: RLSTx, actor: MatterActor, filter: { matterType?: string; before?: string } = {}): Promise<MatterSummary[]> {
   if (filter.matterType) typeOf(filter.matterType)
-  const list = rows<Record<string, unknown>>(await tx.execute(sql`SELECT m.id,m.matter_type,m.title,m.subject_member_user_id,m.opened_by,m.opened_at
-    FROM public.ue_governed_matters m WHERE m.organization_id=${actor.organizationId}::uuid
-    ${filter.matterType ? sql`AND m.matter_type=${filter.matterType}` : sql``} ORDER BY m.opened_at DESC, m.id LIMIT 200`))
+  if (filter.before) await readMatterRow(tx, actor, filter.before)
   const out: MatterSummary[] = []
-  for (const row of list) {
-    const acts = await readActs(tx, String(row.id))
-    // The opener of a matter whose roster was never opened, or a revoked party, reads no acts: not listed.
-    if (acts.length === 0) continue
-    const { acts: _acts, roster: _roster, ...summary } = summarize(row, acts, actor)
+  for await (const { acts: _acts, roster: _roster, ...summary } of mattersOf(tx, actor, filter.matterType, filter.before)) {
     out.push(summary)
+    if (out.length === MATTER_PAGE) break
   }
   return out
 }
@@ -311,13 +344,14 @@ export interface MatterReport {
  */
 export async function reportMattersIn(tx: RLSTx, actor: MatterActor, matterType: string): Promise<MatterReport> {
   typeOf(matterType)
-  const summaries = (await listMattersIn(tx, actor, { matterType })).filter((m) => m.myRole === 'handler')
-  const report: MatterReport = { matterType, total: summaries.length, open: 0, closed: 0, byLastAct: {}, byOutcome: {} }
-  for (const summary of summaries) {
-    if (summary.closed) report.closed++
+  const report: MatterReport = { matterType, total: 0, open: 0, closed: 0, byLastAct: {}, byOutcome: {} }
+  for await (const matter of mattersOf(tx, actor, matterType)) {
+    if (matter.myRole !== 'handler') continue
+    report.total++
+    if (matter.closed) report.closed++
     else report.open++
-    report.byLastAct[summary.lastAct] = (report.byLastAct[summary.lastAct] ?? 0) + 1
-    const decided = (await readActs(tx, summary.id)).filter((a) => typeof a.payload.outcome === 'string').at(-1)
+    report.byLastAct[matter.lastAct] = (report.byLastAct[matter.lastAct] ?? 0) + 1
+    const decided = matter.acts.findLast((a) => typeof a.payload.outcome === 'string')
     if (decided) report.byOutcome[String(decided.payload.outcome)] = (report.byOutcome[String(decided.payload.outcome)] ?? 0) + 1
   }
   return report
@@ -326,6 +360,7 @@ export async function reportMattersIn(tx: RLSTx, actor: MatterActor, matterType:
 async function requireDecisionMandate(tx: RLSTx, actor: MatterActor, matter: MatterView, mandateId: string, authority: { mandateKind: string; power: string }) {
   if (matter.subjectMemberUserId === actor.userId || matter.myRole === 'subject')
     throw new GovernedMatterError(403, 'SELF_DECISION')
+  if (matter.myRole === 'representative') throw new GovernedMatterError(403, 'REPRESENTATIVE_DECISION')
   const mandates = await loadHolderMandates(drizzleExecutor(tx), actor.organizationId, actor.userId)
   const now = new Date()
   const held = mandates.find((m) => m.id === mandateId && m.kind === authority.mandateKind && m.powers.includes(authority.power)
@@ -343,7 +378,7 @@ export async function recordActIn(tx: RLSTx, actor: MatterActor, matterId: strin
       throw new GovernedMatterError(409, 'OPERATION_REUSED')
     return readMatterIn(tx, actor, matterId)
   }
-  const matter = await readMatterIn(tx, actor, matterId)
+  const matter = await matterRecordIn(tx, actor, matterId)
   if (matter.revision !== input.expectedRevision)
     throw new GovernedMatterError(409, 'MATTER_CHANGED')
   const type = typeOf(matter.matterType)
@@ -356,12 +391,13 @@ export async function recordActIn(tx: RLSTx, actor: MatterActor, matterId: strin
     evidenceRef: input.evidenceRef,
     actorRole: matter.myRole,
     actorIsOpener: matter.openedBy === actor.userId,
+    actorUserId: actor.userId,
     decisionMandateId: input.decisionMandateId,
     policy: await adoptedPolicy(tx, actor.organizationId),
     openingPayload: opened,
   })
   if (!admission.ok)
-    throw new GovernedMatterError(admission.refusal === 'HANDLER_REQUIRED' || admission.refusal === 'DECISION_MANDATE_REQUIRED' ? 403 : 409,
+    throw new GovernedMatterError(['HANDLER_REQUIRED', 'ROLE_CANNOT_RECORD', 'DECISION_MANDATE_REQUIRED', 'DECIDED_EARLIER'].includes(admission.refusal) ? 403 : 409,
       admission.refusal, admission.detail, admission.detailFr)
   await requireNamedMembers(tx, actor, admission.payload)
   if (typeof admission.payload.eligibilitySessionId === 'string')

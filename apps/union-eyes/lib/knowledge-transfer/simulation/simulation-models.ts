@@ -24,8 +24,8 @@ export interface SimulationScenario {
   affectedNodeIds: string[];
   /** For role-based scenarios: the union role(s) affected */
   affectedRoles?: string[];
-  /** Estimated timeline for loss/departure (weeks into future) */
-  timelineWeeks?: number;
+  /** For scenarios about a kind of dependency: every node of these categories is affected */
+  affectedCategories?: string[];
   /** Any additional context */
   context?: string;
 }

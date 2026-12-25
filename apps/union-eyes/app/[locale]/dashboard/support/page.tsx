@@ -8,24 +8,21 @@
 
 export const dynamic = 'force-dynamic';
 
-import { redirect } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { requireUser, isSystemAdmin } from '@/lib/api-auth-guard';
+import { readPlatformPage } from '@/lib/platform/platform-page';
 import { db } from '@/db/db';
 import { sql } from 'drizzle-orm';
-import { withSystemContext } from '@/lib/db/with-rls-context';
 import Link from 'next/link';
+import { TenantContentNotice } from '@/components/platform/tenant-content-notice';
 import {
-  Headphones,
   Clock,
   CheckCircle2,
-  AlertTriangle,
   TicketIcon,
   MessageSquare,
   BarChart3,
 } from 'lucide-react';
-import { getLocale, getTranslations } from 'next-intl/server';
+import { getTranslations } from 'next-intl/server';
 
 /* ── Types ── */
 interface OverviewStats {
@@ -33,11 +30,6 @@ interface OverviewStats {
   inProgressTickets: number;
   resolvedTickets: number;
   totalTickets: number;
-  openGrievances: number;
-  highPriorityGrievances: number;
-  inArbitration: number;
-  resolvedGrievances: number;
-  totalGrievances: number;
   avgResponseHours: number;
   avgResolutionHours: number;
   avgSatisfaction: number;
@@ -59,23 +51,11 @@ interface TicketRow {
   satisfactionRating: number | null;
 }
 
-interface GrievanceRow {
-  id: string;
-  grievanceNumber: string;
-  title: string;
-  status: string;
-  priority: string;
-  orgName: string;
-  createdAt: string;
-}
-
 interface OrgBreakdown {
   orgName: string;
   openTickets: number;
   resolvedTickets: number;
   avgSatisfaction: number | null;
-  openGrievances: number;
-  resolvedGrievances: number;
 }
 
 interface CategoryBreakdown {
@@ -104,28 +84,11 @@ async function loadOverview(): Promise<OverviewStats> {
     `)
   ).map((r: Record<string, unknown>) => r);
 
-  const [grievanceStats] = Array.from(
-    await db.execute(sql`
-      SELECT
-        COUNT(*) FILTER (WHERE status NOT IN ('settled', 'withdrawn', 'denied', 'closed')) as open_grievances,
-        COUNT(*) FILTER (WHERE priority IN ('high', 'urgent')) as high_priority,
-        COUNT(*) FILTER (WHERE status = 'arbitration') as in_arbitration,
-        COUNT(*) FILTER (WHERE status = 'settled') as resolved_grievances,
-        COUNT(*) as total_grievances
-      FROM grievances
-    `)
-  ).map((r: Record<string, unknown>) => r);
-
   return {
     openTickets: Number(ticketStats.open_tickets ?? 0),
     inProgressTickets: Number(ticketStats.in_progress_tickets ?? 0),
     resolvedTickets: Number(ticketStats.resolved_tickets ?? 0),
     totalTickets: Number(ticketStats.total_tickets ?? 0),
-    openGrievances: Number(grievanceStats.open_grievances ?? 0),
-    highPriorityGrievances: Number(grievanceStats.high_priority ?? 0),
-    inArbitration: Number(grievanceStats.in_arbitration ?? 0),
-    resolvedGrievances: Number(grievanceStats.resolved_grievances ?? 0),
-    totalGrievances: Number(grievanceStats.total_grievances ?? 0),
     avgResponseHours: Number(ticketStats.avg_response_hours ?? 0),
     avgResolutionHours: Number(ticketStats.avg_resolution_hours ?? 0),
     avgSatisfaction: Number(ticketStats.avg_satisfaction ?? 0),
@@ -173,29 +136,6 @@ async function loadTickets(statusFilter?: string): Promise<TicketRow[]> {
   return rows;
 }
 
-async function loadGrievances(): Promise<GrievanceRow[]> {
-  const rows = Array.from(
-    await db.execute(sql`
-      SELECT g.id, g.grievance_number, g.title, g.status, g.priority,
-             o.name as org_name, g.created_at::text
-      FROM grievances g
-      JOIN organizations o ON o.id = g.organization_id
-      ORDER BY
-        CASE g.priority WHEN 'urgent' THEN 1 WHEN 'high' THEN 2 WHEN 'medium' THEN 3 ELSE 4 END,
-        g.created_at DESC
-    `)
-  ).map((r: Record<string, unknown>) => ({
-    id: String(r.id),
-    grievanceNumber: String(r.grievance_number),
-    title: String(r.title),
-    status: String(r.status),
-    priority: String(r.priority),
-    orgName: String(r.org_name),
-    createdAt: String(r.created_at),
-  }));
-  return rows;
-}
-
 async function loadOrgBreakdown(): Promise<OrgBreakdown[]> {
   const rows = Array.from(
     await db.execute(sql`
@@ -203,9 +143,7 @@ async function loadOrgBreakdown(): Promise<OrgBreakdown[]> {
         o.name as org_name,
         COUNT(t.id) FILTER (WHERE t.status IN ('open', 'in_progress')) as open_tickets,
         COUNT(t.id) FILTER (WHERE t.status = 'resolved') as resolved_tickets,
-        ROUND(AVG(t.satisfaction_rating) FILTER (WHERE t.satisfaction_rating IS NOT NULL), 1) as avg_satisfaction,
-        (SELECT COUNT(*) FROM grievances g WHERE g.organization_id = o.id AND g.status NOT IN ('settled', 'withdrawn', 'denied', 'closed')) as open_grievances,
-        (SELECT COUNT(*) FROM grievances g WHERE g.organization_id = o.id AND g.status = 'settled') as resolved_grievances
+        ROUND(AVG(t.satisfaction_rating) FILTER (WHERE t.satisfaction_rating IS NOT NULL), 1) as avg_satisfaction
       FROM organizations o
       LEFT JOIN support_tickets t ON t.organization_id = o.id
       WHERE o.organization_type NOT IN ('platform', 'congress')
@@ -217,8 +155,6 @@ async function loadOrgBreakdown(): Promise<OrgBreakdown[]> {
     openTickets: Number(r.open_tickets ?? 0),
     resolvedTickets: Number(r.resolved_tickets ?? 0),
     avgSatisfaction: r.avg_satisfaction ? Number(r.avg_satisfaction) : null,
-    openGrievances: Number(r.open_grievances ?? 0),
-    resolvedGrievances: Number(r.resolved_grievances ?? 0),
   }));
   return rows;
 }
@@ -268,14 +204,6 @@ function statusColor(s: string) {
   return '';
 }
 
-function grievanceStatusVariant(s: string) {
-  if (s === 'filed' || s === 'investigating') return 'secondary' as const;
-  if (s === 'escalated' || s === 'mediation') return 'default' as const;
-  if (s === 'arbitration') return 'destructive' as const;
-  if (s === 'settled') return 'outline' as const;
-  return 'outline' as const;
-}
-
 /* ── Page ── */
 export default async function SupportDashboard({
   params: paramsPromise,
@@ -285,27 +213,16 @@ export default async function SupportDashboard({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const { locale: routeLocale } = await paramsPromise;
-  const locale = await getLocale();
   const t = await getTranslations('supportPage');
-  await requireUser();
-
-  // Cross-organization data (every tenant's tickets/grievances) requires
-  // genuine platform-staff authority, not an ordinary per-org role name.
-  const hasAccess = await isSystemAdmin();
-  if (!hasAccess) {
-    redirect(`/${routeLocale}/dashboard`);
-  }
-
   const params = await searchParams;
   const tab = params.tab ?? 'overview';
   const ticketFilter = params.status ?? 'all';
 
-  const [overview, tickets, grievances, orgBreakdown, categories, channels] =
-    await withSystemContext(() =>
+  const [overview, tickets, orgBreakdown, categories, channels] =
+    await readPlatformPage({ name: 'support', capability: 'platform.organization.manage', locale: routeLocale }, () =>
       Promise.all([
         loadOverview(),
         loadTickets(tab === 'tickets' ? ticketFilter : undefined),
-        loadGrievances(),
         loadOrgBreakdown(),
         loadCategoryBreakdown(),
         loadChannelBreakdown(),
@@ -315,7 +232,6 @@ export default async function SupportDashboard({
   const tabs = [
     { key: 'overview', label: t('tabOverview'), icon: BarChart3 },
     { key: 'tickets', label: t('tabTickets'), icon: TicketIcon },
-    { key: 'grievances', label: t('tabGrievances'), icon: AlertTriangle },
     { key: 'organizations', label: t('tabOrganizations'), icon: MessageSquare },
   ];
 
@@ -325,6 +241,7 @@ export default async function SupportDashboard({
         <h1 className="text-3xl font-bold tracking-tight">{t('title')}</h1>
         <p className="text-muted-foreground mt-1">{t('subtitle')}</p>
       </div>
+      <TenantContentNotice />
 
       {/* ── Tabs ── */}
       <div className="flex gap-2 border-b pb-2">
@@ -348,7 +265,7 @@ export default async function SupportDashboard({
       {tab === 'overview' && (
         <>
           {/* Stat cards */}
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-4 md:grid-cols-3">
             <Link href="?tab=tickets&status=open">
               <Card className="hover:shadow-md transition-shadow cursor-pointer">
                 <CardHeader className="pb-2">
@@ -360,21 +277,6 @@ export default async function SupportDashboard({
                 <CardContent>
                   <div className="text-2xl font-bold">{overview.openTickets}</div>
                   <p className="text-xs text-muted-foreground">{t('inProgressLabel', { count: overview.inProgressTickets })}</p>
-                </CardContent>
-              </Card>
-            </Link>
-
-            <Link href="?tab=grievances">
-              <Card className="hover:shadow-md transition-shadow cursor-pointer">
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm font-medium flex items-center gap-2">
-                    <Headphones className="h-4 w-4" />
-                    {t('activeCasesTitle')}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">{overview.openGrievances}</div>
-                  <p className="text-xs text-muted-foreground">{t('highPriorityLabel', { count: overview.highPriorityGrievances })}</p>
                 </CardContent>
               </Card>
             </Link>
@@ -408,34 +310,7 @@ export default async function SupportDashboard({
             </Card>
           </div>
 
-          {/* Pipeline + breakdowns */}
           <div className="grid gap-6 md:grid-cols-2">
-            {/* Grievance pipeline */}
-            <Card>
-              <CardHeader>
-                <CardTitle>{t('grievancePipelineTitle')}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  {[
-                    { label: t('pipelineHighPriority'), value: overview.highPriorityGrievances, variant: 'destructive' as const },
-                    { label: t('pipelineOpen'), value: overview.openGrievances, variant: 'secondary' as const },
-                    { label: t('pipelineArbitration'), value: overview.inArbitration, variant: 'outline' as const },
-                    { label: t('pipelineResolved'), value: overview.resolvedGrievances, variant: 'default' as const, color: 'text-green-600' },
-                  ].map((item) => (
-                    <div key={item.label} className="flex items-center justify-between border-b pb-3 last:border-0">
-                      <div className="flex items-center gap-2">
-                        <Badge variant={item.variant}>{item.label}</Badge>
-                      </div>
-                      <span className={`text-lg font-bold ${item.color ?? ''}`}>
-                        {item.value}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-
             {/* Ticket breakdown by category + channel */}
             <Card>
               <CardHeader>
@@ -476,10 +351,6 @@ export default async function SupportDashboard({
                     <div>
                       <span className="text-muted-foreground">{t('avgResolutionMetric')}</span>
                       <div className="font-bold">{overview.avgResolutionHours}h</div>
-                    </div>
-                    <div>
-                      <span className="text-muted-foreground">{t('totalGrievancesMetric')}</span>
-                      <div className="font-bold">{overview.totalGrievances}</div>
                     </div>
                   </div>
                 </div>
@@ -561,58 +432,6 @@ export default async function SupportDashboard({
         </>
       )}
 
-      {/* ───────── GRIEVANCES TAB ───────── */}
-      {tab === 'grievances' && (
-        <Card>
-          <CardHeader>
-            <CardTitle>
-              {t('grievancePipelineTitle')}
-              <span className="text-sm font-normal text-muted-foreground ml-2">
-                {t('grievancesCount', { count: grievances.length })}
-              </span>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b text-left">
-                    <th className="pb-2 font-medium">{t('tableNumber')}</th>
-                    <th className="pb-2 font-medium">{t('tableTitle')}</th>
-                    <th className="pb-2 font-medium">{t('tableOrganization')}</th>
-                    <th className="pb-2 font-medium">{t('tablePriority')}</th>
-                    <th className="pb-2 font-medium">{t('tableStatus')}</th>
-                    <th className="pb-2 font-medium">{t('tableFiled')}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {grievances.map((g) => (
-                    <tr key={g.id} className="border-b last:border-0">
-                      <td className="py-2 font-mono text-xs">{g.grievanceNumber}</td>
-                      <td className="py-2 max-w-75 truncate">{g.title}</td>
-                      <td className="py-2">{g.orgName}</td>
-                      <td className="py-2">
-                        <Badge variant={priorityVariant(g.priority)} className="capitalize">
-                          {g.priority}
-                        </Badge>
-                      </td>
-                      <td className="py-2">
-                        <Badge variant={grievanceStatusVariant(g.status)} className="capitalize">
-                          {g.status}
-                        </Badge>
-                      </td>
-                      <td className="py-2 text-muted-foreground">
-                        {new Date(g.createdAt).toLocaleDateString(locale)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
       {/* ───────── ORGANIZATIONS TAB ───────── */}
       {tab === 'organizations' && (
         <Card>
@@ -628,8 +447,6 @@ export default async function SupportDashboard({
                     <th className="pb-2 font-medium text-right">{t('tableOpenTickets')}</th>
                     <th className="pb-2 font-medium text-right">{t('tableResolvedTickets')}</th>
                     <th className="pb-2 font-medium text-right">{t('tableSatisfaction')}</th>
-                    <th className="pb-2 font-medium text-right">{t('tableActiveCases')}</th>
-                    <th className="pb-2 font-medium text-right">{t('tableResolvedGrievances')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -641,8 +458,6 @@ export default async function SupportDashboard({
                       <td className="py-2 text-right">
                         {o.avgSatisfaction ? `${o.avgSatisfaction}/5` : t('emptyDash')}
                       </td>
-                      <td className="py-2 text-right">{o.openGrievances}</td>
-                      <td className="py-2 text-right text-green-600">{o.resolvedGrievances}</td>
                     </tr>
                   ))}
                 </tbody>

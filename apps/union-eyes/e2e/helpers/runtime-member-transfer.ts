@@ -1,5 +1,6 @@
 /** Completes the documentary transfer beside the actual Demo03 transmittal.
  * Real invitation/MFA onboarding is separate; the transfer never moves access or cases. */
+import {honouringRateLimits} from './rate-limit-client'
 import {createHash,randomUUID} from 'node:crypto'
 import {readFileSync,statSync} from 'node:fs'
 import path from 'node:path'
@@ -50,7 +51,7 @@ export async function completeRuntimeMemberTransfer(input:{journey:RuntimePacket
    const outbox=path.join(directory,'invitation-outbox.jsonl');expect(statSync(outbox).mode&0o077).toBe(0)
    const delivered=readFileSync(outbox,'utf8').trim().split('\n').filter(Boolean).map(line=>packetObject(JSON.parse(line))).find(row=>row.to===U.memberPrimary.email&&typeof row.token==='string'&&createHash('sha256').update(row.token).digest('hex')===stored[0].token_hash)
    if(!delivered||typeof delivered.token!=='string')throw Error('Actual private fixture invitation bearer not found')
-   const guest=await request.newContext({baseURL:process.env.PLAYWRIGHT_BASE_URL});clients.push(guest)
+   const guest=honouringRateLimits(await request.newContext({baseURL:process.env.PLAYWRIGHT_BASE_URL}));clients.push(guest)
    const accepted=packetObject(await packetPayload(await guest.post('/api/auth/invite/accept',{data:{token:delivered.token,firstName:U.memberPrimary.firstName,lastName:U.memberPrimary.lastName}})))
    expect(accepted).toMatchObject({requiresMfa:true,user:{id:U.memberPrimary.userId,organizationId:destination,role:'member'}});expect(typeof accepted.challengeToken).toBe('string')
    const secret=fixture.users[U.memberPrimary.userId]?.mfaSecret;if(!secret)throw Error('Existing private MFA fixture required')

@@ -4,6 +4,7 @@
 export const dynamic = 'force-dynamic';
 import React from 'react';
 import { useCodeLabel } from '@/lib/client/code-labels';
+import { reportedCount } from '@/lib/organizations/reported-count';
 import Link from 'next/link';
 /**
  * Organization Detail Page
@@ -198,8 +199,8 @@ export default function OrganizationDetailPage() {
         parentId: node.parent_id ?? node.parentId ?? null,
         hierarchyPath: node.hierarchy_path ?? [],
         hierarchyLevel: node.hierarchy_level ?? 0,
-        memberCount: node.member_count ?? 0,
-        activeMemberCount: node.active_member_count ?? 0,
+        memberCount: node.member_count,
+        activeMemberCount: node.active_member_count,
         status: node.status ?? 'active',
         clcAffiliated: node.clc_affiliated ?? false,
         jurisdiction: null,
@@ -319,7 +320,7 @@ alert(t('archiveFailed'));
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">{t('totalMembersLabel')}</p>
-                <p className="text-2xl font-bold">{organization.memberCount || 0}</p>
+                <p className="text-2xl font-bold">{reportedCount(organization.memberCount)}</p>
               </div>
               <Users className="w-8 h-8 text-blue-600" />
             </div>
@@ -331,7 +332,7 @@ alert(t('archiveFailed'));
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">{t('activeClaimsLabel')}</p>
-                <p className="text-2xl font-bold text-orange-600">{organization.activeClaims || 0}</p>
+                <p className="text-2xl font-bold text-orange-600">{reportedCount(organization.activeClaims)}</p>
               </div>
               <FileText className="w-8 h-8 text-orange-600" />
             </div>
@@ -343,7 +344,7 @@ alert(t('archiveFailed'));
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">{t('subOrganizationsLabel')}</p>
-                <p className="text-2xl font-bold text-green-600">{organization.childCount || 0}</p>
+                <p className="text-2xl font-bold text-green-600">{reportedCount(organization.childCount)}</p>
               </div>
               <Network className="w-8 h-8 text-green-600" />
             </div>
@@ -355,7 +356,7 @@ alert(t('archiveFailed'));
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">{t('totalClaimsLabel')}</p>
-                <p className="text-2xl font-bold">{organization.totalClaims || 0}</p>
+                <p className="text-2xl font-bold">{reportedCount(organization.totalClaims)}</p>
               </div>
               <TrendingUp className="w-8 h-8 text-purple-600" />
             </div>
@@ -368,7 +369,7 @@ alert(t('archiveFailed'));
         <TabsList>
           <TabsTrigger value="overview">{t('overviewTab')}</TabsTrigger>
           <TabsTrigger value="analytics">{t('analyticsTab')}</TabsTrigger>
-          <TabsTrigger value="members">{t('membersTab')} ({organization.memberCount ?? 0})</TabsTrigger>
+          <TabsTrigger value="members">{t('membersTab')} ({reportedCount(organization.memberCount)})</TabsTrigger>
           <TabsTrigger value="hierarchy">{t('hierarchyTab')} ({children.length})</TabsTrigger>
           <TabsTrigger value="settings">{t('settingsTab')}</TabsTrigger>
         </TabsList>
@@ -412,7 +413,7 @@ alert(t('archiveFailed'));
                   <p className="text-sm">
                     {organization.updated_at 
                       ? new Date(organization.updated_at).toLocaleDateString(uiLocale)
-                      : "â€”"}
+                      : "—"}
                   </p>
                 </div>
               </div>
@@ -650,7 +651,7 @@ alert(t('archiveFailed'));
                           </div>
                           <div className="flex items-center gap-4">
                             <div className="text-right text-sm">
-                              <div className="font-medium">{child.memberCount || 0}</div>
+                              <div className="font-medium">{reportedCount(child.memberCount)}</div>
                               <div className="text-muted-foreground">{t('membersLabel')}</div>
                             </div>
                             <Badge variant="outline" className={childStatusInfo.color}>

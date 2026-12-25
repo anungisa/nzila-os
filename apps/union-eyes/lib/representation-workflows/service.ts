@@ -395,7 +395,7 @@ export async function recordRepresentation(
           'forbidden',
         )
       // The office title alone never signs for the union: the signatory names their explicit signing delegation.
-      const signing = await signingDelegationRefusalIn(tx, actor, data.signingDelegationId)
+      const signing = await signingDelegationRefusalIn(tx, actor, data.signingDelegationId, grievanceId)
       if (signing)
         await refuse(
           signing,

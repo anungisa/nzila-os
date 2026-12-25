@@ -173,6 +173,23 @@ export const GENERIC_FAILURE: Readonly<Record<FailureLanguage, string>> = {
 const BARE_SERVER_MESSAGES: ReadonlySet<string> = new Set(['Unauthorized', 'Forbidden', 'Not found', 'Internal server error']);
 
 const FRENCH_SERVER_MESSAGES: Readonly<Record<string, string>> = {
+  // Legal holds
+  'This record is under a legal hold and cannot be deleted': 'Une obligation légale de conservation s’applique à cet élément : il ne peut pas être supprimé.',
+  // Files and pension claims
+  'File content does not match its declared type': 'Le contenu du fichier ne correspond pas au type indiqué.',
+  'Pension benefit claims cannot be filed here. File the claim with your pension plan administrator.':
+    'Les demandes de prestations de retraite ne peuvent pas être déposées ici. Déposez la demande auprès de l’administrateur de votre régime de retraite.',
+  'Pension administration authority is required': 'L’autorisation d’administrer les régimes de retraite est requise.',
+  // Dictation, training results and votes
+  'This recording was already sent': 'Cet enregistrement a déjà été envoyé.',
+  'Insufficient voice transcription credits': 'Il ne reste plus assez de crédits de transcription vocale.',
+  'A result can be recorded only for someone who attended': 'Un résultat ne peut être consigné que pour une personne présente.',
+  'Open-roll voting is not available: ballots are secret.': 'Le vote par appel nominal n’est pas offert : les bulletins sont secrets.',
+  // Signatures on letters
+  'A signature carries your name as it is recorded on your membership, and a title you hold. Ask an administrator to correct your record.':
+    'Une signature porte votre nom tel qu’il figure à votre fiche de membre, et un titre que vous détenez. Demandez à l’administration de corriger votre fiche.',
+  'This signature states a name or a title that is no longer on your record. Create a new one.':
+    'Cette signature porte un nom ou un titre qui ne figure plus à votre fiche. Créez-en une nouvelle.',
   // Documents
   'A privileged or highly sensitive document must be filed on the case it belongs to. Outside a case nobody could open it. To keep it to yourself, choose the representative confidential label.':
     'Un document privilégié ou très sensible doit être versé au dossier auquel il appartient. Hors d’un dossier, personne ne pourrait l’ouvrir. Pour le garder pour vous, choisissez l’étiquette « Confidentiel au représentant ».',

@@ -14,6 +14,7 @@ import { logger } from '@/lib/logger';
 import {
   buildOrgAiTrace,
   getAiClient,
+  toGatewayDataClass,
   UE_APP_KEY,
   UE_PROFILES,
   UE_SYSTEM_ORG_ID,
@@ -158,7 +159,7 @@ export class MambaModel {
       appKey: UE_APP_KEY,
       profileKey,
       input: prompt,
-      dataClass: 'internal',
+      dataClass: toGatewayDataClass('confidential'),
     });
 
     const output = result.content?.trim();

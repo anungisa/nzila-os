@@ -8,6 +8,12 @@ import { Action, Field, Form, useProcedureOperation, useProcedureWords } from '.
 
 const ArbitrationReceipt = z.object({ id: z.string().uuid(), grievanceId: z.string().uuid(),
   arbitrationNumber: z.string().min(1), boardName: z.string().min(1), boardType: z.string().min(1), status: z.string() })
+/** arbitration_status, worded as the arbitration console words it. */
+const STATUS_WORDS: Record<string, [string, string]> = {
+  pending: ['Pending', 'En attente'], scheduled: ['Scheduled', 'Planifié'], in_progress: ['Hearing in progress', 'Audience en cours'],
+  adjourned: ['Adjourned', 'Ajourné'], reserved: ['Reserved (awaiting award)', 'Réservé (en attente de décision)'],
+  award_rendered: ['Award rendered', 'Décision rendue'], settled: ['Settled', 'Réglé'], withdrawn: ['Withdrawn', 'Retiré'],
+}
 const Input = ArbitrationReceipt.pick({ arbitrationNumber: true, boardName: true, boardType: true })
   .extend({ arbitrationNumber: z.string().trim().min(1).max(50), boardName: z.string().trim().min(1).max(255), boardType: z.string().trim().min(1).max(100) }).strict()
 
@@ -50,6 +56,6 @@ export function AdjudicationReferralConsole({ grievanceId }: { grievanceId: stri
     </Form>
     {attempt && <Action onClick={reconcile} disabled={op.busy}>{t('Reconcile the attempted referral', 'Vérifier le renvoi tenté')}</Action>}
     {op.feedback}
-    {receipt && <p role="status">{t('Saved proceeding independently read back', 'Procédure enregistrée relue indépendamment')}: {receipt.arbitrationNumber} · {receipt.status}</p>}
+    {receipt && <p role="status">{t('Saved proceeding independently read back', 'Procédure enregistrée relue indépendamment')}: {receipt.arbitrationNumber} · {STATUS_WORDS[receipt.status] ? t(...STATUS_WORDS[receipt.status]) : receipt.status}</p>}
   </section>
 }

@@ -6,6 +6,7 @@ const dialect = new PgDialect();
 const m = vi.hoisted(() => ({
   withOrganizationAuth: vi.fn(),
   hasMinRole: vi.fn(),
+  refuseWhileHeld: vi.fn(),
   persistAtomicAudit: vi.fn(),
   generateDemoEmployers: vi.fn(),
   generateDemoGrievances: vi.fn(),
@@ -47,6 +48,7 @@ vi.mock('@/lib/api-auth-guard', () => ({ hasMinRole: m.hasMinRole }));
 vi.mock('@/lib/audit/cape-audit-events', () => ({
   CAPE_AUDIT_EVENTS: { PILOT_DEMO_DATA_SEEDED: 'seeded', PILOT_DEMO_DATA_PURGED: 'purged' },
 }));
+vi.mock('@/lib/retention/legal-holds', () => ({ refuseWhileHeld: m.refuseWhileHeld }));
 vi.mock('@/lib/audit/atomic-audit', () => ({ persistAtomicAudit: m.persistAtomicAudit }));
 vi.mock('@/lib/pilot/cape-demo-data', () => ({
   generateDemoEmployers: m.generateDemoEmployers,

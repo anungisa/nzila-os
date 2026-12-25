@@ -253,7 +253,7 @@ export default async function TrustPage({
   const { locale } = await params;
   const resolvedSearch = searchParams ? await searchParams : undefined;
   const contextMode = parseInstitutionalMode(resolvedSearch?.context);
-  const contextProfile = getInstitutionalModeProfile(contextMode);
+  const contextProfile = getInstitutionalModeProfile(contextMode, locale);
   const t = await getTranslations({ locale, namespace: 'marketing.trust' });
   const tNote = await getTranslations({ locale, namespace: 'continuityNotes.trust' });
   const copy = TRUST_COPY[locale as keyof typeof TRUST_COPY] ?? TRUST_COPY['en-CA'];
@@ -301,7 +301,7 @@ export default async function TrustPage({
         }
         heading={t('heroHeading')}
         description={t('heroDescription')}
-        contextKicker={`${contextProfile.label} ${copy.contextLabel}`}
+        contextKicker={locale.startsWith('fr') ? `Contexte\u00a0: ${contextProfile.label.toLowerCase()}` : `${contextProfile.label} ${copy.contextLabel}`}
         contextNote={contextProfile.heroFraming}
         cta={
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
@@ -451,7 +451,7 @@ export default async function TrustPage({
             {copy.maturityBody}
           </p>
           <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-            {governanceMaturityDimensions.map((dimension) => (
+            {(governanceMaturityDimensions[locale as keyof typeof governanceMaturityDimensions] ?? governanceMaturityDimensions['en-CA']).map((dimension) => (
               <article key={dimension.key} className="rounded-lg border border-slate-200 bg-white p-4">
                 <h3 className="mb-1 text-sm font-semibold text-slate-900">{dimension.label}</h3>
                 <p className="text-xs text-slate-600">{dimension.focus}</p>

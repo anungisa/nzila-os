@@ -253,7 +253,7 @@ describe('AdminPage: users', () => {
   it('changes a status with PUT, tells the user, and reads the list again', async () => {
     renderPage();
     open(enCA.admin.sections.userManagement);
-    fireEvent.click(await screen.findByRole('button', { name: 'active' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Active' }));
 
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('User status updated'));
     const put = callsTo('/api/admin/users/user-1', 'PUT')[0];
@@ -265,7 +265,7 @@ describe('AdminPage: users', () => {
     server.userPut = () => Response.json({ error: 'Forbidden' }, { status: 403 });
     renderPage();
     open(enCA.admin.sections.userManagement);
-    fireEvent.click(await screen.findByRole('button', { name: 'active' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Active' }));
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('The status could not be changed: You do not have permission to do this.'));
     expect(toast.success).not.toHaveBeenCalled();

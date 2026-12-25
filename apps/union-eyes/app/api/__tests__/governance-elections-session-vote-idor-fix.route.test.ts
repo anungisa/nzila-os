@@ -88,6 +88,30 @@ describe('governance/elections/sessions/[id]/vote route (IDOR + eligibility fix)
     expect(m.castVote).not.toHaveBeenCalled();
   });
 
+  it('refuses an open-roll ballot before anything is cast: ballots are secret', async () => {
+    const { POST } = await loadRoute();
+    await expect(
+      POST({
+        request: { url: 'http://localhost/api/governance/elections/sessions/s1/vote' },
+        body: { optionId: '11111111-1111-1111-1111-111111111111', isAnonymous: false },
+        organizationId: 'org-1',
+        userId: 'user-1',
+      }),
+    ).rejects.toMatchObject({ status: 400 });
+    expect(m.castVote).not.toHaveBeenCalled();
+  });
+
+  it('GET says that a certified result is recorded and never shows its counts to a member', async () => {
+    m.hasVoted.mockResolvedValue(false);
+    m.db.select.mockReturnValue({
+      from: vi.fn(() => ({ where: vi.fn(async () => [{ id: 's1', organizationId: 'org-1', status: 'closed', metadata: { externalResult: { yes: 41, no: 12 } } }]) })),
+    } as any);
+    const { GET } = await loadRoute();
+    const result: any = await GET({ request: { url: 'http://localhost/api/governance/elections/sessions/s1/vote' }, organizationId: 'org-1', userId: 'user-1' });
+    expect(result.session).toMatchObject({ id: 's1', externalResultRecorded: true });
+    expect(JSON.stringify(result.session)).not.toMatch(/41|externalResult"/);
+  });
+
   it('GET never returns individual vote rows, only options and own participation', async () => {
     m.hasVoted.mockResolvedValue(true);
     const selectFrom: unknown[] = [];

@@ -251,7 +251,7 @@ describe('analytics dashboard: what it shows', () => {
     stubFetch(standardRouter())
     const { unmount } = renderDashboard()
     await user.click(await screen.findByRole('tab', { name: 'Trends' }))
-    expect(screen.getByText('increasing')).toBeInTheDocument()
+    expect(screen.getByText('Increasing')).toBeInTheDocument()
     expect(screen.getByText('(75.0% confidence)')).toBeInTheDocument()
     expect(screen.getByText('2 anomalies detected')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'View Details' })).not.toBeInTheDocument()

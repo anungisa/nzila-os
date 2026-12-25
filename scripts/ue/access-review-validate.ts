@@ -141,6 +141,8 @@ export function validateAccessReview(
     errors.push('Each evidence artifact must include a non-empty kind and reference.')
   } else {
     const artifacts = review.evidence as Record<string, unknown>[]
+    // One file cannot be the proof of two items: it would let a single unrelated file stand for the whole review.
+    const usedFor = new Map<string, string>()
     for (const requirement of REQUIRED_EVIDENCE) {
       const own = artifacts.filter((artifact) => artifact.requirement === requirement)
       if (own.length === 0) errors.push(`No evidence for: ${requirement}.`)
@@ -152,6 +154,18 @@ export function validateAccessReview(
         )
       ) {
         errors.push(`The evidence is neither a file here nor a SHA-256 of a private file: ${requirement}.`)
+      }
+      for (const artifact of own) {
+        const identities = [
+          ...(typeof artifact.sha256 === 'string' ? [artifact.sha256] : []),
+          ...(exists(String(artifact.reference)) ? [path.normalize(String(artifact.reference))] : []),
+        ]
+        const other = identities.map((identity) => usedFor.get(identity)).find((item) => item && item !== requirement)
+        if (other) errors.push(`One artifact is cited for two items: ${other}; ${requirement}.`)
+        for (const identity of identities) usedFor.set(identity, requirement)
+        if (identities.some((identity) => /access-review\/\d{4}-Q\d\.(?:json|md)$/.test(identity))) {
+          errors.push(`A review packet is not evidence for itself: ${requirement}.`)
+        }
       }
     }
   }

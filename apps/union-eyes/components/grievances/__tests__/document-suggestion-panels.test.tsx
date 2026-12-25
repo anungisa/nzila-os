@@ -18,7 +18,7 @@ const suggestion = {
   finalScore: 80,
   baseScore: 80,
   mlScore: 0,
-  reasons: ['Same agreement'],
+  reasons: ['same_agreement'],
   scoreBreakdown: {},
   documentType: 'award',
   linkedEntities: [],

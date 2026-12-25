@@ -8,6 +8,7 @@
 
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
+import { codeKey, useCodeLabel } from '@/lib/client/code-labels';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -166,11 +167,11 @@ export function StatusPage({ labels: labelsProp }: { labels?: StatusLabels } = {
           <dl className="grid grid-cols-2 gap-4 text-sm">
             <div>
               <dt className="font-medium text-muted-foreground">{l.uptime}</dt>
-              <dd className="mt-1">{formatUptime(status.uptime)}</dd>
+              <dd className="mt-1">{formatUptime(status.uptime, uiLocale)}</dd>
             </div>
             <div>
               <dt className="font-medium text-muted-foreground">{l.version}</dt>
-              <dd className="mt-1">{status.version}</dd>
+              <dd className="mt-1">{status.version === 'unknown' ? tx('unknownVersion') : status.version}</dd>
             </div>
             <div>
               <dt className="font-medium text-muted-foreground">{l.timestamp}</dt>
@@ -189,14 +190,30 @@ export function StatusPage({ labels: labelsProp }: { labels?: StatusLabels } = {
   );
 }
 
+/** The service and its state in the reader's words. The answer of /api/status carries them in English, for the programs that read it. */
+function useServiceWords() {
+  const tx = useTranslations('screens.statusPage');
+  return {
+    name: (service: ServiceHealth) => {
+      const key = `serviceNames.${codeKey(service.name)}`;
+      return tx.has(key) ? tx(key) : service.name;
+    },
+    message: (service: ServiceHealth) => {
+      const key = `serviceMessages.${codeKey(service.name)}.${service.status}`;
+      return tx.has(key) ? tx(key) : tx(`serviceStates.${service.status}`);
+    },
+  };
+}
+
 function ServiceCard({ service, labels }: { service: ServiceHealth; labels: StatusLabels }) {
   const tx = useTranslations('screens.statusPage');
   const uiLocale = useLocale();
+  const words = useServiceWords();
   return (
     <Card>
       <CardHeader>
         <div className="flex items-center justify-between">
-          <CardTitle className="text-lg">{service.name}</CardTitle>
+          <CardTitle className="text-lg">{words.name(service)}</CardTitle>
           <StatusBadge status={service.status} />
         </div>
       </CardHeader>
@@ -208,12 +225,10 @@ function ServiceCard({ service, labels }: { service: ServiceHealth; labels: Stat
               <span className="font-medium">{tx('responsetimeMs', { responseTime: service.responseTime })}</span>
             </div>
           )}
-          {service.message && (
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">{labels.statusLabel}</span>
-              <span className="font-medium">{service.message}</span>
-            </div>
-          )}
+          <div className="flex justify-between gap-4">
+            <span className="text-muted-foreground">{labels.statusLabel}</span>
+            <span className="font-medium text-right">{words.message(service)}</span>
+          </div>
           <div className="flex justify-between">
             <span className="text-muted-foreground">{labels.lastChecked}</span>
             <span className="font-medium">
@@ -227,6 +242,7 @@ function ServiceCard({ service, labels }: { service: ServiceHealth; labels: Stat
 }
 
 function StatusBadge({ status }: { status: ServiceStatus }) {
+  const code = useCodeLabel();
   const color = getStatusColor(status);
   const emoji = getStatusEmoji(status);
 
@@ -238,7 +254,7 @@ function StatusBadge({ status }: { status: ServiceStatus }) {
 
   return (
     <Badge variant={variants[color] || 'secondary'}>
-      {emoji} {status}
+      {emoji} {code('serviceStatus', status)}
     </Badge>
   );
 }

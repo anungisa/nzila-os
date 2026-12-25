@@ -64,6 +64,12 @@ pnpm exec playwright test --config playwright.proof-recovery-enabled.config.ts -
 pnpm exec playwright test --config playwright.proof-recovery-enabled.config.ts
 ```
 
+The browser harness repeats the host admission in a child Node process, `check-owned-host.mts`, before its first test: it compares every source commitment with the working tree and the observed database host with the restore custody. It is a separate process because the browser runner compiles specifications as CommonJS and cannot load the constructor sources, which use `import.meta`.
+
+The acting person is the organization administrator, because the operational controls page admits only operational administrators; that office opens the page and nothing else. Every recovery step still rests on the accepted, obligation-scoped `recover_proof` mandate.
+
+If a profile stops, the runner writes a public-safe `<profile>.stopped.json` naming the stage, the source line and the scenario titles that failed, and never the messages.
+
 The manifest creator is read-only and uses exclusive-create output. It records source/build/ownership bindings and existing producer digests; it grants nothing. Protect both private JSON files with mode0600. The browser journey refuses missing, stale or substituted bindings. Its hooks create only new, explicitly synthetic recovery rules/policy/mandates through actual governance routes. Rules and mandates must start in a fresh owned namespace; existing adopted authority is never replaced.
 
 The manifest binds the selected viewport profile. Immediately before the first governance write, the harness exclusively creates a mode0600 consumption marker in the existing private runtime state directory, keyed by immutable container ID and database fingerprint. That marker has no overwrite/removal path and is retained after both failure and success. A second profile or retry must use a fresh qualified clone and fresh bindings. Never reset, delete, reopen or rewrite a namespace, genuine producer, approval, recovery generation or history to make another profile pass. Preserve failed-run evidence until the owner/disposable harness authorizes separate closure.

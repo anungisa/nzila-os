@@ -8,6 +8,7 @@
  * read as authority here. The store writes the mutation and its audit record in ONE transaction, so a refused or failed
  * step leaves neither.
  */
+import { AUTHORITY_REFUSALS, MATTER_REFUSALS } from '@/lib/governed-matters/refusal-words'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { ApiError } from '@/lib/api/errors'
@@ -52,7 +53,8 @@ export function authorityErrorResponse(error: unknown): NextResponse {
   }
   if (error instanceof AuthorityStoreError) {
     const code = CODE.exec(error.message)?.[1] ?? error.code
-    return NextResponse.json({ success: false, error: error.code, code, message: error.message }, { status: STORE_STATUS[error.code] })
+    const known = MATTER_REFUSALS[code] ?? AUTHORITY_REFUSALS[code]
+    return NextResponse.json({ success: false, error: error.code, code, ...(known ? { message: known[0], messageFr: known[1] } : { message: error.message }) }, { status: STORE_STATUS[error.code] })
   }
   const sql = sqlState(error)
   if (sql && SQL_STATUS[sql.code]) {

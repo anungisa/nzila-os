@@ -7,7 +7,7 @@ import '@testing-library/jest-dom/vitest'
 import { DocumentBulkOperations } from './document-bulk-operations'
 
 const settings = vi.hoisted(() => ({ locale: 'en-CA' }))
-vi.mock('next-intl', () => ({ useLocale: () => settings.locale }))
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl(() => settings.locale))
 
 beforeEach(() => { settings.locale = 'en-CA'; vi.useFakeTimers() })
 afterEach(() => { cleanup(); vi.useRealTimers() })

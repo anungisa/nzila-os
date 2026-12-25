@@ -17,10 +17,9 @@ import { settleUnionEvidencePack } from '@/lib/evidence-settlement';
 import { logger } from '@/lib/logger';
 import { withRLSContext } from '@/lib/db/with-rls-context';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
-import { checkSessionDeletion, checkSessionOpening, checkSessionUpdate } from '@/lib/voting/session-lifecycle';
-import { sessionGovernanceSchema } from '@/lib/voting/decision-rule';
+import { requireSessionChange } from '@/lib/voting/session-change';
+import { checkSessionDeletion } from '@/lib/voting/session-lifecycle';
 import { sessionView } from '@/lib/voting/session-view';
-import { readOpeningFactsIn } from '@/lib/voting/eligibility-resolution';
 
 export const dynamic = 'force-dynamic';
 
@@ -69,16 +68,7 @@ export const PATCH = withApi(
   async ({ params, body, organizationId, userId }) => {
     const updated = await withRLSContext({ organizationId: organizationId! }, async (tx) => {
       const session = await getOwnedSession(params.id, organizationId);
-      const decision = checkSessionUpdate(session.status, body);
-      if (!decision.ok) throw ApiError.conflict(decision.message, { code: decision.code });
-      if (session.status === 'draft' && body.status === 'active') {
-        const governance = sessionGovernanceSchema.safeParse(session.settings ?? {});
-        const opening = checkSessionOpening({
-          conductMethod: governance.success ? governance.data.conduct?.method ?? null : null,
-          ...(await readOpeningFactsIn(tx, params.id)),
-        });
-        if (!opening.ok) throw ApiError.conflict(opening.message, { code: opening.code });
-      }
+      await requireSessionChange(tx, session, body);
       const row = await updateVotingSession(params.id, organizationId!, {
         ...body,
         startTime: body.startTime ? new Date(body.startTime) : undefined,

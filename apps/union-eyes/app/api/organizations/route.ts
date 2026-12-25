@@ -19,6 +19,7 @@ import {
   UUID_PATTERN,
 } from '@/lib/organizations/read-authority';
 import { ORGANIZATION_TYPES, isOrganizationType } from '@/types/organization';
+import { organizationProfileSettingsSchema } from '@/lib/organizations/profile-input';
 
 export const dynamic = 'force-dynamic';
 
@@ -204,6 +205,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'status must be text of at most 20 characters' }, { status: 400 });
   }
 
+  // The settings JSON is read as authority (credit balance, per-capita rate), so a new organization starts with its descriptive facts only.
+  const parsedSettings = organizationProfileSettingsSchema.safeParse(body.settings ?? {});
+  if (!parsedSettings.success) {
+    return NextResponse.json({ error: 'settings may state only sector and jurisdiction' }, { status: 400 });
+  }
+
   // Known callers post the organization type under three different field names
   // (type, organization_type, organizationType) — normalize rather than pick one
   // and silently drop the others (see #713-class DTO mismatch: this previously
@@ -305,7 +312,7 @@ export async function POST(req: NextRequest) {
           clcAffiliated: body.clc_affiliated ?? false,
           memberCount: body.member_count ?? 0,
           activeMemberCount: body.active_member_count ?? 0,
-          settings: body.settings ?? {},
+          settings: parsedSettings.data,
           featuresEnabled: body.features_enabled ?? [],
         })
         .returning();

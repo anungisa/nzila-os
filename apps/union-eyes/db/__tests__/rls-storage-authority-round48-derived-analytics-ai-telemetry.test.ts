@@ -137,10 +137,10 @@ describe('round 48 SYSTEM_ONLY: customer_nps_surveys', () => {
     expect(entry.dbExecutionPrincipal).toBe('SYSTEM_RUNTIME');
   });
 
-  it('page enforces isSystemAdmin() before any cross-org query', () => {
+  it('page reads across organizations only through the platform-staff gate', () => {
     const src = source('app/[locale]/dashboard/customer-success/page.tsx');
-    expect(src).toContain('isSystemAdmin');
-    expect(src).toContain('withSystemContext');
+    expect(src).toContain('await readPlatformPage(');
+    expect(src).not.toContain('withSystemContext');
   });
 });
 

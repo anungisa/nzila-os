@@ -110,6 +110,7 @@ describe('readGrievanceDetail', () => {
       employerName: null,
       cbaArticle: null,
       events: [],
+      importedHistory: [],
       governedDocuments: [],
       collaborators: [],
       effectiveAccess: { canViewInternal: true, isPrimaryOwner: true, isSecondaryCollaborator: false, accessRole: 'primary_owner', canManageAssignments: true, canUploadDocuments: true },
@@ -120,14 +121,14 @@ describe('readGrievanceDetail', () => {
   it('reads the grievance with its parts, and leaves what it does not carry empty', () => {
     const detail = readGrievanceDetail(body());
 
-    expect(detail).toMatchObject({ id: 'g-1', grievanceNumber: 'GR-1', status: 'filed', description: null, primaryLroId: null, events: [], governedDocuments: [], collaborators: [] });
+    expect(detail).toMatchObject({ id: 'g-1', grievanceNumber: 'GR-1', status: 'filed', description: null, primaryLroId: null, events: [], importedHistory: [], governedDocuments: [], collaborators: [] });
     expect(detail.effectiveAccess.isPrimaryOwner).toBe(true);
     // The mutable representative column of the row is not carried to the screen.
     expect(Object.keys(detail).join(' ')).not.toMatch(/union/i);
   });
 
   it('refuses a body that lacks a part the screen reads, instead of showing an empty list in its place', () => {
-    for (const missing of ['events', 'governedDocuments', 'collaborators', 'effectiveAccess', 'id', 'grievanceNumber', 'status']) {
+    for (const missing of ['events', 'importedHistory', 'governedDocuments', 'collaborators', 'effectiveAccess', 'id', 'grievanceNumber', 'status']) {
       expect(() => readGrievanceDetail(body({ [missing]: undefined })), missing).toThrow(/Unexpected API response/);
     }
     expect(() => readGrievanceDetail(body({ events: [{ eventType: 'x' }] }))).toThrow('an event id');

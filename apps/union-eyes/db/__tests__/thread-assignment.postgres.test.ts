@@ -16,7 +16,7 @@ import { seedMembership, seedUser, type Db } from './authority-kernel-harness'
 import type { RLSTx } from '@/lib/db/with-rls-context'
 import { assignThread, listTriageQueue } from '@/lib/messaging/thread-assignment'
 import { grantDesignation, revokeDesignation } from '@/lib/triage/designations'
-import { createMemberThread, findReadableThread, listThreads } from '@/lib/messaging/thread-access'
+import { createMemberThread, findReadableThread, threadPage } from '@/lib/messaging/thread-access'
 import { nativeActionUrl, installNativeBusinessContext, withNativeCanonicalActor } from '../../scripts/runtime/native-canonical-fixture'
 
 const URL = process.env.UE_AUTHORITY_COMBINED_URL
@@ -110,8 +110,8 @@ describe.skipIf(!URL)('conversation assignment on the combined deployed schema, 
 
     const result = await inOrg(ORG_A, U.triager, (tx) => assignThread(tx, actor(U.triager), { threadId: thread.id, action: 'assign', toStaffId: U.steward, reason: 'Scheduling' }, deps))
     expect(result).toEqual({ kind: 'ok', action: 'assign', staffId: U.steward })
-    expect(await inOrg(ORG_A, U.steward, (tx) => listThreads(tx, actor(U.steward)))).toHaveLength(1)
-    expect(await inOrg(ORG_A, U.other, (tx) => listThreads(tx, actor(U.other)))).toHaveLength(0)
+    expect((await inOrg(ORG_A, U.steward, (tx) => threadPage(tx, actor(U.steward)))).threads).toHaveLength(1)
+    expect((await inOrg(ORG_A, U.other, (tx) => threadPage(tx, actor(U.other)))).threads).toHaveLength(0)
     expect(await count(`SELECT count(*) AS n FROM message_thread_assignments WHERE thread_id=$1`, [thread.id])).toBe(1)
     expect(await audits('messages.thread.assign', thread.id)).toBe(1)
     expect(await count(`SELECT count(*) AS n FROM in_app_notifications WHERE user_id=$1`, [U.steward])).toBe(1)

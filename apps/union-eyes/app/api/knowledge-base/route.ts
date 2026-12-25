@@ -11,11 +11,11 @@ import { hasMinRole } from '@/lib/api-auth-guard';
 import { withApi } from '@/lib/api/framework';
 import { knowledgeBaseSourceCondition, resolveInterviewReader } from '@/lib/knowledge-transfer/governance/interview-access';
 import { knowledgeBaseReadScope, readerHasKnowledgeSuite } from '@/lib/knowledge-transfer/governance/kb-entitlement';
-import { knowledgeBaseParentSharedCondition } from '@/lib/knowledge-transfer/governance/kb-visibility';
+import { boundToRestrictedSource, knowledgeBaseParentSharedCondition } from '@/lib/knowledge-transfer/governance/kb-visibility';
 import { verifiedParentOf } from '@/lib/organizations/read-authority';
 import { db } from '@/db/db';
 import { knowledgeBase } from '@/db/schema';
-import { eq, and, ilike, or, sql, type SQL } from 'drizzle-orm';
+import { eq, and, ilike, not, or, sql, type SQL } from 'drizzle-orm';
 import { withSystemContext } from '@/lib/db/with-rls-context';
 
 // Any signed-in member of an organization may read its knowledge base: the read of the organization's own records runs in its tenant transaction
@@ -86,13 +86,19 @@ export const GET = withApi(
     createdAt: knowledgeBase.createdAt,
   };
 
+  // Material made from a case or a stored document is not in the general library. An administrator, who withdraws sources, is told that such a source
+  // exists, without its name or anything taken from it; a search would let its words be guessed, so a search leaves it out.
+  const listsRestricted = !q && (await hasMinRole('admin'));
+  const inLibrary = listsRestricted ? undefined : not(boundToRestrictedSource);
+
   // The organization's own rows, in its tenant transaction.
-  const ownRows = await db
-    .select(columns)
+  const ownRows = (await db
+    .select({ ...columns, restricted: boundToRestrictedSource })
     .from(knowledgeBase)
-    .where(and(eq(knowledgeBase.organizationId, orgId), sourceCondition, ...filters))
-    .orderBy(knowledgeBase.title)
-    .limit(200);
+    .where(and(eq(knowledgeBase.organizationId, orgId), sourceCondition, inLibrary, ...filters))
+    .orderBy(boundToRestrictedSource, knowledgeBase.title)
+    .limit(200))
+    .map(({ restricted, ...row }) => (restricted ? { ...row, title: null, sourceUrl: null, summary: null, tags: null, restricted: true } : row));
 
   // Also return aggregate counts per source_type
   const ownCounts = await db
@@ -101,7 +107,7 @@ export const GET = withApi(
       count: sql<number>`count(*)::int`,
     })
     .from(knowledgeBase)
-    .where(and(eq(knowledgeBase.organizationId, orgId), eq(knowledgeBase.isActive, true), sourceCondition))
+    .where(and(eq(knowledgeBase.organizationId, orgId), eq(knowledgeBase.isActive, true), sourceCondition, inLibrary))
     .groupBy(knowledgeBase.sourceType);
 
   // The parent's shared rows: another organization's rows, read as the system role. The condition names the parent, the shared rows and nothing else.
@@ -124,7 +130,7 @@ export const GET = withApi(
     : { parentRows: [], parentCounts: [] };
 
   const rows = [...ownRows, ...parentShared.parentRows.map((row) => ({ ...row, sharedByParent: true }))]
-    .sort((a, b) => (a.title ?? '').localeCompare(b.title ?? ''))
+    .sort((a, b) => Number(a.title === null) - Number(b.title === null) || (a.title ?? '').localeCompare(b.title ?? ''))
     .slice(0, 200);
   const countsBySource = new Map<string | null, number>();
   for (const entry of [...ownCounts, ...parentShared.parentCounts]) {

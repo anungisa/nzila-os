@@ -94,7 +94,7 @@ describe('representation protocol execution status (P0-C)', () => {
 
   it('adoption stamps the submitter as author, keeps settings, and still needs a different approver', async () => {
     m.stored.value = PROTOCOL_LRO_LED;
-    expect(await approveRepresentationProtocol('org', 'admin-b')).toMatchObject({ ok: false, code: 'NOT_FOUND' });
+    expect(await approveRepresentationProtocol('org', 'admin-b', null)).toMatchObject({ ok: false, code: 'NOT_FOUND' });
 
     expect(await submitLegacyRepresentationProtocolForApproval('org', 'admin-a')).toEqual({ ok: true });
     const written = m.update.mock.calls[0][0] as { value: typeof PROTOCOL_LRO_LED & { approval: Record<string, string> } };
@@ -104,7 +104,7 @@ describe('representation protocol execution status (P0-C)', () => {
 
     m.stored.value = written.value;
     expect(resolveStoredProtocol(m.stored.value)).toMatchObject({ status: 'pending_approval', executable: false });
-    expect(await approveRepresentationProtocol('org', 'admin-a')).toMatchObject({ ok: false, code: 'SELF_APPROVAL_FORBIDDEN' });
+    expect(await approveRepresentationProtocol('org', 'admin-a', null)).toMatchObject({ ok: false, code: 'SELF_APPROVAL_FORBIDDEN' });
   });
 
   it('adoption is refused for missing, already-provenanced and malformed records', async () => {
@@ -181,7 +181,7 @@ describe('representation protocol execution status (P0-C)', () => {
     const value = { ...PROTOCOL_OFFICER_LED, approval: { configuredBy: 'admin-a', configuredAt, approvedBy: 'admin-b' } };
     expect(resolveStoredProtocol({ ...value, approval: { ...value.approval, approvedAt: now.toISOString() } }, now).executable).toBe(true);
     m.stored.value = value;
-    expect(await approveRepresentationProtocol('org', 'admin-c')).toMatchObject({ ok: false, code: 'NOT_FOUND' });
+    expect(await approveRepresentationProtocol('org', 'admin-c', null)).toMatchObject({ ok: false, code: 'NOT_FOUND' });
     expect(m.update).not.toHaveBeenCalled();
     expect(m.audit).not.toHaveBeenCalled();
   });
@@ -202,13 +202,13 @@ describe('representation protocol execution status (P0-C)', () => {
   });
 
   it('approval is refused for the author and for nothing-to-approve, and recorded for another admin', async () => {
-    expect(await approveRepresentationProtocol('org', 'admin-a')).toMatchObject({ ok: false, code: 'NOT_FOUND' });
+    expect(await approveRepresentationProtocol('org', 'admin-a', null)).toMatchObject({ ok: false, code: 'NOT_FOUND' });
 
     m.stored.value = { ...PROTOCOL_LRO_LED, approval: { configuredBy: 'admin-a', configuredAt: '2026-10-01T00:00:00Z' } };
-    expect(await approveRepresentationProtocol('org', 'admin-a')).toMatchObject({ ok: false, code: 'SELF_APPROVAL_FORBIDDEN' });
+    expect(await approveRepresentationProtocol('org', 'admin-a', null)).toMatchObject({ ok: false, code: 'SELF_APPROVAL_FORBIDDEN' });
     expect(m.update).not.toHaveBeenCalled();
 
-    expect(await approveRepresentationProtocol('org', 'admin-b')).toMatchObject({ ok: true });
+    expect(await approveRepresentationProtocol('org', 'admin-b', null)).toMatchObject({ ok: true });
     const written = m.update.mock.calls[0][0] as { value: { approval: { approvedBy: string } } };
     expect(written.value.approval.approvedBy).toBe('admin-b');
     // judged against a locked row, and recorded in the same transaction as the approval
@@ -217,13 +217,13 @@ describe('representation protocol execution status (P0-C)', () => {
     expect(m.audit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ action: 'representation_protocol.approve', userId: 'admin-b' }));
 
     m.stored.value = approved();
-    expect(await approveRepresentationProtocol('org', 'admin-c')).toMatchObject({ ok: false, code: 'NOT_PENDING' });
+    expect(await approveRepresentationProtocol('org', 'admin-c', null)).toMatchObject({ ok: false, code: 'NOT_PENDING' });
     expect(m.audit).toHaveBeenCalledTimes(1);
   });
 
   it('does not report an approval whose audit record cannot be written', async () => {
     m.stored.value = { ...PROTOCOL_LRO_LED, approval: { configuredBy: 'admin-a', configuredAt: '2026-10-01T00:00:00Z' } };
     m.audit.mockRejectedValue(new Error('audit down'));
-    await expect(approveRepresentationProtocol('org', 'admin-b')).rejects.toThrow('audit down');
+    await expect(approveRepresentationProtocol('org', 'admin-b', null)).rejects.toThrow('audit down');
   });
 });

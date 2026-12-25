@@ -15,6 +15,7 @@
 "use client";
 
 import { useTranslations } from 'next-intl';
+import { useDocumentTagWords } from '@/components/documents/privacy-label-words';
 import * as React from "react";
 import {
   Search,
@@ -27,7 +28,7 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
+import { Badge, badgeVariants } from "@/components/ui/badge";
 import {
   Select,
   SelectContent,
@@ -91,6 +92,7 @@ export function DocumentSearchAdvanced({
   tags = [],
 }: DocumentSearchAdvancedProps) {
   const tx = useTranslations('screens.documentSearchAdvanced');
+  const tagWords = useDocumentTagWords();
   const [filters, setFilters] = React.useState<SearchFilters>({ query: "" });
   const [showSuggestions, setShowSuggestions] = React.useState(false);
   const [_saveDialogOpen, setSaveDialogOpen] = React.useState(false);
@@ -259,10 +261,11 @@ export function DocumentSearchAdvanced({
                     <Label className="mb-2 block">{tx('tags')}</Label>
                     <ScrollRegion className="flex flex-wrap gap-2 max-h-32 overflow-y-auto">
                       {tags.map((tag) => (
-                        <Badge
+                        <button
                           key={tag}
-                          variant={filters.tags?.includes(tag) ? "default" : "outline"}
-                          className="cursor-pointer"
+                          type="button"
+                          aria-pressed={filters.tags?.includes(tag) ?? false}
+                          className={badgeVariants({ variant: filters.tags?.includes(tag) ? "default" : "outline" })}
                           onClick={() => {
                             const current = filters.tags || [];
                             setFilters({
@@ -273,8 +276,8 @@ export function DocumentSearchAdvanced({
                             });
                           }}
                         >
-                          {tag}
-                        </Badge>
+                          {tagWords(tag)}
+                        </button>
                       ))}
                     </ScrollRegion>
                   </div>
@@ -343,7 +346,7 @@ export function DocumentSearchAdvanced({
           ))}
           {filters.tags?.map((tag) => (
             <Badge key={tag} variant="secondary">
-              #{tag}
+              #{tagWords(tag)}
               <button
                 onClick={() =>
                   setFilters({

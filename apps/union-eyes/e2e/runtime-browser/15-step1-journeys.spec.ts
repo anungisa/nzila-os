@@ -14,6 +14,7 @@ import { queryOwnedRuntime } from '../../scripts/runtime/db-inspect'
 import { PLATFORM_ORGANIZATION_ID } from '../../lib/authority/platform-organization'
 import { UE_TEST_ORGS } from '../../tests/fixtures/test-orgs'
 import { UE_TEST_USERS } from '../../tests/fixtures/test-users'
+import { settleOptionalCookieNotice } from '../helpers/auth'
 import { invitationAuthoritySnapshot, refuseInvalidInvitation, verifyInvitationFirstCase } from '../helpers/invitation-evidence'
 
 /**
@@ -341,6 +342,39 @@ test('a member starts a conversation; the inbox shows it and another organizatio
   const foreign = await (await runtimeRequestAs(U.memberSecondary.userId, UE_TEST_ORGS.secondary.id)).get(`/api/messages/threads/${threadId}`)
   expect([403, 404]).toContain(foreign.status())
   EVIDENCE.push({ journey: 'messages', project: testInfo.project.name, threadId, foreignStatus: foreign.status() })
+})
+
+test('an administrator is led from the bell to a notice addressed to them, and reading it clears the count', async ({ page }, testInfo) => {
+  // The escalation of an undeliverable mandatory notice is stored in this table for each administrator (lib/services/notification-service.ts).
+  const title = `Step 1 notice ${stamp()}`
+  const [row] = await sql<{ id: string }>(
+    `INSERT INTO in_app_notifications (user_id, organization_id, title, message, type)
+     VALUES ($1, $2::uuid, $3, 'A mandatory notice could not be delivered.', 'warning') RETURNING id::text`,
+    [U.adminPrimary.userId, PRIMARY, title],
+  )
+  await loginRuntimePage(page, U.adminPrimary.userId, PRIMARY)
+  await page.goto('/en-CA/dashboard')
+  await settleOptionalCookieNotice(page)
+  const bell = page.locator('a[data-unread-state="ready"]')
+  await expect(bell).toHaveAttribute('href', '/en-CA/dashboard/notifications')
+  await expect(bell).toHaveAccessibleName(/[1-9]\d* unread/i)
+  await bell.click()
+  await expect(page).toHaveURL(/\/en-CA\/dashboard\/notifications$/)
+  const notice = page.getByRole('heading', { name: title }).or(page.getByText(title, { exact: true })).first()
+  await expect(notice).toBeVisible()
+
+  await page.goto('/fr-CA/dashboard/notifications')
+  await expect(page.getByText(title, { exact: true }).first()).toBeVisible()
+  await page.getByRole('button', { name: 'Tout marquer comme lu' }).click()
+  await expect(page.locator('a[data-unread-state="ready"]')).toHaveAccessibleName(/^(?!.*[1-9]).*$/)
+  const [stored] = await sql<{ read: boolean }>(`SELECT read FROM in_app_notifications WHERE id = $1::uuid`, [row!.id])
+  expect(stored!.read).toBe(true)
+
+  // Nobody else reads it.
+  const other = await (await runtimeRequestAs(U.memberPrimary.userId, PRIMARY)).get('/api/notifications')
+  expect(other.status()).toBe(200)
+  expect(await other.text()).not.toContain(title)
+  EVIDENCE.push({ journey: 'notices', project: testInfo.project.name, notificationId: row!.id })
 })
 
 test('documents: the member library is named in both languages, and an unknown document is not found', async ({ page }, testInfo) => {

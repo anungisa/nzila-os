@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { describe, it } from 'node:test'
 import { readFileSync } from 'node:fs'
-import { retainedNextCleanupDecision, retainedQualificationAdmission, validateRetainedProfileResults } from './run-ue-retained-proof-qualification.mjs'
+import { retainedNextCleanupDecision, retainedProfileStop, retainedQualificationAdmission, validateRetainedProfileResults } from './run-ue-retained-proof-qualification.mjs'
 
 const phases = JSON.parse(readFileSync(new URL('../../apps/union-eyes/e2e/helpers/served-phase-manifest.json', import.meta.url))).phases
 const report = profile => ({ config: { configFile: '/owned/playwright.proof-recovery-enabled.config.ts', retries: 0 }, stats: { expected: 4, unexpected: 0, flaky: 0, skipped: 0 }, suites: [{ title: 'authorized-recovery.spec.ts', suites: [], specs: phases['proof-recovery-enabled-' + profile].assertions.map(assertion => ({ file: assertion.file, title: assertion.titlePath[0], tests: [{
@@ -33,6 +33,16 @@ describe('retained original programme evidence boundaries (no native execution)'
       const malformed = report('desktop'); mutation(malformed)
       assert.throws(() => validateRetainedProfileResults(malformed, 'desktop'))
     }
+  })
+  it('says where a stopped profile stopped, and never repeats a message', () => {
+    const stopped = report('desktop'), [failing] = stopped.suites[0].specs
+    failing.tests[0].results[0] = { status: 'failed', retry: 0, error: { message: 'member@example.invalid and postgresql://private', location: { file: '/owned/e2e/authorized-recovery.spec.ts', line: 61 } } }
+    const error = Error('postgresql://private'); error.stack = 'Error: postgresql://private\n at profileChild (file:///owned/tooling/scripts/run-ue-retained-proof-qualification.mjs:233:5)'
+    const stop = retainedProfileStop({ profile: 'desktop', stage: 'served-phase', error, report: stopped })
+    assert.deepEqual(stop, { schema: 'ue.retained-profile-stop.v1', profile: 'desktop', stage: 'served-phase', at: 'run-ue-retained-proof-qualification.mjs:233',
+      scenarios: [{ title: failing.title, status: 'failed', at: 'authorized-recovery.spec.ts:61' }] })
+    assert.doesNotMatch(JSON.stringify(stop), /private|example/)
+    assert.deepEqual(retainedProfileStop({ profile: 'mobile', stage: 'prepare-manifest', error: 'refused' }).scenarios, [])
   })
 })
 

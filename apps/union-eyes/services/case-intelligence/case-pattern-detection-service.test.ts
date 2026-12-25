@@ -88,7 +88,7 @@ describe('case-intelligence case-pattern-detection-service', () => {
 
     expect(result).toHaveLength(1);
     expect(result[0]?.caseId).toBe('case-allowed');
-    expect(result[0]?.matchReasons).toContain('Same agreement');
+    expect(result[0]?.matchReasons).toContain('same_agreement');
     expect(result[0]?.matchedDimensions.grievanceType).toBe(true);
   });
 

@@ -5,10 +5,9 @@
  * An investigation is a governed matter of type `restricted_investigation` (lib/governed-matters): kept apart from
  * grievances, visible only to its roster, with classified material recorded only by a designated handler.
  */
-import { z } from 'zod'
 import { withApi } from '@/lib/api/framework'
 import { parseBody, requireActor } from '@/lib/governance/authority-route-support'
-import { GOVERNED_MATTER_AUTH, openMatterBody, runMatter } from '@/lib/governed-matters/http'
+import { GOVERNED_MATTER_AUTH, listMattersQuery, openMatterBody, runMatter } from '@/lib/governed-matters/http'
 import { listMattersIn, openMatterIn } from '@/lib/governed-matters/store'
 
 export const dynamic = 'force-dynamic'
@@ -16,10 +15,10 @@ export const dynamic = 'force-dynamic'
 const openInvestigationBody = openMatterBody.omit({ matterType: true })
 
 export const GET = withApi(
-  { auth: GOVERNED_MATTER_AUTH, rlsOrgContext: false, query: z.object({}).strict(), openapi: { tags: ['Governance'], summary: 'List restricted investigations' } },
-  async ({ organizationId, userId }) => {
+  { auth: GOVERNED_MATTER_AUTH, rlsOrgContext: false, query: listMattersQuery.omit({ matterType: true }), openapi: { tags: ['Governance'], summary: 'List restricted investigations' } },
+  async ({ query, organizationId, userId }) => {
     const actor = requireActor({ organizationId, userId })
-    return runMatter(actor, (tx) => listMattersIn(tx, actor, { matterType: 'restricted_investigation' }))
+    return runMatter(actor, (tx) => listMattersIn(tx, actor, { ...query, matterType: 'restricted_investigation' }))
   },
 )
 

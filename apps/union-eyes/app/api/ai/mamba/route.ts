@@ -64,7 +64,7 @@ export const POST = withApi(
       organizationId,
       userId,
       userRole: String(user?.role ?? 'officer'),
-      dataClass: 'internal',
+      dataClass: 'confidential',
     });
     try {
       const validation = mambaRequestSchema.safeParse(body);

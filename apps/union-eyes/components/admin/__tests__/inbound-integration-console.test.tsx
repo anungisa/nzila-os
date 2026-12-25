@@ -21,7 +21,7 @@ function translate(key: string, values: Record<string, unknown> = {}) {
     ? value.replace(/\{(\w+)\}/g, (_match, token: string) => String(values[token] ?? ''))
     : key
 }
-vi.mock('next-intl', () => ({ useTranslations: () => translate }))
+vi.mock('next-intl', async () => ({ useTranslations: (await import('@/tests/support/catalog-next-intl')).withCodeLabels(() => translate) }))
 const SOURCE = '11111111-1111-4111-8111-111111111111',
   RECEIPT = '22222222-2222-4222-8222-222222222222',
   CASE = '33333333-3333-4333-8333-333333333333'
@@ -115,6 +115,7 @@ function install() {
   vi.stubGlobal('fetch', fetchMock)
   return {
     fetchMock,
+    receipts,
     publicationUnavailable: () => {
       publicationStatus = 501
     },
@@ -183,6 +184,19 @@ it('uses actual source/mapping/adoption/receipt endpoints and preserves a quaran
     source_record: original,
     decision: 'approved',
   })
+})
+
+it('says how to record an unresolved member, and offers no link that the server would refuse', async () => {
+  const { receipts } = install()
+  receipts.push({ id: RECEIPT, mappingVersion: 1, status: 'quarantined', reasonCode: 'MEMBER_IDENTITY_UNRESOLVED', attempts: 1, retryable: false, decision: null })
+  render(<InboundIntegrationConsole />)
+  await selectSource()
+  await userEvent.click(await screen.findByRole('button', { name: translate('reviewQuarantine') }))
+  const review = screen.getByRole('group', { name: translate('reviewQuarantine') })
+  expect(within(review).getByText(translate('memberUnresolvedHelp', { source: 'synthetic' }))).toBeInTheDocument()
+  expect(within(review).queryByRole('button', { name: translate('findCandidate') })).toBeNull()
+  expect(within(review).queryByRole('button', { name: translate('approve') })).toBeNull()
+  expect(within(review).getByRole('button', { name: translate('reject') })).toBeInTheDocument()
 })
 
 it('reports publication uncertainty and an unavailable destination honestly without taking any URL or secret from the operator', async () => {

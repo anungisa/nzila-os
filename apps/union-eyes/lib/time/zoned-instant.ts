@@ -11,6 +11,24 @@ export const CANADIAN_TIME_ZONES = [
   'America/Toronto', 'America/Iqaluit', 'America/Halifax', 'America/Moncton', 'America/St_Johns',
 ] as const
 
+/** What a person picks from: the city and the name of its time, in English and in French. */
+export const TIME_ZONE_WORDS: Record<(typeof CANADIAN_TIME_ZONES)[number], [string, string]> = {
+  'America/Vancouver': ['Vancouver (Pacific Time)', 'Vancouver (heure du Pacifique)'],
+  'America/Whitehorse': ['Whitehorse (Yukon Time)', 'Whitehorse (heure du Yukon)'],
+  'America/Edmonton': ['Edmonton (Mountain Time)', 'Edmonton (heure des Rocheuses)'],
+  'America/Yellowknife': ['Yellowknife (Mountain Time)', 'Yellowknife (heure des Rocheuses)'],
+  'America/Regina': ['Regina (Central Standard Time all year)', 'Regina (heure normale du Centre toute l’année)'],
+  'America/Winnipeg': ['Winnipeg (Central Time)', 'Winnipeg (heure du Centre)'],
+  'America/Toronto': ['Toronto (Eastern Time)', 'Toronto (heure de l’Est)'],
+  'America/Iqaluit': ['Iqaluit (Eastern Time)', 'Iqaluit (heure de l’Est)'],
+  'America/Halifax': ['Halifax (Atlantic Time)', 'Halifax (heure de l’Atlantique)'],
+  'America/Moncton': ['Moncton (Atlantic Time)', 'Moncton (heure de l’Atlantique)'],
+  'America/St_Johns': ['St. John’s (Newfoundland Time)', 'St. John’s (heure de Terre-Neuve)'],
+}
+
+/** The words of a recorded zone; a zone that is not offered keeps its identifier. */
+export const timeZoneWords = (zone: string): [string, string] => TIME_ZONE_WORDS[zone as keyof typeof TIME_ZONE_WORDS] ?? [zone, zone]
+
 const wallClock = (instant: number, timeZone: string) => {
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat('en-CA', { timeZone, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })

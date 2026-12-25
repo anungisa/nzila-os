@@ -11,8 +11,8 @@ import { z } from 'zod'
 import { failureLanguage, ScreenFailure, userFailureText } from '@/lib/client/api-envelope'
 import { authorityRequest, AuthorityRequestError, InstrumentView, post, type InstrumentDisplay } from '@/lib/governance/authority-client'
 import { actDefinition, COMMON_ACTS, isTimeZone, MATTER_TYPES, MATTER_TYPE_KEYS, type MatterTypeDefinition } from '@/lib/governed-matters/definitions'
-import { isClosed } from '@/lib/governed-matters/rules'
-import { CANADIAN_TIME_ZONES, showInZone, zonedInstant } from '@/lib/time/zoned-instant'
+import { isClosed, mayRecord } from '@/lib/governed-matters/rules'
+import { CANADIAN_TIME_ZONES, TIME_ZONE_WORDS, showInZone, timeZoneWords, zonedInstant } from '@/lib/time/zoned-instant'
 import { Action, Area, Field, Form, Select, control, useProcedureWords } from '@/components/procedure/controls'
 import { MemberAccount } from '@/components/procedure/member-account'
 import { MATTER_WORDS } from './matter-words'
@@ -26,6 +26,7 @@ const ActView = z.object({
   decisionMandateId: z.string().nullable(),
   recordedBy: z.string(),
   recordedAt: z.string(),
+  withheld: z.array(z.string()).optional(),
 })
 const Summary = z.object({
   id: z.string().uuid(),
@@ -47,6 +48,8 @@ const matterWord=(value:string,t:(en:string,fr:string)=>string)=>{
   return words?t(words[0],words[1]):t(`Untranslated code: ${value}`,`Code non traduit : ${value}`)
 }
 const ROLES = ['handler', 'body_member', 'representative', 'observer'] as const
+/** The store answers a page of this size when there may be more. */
+const PAGE = 200
 
 /** One input per field of an object schema; the submitted form is turned back into that object. */
 type FieldKind = 'text' | 'day' | 'instant' | 'zone' | 'member' | 'count' | 'enum' | 'list' | 'optional'
@@ -93,10 +96,10 @@ function SchemaFields({ schema, prefix, organizationId, zone }: { schema: z.ZodT
         ) : spec.kind === 'day' ? (
           <Field key={spec.name} label={human(spec.name)} name={`${prefix}${spec.name}`} type="date" required />
         ) : spec.kind === 'instant' ? (
-          <Field key={spec.name} label={`${human(spec.name)} — ${zone ?? t('in the time zone chosen here', 'dans le fuseau horaire choisi ici')}`} name={`${prefix}${spec.name}`} type="datetime-local" required />
+          <Field key={spec.name} label={`${human(spec.name)} — ${zone ? t(...timeZoneWords(zone)) : t('in the time zone chosen here', 'dans le fuseau horaire choisi ici')}`} name={`${prefix}${spec.name}`} type="datetime-local" required />
         ) : spec.kind === 'zone' ? (
           <Select key={spec.name} label={human(spec.name)} name={`${prefix}${spec.name}`} required>
-            {CANADIAN_TIME_ZONES.map((z) => <option key={z} value={z}>{z}</option>)}
+            {CANADIAN_TIME_ZONES.map((z) => <option key={z} value={z}>{t(...TIME_ZONE_WORDS[z])}</option>)}
           </Select>
         ) : spec.kind === 'member' ? (
           <MemberAccount key={spec.name} label={human(spec.name)} name={`${prefix}${spec.name}`} organizationId={organizationId} required />
@@ -112,11 +115,11 @@ function SchemaFields({ schema, prefix, organizationId, zone }: { schema: z.ZodT
   )
 }
 
-function nextActs(type: MatterTypeDefinition, matter: MatterDisplay): string[] {
+function nextActs(type: MatterTypeDefinition, matter: MatterDisplay, userId: string): string[] {
   const closed = isClosed(matter.acts, type)
   return [...Object.keys(type.acts), ...Object.keys(COMMON_ACTS)].filter((name) => {
     if (name === 'reopened') return closed
-    if (closed) return false
+    if (closed || !mayRecord(type, name, matter.myRole, matter.openedBy === userId)) return false
     const after = actDefinition(type, name)?.after
     return !after?.length || matter.acts.some((a) => after.includes(a.act))
   })
@@ -129,6 +132,7 @@ export function GovernedMatterConsole({ organizationId, userId, mayHandle = true
   const human=(value:string)=>matterWord(value,t)
   const french = t('en', 'fr') === 'fr'
   const [matters, setMatters] = useState<z.infer<typeof Summary>[] | null>(null)
+  const [more, setMore] = useState(false)
   const [selected, setSelected] = useState<MatterDisplay | null>(null)
   const [mandates, setMandates] = useState<InstrumentDisplay[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -145,6 +149,7 @@ export function GovernedMatterConsole({ organizationId, userId, mayHandle = true
     const own = await authorityRequest('/api/governance/authority/mandates', z.array(InstrumentView), signal).catch(() => [] as InstrumentDisplay[])
     if (signal.aborted) return
     setMatters(list)
+    setMore(list.length === PAGE)
     setMandates(own.filter((m) => m.instrumentType === 'mandate' && m.role === 'holder' && m.effective))
   }, [])
 
@@ -180,6 +185,11 @@ export function GovernedMatterConsole({ organizationId, userId, mayHandle = true
   }, [load, t, locale])
 
   const readMatter = (id: string, signal: AbortSignal) => authorityRequest(`/api/governed-matters/${id}`, Matter, signal)
+  const earlier = () => void run(async (signal) => {
+    const list = await authorityRequest(`/api/governed-matters?before=${matters!.at(-1)!.id}`, z.array(Summary), signal)
+    setMatters([...matters!, ...list])
+    setMore(list.length === PAGE)
+  })
   const select = (id: string) => void run(async (signal) => {
     setSelected(await readMatter(id, signal))
     setNextAct('')
@@ -223,6 +233,7 @@ export function GovernedMatterConsole({ organizationId, userId, mayHandle = true
             ))}
           </ul>
         )}
+        {more && <Action disabled={busy} onClick={earlier}>{t('Show earlier matters', 'Afficher les dossiers antérieurs')}</Action>}
       </section>
 
       {selected && selectedType && (
@@ -237,6 +248,7 @@ export function GovernedMatterConsole({ organizationId, userId, mayHandle = true
                   {Object.entries(a.payload).filter(([k]) => k !== 'openedBy' && k !== 'openerRole').map(([k, v]) => (
                     <div key={k} className="contents"><dt className="font-medium">{human(k)}</dt><dd>{shown(a.act, k, v)}</dd></div>
                   ))}
+                  {a.withheld?.map((k) => <div key={k} className="contents"><dt className="font-medium">{human(k)}</dt><dd>{t('Only the member and those who represent them can read this.', 'Seuls le membre et les personnes qui le représentent peuvent lire ces renseignements.')}</dd></div>)}
                   {a.evidenceRef && <div className="contents"><dt className="font-medium">{t('Evidence', 'Preuve')}</dt><dd>{a.evidenceRef}</dd></div>}
                 </dl>
               </li>
@@ -246,7 +258,7 @@ export function GovernedMatterConsole({ organizationId, userId, mayHandle = true
             <span>{t('Next act', 'Acte suivant')}</span>
             <select className={control} value={nextAct} onChange={(e) => setNextAct(e.target.value)}>
               <option value="">{t('Choose…', 'Choisir…')}</option>
-              {nextActs(selectedType, selected).map((name) => <option key={name} value={name}>{human(name)}</option>)}
+              {nextActs(selectedType, selected, userId).map((name) => <option key={name} value={name}>{human(name)}</option>)}
             </select>
           </label>
           {nextAct && (() => {

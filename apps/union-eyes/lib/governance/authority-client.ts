@@ -81,6 +81,18 @@ export const ApprovalView = z.object({
   myDecision: z.enum(['approved', 'rejected']).nullable(),
   canDecide: z.boolean(),
   denialReasons: z.array(z.string()),
+  mandateTerms: z.object({
+    holderUserId: z.string(),
+    powers: z.array(z.string()),
+    scope: z.record(z.string(), z.union([z.string(), z.array(z.string())])),
+    monetaryLimitMinor: z.number().nullable(),
+    currency: z.string().nullable(),
+    sourceInstrument: z.string(),
+    justification: z.string().nullable(),
+    effectiveAt: iso,
+    expiresAt: iso,
+    supersedesId: z.string().nullable(),
+  }).nullish(),
 })
 export type ApprovalDisplay = z.infer<typeof ApprovalView>
 

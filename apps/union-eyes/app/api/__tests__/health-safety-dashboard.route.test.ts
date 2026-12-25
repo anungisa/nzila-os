@@ -47,6 +47,14 @@ describe('health-safety/dashboard route (PR #752 round 17)', () => {
     expect(m.withRLSContext).toHaveBeenCalledWith({organizationId:'org-context-resolved',userId:'hs-reader'},expect.any(Function));expect(result.metrics.incidentScope).toBe('current_restricted_case_authority');
   });
 
+  it('counts a fatality as a critical incident', async () => {
+    const { GET } = await loadRoute();
+    await GET({ request: { url: 'http://localhost/api/health-safety/dashboard' }, organizationId: 'org-1' });
+    const text = m.sqlCalls.map((call) => call.strings.join('?')).join('\n');
+    expect(text).toMatch(/severity IN \('critical', 'fatal'\)/);
+    expect(text).not.toMatch(/severity\s*=\s*'critical'/);
+  });
+
   // DEF-0B8-HS-DASHBOARD-TRAINING-COMPLIANCE-IS-A-CONSTANT
   it('refuses a request with no organization context instead of reading every organization', async () => {
     const { GET } = await loadRoute();

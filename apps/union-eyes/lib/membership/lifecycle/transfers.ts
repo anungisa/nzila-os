@@ -1,4 +1,5 @@
 /** Transfers record allocation/onboarding/review, never move cases or mint destination account authority. */
+import { administrationSuspended } from '@/lib/auth/office-standing'
 import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import type { RLSTx } from '@/lib/db/with-rls-context'
@@ -104,7 +105,7 @@ export async function readMemberTransfersIn(tx: RLSTx, a: MemberActor, page = 1,
         "SELECT user_management.auth_business_org_authorized($1::uuid,ARRAY['admin']::text[]) AS allowed",
         [a.organizationId],
       )
-    ).rows[0]?.allowed === true
+    ).rows[0]?.allowed === true && !(await administrationSuspended({ userId: a.actorUserId, organizationId: a.organizationId }, tx))
   return {
     organizationId: a.organizationId,
     canManage: allowed,
@@ -130,6 +131,9 @@ export async function advanceMemberTransferIn(
     ),
   )[0]
   if (!first) throw new MemberLifecycleError(404, 'Transfer not found')
+  // The storage guard decides who administers each side; it does not know that an administrator's offices are suspended.
+  if (a.actorUserId !== first.memberUserId && (await administrationSuspended({ userId: a.actorUserId, organizationId: a.organizationId }, tx)))
+    throw new MemberLifecycleError(403, 'Current organization membership administration is required')
   await lockAuthorityReadSet(exec, {
     principalUserId: a.actorUserId,
     organizationId: a.organizationId,

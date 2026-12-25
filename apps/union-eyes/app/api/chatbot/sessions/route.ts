@@ -32,7 +32,7 @@ export const GET = withApi(
       organizationId,
       userId,
       userRole: user?.role ?? 'member',
-      dataClass: 'internal',
+      dataClass: 'member_personal',
     });
     const sessions = await sessionManager.getUserSessions(userId!, {
       organizationId: organizationId ?? undefined,
@@ -66,7 +66,7 @@ export const POST = withApi(
       organizationId,
       userId,
       userRole: user?.role ?? 'member',
-      dataClass: 'internal',
+      dataClass: 'member_personal',
     });
     const session = await sessionManager.createSession({
       userId: userId!,

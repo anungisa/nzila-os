@@ -12,6 +12,7 @@
 
 import * as React from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { ShieldCheck, Clock, FileText, AlertTriangle } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -71,6 +72,7 @@ export function ComplianceSummaryCard({
   className,
 }: ComplianceSummaryCardProps) {
   const t = useTranslations("leadershipDashboard.compliance");
+  const code = useCodeLabel();
   const uiLocale = useLocale();
   const gauges: Array<{
     icon: React.ElementType;
@@ -152,7 +154,7 @@ export function ComplianceSummaryCard({
                   variant={SEVERITY_VARIANT[alert.severity] ?? "outline"}
                   className="text-[9px] py-0 px-1.5 shrink-0"
                 >
-                  {alert.severity}
+                  {code('level', alert.severity)}
                 </Badge>
                 <span className="truncate flex-1">{alert.title}</span>
                 <span className="text-muted-foreground shrink-0">

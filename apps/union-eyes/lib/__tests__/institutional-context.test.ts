@@ -33,6 +33,18 @@ describe('lib/institutional-context', () => {
         institutionalModeProfiles.procurement,
       );
     });
+
+    it('words every profile in French and keeps the pathway key', () => {
+      for (const mode of institutionalModes) {
+        const french = getInstitutionalModeProfile(mode, 'fr-CA');
+        const english = institutionalModeProfiles[mode];
+        expect(french.rhythmEntryPoint).toBe(english.rhythmEntryPoint);
+        for (const field of ['label', 'concern', 'continuityCallout', 'heroFraming', 'methodologyFocus'] as const) {
+          expect(french[field], `${mode} ${field}`).not.toBe(english[field]);
+          expect(french[field].length, `${mode} ${field}`).toBeGreaterThan(3);
+        }
+      }
+    });
   });
 
   describe('withInstitutionalContext', () => {

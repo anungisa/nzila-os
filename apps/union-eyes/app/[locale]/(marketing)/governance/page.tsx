@@ -220,12 +220,12 @@ export default async function GovernancePage({ params }: { params: Promise<{ loc
 
         <div className="border-t border-gray-100 pt-10 flex flex-col sm:flex-row items-center gap-4">
           <Link
-            href="../organizational-continuity"
+            href={`/${locale}/organizational-continuity`}
             className="text-sm text-electric font-semibold hover:underline"
           >
             {copy.continuityLink}
           </Link>
-          <Link href="../trust" className="text-sm text-electric font-semibold hover:underline">
+          <Link href={`/${locale}/trust`} className="text-sm text-electric font-semibold hover:underline">
             {copy.trustLink}
           </Link>
         </div>

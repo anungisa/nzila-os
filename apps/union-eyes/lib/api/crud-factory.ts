@@ -34,6 +34,8 @@ import { parseCrudPagination } from './pagination';
 import { db } from '@/db/db';
 import { withRLSContext, type RLSTx } from '@/lib/db/with-rls-context';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
+import { dataClassOfTable, refuseWhileHeld } from '@/lib/retention/legal-holds';
+import { isUuid } from '@/lib/authority/store/executor';
 import { eq, and, or, ilike, asc, desc, count, sql, inArray, getTableName as drizzleTableName, type SQL } from 'drizzle-orm';
 import type { PgTable, PgColumn } from 'drizzle-orm/pg-core';
 import type { NextRequest } from 'next/server';
@@ -310,6 +312,15 @@ function findPrimaryKeyColumn(table: PgTable): { name: string; col: PgColumn } |
     }
   }
   return undefined;
+}
+
+/** A row of a classified table is not deleted while a live legal hold covers it (lib/retention/legal-holds.ts). */
+async function refuseHeldRow(tx: RLSTx, table: PgTable, organizationId: string | null, id: string): Promise<void> {
+  const dataClass = dataClassOfTable(drizzleTableName(table));
+  if (!dataClass) return;
+  // Without an organization no hold can be read, so none can be ruled out.
+  if (!organizationId) throw ApiError.forbidden('An organization is required to delete this record');
+  await refuseWhileHeld(tx, organizationId, [{ dataClass, resourceId: isUuid(id) ? id : null }]);
 }
 
 function getTableName(table: PgTable): string {
@@ -1107,6 +1118,7 @@ export function crudRoutes(opts: CrudOptions): CollectionHandlers | ItemHandlers
             if (!authResult.ok) {
               throw authResult.status === 401 ? ApiError.unauthorized() : ApiError.forbidden();
             }
+            if (!statusCol) await refuseHeldRow(tx, table, organizationId, id);
             return statusCol
               ? (await tx.update(table).set({ status: 'archived', updatedAt: new Date() } as Record<string, unknown>).where(and(...conditions)).returning())[0] as Record<string, unknown> | undefined
               : (await tx.delete(table).where(and(...conditions)).returning())[0] as Record<string, unknown> | undefined;
@@ -1127,9 +1139,12 @@ export function crudRoutes(opts: CrudOptions): CollectionHandlers | ItemHandlers
 
         // Hard delete for tables without a status column
         const removedColumns = opts.hardDeleteAuditColumns ?? [];
-        const deleted = await audited(organizationId, userId, 'delete', removedColumns, async (tx) => (await tx.delete(table)
-          .where(and(...conditions))
-          .returning())[0] as Record<string, unknown> | undefined,
+        const deleted = await audited(organizationId, userId, 'delete', removedColumns, async (tx) => {
+          await refuseHeldRow(tx, table, organizationId, id);
+          return (await tx.delete(table)
+            .where(and(...conditions))
+            .returning())[0] as Record<string, unknown> | undefined;
+        },
         removedColumns.length > 0 ? (row) => Object.fromEntries(removedColumns.map((name) => [name, row[name] ?? null])) : undefined);
         if (!deleted) throw ApiError.notFound(`${resourceName} not found`);
         return { data: await shapeForCaller(deleted, userId, organizationId) };

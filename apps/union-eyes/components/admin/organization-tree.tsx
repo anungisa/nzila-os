@@ -277,7 +277,7 @@ function TreeNodeComponent({
           {node.clcAffiliated && (
             <Badge variant="outline" className="text-xs shrink-0 bg-blue-50 text-blue-700 border-blue-300">{tx('clc')}</Badge>
           )}
-          {node.memberCount && node.memberCount > 0 && (
+          {!!node.memberCount && (
             <div className="flex items-center gap-1 text-xs text-muted-foreground shrink-0">
               <Users className="w-3 h-3" />
               <span>{formatMemberCount(node.memberCount)}</span>
@@ -468,13 +468,14 @@ export function OrganizationTree({
   const stats = useMemo(() => {
     let total = 0;
     let visible = 0;
-    let totalMembers = 0;
+    // Null once any organization's count is withheld: a partial sum would understate the total.
+    let totalMembers: number | null = 0;
 
     const countNodes = (nodes: TreeNode[]) => {
       nodes.forEach((node) => {
         total++;
         if (node.matchesFilter) visible++;
-        totalMembers += node.memberCount || 0;
+        totalMembers = totalMembers === null || typeof node.memberCount !== 'number' ? null : totalMembers + node.memberCount;
         if (node.children.length > 0) countNodes(node.children);
       });
     };
@@ -491,7 +492,7 @@ export function OrganizationTree({
           <div>
             <CardTitle>{tx('organizationHierarchy')}</CardTitle>
             <CardDescription>
-              {tx('visibleOfTotalOrganizations', { visible: stats.visible, total: stats.total })}{stats.totalMembers > 0 && tx('countTotalMembers', { count: formatMemberCount(stats.totalMembers) })}
+              {tx('visibleOfTotalOrganizations', { visible: stats.visible, total: stats.total })}{!!stats.totalMembers && tx('countTotalMembers', { count: formatMemberCount(stats.totalMembers) })}
             </CardDescription>
           </div>
           <div className="flex items-center gap-2">

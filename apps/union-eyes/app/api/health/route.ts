@@ -112,11 +112,9 @@ async function checkDb(): Promise<{ state: HealthCheckState; ms: number; error?:
     await db.execute(sql`SELECT 1` as any)
     return { state: 'ok', ms: Date.now() - start }
   } catch (err) {
-    return {
-      state: 'fail',
-      ms: Date.now() - start,
-      error: err instanceof Error ? err.message : 'unknown',
-    }
+    // This answer is public: the reason, which may name a host, goes to the log only.
+    logger.error('database health check failed', { error: err instanceof Error ? err.message : 'unknown' })
+    return { state: 'fail', ms: Date.now() - start, error: 'the database did not answer' }
   }
 }
 

@@ -9,7 +9,7 @@ import { withOrganizationAuth } from "@/lib/organization-middleware";
 import { hasMinRole } from "@/lib/api-auth-guard";
 import { withRLSContext } from "@/lib/db/with-rls-context";
 import { persistAtomicAudit } from "@/lib/audit/atomic-audit";
-import { createDispatchRequest } from "@/lib/services/dispatch-engine";
+import { createDispatchRequest, DispatchRequestError } from "@/lib/services/dispatch-engine";
 import {
   ErrorCode,
   standardErrorResponse,
@@ -66,7 +66,8 @@ export const POST = withOrganizationAuth(async (request, context) => {
     });
 
     return standardSuccessResponse(row);
-  } catch (_error) {
+  } catch (error) {
+    if (error instanceof DispatchRequestError) return standardErrorResponse(ErrorCode.NOT_FOUND, error.message);
     return standardErrorResponse(ErrorCode.INTERNAL_ERROR, "Failed to create dispatch request");
   }
 });

@@ -2534,9 +2534,17 @@ jobs:
               "EMAIL_FROM=noreply@unioneyes.app"
               "EMAIL_REPLY_TO=support@unioneyes.app"
               "READY_REQUIRE_EMAIL_DELIVERY=true"
-              # Front Door, then the Container Apps ingress.
-              "TRUSTED_PROXY_HOPS=2"
             )
+            # Front Door, then the Container Apps ingress. The ingress is public, so a caller can go around Front Door and type the
+            # address Front Door would have vouched for; the application recognizes Front Door by this identifier. Without it, only
+            # the ingress is counted.
+            FRONT_DOOR_ID=$(az afd profile show --resource-group "${{ needs.plan.outputs.resource_group }}" --profile-name "${{ vars.UE_FRONT_DOOR_PROFILE || 'nzila-ue-afd-prod' }}" --query frontDoorId -o tsv 2>/dev/null || true)
+            if [[ "$FRONT_DOOR_ID" =~ ^[0-9a-fA-F-]{36}$ ]]; then
+              FRONTEND_ENV_VARS+=("TRUSTED_PROXY_HOPS=2" "TRUSTED_FRONT_DOOR_ID=$FRONT_DOOR_ID")
+            else
+              echo "::warning::Front Door identifier not found: requests are attributed to the address the ingress saw."
+              FRONTEND_ENV_VARS+=("TRUSTED_PROXY_HOPS=1" "TRUSTED_FRONT_DOOR_ID=")
+            fi
           fi
 
           if [ "${{ needs.plan.outputs.environment }}" = "pilot" ]; then

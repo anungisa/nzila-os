@@ -18,8 +18,10 @@
  * This is organizational knowledge navigation, not surveillance.
  */
 
+import { useLocale } from 'next-intl';
 import Link from 'next/link';
 import { useEffect, useRef, useState, useCallback } from 'react';
+import { MayOpen, useMayOpen } from '@/components/dashboard/dashboard-role';
 
 interface SearchResult {
   id: string;
@@ -84,6 +86,8 @@ function RelevanceBar({ score }: { score: number }) {
 }
 
 function KnowledgeCard({ result }: { result: SearchResult }) {
+  const locale = useLocale();
+  const mayOpen = useMayOpen();
   const [expanded, setExpanded] = useState(false);
   const sensitivityStyle = SENSITIVITY_STYLE[result.sensitivityLevel] ?? 'bg-slate-50 text-slate-600';
 
@@ -91,12 +95,16 @@ function KnowledgeCard({ result }: { result: SearchResult }) {
     <div className="rounded-lg border bg-card p-4 space-y-2 hover:shadow-sm transition-shadow">
       <div className="flex items-start gap-2 justify-between">
         <div className="flex-1 min-w-0">
-          <Link
-            href={`../knowledge-transfer/${result.id}`}
-            className="text-sm font-semibold hover:text-primary hover:underline truncate block"
-          >
-            {result.title}
-          </Link>
+          {mayOpen(`/dashboard/knowledge-transfer/${result.id}`) ? (
+            <Link
+              href={`/${locale}/dashboard/knowledge-transfer/${result.id}`}
+              className="text-sm font-semibold hover:text-primary hover:underline truncate block"
+            >
+              {result.title}
+            </Link>
+          ) : (
+            <p className="text-sm font-semibold truncate">{result.title}</p>
+          )}
           <p className="text-xs text-muted-foreground mt-0.5">
             {result.roleInUnion} · {result.yearsOfService} years
             {result.publishedAt && (
@@ -189,6 +197,7 @@ function TopicPill({
 }
 
 export function OrganizationalMemoryExplorer() {
+  const locale = useLocale();
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<SearchResult[]>([]);
   const [searching, setSearching] = useState(false);
@@ -270,12 +279,14 @@ export function OrganizationalMemoryExplorer() {
             Navigate and explore your organization&apos;s documented operational knowledge.
           </p>
         </div>
-        <Link
-          href="../continuity-intelligence"
-          className="rounded-md border px-3 py-1.5 text-sm font-medium hover:bg-muted transition-colors"
-        >
-          Continuity Intelligence →
-        </Link>
+        <MayOpen page="/dashboard/continuity-intelligence">
+          <Link
+            href={`/${locale}/dashboard/continuity-intelligence`}
+            className="rounded-md border px-3 py-1.5 text-sm font-medium hover:bg-muted transition-colors"
+          >
+            Continuity Intelligence →
+          </Link>
+        </MayOpen>
       </div>
 
       {/* Search */}
@@ -397,12 +408,14 @@ export function OrganizationalMemoryExplorer() {
             As exit interviews are published and indexed, they become searchable and explorable here.
             Search for procedures, systems, vendors, or governance topics.
           </p>
-          <Link
-            href="../knowledge-transfer/new"
-            className="mt-4 inline-block rounded-md bg-primary text-primary-foreground px-4 py-2 text-sm font-medium hover:bg-primary/90"
-          >
-            Capture Knowledge →
-          </Link>
+          <MayOpen page="/dashboard/knowledge-transfer/new">
+            <Link
+              href={`/${locale}/dashboard/knowledge-transfer/new`}
+              className="mt-4 inline-block rounded-md bg-primary text-primary-foreground px-4 py-2 text-sm font-medium hover:bg-primary/90"
+            >
+              Capture Knowledge →
+            </Link>
+          </MayOpen>
         </div>
       )}
 

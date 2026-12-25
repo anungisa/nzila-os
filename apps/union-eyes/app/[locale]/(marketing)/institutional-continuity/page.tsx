@@ -29,6 +29,7 @@ import { heroImagery } from '@/lib/marketing-hero-imagery';
 import {
   evidenceArchitecture,
   governanceModernizationJourney,
+  inLocale,
   institutionalBeforeAfterMap,
   institutionalRolloutPathway,
   institutionalRolloutSimulationFlow,
@@ -424,7 +425,7 @@ export default async function InstitutionalContinuityPage({
               <h2 className="text-3xl font-bold text-navy mb-3">{tx('proofSurfacesThatMakeDeploymentReviewable')}</h2>
               <p className="text-gray-600 max-w-3xl">{tx('evidenceIsPresentedAsOperationalArtifacts')}</p>
             </div>
-            <Link href="/proof" className="inline-flex items-center gap-2 text-sm font-semibold text-electric hover:text-blue-700">{tx('openTheProofPage')}{' '}<ArrowRight className="h-4 w-4" />
+            <Link href={`/${locale}/proof`} className="inline-flex items-center gap-2 text-sm font-semibold text-electric hover:text-blue-700">{tx('openTheProofPage')}{' '}<ArrowRight className="h-4 w-4" />
             </Link>
           </div>
           <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -444,7 +445,7 @@ export default async function InstitutionalContinuityPage({
           <div className="grid lg:grid-cols-2 gap-8">
             <div>              <h2 className="text-2xl font-bold text-navy mb-3">{tx('operationalContinuityAsAGradualPath')}</h2>
               <div className="space-y-2">
-                {institutionalBeforeAfterMap.map((stage, index) => (
+                {inLocale(institutionalBeforeAfterMap, locale).map((stage, index) => (
                   <article key={stage} className="p-3 rounded-lg border border-gray-100 bg-gray-50 flex items-center justify-between">
                     <span className="text-sm font-semibold text-navy">{stage}</span>
                     <span className="text-xs text-gray-500">{tx('stepIndex', { index: index + 1 })}</span>
@@ -454,7 +455,7 @@ export default async function InstitutionalContinuityPage({
             </div>
             <div>              <h2 className="text-2xl font-bold text-navy mb-3">{tx('howAdoptionRemainsCalmAndGovernable')}</h2>
               <div className="space-y-2">
-                {institutionalRolloutSimulationFlow.map((stage, index) => (
+                {inLocale(institutionalRolloutSimulationFlow, locale).map((stage, index) => (
                   <article key={stage} className="p-3 rounded-lg border border-gray-100 bg-white">
                     <p className="text-xs uppercase tracking-widest text-gray-500 mb-1">{tx('phaseIndex', { index: index + 1 })}</p>
                     <p className="text-sm font-semibold text-navy">{stage}</p>

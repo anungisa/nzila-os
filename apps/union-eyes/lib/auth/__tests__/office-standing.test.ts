@@ -17,6 +17,7 @@ vi.mock('@/lib/db/with-rls-context', () => ({ withRLSContext: mocks.rls, withSys
 vi.mock('@/lib/organization-utils', () => ({ getOrganizationIdForUser: async () => ORG }))
 vi.mock('@/lib/governed-matters/office-suspension', () => ({ officeSuspendedIn: mocks.suspended }))
 vi.mock('@/lib/audit-logger', async (original) => ({ ...(await original<typeof import('@/lib/audit-logger')>()), auditLog: mocks.audit }))
+vi.mock('@nzila/platform-auth/invites', () => ({ canManageOrganizationInvites: async () => true }))
 vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() } }))
 
 import { NextRequest, NextResponse } from 'next/server'
@@ -24,6 +25,7 @@ import { getUserContext, getUserContextForOrganization, getUserRole, hasMinRole,
 import { getUserRole as rbacRole } from '../rbac-server'
 import { UserRole } from '../roles'
 import { exercisableRole, officesSuspended } from '../office-standing'
+import { mayManageInvitations } from '@/lib/members/invitation-authority'
 import { liveMembershipRoleIn } from '@/lib/authority/store/live-membership-role'
 
 const ORG = '33333333-3333-4333-8333-333333333333'
@@ -68,6 +70,12 @@ describe('a suspended officer', () => {
     expect(await getUserRole('officer-1', ORG)).toBe('member')
     expect(await rbacRole('officer-1', ORG)).toBe('member')
     await expect(requireApiAuth({ roles: ['president'] })).rejects.toThrow(/Forbidden/)
+  })
+
+  it('manages no invitation or matching profile, though the live membership still says administrator', async () => {
+    expect(await mayManageInvitations('officer-1', ORG)).toBe(false)
+    mocks.suspended.mockResolvedValue(false)
+    expect(await mayManageInvitations('officer-1', ORG)).toBe(true)
   })
 
   it('has no live office inside a decision\'s own transaction', async () => {

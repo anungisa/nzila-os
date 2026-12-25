@@ -180,6 +180,40 @@ describe.skipIf(!URL_ADMIN)('revoking a knowledge source, through the routes', (
     expect(model.inputs).toEqual([])
   })
 
+  it('text made from a case is read only by those who may read the case', async () => {
+    const [caseId, member, handler, creator] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()]
+    await harness.setRole(member, ORG, 'member')
+    await harness.setRole(handler, ORG, 'steward')
+    await harness.setRole(creator, ORG, 'steward')
+    await admin.query(`INSERT INTO grievances(id,organization_id,grievance_number,type,status,title,description,created_by,represented_member_user_id)
+      VALUES($1,$2,$3,'individual','draft','Synthetic case','Synthetic',$4::text,$5::text)`, [caseId, ORG, `KB-${tag}`, creator, member])
+    await admin.query('BEGIN')
+    await admin.query('SET LOCAL session_replication_role = replica')
+    const rule = randomUUID()
+    await admin.query(`INSERT INTO ue_authority_issuance_rules(id,organization_id,domain,operation,issuer_capacities,version,status,source_instrument,drafted_by,approved_by,activated_at)
+      VALUES($1,$2,'case_assignment','issue','{executive}',1,'active','Synthetic assignment rule','synthetic-drafter',ARRAY['synthetic-approver-1','synthetic-approver-2'],now())`, [rule, ORG])
+    await admin.query(`INSERT INTO ue_authority_resource_relationships(organization_id,resource_type,resource_id,principal_user_id,relation,origin,granted_by,effective_at,issuance_rule_id)
+      VALUES($1,'case',$2,$3,'assignee','explicit',$4,now() - interval '1 minute',$5)`, [ORG, caseId, handler, people.admin, rule])
+    await admin.query('COMMIT')
+    const copy = await source('Medical note of the member', { sourceType: 'grievance', sourceId: caseId, isPublic: true })
+    const [asOther, asMember, asHandler] = [as.steward, { organizationId: ORG, userId: member }, { organizationId: ORG, userId: handler }]
+    // Nobody finds it in the general library: not a colleague, not a child organization it is marked public for.
+    for (const reader of [asOther, asMember, asHandler, as.child]) expect((await listed(reader)).ids).not.toContain(copy)
+    expect(await opened(asOther, copy), 'a steward with no part in the case').toBe(404)
+    expect(await opened(as.child, copy)).toBe(404)
+    expect(await opened(as.admin, copy), 'an administrator with no part in the case').toBe(404)
+    expect(await opened(asMember, copy), 'the internal file is not the member’s own view of the case').toBe(404)
+    expect(await opened(asHandler, copy), 'the person the case is assigned to').toBe(200)
+    // The administrator can withdraw the source: they learn that it exists, not what it says or whom it is about.
+    const shown = (await answer(list!.GET, as.admin, { request: new Request('https://ue.test/api/knowledge-base') })).body as unknown as { data: Array<Record<string, unknown>> }
+    expect(shown.data.find((row) => row.id === copy)).toMatchObject({ title: null, summary: null, sourceUrl: null, tags: null, restricted: true })
+    expect(JSON.stringify(shown)).not.toContain('Medical note')
+    const searched = (await answer(list!.GET, as.admin, { request: new Request('https://ue.test/api/knowledge-base?q=Medical') })).body as unknown as { data: unknown[] }
+    expect(searched.data).toEqual([])
+    expect((await revoke(as.admin, copy)).status).toBe(200)
+    expect(await opened(asHandler, copy)).toBe(404)
+  })
+
   it('never lists an exit interview as a by-law', async () => {
     const interview = randomUUID()
     await admin.query(

@@ -8,7 +8,7 @@ import { useLocale } from 'next-intl'
 import { ZodError } from 'zod'
 import { failureLanguage, userFailureText } from '@/lib/client/api-envelope'
 import { rightsReason } from '@/lib/membership/lifecycle/rights-words'
-import { CANADIAN_TIME_ZONES, showInZone } from '@/lib/time/zoned-instant'
+import { CANADIAN_TIME_ZONES, TIME_ZONE_WORDS, showInZone } from '@/lib/time/zoned-instant'
 import {
   cancelSession, createDraft, decideVoter, governanceOf, isSecretByRule, readResult, readSessions, readVoters, recordResult, takeSnapshot, UnreadableTime,
   type DecisionOutcome, type ResultDisplay, type SessionDisplay, type VoterListDisplay,
@@ -169,7 +169,7 @@ function DraftForm({ busy, onCreate }: { busy: boolean; onCreate: (form: FormDat
             {VOTING_MEETING_TYPES.map((k) => <option key={k} value={k}>{t(...MEETING_TYPE_WORDS[k])}</option>)}
           </Select>
           <Select label={t('Time zone of the vote', 'Fuseau horaire du vote')} name="timeZone" required defaultValue="America/Toronto">
-            {CANADIAN_TIME_ZONES.map((zone) => <option key={zone} value={zone}>{zone}</option>)}
+            {CANADIAN_TIME_ZONES.map((zone) => <option key={zone} value={zone}>{t(...TIME_ZONE_WORDS[zone])}</option>)}
           </Select>
           <span className="hidden md:block" />
           <Field label={t('Voting opens (optional)', 'Ouverture du scrutin (facultatif)')} name="startTime" type="datetime-local" />

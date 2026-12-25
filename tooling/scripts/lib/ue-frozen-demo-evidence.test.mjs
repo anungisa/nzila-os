@@ -31,10 +31,10 @@ test('frozen ten scripts and the reviewed served matrix remain byte exact; the d
  const source=readFileSync(path.join(root,'apps/union-eyes/lib/reality/demo-scenarios.ts'),'utf8'),scripts=[...source.matchAll(/^    script: '([^']*)',$/gm)].map(match=>match[1])
  assert.equal(scripts.length,10);assert.deepEqual(Object.values(FROZEN_DEMO_EXPECTATIONS).map(row=>row[1]),scripts);assert.equal(hash(scripts.join('\n')),FROZEN_SCRIPT_SHA256)
  const bytes=readFileSync(path.join(root,'apps/union-eyes/e2e/helpers/served-phase-manifest.json')),{phases}=JSON.parse(bytes)
- assert.equal(hash(bytes),'1abe6fc95a1d54b392f70cc09ab8dadcac4996da046929effcb013682bc61f78');assert.equal(Object.values(phases).reduce((total,phase)=>total+phase.expectedInstances,0),615)
+ assert.equal(hash(bytes),'9dc5ac5b8eb3a77e52a3d3fd9e3420b3979901560f83c7586558f6299f731fe3');assert.equal(Object.values(phases).reduce((total,phase)=>total+phase.expectedInstances,0),621)
  assert.equal(phases[SUPPLEMENT_PHASE],undefined)
  // The original 24 phases held 372 instances. Two of them grew (every reachable page, three more journeys) and one phase was added; the other 22 are the original bytes.
- const grown={'step1-journeys':27,accessibility:218,'institution-journeys':78}
+ const grown={'step1-journeys':30,accessibility:220,'institution-journeys':79}
  for(const[name,instances]of Object.entries(grown))assert.equal(phases[name].expectedInstances,instances)
  const untouched=Object.entries(phases).filter(([name])=>!(name in grown))
  assert.equal(untouched.length,22);assert.equal(untouched.reduce((total,[,phase])=>total+phase.expectedInstances,0),372-24-56)

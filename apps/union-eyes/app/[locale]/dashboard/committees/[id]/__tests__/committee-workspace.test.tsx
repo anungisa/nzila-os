@@ -155,7 +155,7 @@ describe('CommitteeWorkspace: what it reads', () => {
 
     expect(screen.getByRole('heading', { name: 'Bargaining Committee' })).toBeInTheDocument();
     expect(screen.getByText('Bargaining')).toBeInTheDocument();
-    expect(screen.getByText('active')).toBeInTheDocument();
+    expect(screen.getByText('Active')).toBeInTheDocument();
     expect(screen.getByText('Negotiate the 2026 agreement')).toBeInTheDocument();
     expect(screen.getByText('Monthly — First Monday at 6:00 PM')).toBeInTheDocument();
     expect(screen.getByText('Union Hall')).toBeInTheDocument();
@@ -430,8 +430,8 @@ describe('CommitteeWorkspace: meetings', () => {
     expect(within(approved).getByText('Minutes Approved')).toBeInTheDocument();
     expect(within(approved).getByText('12 attendees')).toBeInTheDocument();
     expect(within(approved).getByText('Adopt the revised proposal')).toBeInTheDocument();
-    expect(within(approved).getByText('carried')).toBeInTheDocument();
-    expect(within(approved).getByText('tabled')).toBeInTheDocument();
+    expect(within(approved).getByText('Carried')).toBeInTheDocument();
+    expect(within(approved).getByText('Tabled')).toBeInTheDocument();
     expect(within(approved).getByText('No description recorded')).toBeInTheDocument();
     expect(within(approved).getByText('Called to order at 6:05.')).toBeInTheDocument();
 
@@ -558,7 +558,7 @@ describe('CommitteeWorkspace: documents', () => {
 
     const dated = (await screen.findByText('Terms of reference')).closest('.border') as HTMLElement;
     expect(within(dated).getByText(`PDF · ${day('2026-03-04T10:00:00.000Z')}`)).toBeInTheDocument();
-    expect(within(dated).getByText('policy')).toBeInTheDocument();
+    expect(within(dated).getByText('Policy')).toBeInTheDocument();
 
     const undated = screen.getByText('Site map').closest('.border') as HTMLElement;
     expect(within(undated).getByText('Document')).toBeInTheDocument();

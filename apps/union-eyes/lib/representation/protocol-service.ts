@@ -215,14 +215,14 @@ export async function submitLegacyRepresentationProtocolForApproval(
 export async function approveRepresentationProtocol(
   organizationId: string,
   approverId: string,
-  /** The version the approver read. A newer save makes it stale, and nothing is approved. */
-  expectedVersionId?: string,
+  /** The version the approver read; `null` when what they read was stored before versions were recorded. A newer save makes it stale, and nothing is approved. */
+  expectedVersionId: string | null,
 ): Promise<ProtocolApprovalResult> {
   // The stored value is locked while it is judged, so what is approved is exactly what the approver's decision was
   // made against; a save that lands in between waits and is then judged on its own.
   const history = await readProtocolHistory(organizationId);
   const pending = history.pending[history.pending.length - 1];
-  if (expectedVersionId && pending?.id !== expectedVersionId) {
+  if ((pending?.id ?? null) !== expectedVersionId) {
     return { ok: false, code: "NOT_PENDING", message: "This protocol version is no longer awaiting approval." };
   }
   if (pending) {

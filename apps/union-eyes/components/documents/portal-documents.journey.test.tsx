@@ -8,9 +8,9 @@ const DOC = '11111111-1111-4111-8111-111111111111';
 const SECRET = 'https://secret.example/raw.pdf';
 const language = vi.hoisted(() => ({ locale: 'en' }));
 
-vi.mock('next-intl', () => ({
+vi.mock('next-intl', async () => ({
   useLocale: () => language.locale,
-  useTranslations: () => (key: string) => key,
+  useTranslations: (await import('@/tests/support/catalog-next-intl')).withCodeLabels(() => (key: string) => key),
 }));
 
 afterEach(() => {

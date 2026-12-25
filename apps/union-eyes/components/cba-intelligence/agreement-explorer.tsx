@@ -41,7 +41,7 @@ import {
   Users,
   Download,
 } from "lucide-react";
-import { useCodeLabel } from '@/lib/client/code-labels';
+import { codeWords, useCodeLabel } from '@/lib/client/code-labels';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -172,7 +172,7 @@ function AgreementDetailPanel({
           <div>
             <CardTitle className="text-lg">{agreement.title}</CardTitle>
             <CardDescription>
-              {agreement.jurisdiction} · {agreement.sector}
+              {code('jurisdiction', agreement.jurisdiction)} · {agreement.sector}
             </CardDescription>
           </div>
           <Button variant="outline" size="sm" onClick={onClose}>
@@ -231,7 +231,7 @@ function AgreementDetailPanel({
                     <TableRow key={w.id}>
                       <TableCell>{w.year ?? formatDate(w.effectiveDate)}</TableCell>
                       <TableCell>
-                        <Badge variant="outline">{w.adjustmentType}</Badge>
+                        <Badge variant="outline">{codeWords(w.adjustmentType)}</Badge>
                       </TableCell>
                       <TableCell className="font-medium">
                         {w.adjustmentPercent
@@ -304,6 +304,7 @@ function AgreementDetailPanel({
 export function AgreementExplorer({ canCurate = false }: { canCurate?: boolean }) {
   const locale = useLocale();
   const t = useTranslations("agreementExplorer");
+  const code = useCodeLabel();
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
   const [jurisdiction, setJurisdiction] = useState("all");
@@ -381,7 +382,7 @@ export function AgreementExplorer({ canCurate = false }: { canCurate?: boolean }
             <SelectContent>
               <SelectItem value="all">{t("filters.allJurisdictions")}</SelectItem>
               {JURISDICTIONS.map((j) => (
-                <SelectItem key={j} value={j}>{j}</SelectItem>
+                <SelectItem key={j} value={j}>{code('jurisdiction', j)}</SelectItem>
               ))}
             </SelectContent>
           </Select>
@@ -473,7 +474,7 @@ export function AgreementExplorer({ canCurate = false }: { canCurate?: boolean }
                     <TableCell>
                       <div className="flex items-center gap-1">
                         <MapPin className="h-3 w-3 text-muted-foreground" />
-                        <span className="text-sm">{a.jurisdiction}</span>
+                        <span className="text-sm">{code('jurisdiction', a.jurisdiction)}</span>
                       </div>
                     </TableCell>
                     <TableCell className="text-sm">

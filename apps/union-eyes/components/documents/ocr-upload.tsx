@@ -392,7 +392,7 @@ function OCRWorkspace({
           <p className="text-sm">{labelWords(entry.privacyLabel)}</p>
           {entry.documentId ? <p className="text-sm">{copy.saved}</p> : null}
           <p className="text-sm" data-testid={`ocr-status-${entry.file.name}`}>
-            {entry.notice ?? entry.status}
+            {entry.notice ?? copy.waiting}
           </p>
           {entry.status === 'review' && (
             <>

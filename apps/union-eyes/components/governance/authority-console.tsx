@@ -350,6 +350,8 @@ function Workspace({ organizationId, userId }: Props) {
                 <p><strong>{human(a.subjectType)}</strong> · {a.subjectId} · {t('risk', 'risque')} {a.riskClass}</p>
                 <p>{t('Requested by', 'Demandée par')} {a.proposedBy} · {a.approvals}/{a.requiredApprovals} {t('approvals', 'approbations')} · {a.rejections} {t('rejections', 'refus')} · {human(a.status)}</p>
                 <p>{t('Request id', 'Identifiant de la demande')}: <code>{a.id}</code></p>
+                {a.mandateTerms && <MandateTerms terms={a.mandateTerms} />}
+                {a.mandateTerms === null && <p>{t('The terms of this mandate are not on record, so it cannot be approved. Reject it, and ask for a new request.', 'Les modalités de ce mandat ne sont pas consignées; il ne peut donc pas être approuvé. Refusez la demande et demandez-en une nouvelle.')}</p>}
                 {a.myDecision && <p>{t('Your decision', 'Votre décision')}: {human(a.myDecision)}</p>}
                 {a.status === 'open' && !a.canDecide && a.relation !== 'proposer' && (
                   <p>{t('The kernel does not let you decide this request now', 'Le noyau ne vous permet pas de trancher cette demande maintenant')}: {a.denialReasons.map(human).join(', ')}</p>
@@ -441,7 +443,7 @@ function Workspace({ organizationId, userId }: Props) {
             }, (r, answer) => Array.isArray(answer.ruleIds) && answer.ruleIds.every((id) => r.rules.some((x) => x.id === id && x.status === 'draft')))
           }}>
             <Select label={t('Domain', 'Domaine')} name="domain" required>{RULE_DOMAINS.map((d) => <option key={d} value={d}>{human(d)}</option>)}</Select>
-            <Select label={t('Act', 'Acte')} name="operation" required>{RULE_OPERATIONS.map((d) => <option key={d} value={d}>{d}</option>)}</Select>
+            <Select label={t('Act', 'Acte')} name="operation" required>{RULE_OPERATIONS.map((d) => <option key={d} value={d}>{human(d)}</option>)}</Select>
             <fieldset className="space-y-1"><legend className="text-sm">{t('Issuer capacities', 'Capacités de l’émetteur')}</legend>
               {CAPACITIES.map((c) => <Check key={c} label={human(c)} name="issuerCapacities" value={c} />)}
             </fieldset>
@@ -990,6 +992,37 @@ function Workspace({ organizationId, userId }: Props) {
         </details>
       </Section>
     </div>
+  )
+}
+
+const SCOPE_WORDS: Record<string, readonly [en: string, fr: string]> = {
+  unitIds: ['Bargaining units', 'Unités de négociation'], territoryIds: ['Territories', 'Territoires'], resourceIds: ['Only these cases or reviews', 'Seulement ces dossiers ou examens'],
+  accountIds: ['Accounts', 'Comptes'], classificationCeiling: ['Highest classification', 'Classification maximale'],
+}
+
+/** Everything the approver of a mandate approves. The approval holds for exactly these terms: a mandate issued with any other is refused. */
+function MandateTerms({ terms }: { terms: NonNullable<ApprovalDisplay['mandateTerms']> }) {
+  const t = useProcedureWords()
+  const human = useHuman()
+  const locale = useLocale()
+  const when = inLocale(locale)
+  const rows: Array<[string, string]> = [
+    [t('Holder', 'Titulaire'), terms.holderUserId],
+    [t('Powers', 'Pouvoirs'), terms.powers.map(human).join(', ')],
+    ...Object.entries(terms.scope).map(([key, value]): [string, string] => [t(...(SCOPE_WORDS[key] ?? ['Limited to', 'Limité à'])), typeof value === 'string' ? human(value) : value.join(', ')]),
+    ...(Object.keys(terms.scope).length === 0 ? [[t('Scope', 'Portée'), t('The whole organization', 'Toute l’organisation')] as [string, string]] : []),
+    ...(terms.monetaryLimitMinor !== null ? [[t('Highest amount', 'Montant maximal'), terms.currency ? new Intl.NumberFormat(locale, { style: 'currency', currency: terms.currency }).format(terms.monetaryLimitMinor / 100) : String(terms.monetaryLimitMinor / 100)] as [string, string]] : []),
+    [t('In effect', 'En vigueur'), `${when(terms.effectiveAt)} – ${when(terms.expiresAt)}`],
+    [t('Source instrument', 'Instrument source'), terms.sourceInstrument],
+    ...(terms.supersedesId ? [[t('Replaces mandate', 'Remplace le mandat'), terms.supersedesId] as [string, string]] : []),
+    ...(terms.justification ? [[t('Justification', 'Justification'), terms.justification] as [string, string]] : []),
+  ]
+  return (
+    <dl className="my-2 grid gap-x-4 gap-y-1 sm:grid-cols-[max-content_1fr]">
+      {rows.map(([name, value]) => (
+        <div key={name} className="contents"><dt className="font-medium">{name}</dt><dd className="break-words">{value}</dd></div>
+      ))}
+    </dl>
   )
 }
 

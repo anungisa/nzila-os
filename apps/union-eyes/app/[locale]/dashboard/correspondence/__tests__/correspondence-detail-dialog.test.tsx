@@ -131,7 +131,7 @@ describe('CorrespondenceDetailDialog: what it shows', () => {
     expect(screen.getByText('Draft')).toBeInTheDocument();
     expect(screen.getByText(/A grievance has been filed\./)).toBeInTheDocument();
     expect(screen.getByText(/Pat Doe, Acme Corp <pat@acme\.test>/)).toBeInTheDocument();
-    expect(screen.getByText(/Casey Archer \(clerk\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Casey Archer \(Administrative clerk\)/)).toBeInTheDocument();
     expect(screen.getByText('None assigned')).toBeInTheDocument();
   });
 
@@ -326,7 +326,7 @@ describe('CorrespondenceDetailDialog: review and signing', () => {
     const fetchMock = router({
       [GET]: () => json(200, detailBody({ status: 'approved', draftedBy: 'clerk-1', assignedSignerId: 'officer-1' })),
       'GET /api/correspondence/signatures': () =>
-        json(200, { success: true, data: { data: saved ? [{ id: SIGNATURE, displayName: 'Ada Officer', displayTitle: null, isDefault: true }] : [] } }),
+        json(200, { success: true, data: { signer: { name: 'Ada Officer', titles: ['President', 'Présidente'] }, data: saved ? [{ id: SIGNATURE, displayName: 'Ada Officer', displayTitle: 'President', isDefault: true, matchesRecord: true }] : [{ id: 'outdated', displayName: 'Ada Officer', displayTitle: 'Secretary-treasurer', isDefault: true, matchesRecord: false }] } }),
       'POST /api/correspondence/signatures': () => {
         saved = true;
         return json(200, { success: true, data: { data: { id: SIGNATURE } } });
@@ -335,17 +335,30 @@ describe('CorrespondenceDetailDialog: review and signing', () => {
     vi.stubGlobal('fetch', fetchMock);
     renderDialog(OFFICER);
     expect(await screen.findByText(/You have no saved signature/)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Save signature' })).toBeDisabled();
-    fireEvent.change(screen.getByLabelText('Name on the signature'), { target: { value: ' Ada Officer ' } });
+    // The name is the one on the membership record: it is shown, not typed. The titles offered are the ones on record.
+    expect(screen.getByText('Ada Officer')).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Name on the signature' })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Title (optional)' }), { target: { value: 'President' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save signature' }));
     expect(await screen.findByRole('button', { name: 'Sign letter' })).toBeInTheDocument();
     expect(sent(fetchMock, 'POST /api/correspondence/signatures')).toEqual({
       displayName: 'Ada Officer',
+      displayTitle: 'President',
       source: 'typed',
       imageUrl: 'data:image/png;base64,AAAA',
       imageHash: 'a'.repeat(64),
     });
     expect(screen.getByText('Signature saved.')).toBeInTheDocument();
+  });
+
+  it('offers no signature to someone whose membership record holds no name', async () => {
+    vi.stubGlobal('fetch', router({
+      [GET]: () => json(200, detailBody({ status: 'approved', draftedBy: 'clerk-1', assignedSignerId: 'officer-1' })),
+      'GET /api/correspondence/signatures': () => json(200, { success: true, data: { signer: null, data: [] } }),
+    }));
+    renderDialog(OFFICER);
+    expect(await screen.findByText(/Your membership record holds no name to sign with/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Save signature' })).toBeDisabled();
   });
 });
 

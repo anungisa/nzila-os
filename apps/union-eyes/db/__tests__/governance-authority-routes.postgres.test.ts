@@ -106,9 +106,9 @@ describe.skipIf(!URL)('governance authority routes on the combined schema', () =
   }
 
   /** Issues an accepted executive-office mandate to `holder`, independently approved by `approver`. */
-  async function installOffice(holder: typeof vp, approver: typeof treas, expiresAt = daysAhead(300)) {
+  async function installOffice(holder: typeof vp, approver: typeof treas, expiresAt = daysAhead(300), over: Record<string, unknown> = {}) {
     const id = randomUUID()
-    const fields = { holderUserId: holder.id, kind: 'executive_office', powers: ['approve'], sourceInstrument: 'Synthetic constitution art. 9', effectiveAt: minutesAgo(), expiresAt }
+    const fields = { holderUserId: holder.id, kind: 'executive_office', powers: ['approve'], sourceInstrument: 'Synthetic constitution art. 9', effectiveAt: minutesAgo(), expiresAt, ...over }
     const req = await call('mandateApproval', pres, { id, body: { ...fields, namedApproverIds: [approver.id] } })
     expect(req.status).toBe(201)
     expect((await call('decisions', approver, { id: req.data.approvalRequestId, body: { decision: 'approved' } })).status).toBe(201)
@@ -183,6 +183,38 @@ describe.skipIf(!URL)('governance authority routes on the combined schema', () =
     const own = await call('mandates', vp, { method: 'GET' })
     expect(own.status).toBe(200)
     expect((own.data as unknown as Array<{ id: string; effective: boolean }>).find((m) => m.id === office.id)?.effective).toBe(true)
+  }, 60_000)
+
+  it('an approver is shown the whole mandate, and the approval holds for nothing else', async () => {
+    const id = randomUUID()
+    const elected = who('vice_president')
+    await harness.setRole(elected.id, elected.organizationId, elected.role)
+    const fields = { holderUserId: elected.id, kind: 'executive_office', powers: ['approve'], sourceInstrument: 'Synthetic constitution art. 21', justification: 'Synthetic election of the recording secretary', effectiveAt: minutesAgo(), expiresAt: daysAhead(30) }
+    const req = await call('mandateApproval', pres, { id, body: { ...fields, namedApproverIds: [treas.id] } })
+    expect(req.status).toBe(201)
+    const approvalRequestId = req.data.approvalRequestId as string
+    const queued = ((await call('approvals', treas, { method: 'GET' })).data as unknown as Array<{ id: string; mandateTerms: Record<string, unknown> | null }>).find((q) => q.id === approvalRequestId)
+    expect(queued?.mandateTerms).toMatchObject({ mandateId: id, holderUserId: elected.id, powers: ['approve'], scope: {}, sourceInstrument: fields.sourceInstrument, justification: fields.justification, effectiveAt: new Date(fields.effectiveAt).toISOString(), expiresAt: new Date(fields.expiresAt).toISOString() })
+    expect((await call('decisions', treas, { id: approvalRequestId, body: { decision: 'approved' } })).status).toBe(201)
+    const issue = (over: Record<string, unknown>) => call('mandates', pres, { body: { ...fields, id, approvalRequestId, ...over } })
+    for (const changed of [{ expiresAt: daysAhead(300) }, { scope: { unitIds: [randomUUID()] } }, { sourceInstrument: 'Synthetic constitution art. 22' }, { justification: 'Something else' }, { effectiveAt: new Date(Date.now() - 600_000).toISOString() }])
+      expect((await issue(changed)).code, JSON.stringify(changed)).toBe('APPROVAL_TERMS_DIFFER')
+    expect(Number((await admin.query(`SELECT count(*)::int AS n FROM ue_authority_mandates WHERE id = $1`, [id])).rows[0].n)).toBe(0)
+    expect((await issue({})).status).toBe(201)
+  }, 60_000)
+
+  it('a mandate whose terms are not on record cannot be approved', async () => {
+    const id = randomUUID()
+    const { openApprovalRequest } = await import('@/lib/authority/store/mutations')
+    const { drizzleExecutor } = await import('@/lib/authority/store/route-adapter')
+    const { withRLSContext } = await import('@/lib/db/with-rls-context')
+    await harness.declareCaller(pres.id, BRANCH, pres.role)
+    const approvalRequestId = await withRLSContext({ organizationId: BRANCH, userId: pres.id }, (tx) => openApprovalRequest(drizzleExecutor(tx as never), {
+      organizationId: BRANCH, subjectType: 'issuance:executive_office', subjectId: id, proposedBy: pres.id, subjectAuthorId: vp.id, requiredApprovals: 1, riskClass: 'medium', namedApproverIds: [treas.id] }))
+    const queued = ((await call('approvals', treas, { method: 'GET' })).data as unknown as Array<{ id: string; mandateTerms: unknown }>).find((q) => q.id === approvalRequestId)
+    expect(queued?.mandateTerms).toBeNull()
+    expect((await call('decisions', treas, { id: approvalRequestId, body: { decision: 'approved' } })).code).toBe('APPROVAL_TERMS_UNRECORDED')
+    expect((await call('decisions', treas, { id: approvalRequestId, body: { decision: 'rejected' } })).status).toBe(201)
   }, 60_000)
 
   it('wrong tenant and an affiliated-parent administrator reach nothing', async () => {
@@ -365,14 +397,17 @@ describe.skipIf(!URL)('governance authority routes on the combined schema', () =
   it('a union signature needs a live, accepted signing delegation from a current executive office; a title alone signs nothing', async () => {
     const { signingDelegationRefusalIn } = await import('@/lib/representation-workflows/signing-delegation')
     const { withRLSContext } = await import('@/lib/db/with-rls-context')
-    const check = async (who: typeof pres, id: unknown) => {
+    const CASE = randomUUID()
+    await admin.query(`INSERT INTO grievances(id,organization_id,grievance_number,type,status,title,description,created_by,represented_member_user_id)
+      VALUES($1,$2,$3,'individual','draft','Synthetic signing case','Synthetic',$4::text,$4::text)`, [CASE, BRANCH, `SIGN-${CASE.slice(0, 8)}`, mem.id])
+    const check = async (who: typeof pres, id: unknown, caseId = CASE) => {
       await harness.declareCaller(who.id, BRANCH, who.role)
-      return withRLSContext({ organizationId: BRANCH, userId: who.id }, (tx) => signingDelegationRefusalIn(tx as never, { organizationId: BRANCH, userId: who.id }, id))
+      return withRLSContext({ organizationId: BRANCH, userId: who.id }, (tx) => signingDelegationRefusalIn(tx as never, { organizationId: BRANCH, userId: who.id }, id, caseId))
     }
     // A fresh office holder, so the proof does not depend on the instruments earlier tests left behind.
     const officer = who('vice_president')
     await harness.setRole(officer.id, officer.organizationId, officer.role)
-    const source = await installOffice(officer, stew)
+    const source = await installOffice(officer, stew, daysAhead(300), { sourceInstrument: 'Synthetic constitution art. 30' })
     expect((await call('mandateAccept', officer, { id: source.id })).status).toBe(200)
     const issued = await call('delegations', officer, { body: { delegateUserId: treas.id, office: 'Vice-president', actions: ['case:sign_on_behalf'], resourceTypes: ['case'], effectiveAt: minutesAgo(), expiresAt: daysAhead(30) } })
     expect(issued.status).toBe(201)
@@ -382,7 +417,40 @@ describe.skipIf(!URL)('governance authority routes on the combined schema', () =
     expect(await check(treas, id)).toBe('signing_delegation_invalid')
     expect((await call('delegationAccept', treas, { id })).status).toBe(200)
     expect(await check(treas, id)).toBeNull()
+    expect(await check(treas, id, randomUUID()), 'a case that does not exist').toBe('signing_delegation_invalid')
+    // The delegate signs for the delegator: whoever could not act on the case themselves cannot have it signed for them.
+    const active = (value: boolean) => admin.query(`UPDATE user_management.organization_users SET is_active = $3 WHERE user_id = $1 AND organization_id = $2`, [officer.id, BRANCH, value])
+    await active(false)
+    expect(await check(treas, id), 'the delegator is no longer a member').toBe('signing_delegation_invalid')
+    await active(true)
+    expect(await check(treas, id)).toBeNull()
+    const declared = await call('recusals', officer, { body: { resourceType: 'case', resourceId: CASE, reason: 'Synthetic family tie' } })
+    expect(declared.status).toBe(201)
+    expect(await check(treas, id), 'the delegator is recused from this case').toBe('signing_delegation_invalid')
+    const SECOND = randomUUID(), scopeId = randomUUID()
+    await admin.query(`INSERT INTO grievances(id,organization_id,grievance_number,type,status,title,description,created_by,represented_member_user_id)
+      VALUES($1,$2,$3,'individual','draft','Synthetic signing case','Synthetic',$4::text,$4::text)`, [SECOND, BRANCH, `SIGN-${SECOND.slice(0, 8)}`, mem.id])
+    expect(await check(treas, id, SECOND), 'the recusal is about the other case').toBeNull()
+    await admin.query('BEGIN')
+    await admin.query(`SET LOCAL session_replication_role = replica`)
+    await admin.query(`INSERT INTO case_authority_scopes(id,organization_id,case_id,grievance_id) VALUES($1,$2,$3,$3)`, [scopeId, BRANCH, SECOND])
+    await admin.query(`INSERT INTO case_respondents(organization_id,scope_id,respondent_user_id,proposal_id,recorded_by) VALUES($1,$2,$3,$4,$5)`, [BRANCH, scopeId, officer.id, randomUUID(), stew.id])
+    await admin.query('COMMIT')
+    expect(await check(treas, id, SECOND), 'the case is about the delegator').toBe('signing_delegation_invalid')
+    const THIRD = randomUUID()
+    await admin.query(`INSERT INTO grievances(id,organization_id,grievance_number,type,status,title,description,created_by,represented_member_user_id)
+      VALUES($1,$2,$3,'individual','draft','Synthetic signing case','Synthetic',$4::text,$4::text)`, [THIRD, BRANCH, `SIGN-${THIRD.slice(0, 8)}`, mem.id])
+    expect(await check(treas, id, THIRD)).toBeNull()
     expect((await call('delegationRevoke', officer, { id })).status).toBe(200)
-    expect(await check(treas, id)).toBe('signing_delegation_invalid')
+    expect(await check(treas, id, THIRD)).toBe('signing_delegation_invalid')
+    // An office limited to one unit signs nothing outside it.
+    const limited = who('vice_president')
+    await harness.setRole(limited.id, limited.organizationId, limited.role)
+    const narrow = await installOffice(limited, stew, daysAhead(300), { sourceInstrument: 'Synthetic constitution art. 31', scope: { unitIds: [randomUUID()] } })
+    expect((await call('mandateAccept', limited, { id: narrow.id })).status).toBe(200)
+    const partial = await call('delegations', limited, { body: { delegateUserId: treas.id, office: 'Unit vice-president', actions: ['case:sign_on_behalf'], resourceTypes: ['case'], effectiveAt: minutesAgo(), expiresAt: daysAhead(30) } })
+    expect(partial.status).toBe(201)
+    expect((await call('delegationAccept', treas, { id: partial.data.delegationId })).status).toBe(200)
+    expect(await check(treas, partial.data.delegationId, THIRD), 'the office does not reach this case').toBe('signing_delegation_invalid')
   }, 90_000)
 })

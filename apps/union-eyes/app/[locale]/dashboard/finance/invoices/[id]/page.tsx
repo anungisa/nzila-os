@@ -12,6 +12,7 @@ export const dynamic = 'force-dynamic';
 import { useState, useEffect, useCallback, use } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -122,6 +123,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
   const t = useTranslations('financeInvoiceDetailPage');
   const uiLocale = useLocale();
   const tCommon = useTranslations('common');
+  const code = useCodeLabel();
 
   const [invoice, setInvoice] = useState<InvoiceDetail | null>(null);
   const [payments, setPayments] = useState<Payment[]>([]);
@@ -248,7 +250,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
           <div className="flex items-center gap-2">
             <StatusIcon status={invoice.status} />
             <Badge variant={statusVariant(invoice.status)} className="capitalize">
-              {t.has(`invoiceStatus.${invoice.status}`) ? t(`invoiceStatus.${invoice.status}`) : invoice.status}
+              {code('invoiceStatus', invoice.status)}
             </Badge>
           </div>
         </div>
@@ -304,7 +306,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
                   <TableCell className="font-medium">{item.description}</TableCell>
                   <TableCell>
                     <span className="px-2 py-0.5 rounded-full bg-muted text-xs font-medium">
-                      {item.costType}
+                      {code('costType', item.costType)}
                     </span>
                   </TableCell>
                   <TableCell className="text-right">{Number(item.quantity).toLocaleString(uiLocale)}</TableCell>
@@ -405,7 +407,7 @@ export default function InvoiceDetailPage({ params }: { params: Promise<{ id: st
                   <TableCell className="text-right font-medium">{formatCurrency(Number(pmt.amount))}</TableCell>
                   <TableCell>
                     <Badge variant={pmt.status === 'completed' ? 'default' : pmt.status === 'failed' ? 'destructive' : 'secondary'}>
-                      {t.has(`paymentStatus.${pmt.status}`) ? t(`paymentStatus.${pmt.status}`) : pmt.status}
+                      {code('platformPaymentStatus', pmt.status)}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-xs text-muted-foreground">{pmt.externalReference ?? '—'}</TableCell>

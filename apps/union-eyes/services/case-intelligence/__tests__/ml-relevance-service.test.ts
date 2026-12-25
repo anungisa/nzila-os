@@ -110,7 +110,7 @@ describe('case-intelligence/ml-relevance-service', () => {
 
       expect(result.available).toBe(false);
       expect(result.mlScore).toBe(0);
-      expect(result.reasons[0]).toMatch(/deterministic ranking/i);
+      expect(result.reasons).toEqual(['fixed_rules_only']);
     });
 
     it('computes a clamped score with similarity reasons', async () => {
@@ -129,9 +129,9 @@ describe('case-intelligence/ml-relevance-service', () => {
       // 0.5*45 + 0.5*35 + 12 + 8 = 60
       expect(result.available).toBe(true);
       expect(result.mlScore).toBe(60);
-      expect(result.reasons).toContain('Semantic similarity signal');
-      expect(result.reasons).toContain('Pattern cluster similarity');
-      expect(result.reasons).toContain('Behavioral precedent usage');
+      expect(result.reasons).toContain('similar_text');
+      expect(result.reasons).toContain('similar_pattern');
+      expect(result.reasons).toContain('used_as_precedent');
     });
 
     it('omits weak similarity reasons below threshold', async () => {
@@ -142,8 +142,8 @@ describe('case-intelligence/ml-relevance-service', () => {
         config: enabledConfig,
       });
 
-      expect(result.reasons).not.toContain('Semantic similarity signal');
-      expect(result.reasons).not.toContain('Pattern cluster similarity');
+      expect(result.reasons).not.toContain('similar_text');
+      expect(result.reasons).not.toContain('similar_pattern');
     });
   });
 });

@@ -74,6 +74,8 @@ interface DashboardData {
       type: string;
       description: string;
       severity: string;
+      localId?: string;
+      details?: Record<string, string | number>;
     }>;
     memberCount: number;
     arrearsCount: number;
@@ -187,7 +189,7 @@ export default function FinanceDashboardPage() {
             {t('billingStatusLabel')}
           </div>
           <div className="text-xl font-semibold">
-            {data.billingAccount?.status ?? t('notConfigured')}
+            {data.billingAccount?.status ? code('billingAccountStatus', data.billingAccount.status) : t('notConfigured')}
           </div>
           <p className="text-xs text-muted-foreground mt-1">
             {data.billingAccount?.displayName ?? t('setupBillingToStart')}
@@ -273,7 +275,7 @@ export default function FinanceDashboardPage() {
                   </TableCell>
                   <TableCell>{formatCurrency(Number(inv.totalAmount))}</TableCell>
                   <TableCell>
-                    <Badge variant={statusColor(inv.status)}>{inv.status}</Badge>
+                    <Badge variant={statusColor(inv.status)}>{code('invoiceStatus', inv.status)}</Badge>
                   </TableCell>
                   <TableCell>{formatDay(inv.issueDate, undefined, 'numeric')}</TableCell>
                   <TableCell>{formatDay(inv.dueDate, undefined, 'numeric')}</TableCell>
@@ -295,9 +297,9 @@ export default function FinanceDashboardPage() {
             {data.duesAlignment.anomalies.map((a, i) => (
               <div key={i} className="flex items-start gap-2 text-sm">
                 <Badge variant={severityColor(a.severity)} className="mt-0.5">
-                  {a.severity}
+                  {code('alertSeverity', a.severity)}
                 </Badge>
-                <span>{a.description}</span>
+                <span>{t.has(`duesAnomalies.${a.type}`) ? t(`duesAnomalies.${a.type}`, { ...a.details, localId: a.localId ?? '' }) : a.description}</span>
               </div>
             ))}
           </div>

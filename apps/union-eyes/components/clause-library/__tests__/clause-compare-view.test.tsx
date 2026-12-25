@@ -33,7 +33,7 @@ describe('ClauseCompareView', () => {
   it('shows what the analysis says differs between the clauses, including the date range and the provinces', () => {
     render(<ClauseCompareView clauses={[clause('1'), clause('2')]} analysis={analysis} onRemoveClause={vi.fn()} />);
     expect(screen.getByText('Provinces')).toBeInTheDocument();
-    expect(screen.getByText('ON, QC')).toBeInTheDocument();
+    expect(screen.getByText('Ontario, Quebec')).toBeInTheDocument();
     expect(screen.getByText('Overtime, Wages & Compensation')).toBeInTheDocument();
     expect(screen.getByText('2023-06-01 – 2026-12-31')).toBeInTheDocument();
   });

@@ -14,6 +14,7 @@ const toast = vi.hoisted(() => vi.fn());
 vi.mock('@/components/ui/use-toast', () => ({ useToast: () => ({ toast }) }));
 
 import { IncidentReportForm, type IncidentFormData } from '../IncidentReportForm';
+import { incidentFormCopy } from '../incident-form-copy';
 import { ApiFailure } from '@/lib/client/api-envelope';
 
 const valid: Partial<IncidentFormData> = {
@@ -49,6 +50,18 @@ afterEach(() => {
 });
 
 describe('IncidentReportForm', () => {
+  it('lets a death be reported as one, in both languages', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(<IncidentReportForm onSubmit={onSubmit} initialData={valid} />);
+    await user.click(screen.getByRole('combobox', { name: /severity/i }));
+    await user.click(await screen.findByRole('option', { name: 'Fatal' }));
+    await user.click(screen.getByRole('button', { name: /submit/i }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ severity: 'fatal' });
+    expect(incidentFormCopy('fr-CA').fatal).toBe('Mortelle');
+  });
+
   it('has no attachment input and no Save Draft button: no route stores a file and nothing restores a draft', () => {
     const { container } = render(<IncidentReportForm onSubmit={vi.fn()} />);
     expect(container.querySelector('input[type="file"]')).toBeNull();

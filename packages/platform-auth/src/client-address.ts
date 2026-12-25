@@ -7,6 +7,10 @@
  * are (default 1). Rate limits, lockouts and audit records all read this, so that nobody chooses their own bucket, fills somebody
  * else's, or signs an audit entry with another address.
  *
+ * A deployment whose ingress can also be reached around its front door has one proxy fewer on that way in. TRUSTED_FRONT_DOOR_ID, the
+ * identifier Azure Front Door puts on every request it forwards, tells the two apart: without it on the request, the front door is not
+ * counted.
+ *
  * No dependency: it also runs in the edge proxy.
  */
 const IPV4 = /^\d{1,3}(?:\.\d{1,3}){3}$/
@@ -28,7 +32,14 @@ export function trustedProxyHops(env: Record<string, string | undefined> = proce
   return Number.isInteger(parsed) && parsed >= 1 && parsed <= 5 ? parsed : 1
 }
 
-export function trustedClientAddress(headers: { get(name: string): string | null }, hops: number = trustedProxyHops()): string | null {
+/** How many proxies vouch for this request: all of them, or all but the front door when the request did not come through it. */
+export function proxyHopsOf(headers: { get(name: string): string | null }, hops: number = trustedProxyHops(), env: Record<string, string | undefined> = process.env): number {
+  const frontDoor = env.TRUSTED_FRONT_DOOR_ID?.trim().toLowerCase()
+  if (!frontDoor || hops < 2) return hops
+  return headers.get('x-azure-fdid')?.trim().toLowerCase() === frontDoor ? hops : hops - 1
+}
+
+export function trustedClientAddress(headers: { get(name: string): string | null }, hops: number = proxyHopsOf(headers)): string | null {
   const chain = (headers.get('x-forwarded-for') ?? '').split(',').map((entry) => entry.trim()).filter(Boolean)
   // Fewer entries than proxies: every entry was appended by a proxy, so the first is the farthest one vouched for.
   if (chain.length > 0) return address(chain[Math.max(0, chain.length - hops)])

@@ -1,3 +1,14 @@
+import { z } from 'zod';
+
+/** What a steward records about one registration. */
+export const attendanceForm = z.object({
+  registrationId: z.guid(),
+  attended: z.boolean(),
+  attendanceHours: z.number().nonnegative().max(24).optional(),
+  // Whether the learner passed. Completion is attested only for someone who attended and passed (app/api/education/completions).
+  passed: z.boolean().optional(),
+}).strict().refine((value) => value.passed === undefined || value.attended, { message: 'A result can be recorded only for someone who attended', path: ['passed'] });
+
 /**
  * Attendance writes are evidence for completion and certification. A cancelled,
  * withdrawn, waitlisted, unapproved or completed registration cannot be

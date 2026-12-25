@@ -169,6 +169,10 @@ describe('survey response completion route', () => {
       await expect(
         PATCH(ctx({}, { request: request({ [RESPONSE_CAPABILITY_HEADER]: 'right-token' }) })),
       ).resolves.toMatchObject({ status: 'completed' });
+      const record = m.persistAtomicAudit.mock.calls[0][1];
+      expect(record).toMatchObject({ userId: 'system:anonymous-survey', resourceType: 'surveys', details: { anonymous: true } });
+      expect(JSON.stringify(record)).not.toContain('user_1');
+      expect(JSON.stringify(record)).not.toContain(RESPONSE_ID);
     });
   });
 });

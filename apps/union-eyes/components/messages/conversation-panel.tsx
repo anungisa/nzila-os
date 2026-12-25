@@ -15,6 +15,8 @@ import {
   type AssignmentProblem,
   type MessageRecord,
   type ThreadDetail,
+  type Transcript,
+  withLatest,
 } from '@/components/messages/messages-api';
 
 export type MessagesNamespace = 'memberMessages' | 'staffMessages';
@@ -43,7 +45,9 @@ export function ConversationPanel({
   const t = useTranslations(ns as 'memberMessages') as unknown as Translate;
   const locale = useLocale();
   const [thread, setThread] = useState<ThreadDetail | null>(null);
-  const [messages, setMessages] = useState<MessageRecord[]>([]);
+  const [transcript, setTranscript] = useState<Transcript>({ messages: [], earlier: false });
+  const [earlierState, setEarlierState] = useState<'idle' | 'loading' | 'error'>('idle');
+  const messages = transcript.messages;
   const [state, setState] = useState<'loading' | 'ready' | 'missing' | 'error'>('loading');
   const [reply, setReply] = useState('');
   const [sending, setSending] = useState(false);
@@ -66,11 +70,11 @@ export function ConversationPanel({
       // An answer that is not the shape the routes promise is a failed load, never a conversation with no messages.
       const loaded = messagesFrom(await messageResponse.json());
       setThread(threadDetailFrom(await threadResponse.json()));
-      setMessages(loaded);
+      setTranscript((shown) => withLatest(shown, loaded));
       setState('ready');
       // Opening the conversation tells the other side it was read; failing to say so must not hide the conversation,
       // and is tried again the next time the conversation is loaded.
-      if (!marked.current && loaded.some((m) => !m.fromMe)) {
+      if (!marked.current && loaded.messages.some((m) => !m.fromMe)) {
         marked.current = true;
         const unmark = () => {
           marked.current = false;
@@ -92,6 +96,23 @@ export function ConversationPanel({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
   }, [load]);
+
+  const loadEarlier = async () => {
+    if (earlierState === 'loading' || !messages[0]) return;
+    const first = messages[0].id;
+    setEarlierState('loading');
+    try {
+      const response = await fetch(`${base}/messages?before=${encodeURIComponent(first)}`);
+      if (response.status === 404) return setState('missing');
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const page = messagesFrom(await response.json());
+      setTranscript((shown) => (shown.messages[0]?.id === first ? { messages: [...page.messages, ...shown.messages], earlier: page.earlier } : shown));
+      setEarlierState('idle');
+    } catch (err) {
+      logger.error('Failed to load earlier messages', err);
+      setEarlierState('error');
+    }
+  };
 
   const send = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -226,6 +247,14 @@ export function ConversationPanel({
         </div>
       </div>
 
+      {transcript.earlier && (
+        <div className="text-center">
+          {earlierState === 'error' && <p role="alert" className="mb-2 text-sm text-destructive">{t('earlierError')}</p>}
+          <Button variant="outline" size="sm" disabled={earlierState === 'loading'} onClick={() => void loadEarlier()} data-testid="earlier-messages">
+            {earlierState === 'loading' ? t('loading') : t('showEarlier')}
+          </Button>
+        </div>
+      )}
       <ol className="space-y-3" aria-label={t('messagesLabel')}>
         {messages.map((m) => (
           <li key={m.id} className={`max-w-[85%] rounded-lg p-3 text-sm ${m.fromMe ? 'ml-auto bg-primary/10' : 'bg-muted'}`}>

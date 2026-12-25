@@ -51,6 +51,14 @@ export async function officesSuspended(actor: TitledActor, tx?: RLSTx): Promise<
   return answer
 }
 
+/**
+ * For the checks that read the live administrator membership themselves (membership facts, invitations, identity reviews, the voter list)
+ * instead of coming through a route wrapper: an administrator whose offices are suspended administers nothing.
+ */
+export function administrationSuspended(actor: { userId: string; organizationId: string }, tx?: RLSTx): Promise<boolean> {
+  return officesSuspended({ ...actor, role: UserRole.ADMIN }, tx)
+}
+
 /** The title this person may exercise now: their own, or membership while their offices are suspended. */
 export async function exercisableRole<T extends string>(actor: TitledActor & { role: T }, tx?: RLSTx): Promise<T | 'member'> {
   return (await officesSuspended(actor, tx)) ? UserRole.MEMBER : actor.role

@@ -10,6 +10,9 @@
  * locale (LOCALE): `/${locale}/dashboard/${id}` is the dashboard page of a record. The path is judged the way Next.js serves it: route groups `(x)` do
  * not appear in a URL, `[x]` matches one segment, `[...x]` one or more, `[[...x]]` none or more, a path without a locale is served by a root page or
  * redirected to the default locale, and a catch-all with nothing literal before it (here, one that only redirects) is not counted as a page.
+ *
+ * A relative link (`../members`, `members/new`) is a finding whatever it names: where it leads depends on the address of the page that draws it, so the same component
+ * sends two readers to two places, and one level too many or too few drops the locale or `/dashboard` from the address.
  */
 import ts from 'typescript'
 import { DYNAMIC } from './client-calls'
@@ -65,25 +68,45 @@ export function pathsOf(node: ts.Expression): string[] {
 
 const isInternalPath = (path: string): boolean => path.startsWith('/') && !path.startsWith('//') && !/\s/.test(path)
 
+/** `./x`, `../x`: resolved against the address of the page that draws it. */
+const DOTTED = /^\.{1,2}(?:\/|$)/
+/** `members`, `members/new`: relative too, but only where the string is the address itself. In a table (`href: 'solutions/x'`) the reader puts the start in front of it. */
+const BARE = /^[A-Za-z0-9][^\s:]*$/
+
+export const isRelativeLink = (path: string): boolean => DOTTED.test(path) || BARE.test(path)
+
+/** The place a node sends the reader to, when it is one of the ways the frontend navigates. */
+function navigationOf(node: ts.Node): { expression: ts.Expression; via: string; isAddress: boolean } | null {
+  const to = (expression: ts.Expression | undefined, via: string, isAddress = true) => (expression ? { expression, via, isAddress } : null)
+  if (ts.isJsxAttribute(node) && ts.isIdentifier(node.name) && JSX_ATTRIBUTES.has(node.name.text) && node.initializer) {
+    if (ts.isStringLiteral(node.initializer)) return to(node.initializer, 'jsx')
+    return ts.isJsxExpression(node.initializer) ? to(node.initializer.expression, 'jsx') : null
+  }
+  if (ts.isPropertyAssignment(node) && (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name)) && PROPERTIES.has(node.name.text)) return to(node.initializer, node.name.text, false)
+  if (ts.isCallExpression(node)) {
+    const callee = node.expression
+    if (ts.isIdentifier(callee) && REDIRECTS.has(callee.text)) return to(node.arguments[0], callee.text)
+    if (ts.isPropertyAccessExpression(callee) && ROUTER_METHODS.has(callee.name.text) && ts.isIdentifier(callee.expression) && ROUTER_NAME.test(callee.expression.text)) return to(node.arguments[0], `router.${callee.name.text}`)
+    return null
+  }
+  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isPropertyAccessExpression(node.left) && node.left.name.text === 'href' && /location$/.test(node.left.expression.getText())) return to(node.right, 'location.href')
+  return null
+}
+
+/** The relative addresses a node navigates to. */
+export function relativeLinksAt(node: ts.Node): string[] {
+  const navigation = navigationOf(node)
+  return navigation ? pathsOf(navigation.expression).filter((path) => DOTTED.test(path) || (navigation.isAddress && BARE.test(path))) : []
+}
+
 export function extractPageLinksFromSource(source: ts.SourceFile): PageLink[] {
   const links: PageLink[] = []
-  const add = (node: ts.Node, expression: ts.Expression | undefined, via: string): void => {
-    if (!expression) return
-    const { line } = source.getLineAndCharacterOfPosition(node.getStart())
-    for (const path of pathsOf(expression)) if (isInternalPath(path)) links.push({ path, line: line + 1, via })
-  }
   const visit = (node: ts.Node): void => {
-    if (ts.isJsxAttribute(node) && ts.isIdentifier(node.name) && JSX_ATTRIBUTES.has(node.name.text) && node.initializer) {
-      if (ts.isStringLiteral(node.initializer)) add(node, node.initializer, 'jsx')
-      else if (ts.isJsxExpression(node.initializer)) add(node, node.initializer.expression, 'jsx')
-    } else if (ts.isPropertyAssignment(node) && (ts.isIdentifier(node.name) || ts.isStringLiteral(node.name)) && PROPERTIES.has(node.name.text)) {
-      add(node, node.initializer, node.name.text)
-    } else if (ts.isCallExpression(node)) {
-      const callee = node.expression
-      if (ts.isIdentifier(callee) && REDIRECTS.has(callee.text)) add(node, node.arguments[0], callee.text)
-      else if (ts.isPropertyAccessExpression(callee) && ROUTER_METHODS.has(callee.name.text) && ts.isIdentifier(callee.expression) && ROUTER_NAME.test(callee.expression.text)) add(node, node.arguments[0], `router.${callee.name.text}`)
-    } else if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isPropertyAccessExpression(node.left) && node.left.name.text === 'href' && /location$/.test(node.left.expression.getText())) {
-      add(node, node.right, 'location.href')
+    const navigation = navigationOf(node)
+    if (navigation) {
+      const line = source.getLineAndCharacterOfPosition(node.getStart()).line + 1
+      const paths = [...pathsOf(navigation.expression).filter(isInternalPath), ...relativeLinksAt(node)]
+      for (const path of paths) links.push({ path, line, via: navigation.via })
     }
     ts.forEachChild(node, visit)
   }
@@ -152,9 +175,10 @@ function matches(client: readonly string[], route: readonly Segment[], i = 0, j 
   return literalMatches(client[i], segment.value) && matches(client, route, i + 1, j + 1)
 }
 
-export type LinkVerdict = 'OK' | 'PAGE_MISSING' | 'UNANALYZED'
+export type LinkVerdict = 'OK' | 'PAGE_MISSING' | 'RELATIVE' | 'UNANALYZED'
 
 export function judgeLink(link: string, pages: readonly PageRoute[], locales: readonly string[]): LinkVerdict {
+  if (isRelativeLink(link)) return 'RELATIVE'
   const path = link.split(/[?#]/)[0]
   const trimmed = path.length > 1 ? path.replace(/\/+$/, '') : path
   // Not a page: an endpoint, a build asset, a file.

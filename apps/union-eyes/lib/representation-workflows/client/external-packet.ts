@@ -148,5 +148,5 @@ const profiles=z.array(z.object({id:uuid,displayName:z.string(),displayTitle:z.s
 export async function loadExternalPacketSignatureProfiles(fetcher:FetchLike=fetch,signal?:AbortSignal){
  const r=await fetcher('/api/correspondence/signatures',{signal,cache:'no-store',credentials:'same-origin'})
  if(!r.ok)throw new ExternalPacketClientError(r.status,'request')
- return profiles.parse(envelopeRows(await r.json())).filter(p=>p.isActive)
+ return profiles.parse(envelopeRows(await r.json())).filter(p=>p.isActive&&p.matchesRecord!==false)
 }

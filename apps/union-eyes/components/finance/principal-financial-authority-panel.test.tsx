@@ -39,7 +39,7 @@ describe('principal financial authority panel', () => {
     renderPanel()
     expect(await screen.findByText('emp')).toBeInTheDocument()
     expect(screen.getByText('10.00')).toBeInTheDocument()
-    expect(screen.getByText('pending')).toBeInTheDocument()
+    expect(screen.getByText('Pending')).toBeInTheDocument()
   })
 
   it('shows an empty ledger only when the route answered with no rows', async () => {

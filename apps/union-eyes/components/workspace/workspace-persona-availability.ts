@@ -162,6 +162,11 @@ export function initialWorkspaceTab(
   return available?.id ?? "overview";
 }
 
+/** Whether any section is in role. The hub has nothing to offer a role with none: every one of its links would be blocked. */
+export function hasWorkspace(role: string | null | undefined): boolean {
+  return WORKSPACE_TABS.some((tab) => getWorkspaceTabAvailability(role, tab.id) === "available");
+}
+
 /**
  * Which string the shell should label from.
  * Raw session org role wins so seed strings are not collapsed first.

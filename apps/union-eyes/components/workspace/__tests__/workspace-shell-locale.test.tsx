@@ -49,13 +49,13 @@ describe("WorkspaceShell locale", () => {
     expect(screen.queryByRole("tab", { name: /^Overview/ })).not.toBeInTheDocument();
   });
 
-  it("asks its question, names its signals and its links in French", () => {
+  it("asks its question and names its links in French, with no panel of figures it does not read", () => {
     render(<WorkspaceShell role="governance" />);
 
     const panel = screen.getByTestId("workspace-panel-overview");
     expect(panel).toHaveTextContent("Comment se porte le syndicat aujourd’hui?");
-    expect(panel).toHaveTextContent("Cette page ne lit pas ces données.");
-    expect(panel).toHaveTextContent("Griefs actifs");
+    expect(panel).toHaveTextContent("Travail approfondi");
+    expect(panel).not.toHaveTextContent(/État actuel|Actions requises|ne lit pas/);
     expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(expect.arrayContaining([expect.stringContaining("Gouvernance")]));
     expect(document.body.textContent).not.toMatch(/How healthy|Awaiting|Open cases|Unavailable|Current State/);
   });

@@ -54,6 +54,7 @@ export const operationsCopy = {
     diagnosticNote:
       'Act from the platform organization. A live, independently approved diagnostics grant and platform authority are required. Only ingestion status counts are exposed.',
     saved: 'Recorded. Read back the current state below.',
+    grantState: { requested: 'Requested', approved: 'Approved', denied: 'Denied', revoked: 'Revoked' } as Record<string, string>,
     state: { open: 'Open', contained: 'Contained', remediated: 'Remediated', closed: 'Closed' },
     incident: 'Incident',
     action: 'Incident action',
@@ -114,6 +115,7 @@ export const operationsCopy = {
     diagnosticNote:
       'Agissez depuis l’organisation de plateforme. Une autorisation de diagnostics active, approuvée indépendamment, et les pouvoirs de plateforme sont requis. Seuls les décomptes des états d’ingestion sont exposés.',
     saved: 'Enregistré. Consultez l’état actuel ci-dessous.',
+    grantState: { requested: 'Demandé', approved: 'Approuvé', denied: 'Refusé', revoked: 'Révoqué' } as Record<string, string>,
     state: { open: 'Ouvert', contained: 'Confiné', remediated: 'Corrigé', closed: 'Fermé' },
     incident: 'Incident',
     action: 'Action sur l’incident',

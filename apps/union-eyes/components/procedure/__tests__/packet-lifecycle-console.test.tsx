@@ -12,7 +12,7 @@ vi.mock('@/lib/correspondence/typed-signature', () => ({ renderTypedSignature: a
 import { PacketLifecycleConsole } from '../packet-lifecycle-console'
 const props = { organizationId: packetScope.organizationId, grievanceId: packetScope.caseId, packetId: packetScope.packetId, packetSha256: packetHash }
 let view: ReturnType<typeof packetLifecycleView>, transport: ReturnType<typeof vi.fn>, lostReadback: boolean, committed: boolean
-let profiles: Array<{ id: string; displayName: string; imageHash: string; isActive: boolean }>
+let profiles: Array<{ id: string; displayName: string; imageHash: string; isActive: boolean; matchesRecord?: boolean }>
 beforeEach(() => {
   state.locale = 'en'; state.org = packetScope.organizationId; state.actor = 'executive'
   view = packetLifecycleView(); lostReadback = false; committed = false
@@ -23,7 +23,7 @@ beforeEach(() => {
         const input = JSON.parse(String(init.body)); profiles.push({ id: packetSignatureId, displayName: input.displayName,
           imageHash: input.imageHash, isActive: true }); throw new Error('Lost signature-profile acknowledgement')
       }
-      return packetEnvelope(profiles)
+      return new Response(JSON.stringify({ success: true, data: { data: profiles, signer: { name: 'Synthetic Typed Executive', titles: [] } } }), { status: 200, headers: { 'Content-Type': 'application/json' } })
     }
     if (init?.method === 'POST') {
       const input = JSON.parse(String(init.body)); committed = true
@@ -94,9 +94,12 @@ it('never offers unrelated staff signing/receipt controls or converts denied rea
   expect(await screen.findByRole('alert')).toHaveTextContent('status is unavailable')
 })
 it('preserves and verifies the exact typed profile image after lost profile acknowledgement, without approving a packet', async () => {
-  profiles = []; render(<PacketLifecycleConsole {...props} />)
+  // A signature whose name or title is no longer on record cannot sign, so it is not offered.
+  profiles = [{ id: '99999999-9999-4999-8999-999999999999', displayName: 'Former Name', imageHash: 'd'.repeat(64), isActive: true, matchesRecord: false }]; render(<PacketLifecycleConsole {...props} />)
   await screen.findByLabelText('Your active saved signature')
-  fireEvent.change(screen.getByLabelText('Name on your signature'), { target: { value: 'Synthetic Typed Executive' } })
+  expect(await screen.findByText('Synthetic Typed Executive')).toBeInTheDocument()
+  expect(screen.queryByRole('option', { name: /Former Name/ })).not.toBeInTheDocument()
+  expect(screen.queryByRole('textbox', { name: 'Name on your signature' })).not.toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Save my signature profile' }))
   await waitFor(() => expect(screen.getByLabelText('Your active saved signature')).toHaveValue(packetSignatureId))
   expect(screen.getByRole('checkbox')).not.toBeChecked()

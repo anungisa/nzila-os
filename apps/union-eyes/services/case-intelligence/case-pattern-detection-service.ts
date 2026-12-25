@@ -7,7 +7,7 @@ import { getEffectiveCaseAccess } from '@/lib/services/case-access-service';
 import type { DocumentAuthorizationActor } from '@/lib/services/document-authorization-service';
 import { getCaseIntelligenceConfig } from '@/services/case-intelligence/ml-relevance-service';
 import { computeTokenOverlapSimilarity } from '@/services/case-intelligence/similarity-provider';
-import type { CaseSnapshot, IntelligenceContext, SimilarCaseResult } from '@/services/case-intelligence/types';
+import type { CaseSnapshot, IntelligenceContext, MatchReason, SimilarCaseResult } from '@/services/case-intelligence/types';
 
 async function getCaseSnapshot(caseId: string, orgId: string) {
   const [caseRow] = await db
@@ -113,13 +113,14 @@ export async function findSimilarCases(params: {
 
     if (score === 0) continue;
 
-    const matchReasons = [
-      matchedDimensions.grievanceType ? 'Same grievance type' : null,
-      matchedDimensions.agreement ? 'Same agreement' : null,
-      matchedDimensions.employerOrWorksite ? 'Same employer/worksite' : null,
-      matchedDimensions.summarySimilarity ? 'Summary similarity' : null,
-      matchedDimensions.sameMember ? 'Same member' : null,
-    ].filter(Boolean) as string[];
+    const matched: Array<MatchReason | null> = [
+      matchedDimensions.grievanceType ? 'same_grievance_type' : null,
+      matchedDimensions.agreement ? 'same_agreement' : null,
+      matchedDimensions.employerOrWorksite ? 'same_employer_or_worksite' : null,
+      matchedDimensions.summarySimilarity ? 'similar_summary' : null,
+      matchedDimensions.sameMember ? 'same_member' : null,
+    ];
+    const matchReasons = matched.filter((reason) => reason !== null);
 
     logger.info('Case intelligence similar-case ranked', {
       caseId: params.context.caseId,

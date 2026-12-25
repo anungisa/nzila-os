@@ -2,7 +2,9 @@
 
 > Answers to the most common questions from enterprise buyers, procurement teams, and technical evaluators.
 >
-> Updated: 2026-04-17
+> Updated: 2026-12-25
+>
+> **Not commitments.** The periods on this page are planning figures. They have not been approved or measured; only a signed agreement binds.
 
 ---
 
@@ -37,7 +39,7 @@ Union Eyes uses hash-chained evidence bundles signed with Ed25519. The chain is 
 Not yet. Certification is a post-GA roadmap item. We can provide our pentest plan, vulnerability disclosure policy, and procurement proof bundle during evaluation. See `docs/governance/pentest-plan.md`.
 
 **Q: How do you handle security vulnerabilities?**  
-We run automated dependency auditing (pnpm audit) in CI, enforce the OWASP Top 10 in code review, and maintain a public vulnerability disclosure policy at `docs/governance/vulnerability-disclosure-policy.md`. Critical CVEs are patched within 48 hours via pnpm overrides.
+We run automated dependency auditing (pnpm audit) in CI, enforce the OWASP Top 10 in code review, and maintain a public vulnerability disclosure policy at `docs/governance/vulnerability-disclosure-policy.md`. No patch time is promised until service targets are approved.
 
 **Q: Can we get a SBOM (Software Bill of Materials)?**  
 Yes. An SBOM can be generated from `scripts/generate-sbom.ts`. This is part of the procurement pack.
@@ -82,10 +84,10 @@ All pilot data is exportable. We provide a data export before teardown. There is
 Canada Central (Azure), by default. Data residency in other regions can be discussed for commercial contracts.
 
 **Q: Who has access to our data?**  
-Only designated platform operators. Nzila operates with role-based access controls internally. No third-party vendor has access to customer data except the infrastructure providers named in the procurement pack (Azure).
+Only designated platform operators. Nzila operates with role-based access controls internally. The vendors that process customer data are named in the subprocessor list of the procurement pack.
 
 **Q: What is the data retention policy?**  
-Operational data is retained for the duration of the contract plus 90 days. Backup data is retained for 7 days (configurable to 35 days). Deletion upon contract termination is performed within 30 days.
+Operational data is retained for the duration of the contract. Retention after the contract, and the deletion that follows, are agreed in the signed contract: the product does not delete an institution’s data automatically, and a retention rule or legal hold is respected. Backup retention is a setting of the managed database (30 days when observed on 2026-05-20).
 
 **Q: Can we export our data?**  
 Yes. CSV/JSON exports are available from within the product UIs for all major data domains. Bulk exports via the API are available on request.

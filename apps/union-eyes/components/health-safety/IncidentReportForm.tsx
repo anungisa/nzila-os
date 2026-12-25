@@ -54,7 +54,7 @@ const createIncidentSchema = (copy: IncidentFormCopy) => z.object({
   location: z.string().min(1, copy.locationRequired),
   department: z.string().optional(),
   incidentType: z.string().min(1, copy.typeRequired),
-  severity: z.enum(["minor", "major", "critical"], {
+  severity: z.enum(["minor", "major", "critical", "fatal"], {
     error: copy.severityRequired,
   }),
   description: z.string().min(50, copy.descriptionMinimum),
@@ -299,7 +299,7 @@ export function IncidentReportForm({
             {/* Severity */}
             <div className="space-y-2">
               <Label htmlFor="severity">{copy.severity}</Label>
-              <Select value={form.watch("severity")} onValueChange={(value) => form.setValue("severity", value as "minor" | "major" | "critical")}>
+              <Select value={form.watch("severity")} onValueChange={(value) => form.setValue("severity", value as IncidentFormData["severity"])}>
                 <SelectTrigger id="severity" {...fieldAccessibility("severity")} >
                   <SelectValue placeholder={copy.selectSeverity} />
                 </SelectTrigger>
@@ -307,6 +307,7 @@ export function IncidentReportForm({
                   <SelectItem value="minor">{copy.minor}</SelectItem>
                   <SelectItem value="major">{copy.major}</SelectItem>
                   <SelectItem value="critical">{copy.critical}</SelectItem>
+                  <SelectItem value="fatal">{copy.fatal}</SelectItem>
                 </SelectContent>
               </Select>
               {form.formState.errors.severity && (

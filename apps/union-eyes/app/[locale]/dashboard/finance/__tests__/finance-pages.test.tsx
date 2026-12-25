@@ -73,7 +73,7 @@ describe('finance dashboard page', () => {
     ledgerSummary: null,
     recentInvoices: [invoice],
     recentChargebacks: [],
-    duesAlignment: { anomalyCount: 1, anomalies: [{ type: 'arrears_spike', description: '12.0% members in arrears', severity: 'warning', details: {} }], memberCount: 120, arrearsCount: 14 },
+    duesAlignment: { anomalyCount: 1, anomalies: [{ type: 'arrears_spike', description: '12.0% members in arrears', severity: 'warning', details: { arrearsCount: 14, totalMembers: 120 } }], memberCount: 120, arrearsCount: 14 },
   }
 
   it('shows what the route computed and a dash, not zero, for the ledger it did not compute', async () => {
@@ -81,7 +81,7 @@ describe('finance dashboard page', () => {
     renderPage(<FinanceDashboardPage />)
     expect(await screen.findByText('Local 100')).toBeInTheDocument()
     expect(screen.getByText('120')).toBeInTheDocument()
-    expect(screen.getByText('12.0% members in arrears')).toBeInTheDocument()
+    expect(screen.getByText('14 of 120 members are in arrears')).toBeInTheDocument()
     const ledgerCard = screen.getByText(enCA.financeDashboardPage.ledgerEntriesLabel).closest('div')!.parentElement!
     expect(within(ledgerCard).getAllByText(/—/).length).toBeGreaterThan(0)
     expect(within(ledgerCard).queryByText('0')).not.toBeInTheDocument()
@@ -175,12 +175,13 @@ describe('finance invoice detail page', () => {
     })
   }
 
-  it('shows the invoice with its lines and payments, and a status the catalogue has no word for as the stored word', async () => {
+  it('shows the invoice with its lines and payments, and its status in words', async () => {
     stubFetch((url) => (url.endsWith('/payments') ? reply(success([payment])) : reply(success(detail))))
     await renderDetail()
     expect(await screen.findByText('INV-2026-0007')).toBeInTheDocument()
-    expect(screen.getByText('issued')).toBeInTheDocument()
-    expect(screen.getByText('Base subscription')).toBeInTheDocument()
+    expect(screen.getByText('Issued')).toBeInTheDocument()
+    // The line's description, and its cost type in words.
+    expect(screen.getAllByText('Base subscription')).toHaveLength(2)
     expect(screen.getByText('EFT-9')).toBeInTheDocument()
     expect(screen.getByText('$73.00')).toBeInTheDocument()
   })

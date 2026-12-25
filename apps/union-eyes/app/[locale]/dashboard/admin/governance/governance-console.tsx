@@ -76,6 +76,11 @@ const jsonSafeParse = (value: string) => {
   }
 };
 
+/** The matter types a class-B vote is recorded with, and the message that names each. */
+const MATTER_TYPE_KEYS: Record<string, string> = {
+  mission_change: 'missionChange', sale_control: 'saleControl', data_governance: 'dataGovernance', major_contract: 'majorContract',
+};
+
 export default function GovernanceConsole() {
   const tx = useTranslations('screens.governanceConsole');
   const [dashboard, setDashboard] = useState<GovernanceDashboard | null>(null);
@@ -868,7 +873,7 @@ toast.error(tx('unableToRecordCouncilElection'));
               {(dashboard?.recentVotes || []).map((vote) => (
                 <div key={vote.id} className="rounded-xl border border-slate-200/70 bg-white p-3">
                   <p className="text-sm font-semibold text-slate-900">{vote.title}</p>
-                  <p className="text-xs text-slate-500">{vote.matterType}</p>
+                  <p className="text-xs text-slate-500">{MATTER_TYPE_KEYS[vote.matterType] ? tx(MATTER_TYPE_KEYS[vote.matterType]) : vote.matterType}</p>
                 </div>
               ))}
               {!dashboard?.recentVotes?.length && (

@@ -1,6 +1,7 @@
 'use client';
 
 import { useLocale, useTranslations } from 'next-intl';
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { useEffect, useState } from 'react';
 import { failureLanguage, userFailureText } from '@/lib/client/api-envelope';
 
@@ -59,6 +60,7 @@ function RiskScore({ score }: { score: number | null }) {
 
 export function ContinuityHealthPanel() {
   const tx = useTranslations('screens.continuityHealthPanel');
+  const code = useCodeLabel();
   const uiLocale = useLocale();
   const [report, setReport] = useState<ContinuityRiskReport | null>(null);
   const [loading, setLoading] = useState(true);
@@ -165,7 +167,7 @@ export function ContinuityHealthPanel() {
                 <li key={idx} className="rounded-md border p-3 text-sm space-y-1">
                   <div className="flex items-center gap-2">
                     <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${RISK_COLOR[flag.severity]}`}>
-                      {flag.severity}
+                      {code('level', flag.severity)}
                     </span>
                     <span className="font-medium">{flag.flag}</span>
                   </div>

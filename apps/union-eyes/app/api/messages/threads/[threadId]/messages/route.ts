@@ -9,7 +9,7 @@ import { ApiError } from '@/lib/api/errors';
 import { withRLSContext } from '@/lib/db/with-rls-context';
 import { getCaseActor } from '@/lib/cases/case-authorization';
 import { inAppNoticeAllowed } from '@/lib/notifications/in-app-preferences';
-import { listThreadMessages, MAX_BODY, postThreadMessage } from '@/lib/messaging/thread-access';
+import { MAX_BODY, messagePage, postThreadMessage } from '@/lib/messaging/thread-access';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,13 +18,15 @@ const postSchema = z.object({
   clientRequestId: z.guid().optional(),
 });
 
+const querySchema = z.object({ before: z.guid().optional() });
+
 export const GET = withApi(
-  { auth: { required: true, minRole: 'member' }, openapi: { tags: ['Messages'], summary: 'List messages in a conversation' } },
-  async ({ params }) => {
+  { auth: { required: true, minRole: 'member' }, query: querySchema, openapi: { tags: ['Messages'], summary: 'List messages in a conversation' } },
+  async ({ params, query }) => {
     const actor = await getCaseActor();
-    const rows = await withRLSContext(async (tx) => listThreadMessages(tx, actor, params.threadId));
-    if (!rows) throw ApiError.notFound('Conversation');
-    return { messages: rows };
+    const page = await withRLSContext(async (tx) => messagePage(tx, actor, params.threadId, query.before));
+    if (!page) throw ApiError.notFound('Conversation');
+    return page;
   },
 );
 

@@ -31,7 +31,9 @@ export const POST = withApi({ auth: { required: true, minRole: 'member' }, requi
   if (!organizationId || !userId) throw ApiError.forbidden('Organization context required');
   const plaintext = JSON.stringify(body);
   const encrypted = await encryptionService.encrypt(plaintext);
-  const payloadDigest = createHash('sha256').update(plaintext).digest('hex');
+  // The digest is of the ciphertext. There are only a few thousand possible answers, so a digest of the answers themselves would let anyone
+  // holding it recover them, even after a withdrawal has cleared the record.
+  const payloadDigest = createHash('sha256').update(JSON.stringify(encrypted)).digest('hex');
   return withRLSContext({ organizationId }, async (tx) => {
     const now = new Date();
     const [consent] = await tx.select({ consent: equityPurposeConsents, retentionDays: equityConsentNoticeVersions.retentionDays }).from(equityPurposeConsents).innerJoin(equityConsentNoticeVersions, eq(equityConsentNoticeVersions.id, equityPurposeConsents.noticeVersionId)).where(and(eq(equityPurposeConsents.organizationId, organizationId), eq(equityPurposeConsents.subjectUserId, userId), eq(equityPurposeConsents.purpose, PURPOSE), eq(equityPurposeConsents.status, 'active'), or(isNull(equityPurposeConsents.expiresAt), gt(equityPurposeConsents.expiresAt, now)))).limit(1);

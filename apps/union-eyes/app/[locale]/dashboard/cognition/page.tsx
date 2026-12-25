@@ -18,6 +18,7 @@ import {
   type RiskTier,
 } from '@nzila/ue-cognition';
 import { getTranslations } from 'next-intl/server';
+import { visibleCaseIds } from '@/lib/cognition/case-visibility';
 import {
   scoreOrgRecentCases,
   scoreStewardWorkloads,
@@ -101,11 +102,14 @@ export default async function CognitionPage({ params }: PageProps) {
   const fairness = stewards.length > 0
     ? computeWorkloadFairness(stewardSubject(orgId, 'org'), stewards)
     : null;
-  const summary = buildExecutiveSummary(subject);
+  const urgent = recentCases.filter((risk) => risk.riskTier === 'high' || risk.riskTier === 'critical').map((risk) => risk.caseId);
+  const readable = await visibleCaseIds(orgId, session.userId, urgent);
+  const summary = buildExecutiveSummary(subject, { caseRisks: recentCases, stewards, mayName: (caseId) => readable.has(caseId) });
   // No member-engagement table: nothing computes engagement snapshots (no scheduled, organization-scoped scorer exists), so the
   // disengaged-member tile below reads null ("no source data") rather than a list or a count from an empty store.
 
   const kpis = computeKpiSnapshot({
+    evidence: { caseRisks: recentCases, stewards },
     subject,
     windowDays: 30,
     baseline: { avgCycleTimeDays: null, utilizationFairness: null, disengagedMemberCount: null },

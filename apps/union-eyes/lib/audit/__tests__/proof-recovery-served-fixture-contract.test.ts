@@ -2,7 +2,7 @@
  * A passing discovery/contract cohort is never a served acceptance receipt.
  */
 import {randomUUID} from 'node:crypto'
-import {chmodSync,mkdtempSync,readFileSync,rmSync,statSync} from 'node:fs'
+import {chmodSync,existsSync,mkdtempSync,readFileSync,rmSync,statSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {afterEach,expect,it} from 'vitest'
@@ -89,4 +89,23 @@ it.each(['decisionId','organizationId','claimId','digest','status','attempts','f
  const p=producer(),row={decisionId:p.decisionId,organizationId:ORG,claimId:p.claimId,digest:p.envelopeDigest,status:'quarantined',attempts:12,failure_code:'PROVIDER_OBJECT_UNAVAILABLE_RETRY_EXHAUSTED'}
  expect(()=>assertRetainedProducerBinding(p,row)).not.toThrow()
  expect(()=>assertRetainedProducerBinding(p,{...row,[field]:field==='attempts'?0:'substituted'})).toThrow()
+})
+
+it('hands the browser runner only files it can compile: no dynamic import of our sources, and nothing that uses import.meta',()=>{
+ const app=path.resolve(__dirname,'../../..'),seen=new Set<string>()
+ const visit=(file:string)=>{
+  if(seen.has(file))return
+  seen.add(file)
+  const text=readFileSync(file,'utf8')
+  expect(text,`${path.relative(app,file)} imports a source file dynamically`).not.toMatch(/\bimport\(\s*['"]\./)
+  expect(text,`${path.relative(app,file)} uses import.meta`).not.toContain('import.meta.')
+  // Only the folder the specification lives in, and what it names in the constructor's own folders: the modules that failed there.
+  for(const [,name]of text.matchAll(/from ['"](\.[^'"]+)['"]/g)){
+   const next=path.resolve(path.dirname(file),name)
+   const found=[next,`${next}.ts`].find(candidate=>/\.ts$/.test(candidate)&&existsSync(candidate))
+   if(found&&(found.includes('/e2e/')||found.includes('/scripts/')))visit(found)
+  }
+ }
+ visit(path.join(app,'e2e/proof-recovery-enabled/authorized-recovery.spec.ts'))
+ expect([...seen].map(file=>path.basename(file))).toEqual(expect.arrayContaining(['fixture.ts','producer-lineage-host.ts','producer-lineage-contract.ts']))
 })

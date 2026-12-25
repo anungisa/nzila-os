@@ -92,7 +92,7 @@ _(See cognition script minute 27–30; extended slightly for 45-minute slot.)_
    - Week 2–4: MFA + admin policy enabled for your nominated admins.
    - Day 30: KPI baseline finalised; first executive summary delivered.
    - Day 60: phase-2 write-back recommendations live.
-3. **Speaker note:** "Everything you saw — including the trust controls — is shipping in production today. Nothing in the demo was mocked. The 30-day pilot uses your real org with the auth controls already enabled."
+3. **Speaker note:** "Every screen in the demo is built, and what you saw ran on synthetic data. It has not been accepted for production use yet; I can show you the current gate and what remains. A pilot with your organization starts only after that."
 
 ## Q&A defensives (38:00 – 45:00)
 
@@ -107,7 +107,7 @@ Use the procurement Q&A pack as the answer source:
 | "What if our admin loses their phone?" | "Recovery codes (10 issued at enrollment) let them sign in once. If those are lost, another admin disables MFA for them; they re-enroll on next login." |
 | "Can two unions on your platform see each other's data?" | "No. Org-scoped at the application layer, PostgreSQL row-level security at the database layer, and the precedent engine throws a hard `CrossOrgPrecedentLeakError` if a cross-org candidate sneaks in." |
 | "How fast can we start?" | "Read-only dashboard in 1 day. MFA-required for admins same day. KPI baseline in 30 days. Phase-2 in 60 days." |
-| "What about AI risk?" | "All AI is advisory, runs in the same Canadian Azure tenant, and never trains a public model on your data. Recommendations are categorical — there is no language model in the inference path." |
+| "What about AI risk?" | "All AI is advisory and optional. When you turn it on, prompts are processed by Azure OpenAI in the United States; it never trains a public model on your data. Recommendations are categorical — there is no language model in the inference path." |
 
 ## Demo prep checklist
 

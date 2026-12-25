@@ -2,6 +2,8 @@
 
 *Reference document for pilot conversations and procurement packages*
 
+> **Not commitments.** The periods on this page are planning figures. They have not been approved or measured; only a signed agreement binds.
+
 ---
 
 ## Overview

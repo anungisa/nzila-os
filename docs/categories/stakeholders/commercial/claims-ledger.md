@@ -75,7 +75,7 @@
 
 | ID | Claim | Source | Classification | Proof | Action |
 |---|---|---|---|---|---|
-| PRD-C01 | Pilot live with active union | executive-summary, why-union-eyes | **actual** | `apps/union-eyes/maturity.json → pilots: 1` | ✅ Verified |
+| PRD-C01 | Pilot live with active union | executive-summary, why-union-eyes | **not supported** | `apps/union-eyes/maturity.json → pilots: 1` is a count typed into a file. No signed pilot agreement, live user or production record is on file, and `UE_SAAS_OPERATIONAL_READINESS` is `NO_GO`. | ⛔ Do not use (corrected 2026-12-25) |
 | PRD-C02 | CUPE-aligned feature set (grievance, representation, member management) | executive-summary | **actual** | Product features in `apps/union-eyes/` | ✅ Verified |
 | PRD-C03 | AI confidence scoring on case summaries | trust/page | **actual** | `packages/platform-governed-ai` — confidence indicators | ✅ Verified |
 | PRD-C04 | "Canadian-first" product positioning | trust/page, executive-summary | **actual** (infrastructure) / **honesty-note** (legal) | Azure Canada Central hosting confirmed | ✅ Infrastructure verified; legal "Canadian-first" claim should not imply regulatory approval |

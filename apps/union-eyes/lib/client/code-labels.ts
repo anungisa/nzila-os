@@ -6,7 +6,12 @@ export type CodeVocabulary =
   | 'committeeType' | 'meetingStatus' | 'actionItemStatus' | 'level' | 'chargebackStatus' | 'costType' | 'grievanceEvent' | 'grievanceStep'
   | 'caseDocumentType' | 'role' | 'memberStatus' | 'memberCategory' | 'insightStatus' | 'metricType' | 'clauseFamily' | 'sourceType'
   | 'healthCheck' | 'securityCategory' | 'securityEvent' | 'organizationType' | 'memberRight' | 'factKind' | 'factValue'
-  | 'proceduralException' | 'informationClass' | 'clauseType' | 'province' | 'organizationStatus';
+  | 'proceduralException' | 'informationClass' | 'clauseType' | 'province' | 'organizationStatus'
+  | 'committeeStatus' | 'motionOutcome' | 'committeeDocumentCategory' | 'billingAccountStatus' | 'invoiceStatus' | 'platformPaymentStatus'
+  | 'remittanceStatus' | 'serviceStatus' | 'securityEventStatus' | 'apiKeyStatus' | 'inboundDeliveryStatus' | 'inboundReason'
+  | 'importRecordType' | 'importWarning' | 'calendarEventType' | 'detectedTrend' | 'trendAnalysisType' | 'ingestionTrigger' | 'sharingLevel'
+  | 'documentType' | 'messageCategory' | 'grievanceType' | 'grievanceStatus' | 'signalSeverity' | 'alertSeverity' | 'caseStudyCategory'
+  | 'matchReason' | 'caseRelation' | 'jurisdiction' | 'clauseSector';
 
 /** `in_progress` and `on-leave` -> `inProgress` and `onLeave`, the way the message keys are written. */
 export const codeKey = (code: string): string => code.toLowerCase().replace(/[-_\s]+(.)/g, (_match, char: string) => char.toUpperCase());

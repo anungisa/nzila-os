@@ -4,18 +4,18 @@
   "scope": "app/api mutation exports (POST/PUT/PATCH/DELETE)",
   "proxyAuthenticatesApi": false,
   "summary": {
-    "mutationExports": 1053,
+    "mutationExports": 1050,
     "byClass": {
       "CAPABILITY_TOKEN": 22,
-      "GUARDED_SESSION": 738,
+      "GUARDED_SESSION": 734,
       "PUBLIC_INTAKE_GUARDED": 4,
       "PUBLIC_REGISTRY": 3,
-      "REFUSAL_STUB": 283,
+      "REFUSAL_STUB": 284,
       "SIGNED_OR_SECRET": 1,
       "UNCLASSIFIED": 2
     },
-    "guardedWithRouteTest": 640,
-    "guardedWithoutRouteTest": 98,
+    "guardedWithRouteTest": 637,
+    "guardedWithoutRouteTest": 97,
     "unclassified": [],
     "reviewedUnclassified": [
       "POST /api/icra/telemetry",
@@ -1325,7 +1325,7 @@
       "route": "/api/bargaining/tentative-agreements",
       "method": "POST",
       "class": "GUARDED_SESSION",
-      "testFiles": 2
+      "testFiles": 3
     },
     {
       "route": "/api/billing/automation-mandate",
@@ -1739,7 +1739,7 @@
       "route": "/api/chatbot/messages",
       "method": "POST",
       "class": "GUARDED_SESSION",
-      "testFiles": 0
+      "testFiles": 1
     },
     {
       "route": "/api/chatbot/sessions/[sessionId]/archive",
@@ -2153,19 +2153,19 @@
       "route": "/api/communications/campaigns/[id]/send-test",
       "method": "DELETE",
       "class": "REFUSAL_STUB",
-      "testFiles": 1
+      "testFiles": 2
     },
     {
       "route": "/api/communications/campaigns/[id]/send-test",
       "method": "PATCH",
       "class": "REFUSAL_STUB",
-      "testFiles": 1
+      "testFiles": 2
     },
     {
       "route": "/api/communications/campaigns/[id]/send-test",
       "method": "POST",
       "class": "REFUSAL_STUB",
-      "testFiles": 1
+      "testFiles": 2
     },
     {
       "route": "/api/communications/campaigns/[id]",
@@ -2483,7 +2483,7 @@
       "route": "/api/correspondence/signatures",
       "method": "POST",
       "class": "GUARDED_SESSION",
-      "testFiles": 0
+      "testFiles": 1
     },
     {
       "route": "/api/correspondence",
@@ -2514,6 +2514,12 @@
       "method": "POST",
       "class": "REFUSAL_STUB",
       "testFiles": 1
+    },
+    {
+      "route": "/api/cron/contact-submissions",
+      "method": "POST",
+      "class": "GUARDED_SESSION",
+      "testFiles": 0
     },
     {
       "route": "/api/cron/daily-audit-seal",
@@ -2889,18 +2895,6 @@
     },
     {
       "route": "/api/education/certifications",
-      "method": "DELETE",
-      "class": "GUARDED_SESSION",
-      "testFiles": 1
-    },
-    {
-      "route": "/api/education/certifications",
-      "method": "PATCH",
-      "class": "GUARDED_SESSION",
-      "testFiles": 1
-    },
-    {
-      "route": "/api/education/certifications",
       "method": "POST",
       "class": "GUARDED_SESSION",
       "testFiles": 1
@@ -2939,12 +2933,6 @@
       "route": "/api/education/programs/[id]/enrollments",
       "method": "PATCH",
       "class": "REFUSAL_STUB",
-      "testFiles": 1
-    },
-    {
-      "route": "/api/education/programs",
-      "method": "DELETE",
-      "class": "GUARDED_SESSION",
       "testFiles": 1
     },
     {
@@ -3647,7 +3635,7 @@
       "route": "/api/governance/authority/mandates/[id]/state",
       "method": "POST",
       "class": "GUARDED_SESSION",
-      "testFiles": 2
+      "testFiles": 3
     },
     {
       "route": "/api/governance/authority/mandates",
@@ -4694,12 +4682,6 @@
       "testFiles": 1
     },
     {
-      "route": "/api/messaging/preferences",
-      "method": "POST",
-      "class": "GUARDED_SESSION",
-      "testFiles": 1
-    },
-    {
       "route": "/api/messaging/templates/[id]",
       "method": "DELETE",
       "class": "GUARDED_SESSION",
@@ -5188,7 +5170,7 @@
     {
       "route": "/api/pension/benefits",
       "method": "POST",
-      "class": "GUARDED_SESSION",
+      "class": "REFUSAL_STUB",
       "testFiles": 1
     },
     {

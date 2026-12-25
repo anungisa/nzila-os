@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslations } from 'next-intl';
+import { usePrivacyLabelWords } from '@/components/documents/privacy-label-words';
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { CaseGraphSummary } from '@/components/grievances/case-graph-summary';
 import { PrecedentDocumentsPanel } from '@/components/grievances/precedent-documents-panel';
 import { RelatedDocumentsPanel } from '@/components/grievances/related-documents-panel';
@@ -33,6 +35,8 @@ function readIntelligence(body: unknown): IntelligenceResponse {
 
 export function CaseIntelligencePanel(props: { caseId: string }) {
   const t = useTranslations("caseIntelligence");
+  const code = useCodeLabel();
+  const labelWords = usePrivacyLabelWords();
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [data, setData] = useState<IntelligenceResponse>(emptyState);
@@ -75,12 +79,12 @@ export function CaseIntelligencePanel(props: { caseId: string }) {
     () =>
       data.relatedDocuments.filter((item) => {
         if (labelFilter && item.privacyLabel !== labelFilter) return false;
-        if (reasonFilter && !item.reasons.some((reason) => reason.toLowerCase().includes(reasonFilter.toLowerCase()))) {
+        if (reasonFilter && !item.reasons.some((reason) => code('matchReason', reason).toLowerCase().includes(reasonFilter.toLowerCase()))) {
           return false;
         }
         return true;
       }),
-    [data.relatedDocuments, labelFilter, reasonFilter],
+    [data.relatedDocuments, labelFilter, reasonFilter, code],
   );
 
   return (
@@ -113,7 +117,7 @@ export function CaseIntelligencePanel(props: { caseId: string }) {
           >
             <option value="">{t("allPrivacyLabels")}</option>
             {labels.map((label) => (
-              <option key={label} value={label}>{label}</option>
+              <option key={label} value={label}>{labelWords(label)}</option>
             ))}
           </select>
         </div>

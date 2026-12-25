@@ -9,6 +9,7 @@ import { indexExitInterview } from '@/lib/knowledge-transfer/indexing/semantic-i
 import { extractExpertise, flattenExpertiseTags } from '@/lib/knowledge-transfer/expertise/expertise-extractor';
 import { isIndexingAllowed, SENSITIVITY_LEVELS } from '@/lib/knowledge-transfer/governance/consent-controls';
 import { logger } from '@/lib/logger';
+import { toGatewayDataClass } from '@/lib/ai/ai-client';
 import { decidePublication } from '@/lib/knowledge-transfer/governance/publication-policy';
 
 export const dynamic = 'force-dynamic';
@@ -166,7 +167,7 @@ export const POST = withApi(
           await auditStep('exit_interview.ai_extraction.skipped', { reason: 'consent_or_level' });
           return 'skipped';
         }
-        await auditStep('exit_interview.ai_extraction.requested', { sensitivityLevel: current.sensitivityLevel, dataClass: 'internal' });
+        await auditStep('exit_interview.ai_extraction.requested', { sensitivityLevel: current.sensitivityLevel, dataClass: toGatewayDataClass('confidential') });
         const expertiseProfile = await extractExpertise(current);
         const expertiseTags = flattenExpertiseTags(expertiseProfile);
         const riskScore = expertiseProfile.continuitySensitivity === 'critical' ? 90

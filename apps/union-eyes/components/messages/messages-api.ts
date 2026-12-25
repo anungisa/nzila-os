@@ -142,14 +142,29 @@ function retentionFrom(value: unknown): Retention | undefined {
   throw new ApiShapeError('retention is not a known position');
 }
 
-/** GET /api/messages/threads: { threads }. */
-export const threadsFrom = (body: unknown): ThreadSummary[] => listOf(body, 'threads').map(threadFrom);
+/** GET /api/messages/threads: { threads, more }. */
+export const threadsFrom = (body: unknown): { threads: ThreadSummary[]; more: boolean } => ({ threads: listOf(body, 'threads').map(threadFrom), more: flag(envelopeData(body), 'more') });
+
+/** How many conversations one more press of "Show more conversations" adds. */
+export const THREAD_STEP = 100;
+export const threadsUrl = (limit: number) => (limit > THREAD_STEP ? `/api/messages/threads?limit=${limit}` : '/api/messages/threads');
 
 /** GET /api/messages/queue: { queue }. */
 export const queueFrom = (body: unknown): QueueEntry[] => listOf(body, 'queue').map(queueEntryFrom);
 
-/** GET /api/messages/threads/[threadId]/messages: { messages }. */
-export const messagesFrom = (body: unknown): MessageRecord[] => listOf(body, 'messages').map(messageFrom);
+/** GET /api/messages/threads/[threadId]/messages: { messages, earlier }. */
+export const messagesFrom = (body: unknown): { messages: MessageRecord[]; earlier: boolean } => ({ messages: listOf(body, 'messages').map(messageFrom), earlier: flag(envelopeData(body), 'earlier') });
+
+export type Transcript = { messages: MessageRecord[]; earlier: boolean };
+
+/** What was already on screen, followed by the latest page. If the page does not reach what was on screen, the page alone is shown. */
+export function withLatest(shown: Transcript, page: Transcript): Transcript {
+  const latest = new Set(page.messages.map((m) => m.id));
+  const older = shown.messages.filter((m) => !latest.has(m.id));
+  const joined = older.length < shown.messages.length;
+  if (older.length === 0 || !joined) return page;
+  return { messages: [...older, ...page.messages], earlier: shown.earlier };
+}
 
 /** GET /api/messages/threads/[threadId]: { thread }. */
 export function threadDetailFrom(body: unknown): ThreadDetail {

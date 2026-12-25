@@ -1,15 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
-// DEF-0B5-COGNITION-KPI-ROI-FROM-ASSUMED-HOURS: the engine's own assumptions[] array and the route's governance
-// note are what keep "estimated admin hours saved" and "estimated ROI" from reading as a measured result - this
-// proves the route actually returns both, not just that the underlying engine function supports them.
+// DEF-0B5-COGNITION-KPI-ROI-FROM-ASSUMED-HOURS: hours saved and a dollar return were computed from constants and from files earlier page
+// views had left on the server. Nothing records the searches they would count, so the route answers null for both, names every assumption
+// and says so. The real engine runs here: only the rows it is given are stand-ins.
 
 const m = vi.hoisted(() => ({
   withOrganizationAuth: vi.fn(),
   hasMinRole: vi.fn(),
   execute: vi.fn(),
   auditLog: vi.fn(),
+  scoreOrgRecentCases: vi.fn(),
+  scoreStewardWorkloads: vi.fn(),
 }));
 
 vi.mock('@/lib/organization-middleware', () => ({ withOrganizationAuth: m.withOrganizationAuth }));
@@ -20,14 +22,9 @@ vi.mock('@/lib/audit-logger', () => ({
   AuditEventType: { DATA_ACCESS: 'data_access' },
   AuditSeverity: { LOW: 'low' },
 }));
-vi.mock('@nzila/ue-cognition', () => ({
-  computeKpiSnapshot: vi.fn(() => ({
-    id: 'kpi_1', modelVersion: 'test', estimatedAdminHoursSaved: 4, estimatedRoiCad: 200,
-    assumptions: [
-      { key: 'loadedHourlyRateCad', value: 50 }, { key: 'minutesSavedPerCase', value: 10 },
-      { key: 'workingDaysPerYear', value: 250 }, { key: 'stewardUtilization', value: 0.8 },
-    ],
-  })),
+vi.mock('@/lib/cognition/ue-adapter', () => ({
+  scoreOrgRecentCases: m.scoreOrgRecentCases,
+  scoreStewardWorkloads: m.scoreStewardWorkloads,
 }));
 
 async function loadRoute() {
@@ -45,6 +42,8 @@ describe('cognition/kpis route', () => {
       .mockResolvedValueOnce([{ avgDays: null }])
       .mockResolvedValueOnce([{ count: 2 }]);
     m.auditLog.mockResolvedValue(undefined);
+    m.scoreOrgRecentCases.mockResolvedValue([]);
+    m.scoreStewardWorkloads.mockResolvedValue([]);
   });
 
   it('returns 403 for a caller below steward', async () => {
@@ -62,12 +61,34 @@ describe('cognition/kpis route', () => {
     const response = await GET(new NextRequest('http://localhost/api/cognition/kpis?windowDays=30'), { userId: 'u1', organizationId: 'org_1' } as any);
     const body = await response.json();
 
-    expect(body.snapshot.estimatedAdminHoursSaved).toBeTypeOf('number');
-    expect(body.snapshot.estimatedRoiCad).toBeTypeOf('number');
+    expect(body.snapshot).toMatchObject({ precedentRetrievalsCount: null, precedentHoursSaved: null, estimatedAdminHoursSaved: null, estimatedRoiCad: null });
     expect(body.snapshot.assumptions.length).toBeGreaterThanOrEqual(4);
     expect(body.snapshot.assumptions.map((a: { key: string }) => a.key)).toContain('loadedHourlyRateCad');
     expect(body.governance.assumptions).toEqual(body.snapshot.assumptions);
     expect(body.governance.note).toContain('No inferred values');
+  });
+
+  it('computes from the organization\'s own cases of the same window, at each request', async () => {
+    const { computeCaseRisk, computeStewardWorkload } = await import('@nzila/ue-cognition');
+    const subject = { tenantId: 'union-eyes', orgId: 'org_1' };
+    const now = new Date().toISOString();
+    m.scoreOrgRecentCases.mockResolvedValue([computeCaseRisk({
+      caseId: 'g1', caseKind: 'grievance', subject, filedDate: now, status: 'filed', stepStage: null, responseDeadline: null,
+      assignedStewardWorkloadRatio: null, attachmentsCount: 0, requiredDocumentCount: 0, events: [],
+    })]);
+    m.scoreStewardWorkloads.mockResolvedValue([computeStewardWorkload({
+      stewardId: 's1', subject, currentCaseload: 4, maxCaseload: 10, assignedCaseIds: [], avgResponseDays: null,
+    })]);
+    const { GET } = await loadRoute();
+
+    const response = await GET(new NextRequest('http://localhost/api/cognition/kpis?windowDays=14'), { userId: 'u1', organizationId: 'org_1' } as any);
+    const body = await response.json();
+
+    expect(m.scoreOrgRecentCases).toHaveBeenCalledWith('org_1', 14);
+    expect(m.scoreStewardWorkloads).toHaveBeenCalledWith('org_1');
+    expect(body.snapshot.backlogRiskCurrent).toBeTypeOf('number');
+    expect(body.snapshot.utilizationFairnessCurrent).toBeTypeOf('number');
+    expect(body.snapshot.highRiskCasesSurfacedEarly).toBe(0);
   });
 
   it('rejects a non-numeric windowDays rather than silently defaulting it', async () => {

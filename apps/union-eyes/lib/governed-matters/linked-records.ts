@@ -68,19 +68,50 @@ export async function installedSuccessorRefusal(
   return rows[0]?.after === true ? null : 'OFFICE_PREDATES_VACANCY'
 }
 
+/** An office of the organization, as opposed to an office mandate limited to named cases or reviews. */
+const WHOLE_OFFICE = (alias: string) => `COALESCE(jsonb_array_length(CASE WHEN jsonb_typeof(${alias}.scope->'resourceIds') = 'array' THEN ${alias}.scope->'resourceIds' END), 0) = 0`
+
 /** GOV-09: a vacant office is filled only under a declared vacancy whose nominee is the successor. Read as the caller, a party to it. */
 export async function declaredVacancyRefusal(exec: SqlExecutor, organizationId: string, matterId: string, successorUserId: string): Promise<LinkedRefusal | null> {
-  const { rows } = await exec.query<{ declared: string | null; nominated: boolean; installed: boolean }>(
+  // Two successors offered at the same moment: the second waits here and then sees the first.
+  await exec.query(`SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, [`office-vacancy:${matterId}`])
+  const { rows } = await exec.query<{ declared: string | null; nominated: boolean; installed: boolean; filled: boolean }>(
     `SELECT (SELECT a.payload->>'outcome' FROM public.ue_governed_matter_acts a WHERE a.matter_id = m.id AND a.act = 'vacancy_declared' ORDER BY a.revision DESC LIMIT 1) AS declared,
             EXISTS (SELECT FROM public.ue_governed_matter_acts a WHERE a.matter_id = m.id AND a.act = 'nomination_recorded' AND a.payload->>'nomineeUserId' = $3) AS nominated,
-            EXISTS (SELECT FROM public.ue_governed_matter_acts a WHERE a.matter_id = m.id AND a.act = 'successor_installed') AS installed
+            EXISTS (SELECT FROM public.ue_governed_matter_acts a WHERE a.matter_id = m.id AND a.act = 'successor_installed') AS installed,
+            -- An office issued to any nominee since the declaration used the vacancy, whether or not the record already says so, and even if it has ended since.
+            EXISTS (SELECT FROM public.ue_governed_matter_acts d JOIN public.ue_governed_matter_acts n ON n.matter_id = d.matter_id AND n.act = 'nomination_recorded'
+                      JOIN public.ue_authority_mandates o ON o.organization_id = m.organization_id AND o.principal_user_id = n.payload->>'nomineeUserId'
+                     WHERE d.matter_id = m.id AND d.act = 'vacancy_declared' AND o.kind = 'executive_office' AND ${WHOLE_OFFICE('o')} AND o.created_at >= d.recorded_at) AS filled
        FROM public.ue_governed_matters m WHERE m.organization_id = $1::uuid AND m.id = $2::uuid AND m.matter_type = 'office_vacancy'`,
     [organizationId, matterId, successorUserId],
   )
   const vacancy = rows[0]
   if (!vacancy || vacancy.declared !== 'declared' || vacancy.installed)
     return 'VACANCY_NOT_DECLARED'
+  if (vacancy.filled) return 'VACANCY_ALREADY_FILLED'
   return vacancy.nominated ? null : 'SUCCESSOR_NOT_NOMINATED'
+}
+
+/**
+ * GOV-09: whether a new office mandate would put someone in an office its holder has left. That is the office held under the same instrument by
+ * another person whose mandate has ended, who holds no office now, and whom nobody has followed since. A first holder, a renewal for the same
+ * person and a mandate for named cases only are not successions.
+ */
+export async function officeWasVacated(exec: SqlExecutor, organizationId: string, holderUserId: string, sourceInstrument: string): Promise<boolean> {
+  const live = (alias: string) => `${alias}.revoked_at IS NULL AND ${alias}.status IN ('active','suspended') AND (${alias}.expires_at IS NULL OR ${alias}.expires_at > now())`
+  const { rows } = await exec.query(
+    `SELECT 1 FROM public.ue_authority_mandates left_office
+      WHERE left_office.organization_id = $1::uuid AND left_office.kind = 'executive_office' AND left_office.source_instrument = $2
+        AND left_office.principal_user_id <> $3 AND ${WHOLE_OFFICE('left_office')} AND NOT (${live('left_office')})
+        AND NOT EXISTS (SELECT FROM public.ue_authority_mandates o WHERE o.organization_id = left_office.organization_id AND o.kind = 'executive_office'
+              AND ${WHOLE_OFFICE('o')} AND ((o.principal_user_id = left_office.principal_user_id AND ${live('o')})
+                OR (o.source_instrument = left_office.source_instrument AND o.principal_user_id <> left_office.principal_user_id
+                    AND o.created_at >= COALESCE(left_office.revoked_at, left_office.expires_at))))
+      LIMIT 1`,
+    [organizationId, sourceInstrument, holderUserId],
+  )
+  return rows.length > 0
 }
 
 /** GOV-10: the board reviews a monitoring grant that exists. */

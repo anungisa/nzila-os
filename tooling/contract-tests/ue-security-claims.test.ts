@@ -113,8 +113,43 @@ describe('Union Eyes public security claims', () => {
     expect(read('docs/categories/stakeholders/public/restore-readiness-summary.md')).toMatch(/Recovery time \(RTO\) and recovery point \(RPO\) have not been measured/)
   })
 
+  it('claims in no buyer document what is not so', () => {
+    expect(BUYER_DOCUMENTS.length).toBeGreaterThan(50)
+    const claims = BUYER_DOCUMENTS.flatMap((file) => read(file).split('\n').flatMap((line, index) => unsupported(line).map((what) => `${file}:${index + 1} ${what}`)))
+    expect(claims).toEqual([])
+  })
+
+  it('says of every period in a buyer document that it is not a commitment', () => {
+    const PERIOD = /\bwithin \*{0,2}\d+(?:[–-]\d+)? (?:business )?(?:hours?|days?)|\b\d+(?:[–-]\d+)? business days?\b/i
+    const customerFacing = BUYER_DOCUMENTS.filter((file) => !(file.replace('docs/categories/stakeholders/', '') in INTERNAL))
+    const silent = customerFacing.filter((file) => PERIOD.test(read(file)) && !/not commitments|non-contractual/i.test(read(file))
+      // The pack’s own measures of a pilot are not promises to a buyer.
+      && !file.startsWith('docs/union-eyes/pilot-evidence-pack/'))
+    expect(silent).toEqual([])
+  })
+
+  it('promises no reply time, deletion time or finance work on a public page, in any language', () => {
+    const walk = (node: unknown, key: string): [string, string][] => typeof node === 'string' ? [[key, node]]
+      : Object.entries(node as Record<string, unknown>).flatMap(([name, child]) => walk(child, key ? `${key}.${name}` : name))
+    for (const locale of LOCALES) {
+      const texts = walk(JSON.parse(messages(locale)), '').filter(([key]) => /^(?:marketing|legal)\./.test(key))
+      expect(texts.length, locale).toBeGreaterThan(100)
+      expect(texts.filter(([, text]) => PUBLIC_PROMISE.test(text)), locale).toEqual([])
+      const trust = Object.fromEntries(texts.filter(([key]) => key.startsWith('marketing.trust.')))
+      if (trust['marketing.trust.reconDesc']) expect(trust['marketing.trust.reconDesc'], locale).toMatch(/does not collect|ne perçoit|non riscuote|não cobra/)
+    }
+    const pricing = read('apps/union-eyes/app/[locale]/(marketing)/pricing/page.tsx')
+    expect(pricing).not.toMatch(/\b100 ?% (?:credited|crédité)|(?:credited|crédité) (?:à 100|100)|90 (?:days|jours)/i)
+  })
+
   it('recognizes a claim and a workflow that does not check', () => {
     expect(CLAIMS_SOC2.test('SOC 2-aligned infrastructure')).toBe(true)
+    for (const line of ['**Title:** A purpose-built union OS, in production today', '- Backups: daily PITR, quarterly restore drill.', 'Advisory-only; runs in same Canadian Azure tenant',
+      'Azure OpenAI within the same Canadian tenant', 'No member data leaves Canada.', 'no US data transit', 'Cross-border transfer disabled in production.', '24-hour acknowledgement, 72-hour patch target',
+      'We respond to security disclosures within 48 hours.', '| P | severity matrix Critical 1h ack / 24h resolve |']) expect(unsupported(line), line).toHaveLength(1)
+    expect(unsupported('Do not say "in production": the gate is NO_GO.')).toEqual([])
+    expect(unsupported('No acknowledgement or correction time is promised.')).toEqual([])
+    for (const text of ['We’ll get back to you within 24 hours.', 'Nous vous répondrons dans les 24 heures.', 'vous contactera dans les 2 à 3 jours ouvrables', 'i tuoi dati vengono rimossi definitivamente entro 30 giorni', 'removidos permanentemente dentro de 30 dias', 'We’ll never share your information with third parties.']) expect(PUBLIC_PROMISE.test(text), text).toBe(true)
     expect(CLAIMS_SOC2.test('| SOC 2 Type I | In preparation (95% ready) | Q3 2026 |')).toBe(true)
     expect(CLAIMS_SOC2.test('| SOC 2 Type II | Q1 2027 |')).toBe(true)
     expect(CLAIMS_SOC2.test('No SOC 2 audit has been done.')).toBe(false)
@@ -128,3 +163,32 @@ describe('Union Eyes public security claims', () => {
 
 /** A line that says Union Eyes has, nears or dates a SOC 2 result. "Roadmap", "not done" and "no audit" lines do not match. */
 const CLAIMS_SOC2 = /SOC ?2[^|\n]{0,20}(?:aligned|compliant|ready|readiness|controls\*\*)|aligné\w* SOC ?2|SOC ?2[^\n]*(?:\b\d{2}% |In preparation|In progress|\(engaged\)|— engaged|\bQ[1-4] 20\d\d)|SOC ?2[^\n]*included in subscription/i
+
+/** Documents handed to a buyer or an institution, and the playbooks that say what to tell them. */
+const BUYER_DOCUMENTS = tracked('docs/categories/stakeholders/commercial/*.md', 'docs/categories/stakeholders/buyers/*.md', 'docs/categories/stakeholders/public/*.md',
+  'docs/union-eyes/pilot-evidence-pack/*.md', 'README.business.md')
+
+/** Our own working notes: the periods in them are what we ask of ourselves or estimate for the buyer's side, and the documents are not handed over. */
+const INTERNAL: Readonly<Record<string, string>> = {
+  'commercial/FOUNDER_REVENUE_COCKPIT.md': 'The founder’s own dashboard.',
+  'commercial/FIRST_50_TARGETS_CANADA.md': 'Outreach planning.',
+  'commercial/close-package/CASE_STUDY_TEMPLATE.md': 'Template for our own case studies.',
+  'commercial/close-package/ENTERPRISE_CLOSE_SEQUENCE.md': 'Our own follow-up steps.',
+  'commercial/close-package/PROCUREMENT_CHECKLIST.md': 'Estimates of the buyer’s own review time.',
+  'commercial/close-package/README.md': 'Our own sales target.',
+  'buyers/pilot-readiness-checklist.md': 'Our own gate before a proposal is issued.',
+}
+
+/** Statements about Union Eyes that the repository contradicts. */
+const UNSUPPORTED: readonly { what: string; pattern: RegExp }[] = [
+  { what: 'is in production', pattern: /\bin production today\b/i },
+  { what: 'restore drills are held', pattern: /\bquarterly restore drills?\b/i },
+  { what: 'AI or data never leaves Canada', pattern: /same Canadian (?:Azure )?tenant|no member data leaves|no US data transit|cross-border transfer disabled/i },
+  { what: 'data is deleted by a date', pattern: /[Dd]eletion [^.]{0,40}performed within|hard delete on contract end/i },
+  { what: 'the DPA is in use', pattern: /DPA has been used/i },
+  { what: 'a response time', pattern: /\b\d+[- ]?h(?:our)? (?:ack|patch|resolve)|\brespond\w*[^.|]{0,40}\bwithin \d+ (?:hours|business)|\bpatched within \d+/i },
+]
+export const unsupported = (line: string): string[] => UNSUPPORTED.filter(({ pattern }) => pattern.test(line)).map(({ what }) => what)
+
+/** A period within which we would answer or delete, or a promise that nothing is shared. */
+const PUBLIC_PROMISE = /\b(?:within|dans les|entro|dentro de) \d+(?: ?(?:[–-]|à|a) ?\d+)? ?(?:business )?(?:hours|days|heures|jours|ore|giorni|horas|dias)\b|never share your|jamais vos renseignements à des tiers/i

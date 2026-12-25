@@ -81,6 +81,12 @@ const statusClass: Record<PilotStatus, string> = {
   declined: 'bg-rose-100 text-rose-700 border-rose-200',
 };
 
+const ORGANIZATION_TYPE_WORDS: Record<string, [string, string]> = {
+  local: ['Local', 'Section locale'],
+  regional: ['Regional', 'Régionale'],
+  national: ['National', 'Nationale'],
+};
+
 const STATUS_WORDS: Record<PilotStatus, [string, string]> = {
   submitted: ['Submitted', 'Reçue'],
   review: ['In review', 'À l’étude'],
@@ -500,7 +506,7 @@ export default function AdminPilotApplicationsPage() {
                     </div>
                     <div>
                       <p className="text-muted-foreground">{tx('type')}</p>
-                      <p className="font-medium">{selected.organizationType}</p>
+                      <p className="font-medium">{ORGANIZATION_TYPE_WORDS[selected.organizationType] ? words(...ORGANIZATION_TYPE_WORDS[selected.organizationType]) : selected.organizationType}</p>
                     </div>
                     <div>
                       <p className="text-muted-foreground">{tx('contact')}</p>

@@ -162,7 +162,9 @@ describe('CLC national dashboard authority boundary (PR #752 round 5/6/12)', () 
 
   it('the invite-create route requires direct active organization administration, and no platform title substitutes for that membership', () => {
     const source = readFileSync(resolve(APP_ROOT, 'app/api/auth/invite/create/route.ts'), 'utf8');
-    expect(source).toContain('canManageOrganizationInvites(context.userId, context.organizationId)');
+    expect(source).toContain('mayManageInvitations(context.userId, context.organizationId)');
+    const authority = readFileSync(resolve(APP_ROOT, 'lib/members/invitation-authority.ts'), 'utf8');
+    expect(authority).toContain('canManageOrganizationInvites(userId, organizationId)');
     for (const role of PLATFORM_ELEVATED_ROLES) {
       expect(source.includes(`hasMinRole('${role}')`)).toBe(false);
     }

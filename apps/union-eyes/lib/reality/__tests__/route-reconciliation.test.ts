@@ -68,8 +68,21 @@ function extractDashboardHrefs(source: string): string[] {
   return [...hits];
 }
 
-/** The source of the page that serves a dashboard href: the locale-scoped page, else the top-level one; null when there is none. */
+/** The layout of a dashboard folder, when it answers in place of its page: it shows the not-available notice and never draws its children. */
+function replacingLayout(href: string): string | null {
+  try {
+    const source = readFileSync(resolve(APP_ROOT, `app/[locale]${href}/layout.tsx`), 'utf8');
+    // `children: _children` is how such a layout says it leaves the page out; one that still draws it does not replace it.
+    return /<CapabilityUnavailable\b/.test(source) && /\bchildren: _children\b/.test(source) && !/\{_children\}/.test(source) ? source : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The source of what serves a dashboard href: a layout that replaces its page, else the locale-scoped page, else the top-level one; null when there is none. */
 function pageSource(href: string): string | null {
+  const layout = replacingLayout(href);
+  if (layout !== null) return layout;
   for (const candidate of [`app/[locale]${href}/page.tsx`, `app${href}/page.tsx`]) {
     try {
       return readFileSync(resolve(APP_ROOT, candidate), 'utf8');

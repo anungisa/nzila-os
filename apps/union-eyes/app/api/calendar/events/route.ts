@@ -8,7 +8,8 @@ import { withRLSContext } from '@/lib/db/with-rls-context';
 import { listPage } from '@/lib/api/list-page';
 import { db } from '@/db/db';
 import { calendarEvents, calendars } from '@/db/schema';
-import { and, eq, or, notInArray, desc } from 'drizzle-orm';
+import { visibleCalendarEvents } from '@/lib/calendar/visible-events';
+import { and, eq, desc } from 'drizzle-orm';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,16 +42,7 @@ export const GET = withApi({
       organizerId: calendarEvents.organizerId,
     }).from(calendarEvents)
       .innerJoin(calendars, eq(calendarEvents.calendarId, calendars.id))
-      .where(and(
-        eq(calendarEvents.organizationId, organizationId),
-        eq(calendars.organizationId, organizationId),
-        or(eq(calendars.isPersonal, false), eq(calendars.ownerId, userId)),
-        or(
-          and(eq(calendarEvents.isPrivate, false),
-            notInArray(calendarEvents.visibility, ['private', 'confidential'])),
-          eq(calendarEvents.organizerId, userId),
-        ),
-      ))
+      .where(visibleCalendarEvents(organizationId, userId))
       .orderBy(desc(calendarEvents.startTime), desc(calendarEvents.id))
       .limit(page.limit + 1).offset(page.offset);
     const hasMore = rows.length > page.limit;

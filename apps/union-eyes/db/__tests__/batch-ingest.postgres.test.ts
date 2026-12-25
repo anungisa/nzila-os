@@ -752,6 +752,11 @@ describe.skipIf(!URL)('the batch ingestion over the real grievance, document and
     ])
     expect(artefacts.find((a) => a.family === 'deadline')!.source_value).toEqual(historical.deadlines[0])
     await expect(admin.query(`DELETE FROM ue_ingestion_historical_artefacts WHERE grievance_id = $1`, [h1.id])).rejects.toThrow(/UE_INGESTION_HISTORICAL_ARTEFACT_IMMUTABLE/)
+    // Whoever takes the case over reads it: each element, dated by its source, with the name of the system it came from.
+    const { readImportedHistory } = await import('@/lib/cases/imported-history')
+    const history = await run(ORG, () => readImportedHistory(state.tx as never, ORG, h1.id))
+    expect(history.map((entry) => entry.kind).sort()).toEqual(artefacts.map((a) => a.family).sort())
+    expect(history[0]).toMatchObject({ kind: 'authority_instrument', occurredAt: '2023-01-01T00:00:00.000Z', value: historical.authority_instruments[0], sourceSystem: 'history-system', importReversedAt: null })
     // History confers nothing: no deadline, consent, signature, mandate, delegation or authority row was written anywhere.
     expect(await authoritySnapshot()).toEqual(before)
     await expect(admin.query(`UPDATE ue_ingestion_historical_artefacts SET source_value = '{}' WHERE grievance_id = $1`, [h1.id])).rejects.toThrow(/IMMUTABLE/)
@@ -1084,6 +1089,14 @@ describe.skipIf(!URL)('the batch ingestion over the real grievance, document and
     expect(await rows(`SELECT error_message FROM ingestion_records WHERE batch_id = $1`, [reversed.batchId])).toEqual([{ error_message: 'RESTORED_HISTORY_KEPT' }])
     const check = await run(ORG, () => verification!.verifyImportBatch(reversed.batchId))
     expect(check.checks.find((c) => c.check === 'reversal_history_kept')).toMatchObject({ severity: 'warning', count: 1, details: ['RD-1'] })
+    // The event the reversed import added is still on file, and every reader is told that its import was reversed.
+    const { readImportedHistory } = await import('@/lib/cases/imported-history')
+    const [{ id: restored }] = await rows(`SELECT id::text id FROM grievances WHERE organization_id = $1 AND external_case_id = 'RD-1'`, [ORG])
+    const history = await run(ORG, () => readImportedHistory(state.tx as never, ORG, restored))
+    const added = history.filter((entry) => entry.importReversedAt !== null)
+    expect(added.map((entry) => entry.kind).sort()).toEqual(['confidentiality_label', 'event'])
+    expect(added.find((entry) => entry.kind === 'event')).toMatchObject({ value: { action: 'meeting', actor: 'Source', notes: 'meeting event' }, importReversedAt: expect.stringMatching(/^2\d{3}-/) })
+    expect(history.filter((entry) => entry.importReversedAt === null).map((entry) => entry.value.mapped)).toEqual(['team_confidential'])
     expect((await rows(`SELECT details FROM public.audit_logs WHERE organization_id = $1 AND action = 'ingestion.batch.reversed' AND resource_id = $2`, [ORG, subject.batchId]))[0].details)
       .toMatchObject({ documentsRestored: 1, documentsRetired: 1, historyKept: [{ externalCaseId: 'RD-1' }] })
   })

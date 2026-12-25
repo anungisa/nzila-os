@@ -37,6 +37,7 @@ import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import { useParams, notFound } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { CaseStudy } from '@/types/marketing';
 import { CASE_STUDIES_VISIBLE } from '@/lib/marketing-feature-flags';
 import { CaseStudyGrid } from '@/components/marketing/case-study-card';
@@ -105,6 +106,7 @@ export default function LocaleCaseStudiesPage() {
   const params = useParams();
   const locale = (params.locale as string) ?? 'en-CA';
   const t = useTranslations('marketing.caseStudies');
+  const code = useCodeLabel();
   const copy = CASE_STUDIES_COPY[locale] ?? CASE_STUDIES_COPY['en-CA'];
 
   const [caseStudies, setCaseStudies] = useState<CaseStudy[]>([]);
@@ -170,6 +172,7 @@ export default function LocaleCaseStudiesPage() {
             value={selectedCategory}
             options={categories}
             allLabel={copy.all}
+            words={(option) => code('caseStudyCategory', option)}
             onChange={setSelectedCategory}
           />
           <FilterSelect
@@ -177,6 +180,7 @@ export default function LocaleCaseStudiesPage() {
             value={selectedOrgType}
             options={orgTypes}
             allLabel={copy.all}
+            words={(option) => code('organizationType', option)}
             onChange={setSelectedOrgType}
           />
         </div>
@@ -221,12 +225,14 @@ function FilterSelect({
   value,
   options,
   allLabel,
+  words,
   onChange,
 }: {
   label: string;
   value: string;
   options: string[];
   allLabel: string;
+  words: (option: string) => string;
   onChange: (v: string) => void;
 }) {
   if (options.length <= 1) return null;
@@ -240,7 +246,7 @@ function FilterSelect({
       >
         {options.map((opt) => (
           <option key={opt} value={opt}>
-            {opt === 'all' ? allLabel : opt}
+            {opt === 'all' ? allLabel : words(opt)}
           </option>
         ))}
       </select>

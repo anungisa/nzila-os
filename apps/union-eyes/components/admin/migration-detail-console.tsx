@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
+import { useCodeLabel } from '@/lib/client/code-labels';
 import {
   ArrowLeft,
   RefreshCw,
@@ -82,6 +83,7 @@ export default function MigrationDetailConsole({ batchId, userId, organizationId
   const router = useRouter();
   const locale = useLocale();
   const t = useTranslations("adminMigrationDetailPage.console");
+  const code = useCodeLabel();
 function recordStatusBadge(status: string) {
   switch (status) {
     case "succeeded":
@@ -235,7 +237,7 @@ function warningSeverityBadge(severity: string) {
                     <TableRow key={rec.id}>
                       <TableCell>{rec.recordIndex}</TableCell>
                       <TableCell className="font-mono text-xs">{rec.externalId ?? "—"}</TableCell>
-                      <TableCell>{rec.recordType}</TableCell>
+                      <TableCell>{code('importRecordType', rec.recordType)}</TableCell>
                       <TableCell>{recordStatusBadge(rec.status)}</TableCell>
                       <TableCell className="font-mono text-xs">{rec.resolvedId?.slice(0, 8) ?? "—"}</TableCell>
                       <TableCell>{rec.processedAt ? new Date(rec.processedAt).toLocaleString(locale) : "—"}</TableCell>
@@ -307,7 +309,7 @@ function warningSeverityBadge(severity: string) {
                   {batch.warnings.map((w) => (
                     <TableRow key={w.id}>
                       <TableCell>{warningSeverityBadge(w.severity)}</TableCell>
-                      <TableCell>{w.category}</TableCell>
+                      <TableCell>{code('importWarning', w.category)}</TableCell>
                       <TableCell>{w.fieldName ?? "—"}</TableCell>
                       <TableCell className="max-w-md truncate">{w.message}</TableCell>
                       <TableCell>

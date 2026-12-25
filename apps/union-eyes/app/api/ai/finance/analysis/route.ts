@@ -18,6 +18,7 @@ import { AI_FEATURES } from '@/lib/services/feature-flags';
 import { guardAiFeature } from '@/lib/ai/ai-feature-guard';
 import { enforceAISafety } from '@nzila/policies';
 import { assertFinanceViewMandate } from '@/lib/finance/finance-view-mandate';
+import { requireContainedStorageAuthority } from '@/lib/reality/contained-storage';
 import {
   generateFinancialInsight,
   type FinancialAnalysisType,
@@ -44,6 +45,8 @@ export const GET = withApi(
   async ({ organizationId, userId, query }) => {
     if (!organizationId) throw ApiError.badRequest('Organization context required');
     if (!userId) throw ApiError.unauthorized('User context required');
+
+    requireContainedStorageAuthority('member_dues_ledger');
 
     // The report reads dues, arrears, remittances and the ledger: the role title alone is not authority over them.
     await assertFinanceViewMandate(organizationId, userId);

@@ -23,7 +23,7 @@ one workspace surface. The pattern is:
 1. Create a single workspace entry point.
 2. Group existing pages into a small number of canonical tabs.
 3. Make each tab answer **one** operational question.
-4. Require every tab to expose: **Current State**, **Required Actions**, **Deep Work Link**.
+4. Require every tab to expose: **Current State**, **Required Actions**, **Deep Work Link**. (In Union Eyes only the Deep Work links are drawn; see the tab contract below.)
 5. Keep legacy pages alive as execution surfaces.
 6. Add telemetry to track: workspace opened, tab opened, deep-work clicked, legacy page visited.
 7. Gradually retire or subordinate legacy navigation **only after workspace adoption is proven**.
@@ -84,13 +84,10 @@ The detailed tab contract and question-per-tab mapping is defined in
 
 ## Universal tab contract
 
-Every tab renders exactly three sections:
-
-| Section | Question it answers |
-| --- | --- |
-| **Current State** | What is true right now? |
-| **Required Actions** | What needs attention? |
-| **Deep Work** | Where does the user go to execute the detailed workflow? |
+Every tab states its question and renders one section, **Deep Work**: where the
+user goes to execute the detailed workflow. The planned "Current State" and
+"Required Actions" panels had no source and were removed on 2026-12-24; a tab
+gets them back when it has one.
 
 **Deep Work links to existing legacy routes wherever possible.** The workspace
 does **not** duplicate legacy execution pages — it subordinates and points to

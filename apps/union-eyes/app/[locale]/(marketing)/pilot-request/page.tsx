@@ -34,15 +34,17 @@ import {
   calculateReadinessScore,
   ReadinessAssessmentResult,
 } from '@/lib/pilot/readiness-assessment';
+import { readinessText } from '@/lib/pilot/readiness-words';
 import { MarketingHeroSection } from '@/components/marketing/MarketingHeroSection';
 import { OrganizationalContinuityNote } from '@/components/marketing/organizational-continuity-note';
 import { heroImagery } from '@/lib/marketing-hero-imagery';
-import { getInstitutionalModeProfile, parseInstitutionalMode, withInstitutionalContext } from '@/lib/institutional-context';
+import { getInstitutionalModeProfile, parseInstitutionalMode, withInstitutionalContext, type InstitutionalMode } from '@/lib/institutional-context';
 import { logger } from '@/lib/logger';
 import { toast } from 'sonner';
 import {
   executiveDecisionPathwaySystems,
   buildContinuityReadinessProfile,
+  inLocale,
   federationScaleContinuityScenarios,
   governanceFrictionSimulationFlows,
   leadershipTransitionContinuityScenarios,
@@ -100,7 +102,7 @@ const MODULES = [
 
 const RESULTS_COPY = {
   'en-CA': {
-    contextSuffix: 'context',
+    colon: ':',
     memberCountPlaceholder: 'e.g., 1200',
     continuityProfileTitle: 'Continuity profile',
     governanceAlignmentLabel: 'Governance alignment:',
@@ -122,7 +124,7 @@ const RESULTS_COPY = {
     rolloutPathwayTitle: 'Recommended Organizational Rollout Pathway',
   },
   'fr-CA': {
-    contextSuffix: 'contexte',
+    colon: '\u00a0:',
     memberCountPlaceholder: 'p. ex., 1200',
     continuityProfileTitle: 'Profil de continuité',
     governanceAlignmentLabel: 'Alignement de gouvernance :',
@@ -145,6 +147,7 @@ const RESULTS_COPY = {
   },
 } as const;
 
+/** The French of the visiting context named in the hero (lib/institutional-context.ts holds the English). */
 export default function LocalePilotRequestPage() {
   const params = useParams();
   const searchParams = useSearchParams();
@@ -174,7 +177,8 @@ export default function LocalePilotRequestPage() {
   const tNote = useTranslations('continuityNotes.pilot');
   const resultsCopy = RESULTS_COPY[locale as keyof typeof RESULTS_COPY] ?? RESULTS_COPY['en-CA'];
   const contextMode = parseInstitutionalMode(searchParams.get('context') ?? undefined);
-  const contextProfile = getInstitutionalModeProfile(contextMode);
+  const contextProfile = getInstitutionalModeProfile(contextMode, locale);
+  const say = (text: string) => readinessText(text, locale);
 
   const [step, setStep] = useState(1);
   const [formData, setFormData] = useState<Partial<PilotApplicationInput>>({
@@ -275,7 +279,7 @@ export default function LocalePilotRequestPage() {
         imageUrl={heroImagery.pilotRequest}
         heading={t('heroHeading')}
         description={t('heroDescription')}
-        contextKicker={`${contextProfile.label} ${resultsCopy.contextSuffix}`}
+        contextKicker={locale.startsWith('fr') ? `Contexte\u00a0: ${contextProfile.label.toLowerCase()}` : `${contextProfile.label} context`}
         contextNote={contextProfile.heroFraming}
       />
 
@@ -560,9 +564,9 @@ export default function LocalePilotRequestPage() {
 
               <div className="text-center p-6 bg-blue-50 rounded-lg">
                 <p className="text-5xl font-bold text-blue-700">{assessment.score}/100</p>
-                <p className="text-lg font-medium text-blue-900 mt-2">{assessment.level}</p>
+                <p className="text-lg font-medium text-blue-900 mt-2">{say(assessment.level)}</p>
                 <p className="text-sm text-blue-700 mt-1">
-                  {t('step5.estimatedTimeline')} {assessment.estimatedSetupTime}
+                  {t('step5.estimatedTimeline')} {say(assessment.estimatedSetupTime)}
                 </p>
               </div>
 
@@ -571,7 +575,7 @@ export default function LocalePilotRequestPage() {
                 <ul className="space-y-1">
                   {assessment.strengths.map((s: string) => (
                     <li key={s} className="text-sm text-green-700 flex items-center gap-2">
-                      <span>✓</span> {s}
+                      <span>✓</span> {say(s)}
                     </li>
                   ))}
                 </ul>
@@ -583,7 +587,7 @@ export default function LocalePilotRequestPage() {
                   <ul className="space-y-1">
                     {assessment.concerns.map((c: string) => (
                       <li key={c} className="text-sm text-amber-700 flex items-center gap-2">
-                        <span>→</span> {c}
+                        <span>→</span> {say(c)}
                       </li>
                     ))}
                   </ul>
@@ -596,7 +600,7 @@ export default function LocalePilotRequestPage() {
                   <ul className="space-y-1">
                     {assessment.recommendations.map((r: string) => (
                       <li key={r} className="text-sm text-blue-700 flex items-center gap-2">
-                        <span>•</span> {r}
+                        <span>•</span> {say(r)}
                       </li>
                     ))}
                   </ul>
@@ -606,14 +610,14 @@ export default function LocalePilotRequestPage() {
               <div className="grid gap-4 md:grid-cols-2">
                 <section className="p-5 rounded-lg border border-gray-200 bg-white">
                   <h3 className="font-semibold text-gray-900 mb-3">{resultsCopy.continuityProfileTitle}</h3>
-                  <p className="text-sm text-gray-700 leading-relaxed mb-3">{assessment.continuityProfile}</p>
-                  <p className="text-sm text-gray-600"><span className="font-medium text-gray-900">{resultsCopy.governanceAlignmentLabel}</span> {assessment.governanceAlignmentSummary}</p>
+                  <p className="text-sm text-gray-700 leading-relaxed mb-3">{say(assessment.continuityProfile)}</p>
+                  <p className="text-sm text-gray-600"><span className="font-medium text-gray-900">{resultsCopy.governanceAlignmentLabel}</span> {say(assessment.governanceAlignmentSummary)}</p>
                 </section>
 
                 <section className="p-5 rounded-lg border border-gray-200 bg-white">
                   <h3 className="font-semibold text-gray-900 mb-3">{resultsCopy.resilienceTitle}</h3>
-                  <p className="text-sm text-gray-700 leading-relaxed mb-3">{assessment.institutionalResilienceDirection}</p>
-                  <p className="text-sm text-gray-600"><span className="font-medium text-gray-900">{resultsCopy.rolloutRecommendationLabel}</span> {assessment.rolloutRecommendation}</p>
+                  <p className="text-sm text-gray-700 leading-relaxed mb-3">{say(assessment.institutionalResilienceDirection)}</p>
+                  <p className="text-sm text-gray-600"><span className="font-medium text-gray-900">{resultsCopy.rolloutRecommendationLabel}</span> {say(assessment.rolloutRecommendation)}</p>
                 </section>
               </div>
 
@@ -622,19 +626,19 @@ export default function LocalePilotRequestPage() {
                 <div className="grid md:grid-cols-2 gap-3 text-sm text-gray-700">
                   <article className="p-3 rounded bg-gray-50 border border-gray-100">
                     <p className="text-xs uppercase tracking-widest text-gray-500 mb-1">{resultsCopy.continuityPosture}</p>
-                    <p>{assessment.continuityOverview.continuityPosture}</p>
+                    <p>{say(assessment.continuityOverview.continuityPosture)}</p>
                   </article>
                   <article className="p-3 rounded bg-gray-50 border border-gray-100">
                     <p className="text-xs uppercase tracking-widest text-gray-500 mb-1">{resultsCopy.governanceCoherence}</p>
-                    <p>{assessment.continuityOverview.governanceCoherence}</p>
+                    <p>{say(assessment.continuityOverview.governanceCoherence)}</p>
                   </article>
                   <article className="p-3 rounded bg-gray-50 border border-gray-100">
                     <p className="text-xs uppercase tracking-widest text-gray-500 mb-1">{resultsCopy.operationalStability}</p>
-                    <p>{assessment.continuityOverview.operationalStability}</p>
+                    <p>{say(assessment.continuityOverview.operationalStability)}</p>
                   </article>
                   <article className="p-3 rounded bg-gray-50 border border-gray-100">
                     <p className="text-xs uppercase tracking-widest text-gray-500 mb-1">{resultsCopy.organizationalMemoryHealth}</p>
-                    <p>{assessment.continuityOverview.institutionalMemoryHealth}</p>
+                    <p>{say(assessment.continuityOverview.institutionalMemoryHealth)}</p>
                   </article>
                 </div>
               </section>
@@ -645,7 +649,7 @@ export default function LocalePilotRequestPage() {
                   {assessment.fragmentationObservations.map((observation) => (
                     <li key={observation} className="flex items-start gap-2">
                       <span className="text-blue-600 mt-0.5">•</span>
-                      <span>{observation}</span>
+                      <span>{say(observation)}</span>
                     </li>
                   ))}
                 </ul>
@@ -655,7 +659,7 @@ export default function LocalePilotRequestPage() {
                 <h3 className="font-semibold mb-3">{resultsCopy.riskNarrativesTitle}</h3>
                 <ul className="space-y-2 text-sm text-white/85">
                   {assessment.continuityRiskNarratives.map((narrative) => (
-                    <li key={narrative}>• {narrative}</li>
+                    <li key={narrative}>• {say(narrative)}</li>
                   ))}
                 </ul>
               </section>
@@ -671,7 +675,7 @@ export default function LocalePilotRequestPage() {
                   </Link>
                 </div>
                 <div className="grid gap-3 md:grid-cols-2">
-                  {pilotSimulationArtifacts.map((artifact) => (
+                  {inLocale(pilotSimulationArtifacts, locale).map((artifact) => (
                     <article key={artifact.title} className="p-4 rounded-lg bg-gray-50 border border-gray-100">
                       <h4 className="text-sm font-semibold text-gray-900 mb-2">{artifact.title}</h4>
                       <p className="text-xs text-gray-600 leading-relaxed mb-2">{artifact.continuityProfile}</p>
@@ -761,16 +765,16 @@ export default function LocalePilotRequestPage() {
               <section className="p-5 rounded-lg border border-blue-100 bg-blue-50/70">
                 <h3 className="font-semibold text-blue-950 mb-2">{resultsCopy.readinessProfileTitle}</h3>
                 <p className="text-sm text-blue-900 mb-4">
-                  {continuityProfile.level}: {continuityProfile.summary}
+                  <span className="font-semibold">{say(continuityProfile.level)}</span>{resultsCopy.colon} {say(continuityProfile.summary)}
                 </p>
                 <div className="space-y-2">
                   {continuityProfile.dimensions.map((dimension) => (
                     <article key={dimension.label} className="p-3 rounded-md bg-white border border-blue-100">
                       <div className="flex items-center justify-between mb-1">
-                        <p className="text-sm font-medium text-gray-900">{dimension.label}</p>
+                        <p className="text-sm font-medium text-gray-900">{say(dimension.label)}</p>
                         <span className="text-xs font-semibold text-blue-700">{dimension.score}/5</span>
                       </div>
-                      <p className="text-xs text-gray-600">{dimension.summary}</p>
+                      <p className="text-xs text-gray-600">{say(dimension.summary)}</p>
                     </article>
                   ))}
                 </div>

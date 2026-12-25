@@ -7,7 +7,7 @@ import { NextResponse } from 'next/server';
 import { hasMinRole } from '@/lib/api-auth-guard';
 import { withApi } from '@/lib/api/framework';
 import { knowledgeBaseSourceCondition, resolveInterviewReader } from '@/lib/knowledge-transfer/governance/interview-access';
-import { knowledgeBaseParentSharedCondition } from '@/lib/knowledge-transfer/governance/kb-visibility';
+import { boundToRestrictedSource, knowledgeBaseParentSharedCondition } from '@/lib/knowledge-transfer/governance/kb-visibility';
 import { readerHasKnowledgeSuite, KNOWLEDGE_READ_POLICY } from '@/lib/knowledge-transfer/governance/kb-entitlement';
 import { verifiedParentOf } from '@/lib/organizations/read-authority';
 import { db } from '@/db/db';
@@ -16,6 +16,7 @@ import { eq, and, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
 import { withSystemContext } from '@/lib/db/with-rls-context';
+import { decideRetrievedKnowledge } from '@/lib/ai/retrieval-authorization';
 
 // The organization's own record, its audit record and the view counter run in the caller organization's tenant transaction (`rlsOrgContext`): the
 // audit commits with the read, and the counter is bumped as the runtime role, which holds the grant (the system role has none on this table). A row
@@ -47,6 +48,8 @@ export const GET = withApi(
     content: knowledgeBase.content,
     documentType: knowledgeBase.documentType,
     sourceType: knowledgeBase.sourceType,
+    sourceId: knowledgeBase.sourceId,
+    restricted: boundToRestrictedSource,
     sourceUrl: knowledgeBase.sourceUrl,
     summary: knowledgeBase.summary,
     tags: knowledgeBase.tags,
@@ -76,7 +79,11 @@ export const GET = withApi(
     );
   }
 
-  if (!row) {
+  // Text made from a case or a stored document is read by whoever may read that source. To anyone else the record does not exist.
+  const readable = !row?.restricted
+    || (Boolean(user?.id) && (await decideRetrievedKnowledge({ organizationId: orgId, userId: user!.id, candidates: [row] }))[0]?.allowed === true);
+
+  if (!row || !readable) {
     return NextResponse.json({ error: 'Document not found' }, { status: 404 });
   }
 
@@ -116,7 +123,7 @@ export const GET = withApi(
       .where(and(eq(knowledgeBase.id, id), eq(knowledgeBase.organizationId, row.organizationId)));
   }
 
-  const { organizationId: _owner, ...visible } = row;
+  const { organizationId: _owner, sourceId: _source, restricted: _restricted, ...visible } = row;
   return NextResponse.json({ data: visible });
   },
 );

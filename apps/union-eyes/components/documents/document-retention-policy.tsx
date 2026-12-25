@@ -15,6 +15,7 @@
 "use client";
 
 import { useLocale, useTranslations } from 'next-intl';
+import { useDocumentTagWords } from '@/components/documents/privacy-label-words';
 import * as React from "react";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -124,6 +125,7 @@ export function DocumentRetentionPolicy({
   onExecuteRetention,
 }: DocumentRetentionPolicyProps) {
   const tx = useTranslations('screens.documentRetentionPolicy');
+  const tagWords = useDocumentTagWords();
   const uiLocale = useLocale();
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
@@ -304,7 +306,7 @@ export function DocumentRetentionPolicy({
                                   <SelectContent>
                                     {categories.map((category) => (
                                       <SelectItem key={category} value={category}>
-                                        {category}
+                                        {tagWords(category)}
                                       </SelectItem>
                                     ))}
                                   </SelectContent>

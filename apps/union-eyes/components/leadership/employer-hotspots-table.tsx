@@ -11,6 +11,7 @@
 
 import * as React from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { Building2, TrendingUp, TrendingDown, Minus, ExternalLink } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -73,6 +74,7 @@ export function EmployerHotspotsTable({
   className,
 }: EmployerHotspotsTableProps) {
   const t = useTranslations("leadershipDashboard.employerHotspots");
+  const code = useCodeLabel();
   const uiLocale = useLocale();
   const sorted = [...employers].sort((a, b) => b.activeGrievances - a.activeGrievances);
 
@@ -138,7 +140,7 @@ export function EmployerHotspotsTable({
                   <TableCell className="text-center">{emp.resolvedThisQuarter}</TableCell>
                   <TableCell>
                     <Badge variant="secondary" className="text-[10px]">
-                      {emp.topCategory}
+                      {code('grievanceType', emp.topCategory)}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-center">

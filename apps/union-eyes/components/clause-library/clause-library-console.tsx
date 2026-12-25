@@ -408,8 +408,8 @@ export function ClauseLibraryConsole({ initialQuery = "" }: { initialQuery?: str
                         </p>
                         <div className="flex flex-wrap gap-2">
                           {clause.clauseType && <Badge variant="outline">{code('clauseType', clause.clauseType)}</Badge>}
-                          <Badge variant="secondary">{clause.sharingLevel}</Badge>
-                          {clause.sector && <Badge variant="outline">{clause.sector}</Badge>}
+                          {clause.sharingLevel && <Badge variant="secondary">{code('sharingLevel', clause.sharingLevel)}</Badge>}
+                          {clause.sector && <Badge variant="outline">{code('clauseSector', clause.sector)}</Badge>}
                         </div>
                       </div>
                     </CardContent>
@@ -625,9 +625,9 @@ export function ClauseLibraryConsole({ initialQuery = "" }: { initialQuery?: str
                   report += "-".repeat(80) + "\n";
                   report += tx('organizationName', { name: clause.sourceOrganization?.organizationName || tx('anonymized') }) + "\n";
                   report += tx('typeValue', { value: code('clauseType', clause.clauseType ?? 'other') }) + "\n";
-                  report += tx('sharingLevelValue', { value: clause.sharingLevel }) + "\n";
-                  if (clause.sector) report += tx('sectorValue', { value: clause.sector }) + "\n";
-                  if (clause.province) report += tx('provinceValue', { value: clause.province }) + "\n";
+                  report += tx('sharingLevelValue', { value: code('sharingLevel', clause.sharingLevel) }) + "\n";
+                  if (clause.sector) report += tx('sectorValue', { value: code('clauseSector', clause.sector) }) + "\n";
+                  if (clause.province) report += tx('provinceValue', { value: code('province', clause.province) }) + "\n";
                   if (clause.effectiveDate) report += tx('effectiveValue', { value: clause.effectiveDate }) + "\n";
                   report += "\n" + tx('clauseText') + `\n${clause.clauseText}\n\n`;
                   if (clause.tags?.length) {

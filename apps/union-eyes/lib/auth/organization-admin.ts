@@ -1,3 +1,4 @@
+import { administrationSuspended } from './office-standing'
 import type { RLSTx } from '@/lib/db/with-rls-context'
 import { currentStateContextEnabled } from './canonical-bootstrap'
 import { drizzleExecutor } from '@/lib/authority/store/route-adapter'
@@ -13,5 +14,5 @@ export async function isActiveOrganizationAdministrator(tx: RLSTx, actor: { user
         WHERE u.user_id=$1 AND current_setting('app.current_user_id',true)=$1
           AND u.is_active AND u.lifecycle_state='active'
           AND m.organization_id=$2::uuid AND m.is_active AND m.role='admin') AS allowed`, [actor.userId, actor.organizationId])
-  return rows[0]?.allowed === true
+  return rows[0]?.allowed === true && !(await administrationSuspended(actor, tx))
 }

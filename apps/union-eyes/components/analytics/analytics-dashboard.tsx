@@ -10,6 +10,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -130,6 +131,7 @@ function SectionError({ message, onRetry }: { message: string; onRetry: () => vo
 
 export function AnalyticsDashboard(_props: AnalyticsDashboardProps) {
   const t = useTranslations('analyticsDashboard');
+  const code = useCodeLabel();
   const locale = useLocale();
   const { toast } = useToast();
   const [metrics, setMetrics] = useState<Section<CardMetrics>>({ state: 'loading' });
@@ -331,7 +333,7 @@ export function AnalyticsDashboard(_props: AnalyticsDashboardProps) {
                   {trends.value.map((trend) => (
                     <div key={trend.id} className="p-4 border rounded-lg space-y-1">
                       <div className="flex items-center gap-2">
-                        <span className="font-semibold capitalize">{trend.detectedTrend ?? trend.analysisType}</span>
+                        <span className="font-semibold capitalize">{trend.detectedTrend ? code('detectedTrend', trend.detectedTrend) : code('trendAnalysisType', trend.analysisType)}</span>
                         {trend.confidence !== null && (
                           <span className="text-sm text-muted-foreground">
                             ({(trend.confidence * 100).toFixed(1)}% {t('confidence')})

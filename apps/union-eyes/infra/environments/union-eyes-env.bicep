@@ -76,6 +76,9 @@ param upstashRedisToken string = ''
 @secure()
 param evidenceStorageKey string = ''
 
+@description('Front Door identifier (az afd profile show --query frontDoorId). This ingress is public, so a request can go around Front Door; the application tells the two ways in apart by this identifier.')
+param frontDoorId string = ''
+
 var useKvSecrets = isProd && upstashRedisUrlKvUri != ''
 
 var isProd = environment == 'prod'
@@ -242,8 +245,9 @@ resource ueApp 'Microsoft.App/containerApps@2024-03-01' = {
           env: concat([
             { name: 'NODE_ENV', value: 'production' }
             { name: 'PORT', value: '3000' }
-            // Production: Front Door, then this ingress. Elsewhere: this ingress only.
-            { name: 'TRUSTED_PROXY_HOPS', value: environment == 'prod' ? '2' : '1' }
+            // Production: Front Door, then this ingress. Elsewhere, or when Front Door cannot be recognized: this ingress only.
+            { name: 'TRUSTED_PROXY_HOPS', value: isProd && !empty(frontDoorId) ? '2' : '1' }
+            { name: 'TRUSTED_FRONT_DOOR_ID', value: frontDoorId }
             { name: 'UE_ENVIRONMENT', value: environment == 'prod' ? 'production' : environment }
             { name: 'NEXT_PUBLIC_APP_ENV', value: environment == 'prod' ? 'production' : environment }
             { name: 'NZILA_MODE', value: environment == 'prod' ? 'production' : environment }

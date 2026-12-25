@@ -28,7 +28,9 @@ Yes, under contractual obligations and established incident process.
 
 Yes. See `docs/commercial/trust-center`.
 
-## Response SLA
+## Response times we aim for
+
+> **Not commitments.** The periods on this page are planning figures. They have not been approved or measured; only a signed agreement binds.
 
 - Acknowledgment: 1 business day
 - Initial diligence response: 3 business days

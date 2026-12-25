@@ -28,6 +28,8 @@
  *      `REAL`; it must be `LIMITED` at best.
  */
 
+import { SERVED_AREAS } from './served-areas';
+
 export type CapabilityState =
   | 'REAL'
   | 'LIMITED'
@@ -641,15 +643,15 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
   },
   {
     id: 'UE-REGISTRY-CONSISTENCY',
-    title: 'Capability registry consistency probe',
-    state: 'NOT_IMPLEMENTED',
-    ownedBy: ['lib/pilot-admin-operational.ts'],
+    title: 'Capability registry consistency',
+    state: 'LIMITED',
+    ownedBy: ['lib/reality/served-areas.ts', 'lib/pilot-admin-operational.ts'],
     evidence: [
-      'lib/pilot-admin-operational.ts — unmeasuredProbes() answers `unknown`; no probe runs in the application',
-      'lib/reality/__tests__/served-route-registry-coverage.test.ts — at build time: every route of the families listed there has a serving owner, a new route family without an entry fails, and a NOT_IMPLEMENTED entry whose route does not refuse, or is scheduled, fails',
+      'lib/reality/__tests__/served-route-registry-coverage.test.ts — at build time: every route file has an owner, every route of the families listed there has a serving owner, and a NOT_IMPLEMENTED entry with a route that does not refuse, or is scheduled, fails.',
+      'lib/pilot-admin-operational.ts — unmeasuredProbes() answers `unknown`: the check runs on the source of a build, and no probe repeats it in the running application.',
     ],
     targetWave: 3,
-    notes: 'Healthy would be: no route is discovered without a registry entry. That is not so today: 121 of the 168 top-level route families have no entry yet. They are named in the test, and the list may only shrink.',
+    notes: 'The build check reads the source of the build it runs on. It says nothing about a deployment of another revision, which the console therefore shows as unknown.',
   },
   {
     id: 'UE-DEPLOYMENT-REVISION',
@@ -1496,6 +1498,24 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
     notes: 'Moving a member between organizations changes who may see their records and their dues obligations; it needs an authority decision and an audited server operation first.',
   },
   {
+    id: 'UE-FIN-DUES-ADMINISTRATION',
+    title: 'Dues administration, dues payment and the financial overview',
+    state: 'NOT_IMPLEMENTED',
+    ownedBy: [
+      'app/api/admin/dues/overview/route.ts',
+      'app/api/members/dues/route.ts',
+      'app/[locale]/dashboard/admin/dues/layout.tsx',
+      'app/[locale]/dashboard/dues/pay/layout.tsx',
+      'app/[locale]/dashboard/financial/layout.tsx',
+    ],
+    evidence: [
+      'lib/reality/contained-storage.ts — the current source grants no role authority over the dues ledger, dues transactions or the platform cost ledger; their routes answer HTTP 501 before any statement.',
+      'app/[locale]/dashboard/__tests__/unavailable-finance-layouts.test.tsx — every page under these layouts shows the not-available notice and renders nothing beneath it.',
+    ],
+    targetWave: 8,
+    notes: 'Dues are administered in an external system by product decision; the member dues page states what that system supplied, or that nothing was supplied.',
+  },
+  {
     id: 'UE-FIN-DUES-ADMIN-PAYMENTS',
     title: 'Dues payments administration (list and detail)',
     state: 'NOT_IMPLEMENTED',
@@ -1804,6 +1824,18 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
     targetWave: 8,
   },
   {
+    id: 'UE-FIN-PENSION-BENEFIT-CLAIM-FILING',
+    title: 'Filing a pension benefit claim',
+    state: 'NOT_IMPLEMENTED',
+    ownedBy: ['app/api/pension/benefits/route.ts'],
+    evidence: [
+      'POST /api/pension/benefits answers HTTP 501: a claim is decided by the plan\'s trustees and nothing in the product appoints a trustee, so a filed claim would have stayed pending for good.',
+      'app/api/pension/benefits/route.ts — GET still reads the claims already on record.',
+    ],
+    targetWave: 8,
+    notes: 'A member files with the administrator of their pension plan. See UE-FIN-PENSION-TRUSTEE-ADMIN.',
+  },
+  {
     id: 'UE-FIN-PENSION-BENEFIT-ESTIMATE',
     title: 'Pension benefit estimate for a member',
     state: 'NOT_IMPLEMENTED',
@@ -1832,7 +1864,7 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
     ownedBy: ['app/[locale]/dashboard/admin/dues/billing-cycles/page.tsx', 'app/api/admin/billing-cycles/route.ts'],
     evidence: [
       'GET /api/admin/billing-cycles answers HTTP 501: no billing-cycle history is stored, so the history list could only be empty or invented.',
-      'app/[locale]/dashboard/admin/dues/billing-cycles/page.tsx — the page shows CapabilityUnavailable for the history; the preview and trigger controls that have routes stay.',
+      'app/[locale]/dashboard/admin/dues/billing-cycles/page.tsx — the page is not reachable: app/[locale]/dashboard/admin/dues/layout.tsx shows the not-available notice, and the preview and generate routes answer HTTP 501 in a canonical deployment.',
     ],
     targetWave: 8,
   },
@@ -1842,7 +1874,7 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
     state: 'NOT_IMPLEMENTED',
     ownedBy: ['app/[locale]/surveys/[surveyId]/page.tsx'],
     evidence: [
-      'There is no route that lists a survey\'s questions and none that records an answer, so a survey form could only appear to submit.',
+      'Nothing in the product writes a survey\'s questions (survey_questions has no writer), so no survey can be answered: opening a response answers HTTP 409 "Survey has no published questionnaire". The routes that open, answer and complete a response exist for when a questionnaire can be published.',
       'app/[locale]/surveys/[surveyId]/page.tsx — shows CapabilityUnavailable and makes no request.',
     ],
     targetWave: 8,
@@ -2131,14 +2163,29 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
     evidence: [
       'No relation holds usage telemetry and nothing writes it: platform_login_events, platform_page_views and platform_feature_adoption exist in no migration, no Django model and no Drizzle declaration; the mismatch census (scripts/runtime/mismatch-census.ts, UE-CONV-H-013) found three dashboards querying them',
       'The analytics-admin, customer-success and sector-analytics dashboards no longer query them; they show the usage-telemetry notice instead of a zero (components/platform/usage-telemetry-notice.tsx)',
-      'The customer-success health score is taken out of the signals that are recorded (status, active members, NPS, CLC affiliation, open grievances); it no longer awards points for logins or page views',
+      'The customer-success health score is taken out of the signals the platform records itself (status, NPS, CLC affiliation); it awards no points for logins or page views and reads no member or case figure of an organization',
     ],
     targetWave: 5,
     notes:
       'Recording how union members move through the product is a privacy decision (purpose, consent, retention, who may see per-organization figures) that has not been made, ' +
       'and Microsoft Entra, not the application, issues sign-in events. The dashboards under app/[locale]/dashboard/{analytics-admin,customer-success,sector-analytics} are ' +
-      'real pages over organization, member, grievance, agreement, ticket and NPS data, so they are not listed in ownedBy: an ownedBy page of a NOT_IMPLEMENTED entry is ' +
+      'real pages over the platform\'s own directory, ticket and NPS data (members, cases and agreements are the organizations\' own and are not read), so they are not listed in ownedBy: an ownedBy page of a NOT_IMPLEMENTED entry is ' +
       'treated as an unconditional 404 by getRegistryTracked404DashboardRoutes.',
+  },
+  {
+    id: 'UE-KNOWLEDGE-CULTURE-AND-HABIT-ANALYSIS',
+    title: 'Governance culture and resilience habit analysis',
+    state: 'NOT_IMPLEMENTED',
+    ownedBy: [
+      'lib/knowledge-transfer/governance-culture/culture-engine.ts',
+      'lib/knowledge-transfer/resilience-habits/habit-tracker.ts',
+    ],
+    evidence: [
+      'Both engines turned the number of cognition-memory entries and reasoning sessions into postures, tiers and scores about an institution; they now refuse with HTTP 501 (NOT_IMPLEMENTED).',
+      'lib/organizational-operating-intelligence/__tests__/unmeasured-engines.test.ts — asserts the refusal.',
+    ],
+    targetWave: 5,
+    notes: 'Needs a governed measure of practice (reviews held, plans tested), which no record holds.',
   },
   {
     id: 'UE-AI-SEMANTIC-SEARCH',
@@ -2823,6 +2870,8 @@ export const CAPABILITY_REGISTRY: readonly Capability[] = [
       'Shares the incident service with UE-PRIVACY-INCIDENT-WORKFLOW, which keeps the privacy-specific review. Alert delivery to an on-call channel and ' +
       'dependency probes are not wired. Not staging-proven; no served HTTP or browser run on the exact candidate.',
   },
+  // Every other route, by the product area of its folder.
+  ...SERVED_AREAS,
 ] as const;
 
 /**

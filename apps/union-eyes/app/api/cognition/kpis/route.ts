@@ -1,14 +1,15 @@
 /**
  * GET /api/cognition/kpis?windowDays=30
  *
- * Compute (and persist) a fresh KPI snapshot for the operator's org. The
- * snapshot is the artefact handed to buyers in pilot reviews.
+ * Compute a KPI snapshot for the operator's organization from its own rows. Nothing is kept. No table records precedent searches or accepted
+ * reassignments, so the hours saved and the return built on them are null: not measured.
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { withOrganizationAuth } from '@/lib/organization-middleware';
 import { hasMinRole } from '@/lib/api-auth-guard';
 import { auditLog, AuditEventType, AuditSeverity } from '@/lib/audit-logger';
 import { computeKpiSnapshot } from '@nzila/ue-cognition';
+import { scoreOrgRecentCases, scoreStewardWorkloads } from '@/lib/cognition/ue-adapter';
 import { db } from '@/db/db';
 import { grievances } from '@/db/schema/domains/claims/grievances';
 import { stewards } from '@/db/schema/domains/member/stewards';
@@ -52,7 +53,12 @@ export const GET = withOrganizationAuth(async (
   `) as any as Array<{ count: number }>;
   void stewards
 
+  const evidence = {
+    caseRisks: await scoreOrgRecentCases(context.organizationId, windowDays),
+    stewards: await scoreStewardWorkloads(context.organizationId),
+  };
   const snap = computeKpiSnapshot({
+    evidence,
     subject: { tenantId: 'union-eyes', orgId: context.organizationId },
     windowDays,
     baseline: {

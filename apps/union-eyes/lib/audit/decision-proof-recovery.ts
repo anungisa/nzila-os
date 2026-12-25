@@ -27,6 +27,12 @@ const metadataColumns = `decision_id AS "decisionId", organization_id AS "organi
   lifetime_attempts AS "lifetimeAttempts", attempts, generation_budget AS "generationBudget", active_recovery_id AS "activeRecoveryId"`
 function refuse(code: string): never { throw new AuthorityStoreError('PRECONDITION', code) }
 function invalid(code: string): never { throw new AuthorityStoreError('INVALID_CONTEXT', code) }
+/** The database admits an attempt only while the two approvals, the mandate and the policy are all live. That is a refusal, not a fault. */
+function notLive(error: unknown): never {
+  for (let cause = error; cause instanceof Error; cause = cause.cause)
+    if (cause.message.includes('PROOF_RECOVERY_CURRENT_AUTHORITY_REQUIRED')) refuse('PROOF_RECOVERY_CURRENT_APPROVAL_REQUIRED')
+  throw error
+}
 
 async function requireStore(exec: SqlExecutor) {
   const { rows: [row] } = await exec.query<{ present: boolean }>(`SELECT
@@ -202,7 +208,7 @@ export async function admitProofRecovery(exec: SqlExecutor, deps: EnforcementDep
   const { rows: [attempt] } = await exec.query<{ id: string; generation: number; status: string }>(`INSERT INTO public.ue_decision_proof_recovery_attempts
     (id,organization_id,decision_id,claim_id,envelope_sha256,generation,attempt_budget,recovery_mode)
     VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id,generation,status`,
-  [requestId, actor.organizationId, decisionId, current.claimId, current.envelopeDigest, request.base_generation + 1, policy.maxAttemptsPerRecovery, request.recovery_mode])
+  [requestId, actor.organizationId, decisionId, current.claimId, current.envelopeDigest, request.base_generation + 1, policy.maxAttemptsPerRecovery, request.recovery_mode]).catch(notLive)
   if (!attempt) refuse('PROOF_RECOVERY_ADMISSION_NOT_PERSISTED')
   await auditIn(exec, actor, 'decision_proof.recovery.admit', 'ue_decision_proof_recovery_attempts', requestId,
     { decisionId, envelopeDigest: current.envelopeDigest, generation: attempt.generation, approvalRequestId: request.approval_request_id,

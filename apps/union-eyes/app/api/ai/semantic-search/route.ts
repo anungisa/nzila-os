@@ -20,6 +20,7 @@ import { count, eq } from 'drizzle-orm';
 import { cbaClause, clauseTypeEnum } from '@/db/schema/cba-clauses-schema';
 import { arbitrationPrecedents } from '@/db/schema/arbitration-precedents-schema';
 import { VectorSearchUnavailableError } from '@/lib/ai/vector-readiness';
+import { ContainedStorageUnavailable } from '@/lib/reality/contained-storage';
 import { withRLSContext } from '@/lib/db/with-rls-context';
 import { logger } from '@/lib/logger';
 
@@ -193,6 +194,7 @@ export const POST = withApi(
       if (error instanceof VectorSearchUnavailableError) {
         return standardErrorResponse(ErrorCode.NOT_IMPLEMENTED, error.message);
       }
+      if (error instanceof ContainedStorageUnavailable) throw error;
       return NextResponse.json(
         {
           error: 'Semantic search failed',

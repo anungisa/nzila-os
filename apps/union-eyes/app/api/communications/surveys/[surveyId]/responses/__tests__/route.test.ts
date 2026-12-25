@@ -110,6 +110,10 @@ describe('survey response creation route', () => {
     expect(m.insertValues?.responseTokenHash).toEqual(expect.any(String));
     // The hash is never the raw token itself.
     expect(m.insertValues?.responseTokenHash).not.toEqual((result as { responseToken: string }).responseToken);
+    // The record of it names neither the person nor the response: either would undo the anonymity for a reader of the audit log.
+    const record = m.persistAtomicAudit.mock.calls[0][1];
+    expect(record).toMatchObject({ userId: 'system:anonymous-survey', resourceType: 'surveys', resourceId: SURVEY_ID });
+    expect(JSON.stringify(record)).not.toMatch(/user_1|resp-1/);
   });
 
   it('issues a different token on every anonymous response created', async () => {

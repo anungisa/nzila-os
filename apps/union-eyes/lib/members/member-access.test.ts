@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const h = vi.hoisted(() => ({
   row: undefined as undefined | { id: string; userId: string; status: string; role: string },
+  titles: [] as Array<{ role: string }>,
   admin: vi.fn(), revoke: vi.fn(), restore: vi.fn(),
 }))
 vi.mock('@/lib/db/with-rls-context', () => ({
@@ -9,6 +10,7 @@ vi.mock('@/lib/db/with-rls-context', () => ({
     select: () => ({ from: () => ({ where: () => ({ limit: async () => (h.row ? [h.row] : []) }) }) }),
   }),
 }))
+vi.mock('@/lib/authority/store/route-adapter', () => ({ drizzleExecutor: () => ({ query: async () => ({ rows: h.titles }) }) }))
 vi.mock('@/lib/membership/lifecycle/service', () => ({ organizationMemberAdminIn: h.admin }))
 vi.mock('@/lib/services/member-access-revocation-service', () => ({ revokeMemberAccess: h.revoke, reactivateMemberAccess: h.restore }))
 vi.mock('@/lib/api-auth-guard', () => ({ ROLE_HIERARCHY: { member: 20, steward: 50, officer: 60, admin: 140 } }))
@@ -21,6 +23,7 @@ const row = (over: Partial<NonNullable<typeof h.row>> = {}) => ({ id: ID, userId
 beforeEach(() => {
   vi.clearAllMocks()
   h.row = row()
+  h.titles = [{ role: 'member' }]
   h.admin.mockResolvedValue(undefined)
   h.revoke.mockResolvedValue({ success: true, errors: [] })
   h.restore.mockResolvedValue({ success: true, errors: [], dormantAuthority: 0 })
@@ -68,6 +71,14 @@ describe('an administrator ends and restores a member’s access', () => {
       await expect(changeMemberAccess(actor, ID, { action: 'restore', reason: 'Back' }), role).rejects.toMatchObject({ code: 'CONFLICT' })
     }
     expect(h.restore).toHaveBeenCalledTimes(1)
+  })
+
+  it('goes by the title access is decided on, not by the directory copy an accepted invitation leaves behind', async () => {
+    h.row = row({ status: 'inactive', role: 'member' })
+    h.titles = [{ role: 'admin' }]
+    await expect(readMemberAccess(actor, ID)).resolves.toMatchObject({ office: true })
+    await expect(changeMemberAccess(actor, ID, { action: 'restore', reason: 'Back' })).rejects.toMatchObject({ code: 'CONFLICT' })
+    expect(h.restore).not.toHaveBeenCalled()
   })
 
   it('says what stands in the way when a restoration is refused', async () => {

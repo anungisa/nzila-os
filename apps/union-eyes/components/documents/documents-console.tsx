@@ -33,7 +33,7 @@ import { DocumentBulkOperations } from '@/components/documents/document-bulk-ope
 import { DocumentRetentionPolicy } from '@/components/documents/document-retention-policy'
 import { OCRUpload } from '@/components/documents/ocr-upload'
 import { PrivilegedLabelNote } from '@/components/documents/privileged-label-note'
-import { usePrivacyLabelWords } from '@/components/documents/privacy-label-words'
+import { useDocumentTagWords, usePrivacyLabelWords } from '@/components/documents/privacy-label-words'
 import { isPrivilegedLabel } from '@/lib/documents/privileged-label'
 import { browserCopy } from '@/lib/documents/browser-repository'
 import { useOrganizationId } from '@/lib/hooks/use-organization'
@@ -151,6 +151,7 @@ export function DocumentsConsole() {
 function DocumentsWorkspace({ organizationId }: { organizationId: string | null }) {
   const tx = useTranslations('screens.documentsConsole');
   const labelWords = usePrivacyLabelWords();
+  const tagWords = useDocumentTagWords();
   const t = useTranslations('documentsPage'),
     locale = useLocale(),
     copy = journeyCopy(locale)
@@ -820,7 +821,7 @@ function DocumentsWorkspace({ organizationId }: { organizationId: string | null 
                   {String(doc.title ?? doc.name ?? doc.filename ?? doc.id)}
                 </button>
                 <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs">
-                  {String(doc.documentType ?? t('repository.defaults.documentType'))}
+                  {doc.documentType ? tagWords(doc.documentType) : t('repository.defaults.documentType')}
                 </span>
                 <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
                   {labelWords(doc.privacyLabel ?? 'team_confidential')}
@@ -882,7 +883,7 @@ function DocumentsWorkspace({ organizationId }: { organizationId: string | null 
         <TabsContent value="templates">
           <DocumentTemplateManager
             templates={templateItems}
-            categories={availableTags.map((tag) => ({ id: tag, name: tag, count: scopedRepoDocs.filter((doc) => doc.documentType === tag || doc.privacyLabel === tag).length }))}
+            categories={availableTags.map((tag) => ({ id: tag, name: tagWords(tag), count: scopedRepoDocs.filter((doc) => doc.documentType === tag || doc.privacyLabel === tag).length }))}
             onUseTemplate={(template) => {
               setUploadPayload((prev) => ({
                 ...prev,

@@ -1050,6 +1050,8 @@ export async function buildPlan(wheelhouse: string): Promise<V2Plan> {
     'apps/union-eyes/e2e/proof-recovery-enabled/contract.ts',
     'apps/union-eyes/e2e/proof-recovery-enabled/fixture.ts',
     'apps/union-eyes/e2e/proof-recovery-enabled/prepare-manifest.ts',
+    'apps/union-eyes/e2e/proof-recovery-enabled/producer-host-observation.ts',
+    'apps/union-eyes/e2e/proof-recovery-enabled/check-owned-host.mts',
     'apps/union-eyes/e2e/proof-recovery-enabled/experience.ts',
     'apps/union-eyes/e2e/proof-recovery-enabled/viewport-profile.ts',
     'apps/union-eyes/e2e/proof-recovery-enabled/settlement-contract.ts',

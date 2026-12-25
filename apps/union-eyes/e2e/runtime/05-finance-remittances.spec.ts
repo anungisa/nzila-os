@@ -24,7 +24,16 @@ test('base financial compatibility denies every fixture role and preserves store
   for (const person of people) {
     const ctx = await runtimeRequestAs(person.userId, person.orgId)
     try {
-      for (const path of ['/api/dues/ledger', '/api/dues/remittances']) {
+      for (const path of [
+        '/api/dues/ledger',
+        '/api/dues/remittances',
+        '/api/admin/dues/overview',
+        '/api/members/dues',
+        '/api/arrears/cases',
+        '/api/cope/campaigns',
+        '/api/portal/dues/balance',
+        '/api/portal/dues/pay',
+      ]) {
         const response = await ctx.get(path)
         expect([403, 501], `${person.userId} ${path}`).toContain(response.status())
       }

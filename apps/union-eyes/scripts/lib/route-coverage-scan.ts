@@ -130,6 +130,7 @@ export const DELEGATED_ROUTE_BOUNDARIES: readonly DelegatedRouteBoundary[] = [
   // Restricted investigations are governed matters, not cases: visible only to their party roster (storage guard and RLS, cache 0086),
   // with decisions decided under adopted kernel mandates (db/__tests__/governed-matters.postgres.test.ts).
   { module: '@/lib/governed-matters/store', calls: ['openMatterIn', 'listMattersIn'], factory: false, kernel: false, subordinate: 'GOVERNED_MATTER_POLICY', audit: 'ATOMIC_SERVICE' },
+  { module: '@/lib/contact/submissions', calls: ['settleContactMessages'], factory: false, kernel: false, audit: 'ATOMIC_SERVICE' },
   { module: '@/lib/institution-exit/http', calls: ['institutionExitRoute'], factory: true, kernel: false },
   { module: '@/lib/documents/formal-case-document', calls: ['acceptFormalCaseDocumentIntake'], factory: false, kernel: true },
   { module: '@/lib/representation-workflows/external-recipient-link-service', calls: ['recordExternalRecipientLink', 'readExternalRecipientContext', 'readExternalRecipientLink', 'listExternalRecipientLinks'], factory: false, kernel: true },

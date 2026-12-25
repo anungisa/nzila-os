@@ -1743,7 +1743,7 @@
         "mobile-chromium",
         "mobile-webkit"
       ],
-      "expectedInstances": 27,
+      "expectedInstances": 30,
       "repeatEach": 1,
       "zeroSkipped": true,
       "runtimeProfile": "default-off",
@@ -1773,6 +1773,13 @@
           "project": "desktop-chromium",
           "file": "e2e/runtime-browser/15-step1-journeys.spec.ts",
           "titlePath": [
+            "an administrator is led from the bell to a notice addressed to them, and reading it clears the count"
+          ]
+        },
+        {
+          "project": "desktop-chromium",
+          "file": "e2e/runtime-browser/15-step1-journeys.spec.ts",
+          "titlePath": [
             "documents: the member library is named in both languages, and an unknown document is not found"
           ]
         },
@@ -1829,6 +1836,13 @@
           "project": "mobile-chromium",
           "file": "e2e/runtime-browser/15-step1-journeys.spec.ts",
           "titlePath": [
+            "an administrator is led from the bell to a notice addressed to them, and reading it clears the count"
+          ]
+        },
+        {
+          "project": "mobile-chromium",
+          "file": "e2e/runtime-browser/15-step1-journeys.spec.ts",
+          "titlePath": [
             "documents: the member library is named in both languages, and an unknown document is not found"
           ]
         },
@@ -1879,6 +1893,13 @@
           "file": "e2e/runtime-browser/15-step1-journeys.spec.ts",
           "titlePath": [
             "a member starts a conversation; the inbox shows it and another organization cannot read it"
+          ]
+        },
+        {
+          "project": "mobile-webkit",
+          "file": "e2e/runtime-browser/15-step1-journeys.spec.ts",
+          "titlePath": [
+            "an administrator is led from the bell to a notice addressed to them, and reading it clears the count"
           ]
         },
         {
@@ -2153,7 +2174,7 @@
       "projects": [
         "canonical-chromium"
       ],
-      "expectedInstances": 218,
+      "expectedInstances": 220,
       "repeatEach": 1,
       "zeroSkipped": true,
       "assertions": [
@@ -3810,6 +3831,22 @@
           "file": "e2e/accessibility/accessibility-pages.spec.ts",
           "titlePath": [
             "Accessibility: every reachable page",
+            "/dashboard/admin/contact-messages · en-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
+            "/dashboard/admin/contact-messages · fr-CA"
+          ]
+        },
+        {
+          "project": "canonical-chromium",
+          "file": "e2e/accessibility/accessibility-pages.spec.ts",
+          "titlePath": [
+            "Accessibility: every reachable page",
             "/dashboard/admin/pilots · en-CA"
           ]
         },
@@ -4627,12 +4664,13 @@
         "e2e/runtime/30-institution-operations.spec.ts",
         "e2e/runtime/31-parent-intervention.spec.ts",
         "e2e/runtime/32-people-letters-and-deadlines.spec.ts",
-        "e2e/runtime/33-offices-administration-and-export.spec.ts"
+        "e2e/runtime/33-offices-administration-and-export.spec.ts",
+        "e2e/runtime/34-every-read-answers.spec.ts"
       ],
       "projects": [
         "desktop"
       ],
-      "expectedInstances": 78,
+      "expectedInstances": 79,
       "repeatEach": 1,
       "zeroSkipped": true,
       "runtimeProfile": "default-off",
@@ -5203,6 +5241,13 @@
           "file": "e2e/runtime/33-offices-administration-and-export.spec.ts",
           "titlePath": [
             "institution-offices: the person who handles a case takes its file away sealed, and nobody else gets one"
+          ]
+        },
+        {
+          "project": "desktop",
+          "file": "e2e/runtime/34-every-read-answers.spec.ts",
+          "titlePath": [
+            "institution-reads: every address the application reads from answers without a server fault"
           ]
         }
       ]

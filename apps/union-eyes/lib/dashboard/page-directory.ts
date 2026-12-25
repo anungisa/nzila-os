@@ -159,6 +159,12 @@ export const ADMINISTRATION_PAGES: readonly DirectoryPage[] = [
     contentRole: UserRole.PLATFORM_LEAD,
   },
   {
+    href: '/dashboard/admin/contact-messages',
+    title: ['Contact messages', 'Messages reçus du site public'],
+    description: ['What visitors wrote through the public contact form.', 'Ce que les visiteurs ont écrit au moyen du formulaire de contact public.'],
+    contentRole: UserRole.PLATFORM_LEAD,
+  },
+  {
     href: '/dashboard/admin/ai-usage',
     title: ['Use of AI assistance', 'Utilisation de l’assistance par IA'],
     description: ['Every AI request made in the organization, with its audit reference.', 'Chaque demande d’IA faite dans l’organisation, avec sa référence d’audit.'],

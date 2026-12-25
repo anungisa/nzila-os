@@ -76,7 +76,7 @@ export const POST = withApi(
     // OWASP AI: Feature flag + AI safety gate
     const blocked = await guardAiFeature(AI_FEATURES.AI_SEARCH, { userId: userId!, organizationId: organizationId! });
     if (blocked) return blocked;
-    enforceAISafety({ origin: 'search', action: 'POST', organizationId, userId, userRole: user?.role ?? 'member', dataClass: 'internal' });
+    enforceAISafety({ origin: 'search', action: 'POST', organizationId, userId, userRole: user?.role ?? 'member', dataClass: 'confidential' });
 
     try {
       const { query, max_results, threshold, document_type, generate_answer } = body;

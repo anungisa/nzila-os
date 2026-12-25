@@ -190,6 +190,20 @@ describe.skipIf(!URL)('privacy notification and legal holds on the combined sche
     expect(savepointHarness.audits.map((a) => a.action)).toEqual(['retention.legal_hold.placed', 'retention.legal_hold.released'])
   })
 
+  it('refuses the deletion of what a hold covers, to every member, until the hold is released', async () => {
+    const [kept, free] = [randomUUID(), randomUUID()]
+    const deletion = (dataClass: string, resourceId: string | null) => as(SECOND, (tx) => holds.refuseWhileHeld(tx as never, ORG, [{ dataClass, resourceId }]))
+    const one = await as(ADMIN, (tx) => holds.placeLegalHold(tx as never, actor(ADMIN), { dataClasses: ['case_file'], resourceIds: [kept], reason: 'Preservation order for one synthetic case', legalAuthority: 'Synthetic order 8' }))
+    await expect(deletion('case_file', kept)).rejects.toMatchObject({ code: 'CONFLICT' })
+    await expect(deletion('case_file', free)).resolves.toBeUndefined()
+    const all = await as(ADMIN, (tx) => holds.placeLegalHold(tx as never, actor(ADMIN), { dataClasses: ['communication', 'document'], reason: 'Preservation order for a whole synthetic class', legalAuthority: 'Synthetic order 9' }))
+    await expect(deletion('communication', free)).rejects.toMatchObject({ code: 'CONFLICT' })
+    await expect(deletion('document', null)).rejects.toMatchObject({ code: 'CONFLICT' })
+    await expect(as(OUTSIDER, (tx) => holds.refuseWhileHeld(tx as never, FOREIGN, [{ dataClass: 'communication', resourceId: free }]), FOREIGN)).resolves.toBeUndefined()
+    for (const hold of [one, all]) await as(SECOND, (tx) => holds.releaseLegalHold(tx as never, actor(SECOND), hold.id, { reason: 'The synthetic order was lifted' }))
+    await expect(deletion('case_file', kept)).resolves.toBeUndefined()
+  })
+
   it('records an insert-only receipt per class for each run, and the adopted policy lengthens but never shortens the period', async () => {
     const run = await as(ADMIN, (tx) => disposition.runRetention(tx as never, actor(ADMIN)))
     expect(run).toMatchObject({ disposition: 'expire', cryptographicErasure: false })

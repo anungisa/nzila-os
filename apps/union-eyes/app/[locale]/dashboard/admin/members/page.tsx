@@ -1,3 +1,4 @@
+import { mayManageInvitations } from '@/lib/members/invitation-authority'
 import {withCanonicalApiContext} from '@/lib/auth/canonical-context'
 /**
  * Admin Members Management Page (server component wrapper)
@@ -18,7 +19,6 @@ import { MayOpen } from '@/components/dashboard/dashboard-role'
 import {withRLSContext} from '@/lib/db/with-rls-context'
 import {organizationMemberAdminIn} from '@/lib/membership/lifecycle/service'
 import {MemberLifecycleError} from '@/lib/membership/lifecycle/errors'
-import { canManageOrganizationInvites } from '@nzila/platform-auth/invites'
 
 type PageProps = {
   params: Promise<{ locale: string }>
@@ -36,7 +36,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function AdminMembersPage({params}: PageProps) {
  return withCanonicalApiContext(async()=>{
   const user = await requireUser()
-  if (await canManageOrganizationInvites(user.userId, user.organizationId)){
+  if (await mayManageInvitations(user.userId, user.organizationId)){
     let canVerifyIdentity=false
     if(user.organizationId)try{
       await withRLSContext({organizationId:user.organizationId},tx=>organizationMemberAdminIn(tx,{organizationId:user.organizationId!,actorUserId:user.userId}))

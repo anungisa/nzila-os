@@ -37,7 +37,7 @@ describe('all current voting title HTTP writers', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     m.create.mockResolvedValue(session); m.update.mockResolvedValue(session); m.get.mockResolvedValue(session)
-    m.select.mockReturnValue({ from: () => ({ where: async () => [session] }) })
+    m.select.mockReturnValue({ from: () => ({ where: () => Object.assign(Promise.resolve([session]), { for: async () => [session] }) }) })
     m.values.mockReturnValue({ returning: async () => [session] }); m.insert.mockReturnValue({ values: m.values })
     m.set.mockReturnValue({ where: () => ({ returning: async () => [session] }) }); m.write.mockReturnValue({ set: m.set })
     m.audit.mockResolvedValue(undefined)

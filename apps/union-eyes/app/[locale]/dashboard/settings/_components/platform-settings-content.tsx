@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { useLocale, useTranslations } from "next-intl";
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { logger } from "@/lib/logger";
@@ -65,7 +66,6 @@ export interface ApiKeyRow {
 export interface IntegrationRow {
   label: string;
   status: "healthy" | "degraded" | "down";
-  detail: string;
 }
 
 export interface PlatformSettingsData {
@@ -96,6 +96,7 @@ const STATUS_COLORS: Record<string, string> = {
 
 export default function PlatformSettingsContent({ initialData }: { initialData: PlatformSettingsData }) {
   const tx = useTranslations('screens.platformSettingsContent');
+  const code = useCodeLabel();
   const uiLocale = useLocale();
   const sectionMeta: Record<PlatformSection, { label: string; icon: typeof Shield; description: string; color: string }> = {
     security: { label: tx('security'), icon: Shield, description: tx('authenticationSessionAndAccessControl'), color: "bg-red-100 text-red-700" },
@@ -415,10 +416,9 @@ export default function PlatformSettingsContent({ initialData }: { initialData: 
                     <div key={integ.label} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
                       <div>
                         <p className="font-medium text-gray-900">{integ.label}</p>
-                        <p className="text-sm text-gray-600">{integ.detail}</p>
                       </div>
                       <Badge className={STATUS_COLORS[integ.status] ?? "bg-gray-100 text-gray-700"}>
-                        {integ.status}
+                        {code('serviceStatus', integ.status)}
                       </Badge>
                     </div>
                   ))}
@@ -521,7 +521,7 @@ export default function PlatformSettingsContent({ initialData }: { initialData: 
                         <p className="text-sm font-medium text-gray-700">{k.keyName}</p>
                         <div className="flex items-center gap-2">
                           <Badge className={STATUS_COLORS[k.status] ?? "bg-gray-100 text-gray-700"}>
-                            {k.status}
+                            {code('apiKeyStatus', k.status)}
                           </Badge>
                         </div>
                       </div>

@@ -2,7 +2,7 @@ import { knowledgeBase } from '@/db/schema'
 import { withRLSContext, type RLSTx } from '@/lib/db/with-rls-context'
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit'
 import { performAuditedOperation } from '@/lib/audit/operation-audit'
-import { getAiClient, UE_APP_KEY, UE_PROFILES, UE_SYSTEM_ORG_ID } from '@/lib/ai/ai-client'
+import { getAiClient, toGatewayDataClass, UE_APP_KEY, UE_PROFILES, UE_SYSTEM_ORG_ID } from '@/lib/ai/ai-client'
 import { writeKnowledgeBaseEmbedding } from '@/lib/ai/knowledge-base-embeddings'
 import { KNOWLEDGE_BASE_EMBEDDING, vectorColumnReady } from '@/lib/ai/vector-readiness'
 import { logger } from '@/lib/logger'
@@ -56,13 +56,20 @@ export interface DurableIndexResult {
   embedded: boolean
 }
 
-async function embed(text: string): Promise<number[]> {
+/**
+ * What the text is, for the gateway: case text is grievance and legal material, an agreement is the union's confidential document. The
+ * gateway refuses a class the embeddings profile is not allowed; the rows are then stored without vectors and the answer says so.
+ */
+export const ingestDataClass = (target: IngestTarget) =>
+  toGatewayDataClass(target.type === 'collective_agreement' ? 'confidential' : 'grievance_legal')
+
+async function embed(text: string, target: IngestTarget): Promise<number[]> {
   const result = await getAiClient().embed({
     orgId: UE_SYSTEM_ORG_ID,
     appKey: UE_APP_KEY,
     profileKey: UE_PROFILES.EMBEDDINGS,
     input: text,
-    dataClass: 'internal',
+    dataClass: ingestDataClass(target),
   })
   return result.embeddings[0]
 }
@@ -142,7 +149,7 @@ export async function indexIngestedDocument(input: {
  * vectors, not the ingest: the rows are stored without them and the answer says so.
  */
 async function embedChunks(
-  input: { organizationId: string; userId: string; documentId: string },
+  input: { organizationId: string; userId: string; documentId: string; target: IngestTarget },
   chunks: string[],
 ): Promise<number[][] | null> {
   if (chunks.length === 0 || !(await vectorColumnReady(KNOWLEDGE_BASE_EMBEDDING))) return null
@@ -154,11 +161,11 @@ async function embedChunks(
         action: 'ai.ingest.embed',
         resourceType: 'knowledge_base',
         resourceId: input.documentId,
-        details: { chunkCount: chunks.length },
+        details: { chunkCount: chunks.length, dataClass: ingestDataClass(input.target) },
       },
       async () => {
         const out: number[][] = []
-        for (const chunk of chunks) out.push(await embed(chunk))
+        for (const chunk of chunks) out.push(await embed(chunk, input.target))
         return out
       },
     )

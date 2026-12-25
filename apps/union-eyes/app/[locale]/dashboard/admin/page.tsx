@@ -15,6 +15,7 @@ export const dynamic = 'force-dynamic';
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from 'next-intl';
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { motion } from "framer-motion";
 import { Card } from "@/components/ui/card";
 import { toast } from "sonner";
@@ -473,6 +474,7 @@ function AiEndpointTester({ title, body }: { title: string; body: string }) {
 
 export default function AdminPage() {
   const t = useTranslations();
+  const code = useCodeLabel();
   const locale = useLocale();
   const copy = useCopy();
   const mayOpen = useMayOpen();
@@ -751,7 +753,7 @@ export default function AdminPage() {
                                 user.status === "active" ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-700"
                               }`}
                             >
-                              {user.status || copy.notRecorded}
+                              {user.status ? code('memberStatus', user.status) : copy.notRecorded}
                             </button>
                           </td>
                           <td className="py-3 px-4">
@@ -808,7 +810,7 @@ export default function AdminPage() {
                               local.status === "active" ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-700"
                             }`}
                           >
-                            {local.status || copy.notRecorded}
+                            {local.status ? code('organizationStatus', local.status) : copy.notRecorded}
                           </span>
                         </div>
                         {local.number && <p className="text-sm font-medium text-gray-700">{local.name}</p>}

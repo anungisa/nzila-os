@@ -30,7 +30,8 @@ it('proposes, independently approves twice and admits only the exact immutable o
   const x=await setup(),before=await adminRows(x,'SELECT * FROM claims WHERE claim_id=$1',[x.claimId])
   const producer=await adminRows(x,'SELECT * FROM ue_decision_proof_obligations WHERE decision_id=$1',[x.envelope.decisionId])
   const input=x.input(),requested=await propose(x,input)
-  await expect(admit(x,requested.requestId)).rejects.toThrow(/AUTHORITY|APPROVAL|KERNEL/)
+  // A refusal the caller can act on, not a fault: the served route answers 409 for it.
+  await expect(admit(x,requested.requestId)).rejects.toMatchObject({code:'PRECONDITION',message:'PROOF_RECOVERY_CURRENT_APPROVAL_REQUIRED'})
   await x.review(requested.approvalRequestId)
   expect(await propose(x,input)).toMatchObject({requestId:requested.requestId,state:'approved',replayed:true})
   const admitted=await admit(x,requested.requestId)

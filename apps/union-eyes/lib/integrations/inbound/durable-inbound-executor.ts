@@ -33,7 +33,6 @@ import {resolveInboundCanonicalMember} from '@/lib/authority/store/inbound-membe
 
 export const INBOUND_ACTOR = 'system:integration-inbound'
 export const CASE_ENTITY = 'case'
-export const MEMBER_ENTITY = 'member'
 export const CASE_COMPLETED_EVENT = 'integration.inbound.case_completed'
 
 export type InTenantTx = <T>(organizationId: string, work: (tx: RLSTx) => Promise<T>) => Promise<T>
@@ -352,13 +351,14 @@ export class DurableInboundCaseExecutor {
       let grievantId: string | null = null
       let representedMemberUserId: string | null = null
       if (value.memberExternalId) {
-        const [member] = rowsOf<{ internal_id: string; stale: boolean }>(await tx.execute(sql`
-          SELECT internal_id::text, stale_at IS NOT NULL AS stale FROM ue_integration_identity_links
-          WHERE organization_id = ${org}::uuid AND source_id = ${owned.sourceId}::uuid AND entity_type = ${MEMBER_ENTITY}
-            AND external_id = ${value.memberExternalId}`))
-        // A member is resolved through a governed identity link or not at all: never by name, e-mail or a raw id.
-        if (!member || member.stale) return this.settleUnsuccessful(tx, owned, 'quarantined', redactFailure('MEMBER_IDENTITY_UNRESOLVED', undefined, ['memberExternalId']))
-        grievantId = member.internal_id
+        // The membership administrator records each source's identifier on the member, one member per identifier. A member
+        // is resolved through that record or not at all: never by name, e-mail or a raw id.
+        const [member] = rowsOf<{ id: string }>(await tx.execute(sql`
+          SELECT id::text FROM organization_members
+          WHERE organization_id = ${org}::uuid AND external_member_source = ${source.source_key}
+            AND external_member_id = ${value.memberExternalId}`))
+        if (!member) return this.settleUnsuccessful(tx, owned, 'quarantined', redactFailure('MEMBER_IDENTITY_UNRESOLVED', undefined, ['memberExternalId']))
+        grievantId = member.id
         representedMemberUserId = await resolveInboundCanonicalMember(drizzleExecutor(tx),org,grievantId)
         if (!representedMemberUserId) return this.settleUnsuccessful(tx, owned, 'quarantined', redactFailure('MEMBER_IDENTITY_UNRESOLVED', undefined, ['memberExternalId']))
       }

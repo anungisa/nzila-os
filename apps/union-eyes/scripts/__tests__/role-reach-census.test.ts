@@ -37,6 +37,12 @@ describe('reading the links a module draws', () => {
     expect(links('const a = <MayOpen page="/dashboard/members"><a href="/dashboard/claims">x</a></MayOpen>')).toEqual([{ path: '/dashboard/claims', gates: ['/dashboard/members'] }])
   })
 
+  it('reads a relative link as written: it names no page of its own', () => {
+    expect(links('const a = <Link href="../organizational-memory">x</Link>')).toEqual([{ path: '../organizational-memory', gates: [] }])
+    expect(links('router.push("../members")')).toEqual([{ path: '../members', gates: [] }])
+    expect(links('const a = <Link href="?tab=a">x</Link>; const b = "../lib/x"')).toEqual([])
+  })
+
   it('tells a page that only forwards from one that draws', () => {
     expect(onlyForwards('page.tsx', `export default function P() { redirect('/dashboard') }`)).toBe(true)
     expect(onlyForwards('page.tsx', `export default function P() { if (!x) redirect('/dashboard'); return <main /> }`)).toBe(false)

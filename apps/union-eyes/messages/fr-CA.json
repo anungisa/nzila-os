@@ -59,6 +59,7 @@
     "action": "Action",
     "retry": "Réessayer avec l’enregistrement source original",
     "reviewQuarantine": "Examiner l’enregistrement en quarantaine",
+    "memberUnresolvedHelp": "Aucun membre ne porte cet identifiant pour cette source. Consignez-le au dossier du membre au moyen de l’importation des membres, en indiquant « {source} » comme nom de la source, puis renvoyez l’enregistrement sous une nouvelle référence d’événement. Ce reçu demeure tel quel.",
     "originalRequired": "La file signée conserve l’enregistrement original. Pour une soumission manuelle, choisissez le fichier original ci-dessus. L’empreinte et la correspondance enregistrées sont vérifiées avant tout lien.",
     "findCandidate": "Trouver le dossier correspondant autorisé",
     "candidateFound": "Un dossier correspondant relève de vos droits.",
@@ -340,35 +341,6 @@
         "institutionalIntelligenceReports": "Ouvre les rapports d'intelligence institutionnelle. L'intelligence de continuité est hors de votre rôle."
       }
     },
-    "signals": {
-      "openCases": "Dossiers ouverts",
-      "activeGrievances": "Griefs actifs",
-      "outstandingActions": "Actions en suspens",
-      "upcomingGovernanceEvents": "Événements de gouvernance à venir",
-      "continuityAlerts": "Alertes de continuité",
-      "recentDocumentActivity": "Activité récente des documents",
-      "investigations": "Enquêtes",
-      "appeals": "Appels",
-      "memberRoster": "Liste des membres",
-      "representationStatus": "État de la représentation",
-      "memberServiceRequests": "Demandes de service des membres",
-      "policies": "Politiques",
-      "meetingsResolutions": "Réunions et résolutions",
-      "compliancePosture": "État de la conformité",
-      "decisionRecords": "Registre des décisions",
-      "continuityRiskProfile": "Profil de risque de continuité",
-      "officerTransitions": "Transitions des dirigeants",
-      "institutionalMemoryCapture": "Consignation de la mémoire organisationnelle",
-      "recommendations": "Recommandations",
-      "duesStatus": "État des cotisations",
-      "revenueBudgets": "Revenus et budgets",
-      "forecasts": "Prévisions",
-      "paymentStatus": "État des paiements",
-      "documentRepository": "Dépôt de documents",
-      "collectiveAgreements": "Conventions collectives",
-      "templatesRetention": "Modèles et conservation",
-      "evidenceFiles": "Fichiers de preuve"
-    },
     "links": {
       "cases": "Dossiers",
       "members": "Membres",
@@ -398,15 +370,12 @@
       "governanceRecommendations": "Recommandations de gouvernance",
       "dues": "Cotisations",
       "finance": "Finances",
-      "financial": "Situation financière",
       "strikeFund": "Fonds de grève",
       "pension": "Retraite",
       "clauseLibrary": "Bibliothèque de clauses",
       "knowledgeBase": "Base de connaissances",
       "precedents": "Précédents"
-    },
-    "notRead": "Cette page ne lit pas ces données. Ouvrez les pages de travail ci-dessous pour connaître leur état actuel.",
-    "actionsNotRead": "Cette page ne repère pas le travail qui demande de l’attention. Les pages de travail ci-dessous le font."
+    }
   },
   "common": {
     "skipToMainContent": "Passer au contenu principal",
@@ -878,7 +847,7 @@
       "safety": "Préoccupation en matière de sécurité",
       "wage": "Litige salarial",
       "hours": "Heures/Planification",
-      "termination": "Résiliation",
+      "termination": "Congédiement",
       "other": "Autre"
     },
     "validation": {
@@ -2329,9 +2298,11 @@
       "back": "Retour",
       "waitingForSigner": "En attente de la signature du signataire désigné.",
       "loadingSignatures": "Chargement de vos signatures enregistrées…",
-      "noSignature": "Vous n’avez aucune signature enregistrée. Saisissez votre nom pour en créer une.",
+      "noSignature": "Vous n’avez aucune signature enregistrée. Vous pouvez en créer une à partir du nom qui figure à votre fiche de membre.",
+      "noNameOnRecord": "Votre fiche de membre ne comporte aucun nom pour la signature. Demandez à l’administration de la compléter.",
       "signatureName": "Nom sur la signature",
       "signatureTitle": "Titre (facultatif)",
+      "noSignatureTitle": "Aucun titre",
       "saveSignature": "Enregistrer la signature",
       "chooseSignature": "Signature",
       "sign": "Signer la lettre",
@@ -2890,7 +2861,7 @@
   },
   "sectorAnalyticsPage": {
     "title": "Analytique du secteur",
-    "subtitle": "Tendances de l'industrie, données salariales et intelligence stratégique dans tous les secteurs",
+    "subtitle": "Secteurs et types des organisations servies par la plateforme",
     "tabs": {
       "overview": "Aperçu",
       "sectors": "Répartition par secteur",
@@ -3340,6 +3311,10 @@
     "title": "La télémétrie d'utilisation n'est pas collectée",
     "body": "Union Eyes n'enregistre ni les consultations de pages, ni les connexions, ni l'adoption des fonctionnalités : les chiffres d'utilisation ne sont donc pas affichés. Les autres chiffres de cette page sont lus dans la base de données."
   },
+  "platformTenantContent": {
+    "title": "Les dossiers propres aux organisations ne sont pas affichés",
+    "body": "Les membres, les dossiers et les conventions collectives appartiennent à chaque organisation. Un rôle de plateforme ne donne pas en soi le droit de les voir, même sous forme de totaux : cette page ne montre donc que ce que la plateforme enregistre elle-même."
+  },
   "analyticsAdminPage": {
     "title": "Analytique de la plateforme",
     "subtitle": "Analytique inter-organisationnelle",
@@ -3352,7 +3327,8 @@
       "table": {
         "organization": "Organisation",
         "type": "Type",
-        "members": "Membres"
+        "members": "Membres",
+        "status": "Statut"
       }
     },
     "platformSummary": {
@@ -3360,7 +3336,8 @@
       "organizations": "Organisations",
       "members": "Membres",
       "grievances": "Griefs",
-      "agreements": "Ententes"
+      "agreements": "Ententes",
+      "activeOrganizations": "Organisations actives"
     }
   },
   "educationCertificatesPage": {
@@ -4521,21 +4498,6 @@
     "statusColumn": "Statut",
     "referenceColumn": "Référence",
     "dateColumn": "Date",
-    "invoiceStatus": {
-      "paid": "Payée",
-      "overdue": "En retard",
-      "partially_paid": "Partiellement payée",
-      "void": "Annulée",
-      "written_off": "Radiée",
-      "draft": "Brouillon",
-      "sent": "Envoyée"
-    },
-    "paymentStatus": {
-      "completed": "Terminé",
-      "failed": "Échoué",
-      "pending": "En attente",
-      "processing": "En traitement"
-    },
     "paymentMethod": {
       "eft": "TEF",
       "wire": "Virement bancaire",
@@ -5999,7 +5961,10 @@
       "discrimination": "Discrimination",
       "harassment": "Harcèlement",
       "safety": "Sécurité",
-      "contractViolation": "Violation de la convention"
+      "contractViolation": "Violation de la convention",
+      "retaliation": "Représailles",
+      "termination": "Congédiement",
+      "other": "Autre"
     },
     "untitledCase": "Dossier sans titre",
     "generalCase": "Général",
@@ -6302,7 +6267,13 @@
     "recentChargebacksTitle": "Rétrofacturations récentes",
     "localHeader": "Local",
     "netAmountHeader": "Montant net (CAD)",
-    "costTypeBreakdownTitle": "Répartition par type de coût"
+    "costTypeBreakdownTitle": "Répartition par type de coût",
+    "duesAnomalies": {
+      "member_count_mismatch": "Les sections locales totalisent {localTotal} membres; l’organisation en compte {orgTotal}",
+      "arrears_spike": "{arrearsCount} membres sur {totalMembers} ont des arriérés",
+      "employer_missing": "Aucune remise d’employeur traitée n’est consignée",
+      "remittance_gap": "La section locale {localId} compte {memberCount} membres et aucune remise"
+    }
   },
   "adminOrganizationsDetailPage": {
     "organizationNotFound": "Organisation introuvable",
@@ -8419,7 +8390,7 @@
       "pageDescription": "Contactez l’équipe UnionEyes au sujet du déploiement et de l’adéquation produit.",
       "form": {
         "sentTitle": "Message envoyé",
-        "sentBody": "Merci de nous avoir écrit. Nous vous répondrons dans les 24 heures.",
+        "sentBody": "Merci de nous avoir écrit. Votre message est enregistré, et notre équipe peut le lire.",
         "sendAnother": "Envoyer un autre message",
         "failed": "Une erreur s’est produite. Réessayez ou écrivez-nous directement par courriel.",
         "firstName": "Prénom",
@@ -8451,7 +8422,7 @@
         "messagePlaceholder": "Parlez-nous de votre organisation et de ce que vous recherchez...",
         "sending": "Envoi en cours...",
         "send": "Envoyer le message",
-        "privacy": "En envoyant ce formulaire, vous acceptez notre <policy>politique de confidentialité</policy>. Nous ne communiquerons jamais vos renseignements à des tiers.",
+        "privacy": "En envoyant ce formulaire, vous acceptez notre <policy>politique de confidentialité</policy>. Nous utilisons ces renseignements pour vous répondre; ils peuvent être copiés dans le service de gestion de la relation client que nous utilisons.",
         "firstNameExample": "Marie",
         "lastNameExample": "Tremblay",
         "organizationExample": "TUAC, section locale 175"
@@ -8539,7 +8510,7 @@
       },
       "step6": {
         "heading": "Demande de projet pilote reçue!",
-        "body": "Merci pour votre intérêt envers UnionEyes. Notre équipe de déploiement examinera votre demande et vous contactera dans les 2 à 3 jours ouvrables pour discuter de la portée."
+        "body": "Merci pour votre intérêt envers UnionEyes. Notre équipe de déploiement examinera votre demande et communiquera avec vous pour discuter de la portée."
       },
       "phase6": {
         "leadershipTitle": "Scénarios de continuité lors des changements de direction",
@@ -8822,7 +8793,7 @@
         "rightsTitle": "Vos droits",
         "rightsDesc": "En vertu du droit canadien de la vie privée, vous avez le droit d'accéder à vos renseignements personnels, de les corriger et de les supprimer. Vous pouvez exercer ces droits via les paramètres de votre compte ou en nous contactant à",
         "retentionTitle": "Conservation des données",
-        "retentionDesc": "Nous conservons vos renseignements personnels uniquement aussi longtemps que nécessaire pour fournir nos services et respecter nos obligations légales. Lorsque vous supprimez votre compte, vos données sont définitivement supprimées dans les 30 jours.",
+        "retentionDesc": "Nous conservons vos renseignements personnels uniquement aussi longtemps que nécessaire pour fournir nos services et respecter nos obligations légales. La fermeture d’un compte n’efface pas ses données d’elle-même. Vous ou votre organisation pouvez en demander la suppression; un dossier protégé par une règle de conservation ou une mise en suspens juridique est conservé jusqu’à la fin de cette règle ou de cette mise en suspens.",
         "contactTitle": "Nous contacter",
         "contactDesc": "Si vous avez des questions sur cette politique de confidentialité, veuillez contacter notre responsable de la protection de la vie privée à"
       },
@@ -8839,7 +8810,7 @@
         "liabilityTitle": "Limitation de responsabilité",
         "liabilityDesc": "UnionEyes est fourni \"tel quel\" sans garantie d'aucune sorte. Nous ne sommes pas responsables des dommages indirects, accessoires ou consécutifs découlant de votre utilisation de la plateforme. Notre responsabilité totale ne dépassera pas les frais que vous avez payés au cours des douze mois précédant la réclamation.",
         "terminationTitle": "Résiliation",
-        "terminationDesc": "Nous pouvons suspendre ou résilier votre compte si vous enfreignez ces conditions. Lors de la résiliation, vos données seront conservées pendant 30 jours pour permettre l'exportation, après quoi elles seront définitivement supprimées.",
+        "terminationDesc": "Nous pouvons suspendre ou résilier votre compte si vous enfreignez ces conditions. Votre organisation peut demander une exportation de ses données. Les données ne sont pas supprimées automatiquement à la fin d’un compte : la suppression fait l’objet d’une demande distincte, sous réserve des règles de conservation et des mises en suspens juridiques.",
         "contactTitle": "Contact",
         "contactDesc": "Des questions sur ces conditions ? Contactez-nous à"
       },
@@ -8908,10 +8879,10 @@
       "rbacDesc": "Les dirigeants, trésoriers, délégués et membres voient uniquement ce que leur rôle autorise. Aucune exception.",
       "dataTitle": "Protection des données (LPRPDE)",
       "dataDesc": "Toutes les données des membres sont stockées au Canada (Azure). Les fonctions d’IA facultatives peuvent traiter des données aux États-Unis. Nos pratiques sont conçues en fonction de la LPRPDE.",
-      "reconTitle": "Réconciliation financière",
-      "reconDesc": "Suivi du per capita, répartition des coûts entre sections locales et rapprochement automatisé des cotisations — sans tableurs.",
-      "entitlementTitle": "Contrôle des droits",
-      "entitlementDesc": "Chaque bénéfice, chaque crédit, chaque allocation est lié à une règle, un rôle et une piste d'audit. Les gestionnaires de régimes voient exactement ce qui a été décaissé et pourquoi.",
+      "reconTitle": "Cotisations et finances : dans vos systèmes",
+      "reconDesc": "UnionEyes ne perçoit, ne calcule, ne rapproche ni ne remet de cotisations, et n’administre aucun versement de prestations ou de retraite. Votre système financier actuel demeure la référence.",
+      "entitlementTitle": "Capacités activées par contrat",
+      "entitlementDesc": "Les modules et les capacités ne s’activent que par le contrat de déploiement : rien n’est activé par défaut. Les administrateurs de l’organisation décident de ce qui est offert et à qui, et chaque changement laisse une trace.",
       "defensibilityTitle": "Défensibilité juridique",
       "defensibilityDesc": "Les décisions de griefs, les allocations financières et les changements de droits sont enregistrés avec attribution, horodatage et justification — prêts pour examen.",
       "phase6": {
@@ -10159,8 +10130,7 @@
     },
     "exploreManage": "Explorer et gérer",
     "links": {
-      "votingDescription": "Voir les bulletins actifs, les résultats passés et votre historique de vote.",
-      "financialDescription": "Rapports financiers, budgets et suivi des dépenses."
+      "votingDescription": "Voir les bulletins actifs, les résultats passés et votre historique de vote."
     }
   },
   "qcBilingualBanner": {
@@ -10330,7 +10300,7 @@
   },
   "supportPage": {
     "title": "Opérations de soutien",
-    "subtitle": "Billets du service d'assistance, flux de griefs et satisfaction des clients",
+    "subtitle": "Billets du service d'assistance et satisfaction des clients",
     "tabOverview": "Aperçu",
     "tabTickets": "Billets",
     "tabGrievances": "Griefs",
@@ -10467,7 +10437,7 @@
     "statusNegotiating": "En négociation",
     "statusExpired": "Expiré",
     "customerHealthScoresTitle": "Scores de santé des clients",
-    "customerHealthScoresDescription": "Score composite établi à partir des signaux enregistrés : statut de l'organisation, membres actifs, NPS, affiliation au CTC et griefs en cours",
+    "customerHealthScoresDescription": "Score composite établi à partir des signaux que la plateforme enregistre : statut de l'organisation, NPS et affiliation au CTC",
     "tableOrganization": "Organisation",
     "tableType": "Type",
     "tableHealth": "Santé",
@@ -10494,7 +10464,8 @@
     "npsSurveyResponsesDescription": "Commentaires individuels des membres de l'organisation",
     "npsPromoter": "Promoteur",
     "npsPassive": "Passif",
-    "npsDetractor": "Détracteur"
+    "npsDetractor": "Détracteur",
+    "activeOrganizationsLabel": "{count, plural, one {# active} other {# actives}}"
   },
   "adminDuesPage": {
     "title": "Administration des cotisations",
@@ -10932,7 +10903,7 @@
       "safety": "Sécurité",
       "seniority": "Ancienneté",
       "discipline": "Discipline",
-      "termination": "Résiliation",
+      "termination": "Congédiement",
       "other": "Autre"
     },
     "submittedLabel": "Soumis : {date}",
@@ -12936,6 +12907,9 @@
     "refreshError": "Vos conversations n’ont pas pu être actualisées. Ce que vous voyez peut ne pas être à jour.",
     "loading": "Chargement…",
     "messagesLabel": "Messages de cette conversation",
+    "showEarlier": "Afficher les messages précédents",
+    "earlierError": "Les messages précédents n’ont pas pu être chargés. Réessayez.",
+    "showMore": "Afficher plus de conversations",
     "actionsLabel": "Actions sur la conversation",
     "member": "Membre",
     "readByCounterpart": "Lu par le syndicat",
@@ -13002,6 +12976,9 @@
     "sendError": "Votre réponse n’a pas été envoyée. Vérifiez votre connexion et réessayez.",
     "closedNotice": "Cette conversation est fermée. Aucune réponse ne peut plus être envoyée.",
     "messagesLabel": "Messages de cette conversation",
+    "showEarlier": "Afficher les messages précédents",
+    "earlierError": "Les messages précédents n’ont pas pu être chargés. Réessayez.",
+    "showMore": "Afficher plus de conversations",
     "actionsLabel": "Actions sur la conversation",
     "assignedToYou": "Attribuée à vous",
     "readByCounterpart": "Lu par le membre",
@@ -13745,7 +13722,21 @@
       "areas": "Secteurs",
       "authorityDocsNzilaFinalizationMasterFinalization": "Référence : docs/nzila-finalization/master-finalization-index.md",
       "metaTitle": "Approbation finale",
-      "metaDescription": "Sommaire de l’approbation finale axé sur le projet pilote."
+      "metaDescription": "Sommaire de l’approbation finale axé sur le projet pilote.",
+      "stateProven": "Prouvé",
+      "stateNotApplicable": "Sans objet",
+      "areaNames": {
+        "governanceLegitimacy": "Légitimité de la gouvernance",
+        "operationalLegitimacy": "Légitimité opérationnelle",
+        "rolloutLegitimacy": "Légitimité du déploiement",
+        "restorationLegitimacy": "Légitimité de la restauration",
+        "continuityLegitimacy": "Légitimité de la continuité",
+        "executiveReadability": "Lisibilité pour la direction",
+        "operationalSustainability": "Viabilité opérationnelle",
+        "cadenceSustainability": "Viabilité de la cadence",
+        "convergenceIntegrity": "Intégrité de la convergence",
+        "onboardingLegitimacy": "Légitimité de l’accueil"
+      }
     },
     "governanceEntropyWorkbookLayout": {
       "skipToMainContent": "Passer au contenu principal"
@@ -14345,7 +14336,7 @@
       "deleting": "Suppression...",
       "sharingLevel": "Niveau de partage",
       "clauseType": "Type de clause",
-      "engagement": "Utilisation",
+      "comparisons": "Comparaisons",
       "clauseText": "Texte de la clause",
       "details": "Détails",
       "dates": "Dates",
@@ -14353,7 +14344,7 @@
       "expiryFormatday": "Expiration : {formatDay}",
       "locationSector": "Lieu et secteur",
       "provinceProvince": "Province : {province}",
-      "sectorCharat": "Secteur : {charAt}",
+      "sectorValue": "Secteur : {sector}",
       "employer": "Employeur",
       "anonymousEmployer": "Employeur anonyme",
       "tags": "Étiquettes",
@@ -15025,7 +15016,35 @@
       "responseTime": "Temps de réponse :",
       "status": "État :",
       "lastChecked": "Dernière vérification :",
-      "failedToLoadSystemStatus": "Échec du chargement de l’état du système"
+      "failedToLoadSystemStatus": "Échec du chargement de l’état du système",
+      "serviceNames": {
+        "database": "Base de données",
+        "redis": "Limiteur de requêtes (Redis)",
+        "storage": "Stockage des documents",
+        "queue": "Tâches en arrière-plan"
+      },
+      "serviceStates": {
+        "healthy": "Fonctionne normalement",
+        "degraded": "Fonctionne en partie",
+        "down": "Ne fonctionne pas"
+      },
+      "serviceMessages": {
+        "database": {
+          "degraded": "Réponse lente",
+          "down": "Impossible à joindre"
+        },
+        "redis": {
+          "degraded": "Non configuré ou impossible à joindre; certaines requêtes peuvent être refusées"
+        },
+        "storage": {
+          "down": "Non configuré ou impossible à joindre"
+        },
+        "queue": {
+          "degraded": "Non configurées",
+          "down": "Pas prêtes ou impossibles à joindre"
+        }
+      },
+      "unknownVersion": "Non précisée"
     },
     "actionHint": {
       "dismissHint": "Fermer le conseil"
@@ -15276,8 +15295,6 @@
       "committeeUpdatedSuccessfully": "Comité mis à jour avec succès"
     },
     "workspaceTabPanel": {
-      "currentState": "État actuel",
-      "requiredActions": "Actions requises",
       "deepWork": "Travail approfondi"
     },
     "recordStatus": {
@@ -15949,7 +15966,8 @@
       "medium": "Moyenne",
       "high": "Élevée",
       "urgent": "Urgente",
-      "critical": "Critique"
+      "critical": "Critique",
+      "normal": "Normale"
     },
     "chargebackStatus": {
       "draft": "Brouillon",
@@ -16168,7 +16186,8 @@
       "local": "Section locale",
       "region": "Région",
       "district": "District",
-      "platform": "Plateforme"
+      "platform": "Plateforme",
+      "clc": "Congrès du travail du Canada"
     },
     "memberRight": {
       "representation": "Représentation",
@@ -16309,6 +16328,270 @@
       "inactive": "Inactive",
       "suspended": "Suspendue",
       "archived": "Archivée"
+    },
+    "committeeStatus": {
+      "active": "Actif",
+      "inactive": "Inactif",
+      "archived": "Archivé"
+    },
+    "motionOutcome": {
+      "carried": "Adoptée",
+      "defeated": "Rejetée",
+      "tabled": "Reportée",
+      "withdrawn": "Retirée"
+    },
+    "committeeDocumentCategory": {
+      "minutes": "Procès-verbal",
+      "agenda": "Ordre du jour",
+      "report": "Rapport",
+      "policy": "Politique",
+      "reference": "Référence"
+    },
+    "billingAccountStatus": {
+      "active": "Actif",
+      "suspended": "Suspendu",
+      "closed": "Fermé",
+      "pending": "En attente"
+    },
+    "invoiceStatus": {
+      "draft": "Brouillon",
+      "issued": "Émise",
+      "paid": "Payée",
+      "partiallyPaid": "Partiellement payée",
+      "overdue": "En retard",
+      "void": "Annulée",
+      "writtenOff": "Radiée"
+    },
+    "platformPaymentStatus": {
+      "pending": "En attente",
+      "processing": "En traitement",
+      "completed": "Terminé",
+      "failed": "Échoué",
+      "refunded": "Remboursé"
+    },
+    "remittanceStatus": {
+      "pending": "En attente",
+      "processing": "En traitement",
+      "completed": "Traitée",
+      "failed": "Échouée",
+      "requiresReview": "À examiner"
+    },
+    "serviceStatus": {
+      "healthy": "En bon état",
+      "degraded": "Dégradé",
+      "down": "Hors service"
+    },
+    "securityEventStatus": {
+      "open": "Ouvert",
+      "investigating": "En cours d’enquête",
+      "blocked": "Bloqué",
+      "resolved": "Résolu"
+    },
+    "apiKeyStatus": {
+      "active": "Active",
+      "inactive": "Inactive",
+      "expired": "Expirée",
+      "revoked": "Révoquée"
+    },
+    "inboundDeliveryStatus": {
+      "pending": "En attente",
+      "executed": "Traitée"
+    },
+    "inboundReason": {
+      "schemaVersionDrift": "La source a envoyé une autre version du schéma",
+      "mappingRejected": "La correspondance n’a pas pu être appliquée à l’enregistrement",
+      "schemaRejected": "L’enregistrement converti n’est pas un dossier valide",
+      "sourceRevoked": "La source a été révoquée",
+      "identityLinkStale": "Le lien avec le dossier est périmé",
+      "identityTargetMissing": "Le dossier lié n’existe plus",
+      "memberIdentityUnresolved": "Aucun membre ne correspond à l’identifiant de la source",
+      "unlinkedEntityExists": "Un dossier portant cette référence existe déjà et n’est pas lié",
+      "domainWriteFailed": "Le dossier n’a pas pu être enregistré",
+      "identityLinkFailed": "Le lien avec le dossier n’a pas pu être enregistré",
+      "auditWriteFailed": "L’entrée d’audit n’a pas pu être enregistrée",
+      "outboxWriteFailed": "L’événement n’a pas pu être mis en file d’attente",
+      "persistenceFailed": "La base de données a refusé l’écriture"
+    },
+    "importRecordType": {
+      "grievance": "Grief",
+      "document": "Document",
+      "timelineEvent": "Événement de la chronologie"
+    },
+    "importWarning": {
+      "suspiciousDuplicate": "Doublon possible"
+    },
+    "calendarEventType": {
+      "meeting": "Réunion",
+      "appointment": "Rendez-vous",
+      "deadline": "Échéance",
+      "reminder": "Rappel",
+      "task": "Tâche",
+      "hearing": "Audience",
+      "mediation": "Médiation",
+      "negotiation": "Négociation",
+      "training": "Formation",
+      "other": "Autre"
+    },
+    "detectedTrend": {
+      "increasing": "En augmentation",
+      "decreasing": "En diminution",
+      "seasonal": "Saisonnière",
+      "cyclical": "Cyclique",
+      "stable": "Stable"
+    },
+    "trendAnalysisType": {
+      "trend": "Tendance",
+      "anomaly": "Anomalie",
+      "pattern": "Régularité",
+      "correlation": "Corrélation"
+    },
+    "ingestionTrigger": {
+      "manual": "Manuel",
+      "scheduled": "Planifié",
+      "retry": "Nouvelle tentative"
+    },
+    "sharingLevel": {
+      "private": "Privé",
+      "federation": "Fédération",
+      "congress": "Congrès",
+      "public": "Public"
+    },
+    "documentType": {
+      "intakeForm": "Formulaire de demande initiale",
+      "evidence": "Preuve",
+      "witnessStatement": "Déclaration de témoin",
+      "employerResponse": "Réponse de l’employeur",
+      "unionBrief": "Mémoire syndical",
+      "arbitrationSubmission": "Mémoire d’arbitrage",
+      "settlementAgreement": "Entente de règlement",
+      "correspondence": "Correspondance",
+      "photo": "Photo",
+      "other": "Autre",
+      "memberSubmission": "Document transmis par le membre",
+      "caseEvidence": "Preuve au dossier",
+      "workflowDocument": "Document généré",
+      "ocrUpload": "Document numérisé",
+      "collectiveAgreement": "Convention collective",
+      "award": "Sentence arbitrale",
+      "brief": "Mémoire",
+      "template": "Modèle"
+    },
+    "messageCategory": {
+      "general": "Général",
+      "grievance": "Grief",
+      "dues": "Cotisations",
+      "benefits": "Avantages sociaux",
+      "privacyRequest": "Demande relative à la vie privée"
+    },
+    "grievanceType": {
+      "individual": "Individuel",
+      "group": "Groupe",
+      "policy": "Politique",
+      "contract": "Contrat",
+      "harassment": "Harcèlement",
+      "discrimination": "Discrimination",
+      "safety": "Sécurité",
+      "seniority": "Ancienneté",
+      "discipline": "Discipline",
+      "termination": "Congédiement",
+      "other": "Autre"
+    },
+    "grievanceStatus": {
+      "draft": "Brouillon",
+      "new": "Nouveau",
+      "filed": "Déposé",
+      "acknowledged": "Accusé de réception",
+      "investigating": "En enquête",
+      "responseDue": "Réponse attendue",
+      "responseReceived": "Réponse reçue",
+      "escalated": "Porté à l’étape suivante",
+      "mediation": "Médiation",
+      "arbitration": "Arbitrage",
+      "settled": "Réglé",
+      "withdrawn": "Retiré",
+      "denied": "Rejeté",
+      "closed": "Fermé",
+      "converted": "Converti en dossier",
+      "closedNoCase": "Fermé sans dossier"
+    },
+    "signalSeverity": {
+      "low": "Faible",
+      "moderate": "Modérée",
+      "elevated": "Élevée"
+    },
+    "alertSeverity": {
+      "info": "Information",
+      "warning": "Avertissement",
+      "critical": "Critique"
+    },
+    "caseStudyCategory": {
+      "pilot": "Projet pilote",
+      "successStory": "Réussite",
+      "beforeAfter": "Avant et après",
+      "transformation": "Transformation"
+    },
+    "matchReason": {
+      "sameCase": "Lié directement à ce dossier",
+      "sameMember": "Même membre",
+      "sameAgreement": "Même convention",
+      "sameEmployerOrWorksite": "Même employeur ou même lieu de travail",
+      "sharedTags": "Étiquettes communes",
+      "sameDocumentType": "Même type de document",
+      "usedByAssignedRepresentative": "Utilisé par la personne représentante désignée",
+      "usedInSimilarCase": "Utilisé dans un dossier semblable",
+      "templateOrPrecedent": "Modèle ou précédent",
+      "sameGrievanceType": "Même type de grief",
+      "similarSummary": "Résumé semblable",
+      "similarText": "Texte semblable",
+      "similarPattern": "Situation semblable",
+      "usedAsPrecedent": "A déjà servi de précédent",
+      "fixedRulesOnly": "Classé selon des règles fixes seulement",
+      "modelUnavailable": "Classement appris non disponible; classé selon des règles fixes",
+      "authorizedPrecedent": "Précédent que vous pouvez consulter"
+    },
+    "caseRelation": {
+      "case": "Dossier",
+      "grievance": "Grief",
+      "member": "Membre",
+      "lro": "Personne représentante",
+      "agreement": "Convention",
+      "collectiveAgreement": "Convention collective",
+      "employer": "Employeur",
+      "worksite": "Lieu de travail",
+      "document": "Document",
+      "type": "Type de document",
+      "tag": "Étiquette",
+      "policyLibrary": "Bibliothèque de politiques",
+      "templateLibrary": "Bibliothèque de modèles",
+      "other": "Autre"
+    },
+    "jurisdiction": {
+      "federal": "Fédéral",
+      "on": "Ontario",
+      "qc": "Québec",
+      "bc": "Colombie-Britannique",
+      "ab": "Alberta",
+      "mb": "Manitoba",
+      "sk": "Saskatchewan",
+      "ns": "Nouvelle-Écosse",
+      "nb": "Nouveau-Brunswick",
+      "pe": "Île-du-Prince-Édouard",
+      "nl": "Terre-Neuve-et-Labrador",
+      "yt": "Yukon",
+      "nt": "Territoires du Nord-Ouest",
+      "nu": "Nunavut"
+    },
+    "clauseSector": {
+      "public": "Secteur public",
+      "private": "Secteur privé",
+      "education": "Éducation",
+      "healthcare": "Soins de santé",
+      "construction": "Construction",
+      "manufacturing": "Fabrication",
+      "retail": "Vente au détail",
+      "transportation": "Transport",
+      "hospitality": "Hôtellerie",
+      "other": "Autre"
     }
   },
   "pageTitles": {

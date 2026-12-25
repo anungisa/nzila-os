@@ -10,6 +10,7 @@ export const dynamic = 'force-dynamic';
 
 import { useState, useEffect, useCallback } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -70,6 +71,7 @@ export default function BillingPage() {
   const tx = useTranslations('screens.billingPage');
   const t = useTranslations('financeBillingPage');
   const tCommon = useTranslations('common');
+  const code = useCodeLabel();
   const locale = useLocale();
   const [account, setAccount] = useState<BillingAccount | null>(null);
   const [loading, setLoading] = useState(true);
@@ -221,7 +223,7 @@ export default function BillingPage() {
               <CreditCard className="h-5 w-5 text-muted-foreground" />
               <h2 className="text-lg font-semibold">{account.displayName}</h2>
               <Badge variant={account.status === 'active' ? 'default' : 'secondary'}>
-                {account.status}
+                {code('billingAccountStatus', account.status)}
               </Badge>
             </div>
             {!editing && (

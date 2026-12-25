@@ -8,7 +8,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
 
 vi.mock('next/navigation', () => ({ useParams: () => ({ locale: 'en-CA' }), notFound: () => { throw new Error('notFound') } }))
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }))
+vi.mock('next-intl', async () => ({ useTranslations: (await import('@/tests/support/catalog-next-intl')).withCodeLabels(() => (key: string) => key) }))
 vi.mock('@/lib/marketing-feature-flags', () => ({ CASE_STUDIES_VISIBLE: true }))
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } }))
 vi.mock('@/components/marketing/MarketingHeroSection', () => ({ MarketingHeroSection: () => null }))

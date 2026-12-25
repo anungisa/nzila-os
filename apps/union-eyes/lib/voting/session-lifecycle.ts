@@ -17,8 +17,6 @@ const TRANSITIONS: Record<VotingSessionStatus, readonly VotingSessionStatus[]> =
   cancelled: [],
 }
 
-const TERM_FIELDS = ['title', 'description', 'startTime', 'endTime'] as const
-
 export type SessionChange = { ok: true } | { ok: false; code: 'UNKNOWN_STATUS' | 'ILLEGAL_TRANSITION' | 'TERMS_LOCKED'; message: string }
 
 export type InstrumentChange =
@@ -120,7 +118,8 @@ export function checkSessionUpdate(current: string, changes: Record<string, unkn
       return { ok: false, code: 'ILLEGAL_TRANSITION', message: `A ${current} voting session cannot become ${String(next)}.` }
     }
   }
-  const editsTerms = TERM_FIELDS.some((field) => changes[field] !== undefined)
+  // Everything but the status is a term: what is asked, who may vote, when, in what secrecy, and what decides the outcome.
+  const editsTerms = Object.entries(changes).some(([field, value]) => field !== 'status' && value !== undefined)
   if (editsTerms && current !== 'draft') {
     return { ok: false, code: 'TERMS_LOCKED', message: 'The terms of a voting session cannot change once it has opened.' }
   }

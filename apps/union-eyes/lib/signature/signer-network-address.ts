@@ -1,3 +1,5 @@
+import { proxyHopsOf } from '@nzila/platform-auth/client-address'
+
 /**
  * The network address of a signer, taken from a proxy header only as far as the deployment trusts it.
  *
@@ -21,7 +23,7 @@ export function trustedProxyHops(env: Record<string, string | undefined> = proce
   return Number.isInteger(parsed) && parsed >= 1 && parsed <= 5 ? parsed : 1
 }
 
-export function signerNetworkAddress(headers: Headers, hops: number = trustedProxyHops()): SignerNetworkAddress {
+export function signerNetworkAddress(headers: Headers, hops: number = proxyHopsOf(headers, trustedProxyHops())): SignerNetworkAddress {
   const forwarded = headers.get('x-forwarded-for')
   if (forwarded) {
     const entries = forwarded.split(',').map((entry) => entry.trim()).filter(Boolean)

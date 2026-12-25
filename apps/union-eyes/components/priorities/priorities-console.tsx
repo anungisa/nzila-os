@@ -11,6 +11,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
+import { useCodeLabel } from '@/lib/client/code-labels';
 import {
   ArrowRight,
   Loader2,
@@ -110,6 +111,7 @@ function dueOrder(a: PriorityItem, b: PriorityItem): number {
 
 export function PrioritiesConsole({ role }: { role?: string | null }) {
   const t = useTranslations();
+  const code = useCodeLabel();
   const locale = useLocale();
   const router = useRouter();
   const { isPilotMode } = usePilotMode();
@@ -262,7 +264,7 @@ export function PrioritiesConsole({ role }: { role?: string | null }) {
                         <div className="flex flex-wrap items-center gap-2 mb-0.5">
                           <span className="font-medium text-sm text-foreground break-words">{item.title}</span>
                           <Badge variant="outline" className={`text-[10px] shrink-0 ${URGENCY_STYLES[item.urgency]}`}>
-                            {item.urgency}
+                            {code('level', item.urgency)}
                           </Badge>
                           <Badge variant="outline" className="text-[10px] shrink-0 text-gray-500 border-gray-200">
                             {item.source}

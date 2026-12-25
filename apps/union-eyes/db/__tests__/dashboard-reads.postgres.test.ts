@@ -9,7 +9,7 @@
  * transaction for withSystemContext) and proves that
  *   - each read returns the data of the organization it is asked for and none of another's, and the same statements with no organization set show nothing;
  *   - the system role (what the pages used) is refused those tables, so the pages could never have worked on the real roles;
- *   - the platform data-source overview is a system read over every organization; the manifest declares the system SELECT it needs.
+ *   - the platform data-source overview is a system read of reference data and the sync history; the manifest declares the system SELECT it needs.
  *
  * Skipped unless UE_AUTHORITY_COMBINED_URL points at an ADMIN connection to a disposable, fully bootstrapped database.
  */
@@ -32,6 +32,7 @@ const integrations = URL ? await import('@/lib/dashboard-reads/integrations') : 
 const platformSettings = URL ? await import('@/lib/dashboard-reads/platform-settings') : null
 const dataSource = URL ? await import('@/lib/dashboard-reads/data-source') : null
 const pageReads = URL ? await import('@/lib/rewards/page-reads') : null
+const { withSystemContext } = await import('@/lib/db/with-rls-context')
 const { sql } = await import('drizzle-orm')
 
 describe.skipIf(!URL)('the organization dashboards read on the combined schema, as the real roles', () => {
@@ -237,11 +238,10 @@ describe.skipIf(!URL)('the organization dashboards read on the combined schema, 
       expect(columns).toEqual([...SYNC_LOG_OVERVIEW_COLUMNS].sort())
     })
 
-    it('counts the records of every organization as the system role and lists the recent syncs', async () => {
-      const overview = await dataSource!.loadDataSourceOverview()
+    it('counts the reference data as the system role, lists the recent syncs and counts nothing of an organization\'s own', async () => {
+      const overview = await withSystemContext((tx) => dataSource!.loadDataSourceOverview(tx))
 
-      expect(overview.internalCounts.organization_members).toBeGreaterThanOrEqual(4)
-      expect(Object.keys(overview.internalCounts).sort()).toEqual(['claim_deadlines', 'claims', 'organization_members'])
+      expect(Object.keys(overview).sort()).toEqual(['externalCounts', 'syncLogs', 'totalExternalRecords'])
       expect(Object.keys(overview.externalCounts).sort()).toEqual(['contribution_rates', 'cost_of_living_data', 'union_density', 'wage_benchmarks'])
       expect(overview.totalExternalRecords).toBe(Object.values(overview.externalCounts).reduce((sum, count) => sum + count, 0))
       expect(overview.syncLogs.map((entry) => entry.source)).toContain(`src-${tag}`)
@@ -253,7 +253,7 @@ describe.skipIf(!URL)('the organization dashboards read on the combined schema, 
     it('fails, instead of showing zero records and no sync history, when a table cannot be read', async () => {
       await admin.query(`REVOKE SELECT (sync_id) ON external_data_sync_log FROM ${SYSTEM_ROLE}`)
       try {
-        const failure = await refusedBy(dataSource!.loadDataSourceOverview())
+        const failure = await refusedBy(withSystemContext((tx) => dataSource!.loadDataSourceOverview(tx)))
 
         expect(failure).toMatch(/permission denied/)
       } finally {

@@ -163,9 +163,9 @@ describe('priorities console', () => {
     expect(screen.getByText('Due today')).toBeInTheDocument()
     expect(screen.getByText('Status: Arbitration')).toBeInTheDocument()
     expect(screen.getByText('Status: Filed')).toBeInTheDocument()
-    expect(screen.getAllByText('critical')).toHaveLength(3)
-    expect(screen.getAllByText('high')).toHaveLength(2)
-    expect(screen.getAllByText('normal')).toHaveLength(4)
+    expect(screen.getAllByText('Critical')).toHaveLength(3)
+    expect(screen.getAllByText('High')).toHaveLength(2)
+    expect(screen.getAllByText('Normal')).toHaveLength(4)
 
     // Claims carry no deadline, so they are not read; the active grievances are asked for by status.
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([

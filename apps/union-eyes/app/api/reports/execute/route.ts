@@ -10,7 +10,7 @@
  */
 
 import { z } from 'zod';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { withApi } from '@/lib/api/framework';
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limiter';
@@ -258,7 +258,10 @@ export const POST = withApi(
       .update(JSON.stringify(result.data ?? []))
       .digest('hex');
     await withRLSContext({ organizationId, userId }, async (tx) => {
-      const [receipt] = await tx.insert(reportDisclosureReceipts).values({
+      // The receipt is write-only for this role: its identifier is chosen here, because reading it back would be refused.
+      const receiptId = randomUUID();
+      await tx.insert(reportDisclosureReceipts).values({
+        id: receiptId,
         organizationId,
         grantId: grant.id,
         actorUserId: userId,
@@ -268,7 +271,7 @@ export const POST = withApi(
         projectedFields: disclosure.selected,
         rowCount: result.rowCount ?? 0,
         rowSetDigest,
-      }).returning({ id: reportDisclosureReceipts.id });
+      });
       await persistAtomicAudit(tx, {
         organizationId,
         userId,
@@ -284,7 +287,7 @@ export const POST = withApi(
           classesReturned: disclosure.classesReturned,
           authority: 'institution_field_grant',
           grantId: grant.id,
-          receiptId: receipt.id,
+          receiptId,
           recipientUserId: userId,
           purpose,
           fieldPolicy: { version: REPORT_FIELD_POLICY.version, approvedBy: REPORT_FIELD_POLICY.approvedBy },

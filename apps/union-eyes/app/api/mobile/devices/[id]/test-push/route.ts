@@ -62,6 +62,7 @@ export async function sendTestPush(
 export const POST = withApi(
   {
     auth: { required: true, minRole: 'member' },
+    rlsOrgContext: false, // The outcome of the send, and a switched-off device, stay on record when the answer is an error.
     openapi: {
       tags: ['Notifications'],
       summary: 'Send a test push to one of the caller\'s devices',

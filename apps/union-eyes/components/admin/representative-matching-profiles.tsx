@@ -81,7 +81,7 @@ export default function RepresentativeMatchingProfiles() {
       </select></div>
       <div className="min-w-0 max-w-full"><label htmlFor={`${formId}-expertise`}>{fr ? 'Expertise' : 'Expertise'}</label><select id={`${formId}-expertise`} className="block min-h-10 w-full min-w-0 max-w-full rounded border p-2" value={specialization} onChange={event => setSpecialization(event.target.value)}>
         {specializations.map(value => <option key={value} value={value}>{labels[value]?.[fr ? 1 : 0] ?? value}</option>)}
-        {!specializations.includes(specialization) && <option value={specialization} disabled>{specialization}</option>}
+        {!specializations.includes(specialization) && <option value={specialization} disabled>{labels[specialization]?.[fr ? 1 : 0] ?? specialization}</option>}
       </select></div>
       <label>{fr ? 'Maximum de dossiers ouverts' : 'Maximum open cases'}<input className="block min-h-10 w-28 rounded border p-2" type="number" min={1} max={1000} required value={maxCaseload} onChange={event => setMaxCaseload(Number(event.target.value))} /></label>
       <label className="flex gap-2"><input type="checkbox" checked={active} onChange={event => setActive(event.target.checked)} />{fr ? 'Disponible' : 'Available'}</label>

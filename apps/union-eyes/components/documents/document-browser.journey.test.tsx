@@ -10,9 +10,9 @@ const OTHER = '22222222-2222-4222-8222-222222222222';
 const SECRET = 'https://secret.example/raw.pdf';
 const language = vi.hoisted(() => ({ locale: 'en' }));
 
-vi.mock('next-intl', () => ({
+vi.mock('next-intl', async () => ({
   useLocale: () => language.locale,
-  useTranslations: () => (key: string) => key,
+  useTranslations: (await import('@/tests/support/catalog-next-intl')).withCodeLabels(() => (key: string) => key),
 }));
 
 vi.mock('@/components/documents/ocr-upload', () => ({

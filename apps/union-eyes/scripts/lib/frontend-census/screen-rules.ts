@@ -8,7 +8,7 @@
  *   - CLICK_ONLY: an `onClick` on a card, row or other plain element, with no role and key handler of its own and no control inside that does the same.
  *   - RAW_FAILURE_TEXT: a refusal shown in the words the server sent, which are English (lib/client/api-envelope.ts): `readApiError`, `apiErrorMessage`, `apiErrorMessageFor`,
  *     `failureText`, or the `message` of a caught error. `readApiFailure` with `userFailureText` words it in the reader's language.
- *   - RAW_CODE: a stored code shown with its underscores turned into spaces, which is English in every language. Look the value up in the catalog; spelling out a code
+ *   - RAW_CODE: a stored code shown as it is stored (`{item.status}`) or with its underscores turned into spaces, which is English in every language. Look the value up in the catalog; spelling out a code
  *     the catalog does not know (`labels[code] ?? humanize(code)`) is the one use that is not a finding.
  *   - EXACT_LOCALE: `locale === 'fr'`. The addresses carry `fr-CA`, so the comparison is never true.
  *   - ENGLISH_LITERAL: words in the source that are shown in every language: text, a text attribute, or a `label`/`title`/… of an object.
@@ -38,7 +38,11 @@ const HOLDS_NO_CONTROL = /^(?:button|Button|a|Link|summary|motion\.(?:button|a)|
 const PARAGRAPH = /^(?:p|CardDescription|DialogDescription|AlertDialogDescription|SheetDescription|FormDescription|FormMessage)$/
 const BLOCK = /^(?:div|p|ul|ol|dl|table|h[1-6]|section|article|form|fieldset|pre|hr|blockquote|Skeleton|Card|CardDescription|Alert|AlertDescription|Progress|Separator|Table)$/
 const LABELLING = /^(?:label|Label|FormControl|FormItem)$/
-const PLAIN = /^(?:div|span|li|ul|p|td|tr|section|article|TableRow|TableCell|Card|CardContent|CardHeader|motion\.(?:div|li|span|tr|section|article))$/
+const PLAIN = /^(?:div|span|li|ul|p|td|tr|section|article|TableRow|TableCell|Card|CardContent|CardHeader|Badge|motion\.(?:div|li|span|tr|section|article))$/
+/** A property that holds one of a fixed set of codes: `item.status`, `event.eventType`, `receipt.reasonCode`. */
+const CODE_PROPERTY = /^(?:status|state|type|kind|priority|severity|urgency|role|category|level|decision|outcome|visibility|sensitivity|privacy|\w+(?:Status|State|Type|Kind|Priority|Severity|Urgency|Role|Category|Level|Decision|Outcome|ReasonCode|Visibility|Sensitivity)|reasonCode|privacyLabel)$/
+/** An object of words, not a record: `copy.status` is what the screen calls the column. */
+const WORDS_OBJECT = /^(?:copy|t|l|of|labels|text|words|messages|errors|COPY|\w+(?:Copy|Labels|Words|Text|Cue))(?=[.?![]|$)/
 const RAW_HELPERS = new Set(['readApiError', 'apiErrorMessage', 'apiErrorMessageFor', 'failureText'])
 const FAILURE_NAME = /^(?:e|ex|err|error|problem|failure|reason|cause|\w+(?:Error|Failure))$/
 
@@ -297,7 +301,11 @@ export function findScreenProblems(file: string, text: string, palette: Palette 
       const { initializer } = node
       const value = initializer && (ts.isStringLiteral(initializer) ? initializer : ts.isJsxExpression(initializer) ? initializer.expression : undefined)
       if (value) shownWords(value as ts.Expression)
-    } else if (ts.isJsxExpression(node) && node.expression && !ts.isJsxAttribute(node.parent)) shownWords(node.expression)
+    } else if (ts.isJsxExpression(node) && node.expression && !ts.isJsxAttribute(node.parent)) {
+      shownWords(node.expression)
+      for (const code of shownCodes(node.expression)) add(code, 'RAW_CODE')
+      if (isOwnValue(node)) add(node, 'RAW_CODE')
+    }
     else if (ts.isPropertyAssignment(node) && TEXT_PROPERTIES.has(node.name.getText().replace(/['"]/g, ''))) {
       const value = literal(node.initializer)
       if (value && /^[A-Z]/.test(value.text) && isWords(value.text) && !inLanguageBranch(node, declared)) add(node, 'ENGLISH_LITERAL', value.text)
@@ -321,6 +329,33 @@ export function findScreenProblems(file: string, text: string, palette: Palette 
   }
   visit(source)
   return found
+}
+
+/** Whether a choice is named by the value it sends: `<option value={type}>{type}</option>`. */
+function isOwnValue(node: ts.JsxExpression): boolean {
+  const { parent } = node
+  if (!ts.isJsxElement(parent) || !/^(?:option|SelectItem|TabsTrigger)$/.test(parent.openingElement.tagName.getText()) || !node.expression) return false
+  return ts.isIdentifier(node.expression) && attributesOf(parent.openingElement).values.get('value') === node.expression.text
+}
+
+/** The code properties an expression draws as they are stored: itself, a side of a choice, a part of a template, or what stands in for a missing value. */
+function shownCodes(expression: ts.Expression): ts.Expression[] {
+  if (ts.isParenthesizedExpression(expression) || ts.isNonNullExpression(expression) || ts.isAsExpression(expression)) return shownCodes(expression.expression)
+  if (ts.isConditionalExpression(expression)) {
+    // `WORDS[code] ? t(WORDS[code]) : code`: the code itself is drawn only when the table has no words for it, as in `labels[code] ?? code`.
+    const asked = expression.condition.getText()
+    const unknown = (code: ts.Expression) => asked.includes(`[${code.getText()}]`) || (/\.has\(/.test(asked) && asked.includes(code.getText()))
+    return [...shownCodes(expression.whenTrue), ...shownCodes(expression.whenFalse).filter((code) => !unknown(code))]
+  }
+  if (ts.isTemplateExpression(expression)) return expression.templateSpans.flatMap((span) => shownCodes(span.expression))
+  if (ts.isBinaryExpression(expression)) {
+    const operator = expression.operatorToken.kind
+    if (operator === ts.SyntaxKind.AmpersandAmpersandToken) return shownCodes(expression.right)
+    if (operator === ts.SyntaxKind.QuestionQuestionToken || operator === ts.SyntaxKind.BarBarToken) return [...shownCodes(expression.left), ...(/[[(]/.test(expression.left.getText()) ? [] : shownCodes(expression.right))]
+    return operator === ts.SyntaxKind.PlusToken ? [...shownCodes(expression.left), ...shownCodes(expression.right)] : []
+  }
+  if (ts.isCallExpression(expression) && ts.isPropertyAccessExpression(expression.expression) && /^(?:toUpperCase|toLowerCase|trim|toString)$/.test(expression.expression.name.text)) return shownCodes(expression.expression.expression)
+  return ts.isPropertyAccessExpression(expression) && CODE_PROPERTY.test(expression.name.text) && !WORDS_OBJECT.test(expression.getText()) ? [expression] : []
 }
 
 /** `value.replace(/_/g, ' ')`: a code made to look like words. */

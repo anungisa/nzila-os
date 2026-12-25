@@ -105,7 +105,7 @@ export default async function InsightCategoryPage({ params, searchParams }: Insi
   const { slug, locale } = await params;
   const resolvedSearch = searchParams ? await searchParams : undefined;
   const contextMode = parseInstitutionalMode(resolvedSearch?.context);
-  const profile = getInstitutionalModeProfile(contextMode);
+  const profile = getInstitutionalModeProfile(contextMode, locale);
   const category = getInsightCategory(slug, locale);
 
   if (!category) {
@@ -158,12 +158,12 @@ export default async function InsightCategoryPage({ params, searchParams }: Insi
         revealTempo="conference"
         badge={
           <span className="inline-block px-4 py-1.5 text-xs font-semibold tracking-widest uppercase rounded-full bg-white/20 text-white backdrop-blur-sm">
-            {profile.label} {pageCopy.roleCategory}
+            {isFr ? `${pageCopy.roleCategory} – ${profile.label.toLowerCase()}` : `${profile.label} ${pageCopy.roleCategory}`}
           </span>
         }
         heading={<>{getCategoryLabel(category.name, locale)}</>}
         description={getCategoryDescription(category.slug, category.description, locale)}
-        contextKicker={`${profile.label} ${pageCopy.framing}`}
+        contextKicker={isFr ? `Contexte\u00a0: ${profile.label.toLowerCase()}` : `${profile.label} ${pageCopy.framing}`}
         contextNote={profile.continuityCallout}
       />
 

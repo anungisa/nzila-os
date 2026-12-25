@@ -71,7 +71,6 @@ describe('case and document route authority census', () => {
     'members/route.ts': 'a steward\'s member list: shows the members whose cases they were assigned, and nothing about the case',
     'organization/members/route.ts': 'a steward\'s member list: shows the members whose cases they were assigned, and nothing about the case',
     'organization/members/search/route.ts': 'a steward\'s member search: finds the members whose cases they were assigned, and nothing about the case',
-    'pilot/events/route.ts': 'checks that a case the caller names exists before counting a usage event; no fact about it is returned',
   }
   const DECIDES = /\b(decideCase\w*|mayReadCaseIn|visibleCaseIds|findReadableCase|authorizeCase\w*|requireCase\w*|resolveCase\w*)\s*\(/
   const READS_CASES = /\bfrom\((claims|grievances)\)|\bFROM\s+(public\.)?(claims|grievances)\b|\$\{(claims|grievances)\}/

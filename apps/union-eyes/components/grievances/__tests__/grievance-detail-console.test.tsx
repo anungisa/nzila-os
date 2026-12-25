@@ -93,6 +93,7 @@ const detail = (overrides: Record<string, unknown> = {}) => ({
     },
   ],
   documents: [],
+  importedHistory: [],
   governedDocuments: [],
   collaborators: [],
   effectiveAccess: {
@@ -315,6 +316,49 @@ describe('GrievanceDetailConsole: loading', () => {
     expect(screen.getByText('No documents uploaded')).toBeInTheDocument()
     expect(screen.getByText('No secondary access assignments yet.')).toBeInTheDocument()
     expect(screen.getByText('No description was recorded.')).toBeInTheDocument()
+  })
+})
+
+describe('GrievanceDetailConsole: the history an import brought', () => {
+  const imported = (overrides: Record<string, unknown>) => ({ id: 'h-1', kind: 'event', occurredAt: '2025-03-01T12:00:00.000Z', value: {}, sourceSystem: 'legacy-cases', importedAt: '2026-01-05T12:00:00.000Z', importReversedAt: null, ...overrides })
+
+  it('shows what the previous system recorded, apart from the timeline, and says none of it is in force', async () => {
+    current = detail({
+      importedHistory: [
+        imported({ value: { action: 'meeting', actor: 'Former steward', notes: 'Met with the employer' } }),
+        imported({ id: 'h-2', kind: 'deadline', value: { name: 'Step 2 reply', due_at: '2025-03-01', status: 'missed' } }),
+      ],
+    })
+    renderConsole()
+    const card = await screen.findByTestId('imported-history')
+    expect(card).toHaveTextContent('History from the previous system')
+    expect(card).toHaveTextContent('Met with the employer')
+    expect(card).toHaveTextContent('Past deadline')
+    expect(card).toHaveTextContent('Step 2 reply')
+    expect(card).toHaveTextContent('no deadline is tracked')
+    expect(card).toHaveTextContent('legacy-cases')
+    expect(screen.queryByTestId('reversed-import-history')).toBeNull()
+  })
+
+  it('keeps what a reversed import had added out of the case’s history, and says where it comes from', async () => {
+    current = detail({
+      importedHistory: [
+        imported({ value: { notes: 'Genuine event' } }),
+        imported({ id: 'h-3', value: { notes: 'Event of another case' }, importReversedAt: '2026-02-01T12:00:00.000Z' }),
+      ],
+    })
+    renderConsole()
+    const reversed = await screen.findByTestId('reversed-import-history')
+    expect(reversed).toHaveTextContent('Added by an import that was reversed (1)')
+    expect(reversed).toHaveTextContent('It is not part of this case’s history.')
+    expect(reversed).toHaveTextContent('Event of another case')
+    expect(reversed).not.toHaveTextContent('Genuine event')
+  })
+
+  it('shows no such section for a case that was not imported', async () => {
+    renderConsole()
+    await loaded()
+    expect(screen.queryByTestId('imported-history')).toBeNull()
   })
 })
 

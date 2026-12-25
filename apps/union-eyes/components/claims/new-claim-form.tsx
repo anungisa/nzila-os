@@ -170,7 +170,8 @@ function ScopedNewClaimForm({ identity, canUseVoice, landOnSubmittedCase, return
           const form = new FormData();
           form.append('audio', audioBlob, 'recording.webm');
           if (!current.appendDisclosure(form)) return;
-          const response = await fetch('/api/voice/transcribe', { method: 'POST', body: form });
+          // One key per recording: the server charges it once.
+          const response = await fetch('/api/voice/transcribe', { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() }, body: form });
           if (!response.ok) throw new Error('transcription refused');
           const body: unknown = await response.json().catch(() => null);
           const transcript = isRecord(body) && typeof body.text === 'string' ? body.text.trim() : '';

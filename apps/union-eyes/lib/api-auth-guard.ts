@@ -397,6 +397,11 @@ export interface ApiGuardOptions {
   requireOrg?: boolean;
   /** Minimum permission level required */
   minPermission?: string;
+  /**
+   * V2 only: set false when the handler acts outside the database (storage, mail, an outside service). Each step then commits in a
+   * transaction of its own, so what was recorded before the outside effect stays on record if a later step fails.
+   */
+  rlsOrgContext?: false;
 }
 
 // =============================================================================
@@ -1466,7 +1471,8 @@ export async function hasMinRole(minRole: string): Promise<boolean> {
  */
 export function withRoleAuth<TContext extends Record<string, unknown> = BaseAuthContext>(
   requiredRole: string,
-  handler: ApiRouteHandler<TContext>
+  handler: ApiRouteHandler<TContext>,
+  options: Pick<ApiGuardOptions, 'rlsOrgContext'> = {},
 ): ApiRouteHandler<TContext> {
   // Policy classification at wrapper-call time (module load) — zero per-request overhead.
   // Admin/officer routes receive automatic audit evidence; member routes do not.
@@ -1543,7 +1549,7 @@ export function withRoleAuth<TContext extends Record<string, unknown> = BaseAuth
     }
 
     return response;
-  });
+  }, options);
 }
 
 /**
@@ -2138,7 +2144,7 @@ export function withApiAuth<TContext extends Record<string, unknown> = BaseAuthC
     if (requireAuth && currentStateContextEnabled()) {
       const { withApi } = await import('./api/with-api');
       return withApi(
-        { requireOrg: options.requireOrg },
+        { requireOrg: options.requireOrg, ...(options.rlsOrgContext === false ? { rlsOrgContext: false } : {}) },
         async ({ user, organizationId }) => handler(
           request,
           Object.assign({}, context, { userId: user?.id, organizationId })

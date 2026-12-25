@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { useAuth } from '@nzila/platform-auth/entra/client'
 import { useOrganization } from '@/lib/hooks/use-organization'
 import { envelopeRows } from '@/lib/client/api-envelope'
+import { readSignerOnRecord, type SignerOnRecord } from '@/lib/correspondence/signer-view'
 import { renderTypedSignature } from '@/lib/correspondence/typed-signature'
 import { canonicalHandoffActorId } from '@/lib/representation-workflows/client/handoff-archive'
 import { loadPacketLifecycle, retryPacketLifecycle, type PacketLifecyclePending } from '@/lib/representation-workflows/client/packet-lifecycle'
@@ -13,6 +14,8 @@ import { useProcedureWords } from './controls'
 type Props = { organizationId: string; grievanceId: string; packetId: string; packetSha256: string }
 const Profiles = z.array(z.object({ id: z.string().uuid(), displayName: z.string(), displayTitle: z.string().nullable().optional(),
   imageHash: z.string().regex(/^[0-9a-f]{64}$/), isActive: z.boolean() }).passthrough())
+/** The caller's active signatures. One whose name or title is no longer on the record is not offered. */
+const usableProfiles = (body: unknown) => Profiles.parse(envelopeRows(body)).filter(row => row.isActive && row.matchesRecord !== false)
 type PendingProfile = { displayName: string; source: 'typed'; imageUrl: string; imageHash: string }
 export function PacketLifecycleConsole(props: Props) {
   const { userId: providerSubject } = useAuth(), { userMemberships } = useOrganization()
@@ -23,7 +26,7 @@ export function PacketLifecycleConsole(props: Props) {
 function Panel({ organizationId, grievanceId: caseId, packetId, packetSha256, actorId }: Props & { actorId: string | null }) {
   const t = useProcedureWords(), [view, setView] = useState<PacketLifecycleView | null>(null)
   const [profiles, setProfiles] = useState<z.infer<typeof Profiles>>([]), [chosen, setChosen] = useState('')
-  const [typedName, setTypedName] = useState(''), [approved, setApproved] = useState(false)
+  const [signer, setSigner] = useState<SignerOnRecord | null>(null), [approved, setApproved] = useState(false)
   const [profilePending, setProfilePending] = useState<PendingProfile | null>(null)
   const [pending, setPending] = useState<PacketLifecyclePending | null>(null)
   const [busy, setBusy] = useState(false), [notice, setNotice] = useState<'confirmed' | 'uncertain' | 'unavailable' | 'rejected' | null>(null)
@@ -46,8 +49,8 @@ function Panel({ organizationId, grievanceId: caseId, packetId, packetSha256, ac
     const controller = new AbortController()
     void fetch('/api/correspondence/signatures', { cache: 'no-store', signal: controller.signal }).then(async response => {
       if (!response.ok) throw new Error('Signature profiles unavailable')
-      const rows = Profiles.parse(envelopeRows(await response.json())).filter(row => row.isActive)
-      if (!controller.signal.aborted) setProfiles(rows)
+      const body: unknown = await response.json(), rows = usableProfiles(body)
+      if (!controller.signal.aborted) { setProfiles(rows); setSigner(readSignerOnRecord(body)) }
     }).catch(() => { if (!controller.signal.aborted) setNotice('unavailable') })
     return () => controller.abort()
   }, [view?.permissions.canSign])
@@ -73,20 +76,20 @@ function Panel({ organizationId, grievanceId: caseId, packetId, packetSha256, ac
     finally { if (!controller.signal.aborted) { inFlight.current = false; setBusy(false) } }
   }
   async function saveSignature() {
-    if (inFlight.current || pending || (!profilePending && !typedName.trim())) return
+    if (inFlight.current || pending || (!profilePending && !signer)) return
     const controller = new AbortController(); active.current = controller; inFlight.current = true; setBusy(true)
     try {
-      const rendered = profilePending ? null : await renderTypedSignature(typedName)
+      const rendered = profilePending ? null : await renderTypedSignature(signer!.name)
       if (controller.signal.aborted) return
-      const issued = profilePending ?? { displayName: typedName.trim(), source: 'typed' as const, imageUrl: rendered!.imageUrl, imageHash: rendered!.imageHash }
+      const issued = profilePending ?? { displayName: signer!.name, source: 'typed' as const, imageUrl: rendered!.imageUrl, imageHash: rendered!.imageHash }
       setProfilePending(issued)
       const matches = (rows: z.infer<typeof Profiles>) => rows.find(row => row.imageHash === issued.imageHash && row.displayName === issued.displayName)
       if (profilePending) {
         const before = await fetch('/api/correspondence/signatures', { cache: 'no-store', signal: controller.signal })
         if (!before.ok) throw new Error('Signature profile recovery read unavailable')
-        const rows = Profiles.parse(envelopeRows(await before.json())).filter(row => row.isActive), saved = matches(rows)
+        const rows = usableProfiles(await before.json()), saved = matches(rows)
         if (saved) {
-          if (!controller.signal.aborted) { setProfiles(rows); setChosen(saved.id); setTypedName(''); setProfilePending(null); setNotice(null) }
+          if (!controller.signal.aborted) { setProfiles(rows); setChosen(saved.id); setProfilePending(null); setNotice(null) }
           return
         }
       }
@@ -99,9 +102,9 @@ function Panel({ organizationId, grievanceId: caseId, packetId, packetSha256, ac
       // Only own independent profile readback settles the staged image; it never approves the packet.
       const read = await fetch('/api/correspondence/signatures', { cache: 'no-store', signal: controller.signal })
       if (!read.ok) throw new Error('Signature profile readback failed')
-      const rows = Profiles.parse(envelopeRows(await read.json())).filter(row => row.isActive), saved = matches(rows)
+      const rows = usableProfiles(await read.json()), saved = matches(rows)
       if (!saved) throw new Error('Signature profile not confirmed')
-      if (!controller.signal.aborted) { setProfiles(rows); setChosen(saved.id); setTypedName(''); setProfilePending(null); setNotice(null) }
+      if (!controller.signal.aborted) { setProfiles(rows); setChosen(saved.id); setProfilePending(null); setNotice(null) }
     } catch { if (!controller.signal.aborted) setNotice('unavailable') }
     finally { if (!controller.signal.aborted) { setBusy(false); inFlight.current = false } }
   }
@@ -137,9 +140,10 @@ function Panel({ organizationId, grievanceId: caseId, packetId, packetSha256, ac
       <button className="min-h-11 border px-3" disabled={busy || !!profilePending || !approved || !chosen} type="submit">{t('Sign this exact packet', 'Signer ce dossier précis')}</button>
     </form>}
     {view?.permissions.canSign && !attestation && !pending && <details><summary>{t('Create a typed signature profile', 'Créer une signature typographique')}</summary>
-      <label>{t('Name on your signature', 'Nom de votre signature')}<input className="min-h-11 border p-2" value={typedName} maxLength={255}
-        onChange={event => setTypedName(event.target.value)} disabled={busy || !!profilePending} /></label>
-      <button type="button" className="min-h-11 border px-3" disabled={busy || (!profilePending && !typedName.trim())} onClick={() => void saveSignature()}>{profilePending
+      {signer ? <dl><dt>{t('Name on your signature', 'Nom de votre signature')}</dt><dd>{signer.name}</dd></dl>
+        : <p>{t('Your membership record holds no name to sign with. Ask an administrator to complete it.',
+          'Votre fiche de membre ne comporte aucun nom pour la signature. Demandez à l’administration de la compléter.')}</p>}
+      <button type="button" className="min-h-11 border px-3" disabled={busy || (!profilePending && !signer)} onClick={() => void saveSignature()}>{profilePending
         ? t('Verify or retry my saved signature', 'Vérifier ou réessayer ma signature enregistrée') : t('Save my signature profile', 'Enregistrer ma signature')}</button>
       <p>{t('Saving a signature profile does not approve this packet.', 'L’enregistrement d’une signature n’approuve pas ce dossier.')}</p>
     </details>}

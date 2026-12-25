@@ -18,6 +18,7 @@ import { requireBaseFinancialAuthority } from '@/lib/finance/base-release-bounda
  * not reconciled amounts. No parser/matcher is invoked here.
  */
 import { withApi, ApiError } from '@/lib/api/framework'
+import { FORM_BODY_REQUIRED, readFormBody } from '@/lib/api/multipart-body'
 import { db } from '@/db'
 import { withRLSContext } from '@/lib/db/with-rls-context'
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit'
@@ -46,7 +47,8 @@ export const POST = withApi(
   async ({ request, organizationId, userId }) => {
     if (!organizationId || !userId) throw ApiError.badRequest('Organization context required')
 
-    const formData = await request.formData()
+    const formData = await readFormBody(request)
+    if (!formData) throw ApiError.badRequest(FORM_BODY_REQUIRED)
     const file = formData.get('file') as File | null
     const metadataRaw = formData.get('metadata') as string | null
 

@@ -18,6 +18,7 @@ import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { requireUser, hasMinRole } from '@/lib/api-auth-guard';
 import { getLocale, getTranslations } from 'next-intl/server';
+import { codeLabel } from '@/lib/client/code-labels';
 import { logger } from '@/lib/logger';
 import { operationsCopy } from '@/components/operations/operations-copy';
 import { MayOpen } from '@/components/dashboard/dashboard-role';
@@ -41,6 +42,7 @@ export default async function OperationsDashboard(props: {
   const { locale: routeLocale } = await props.params;
   const locale = await getLocale();
   const t = await getTranslations('operationsPage');
+  const codes = await getTranslations('codeLabels');
   await requireUser();
   const hasAccess = await hasMinRole('platform_lead');
   if (!hasAccess) redirect(`/${routeLocale}/dashboard`);
@@ -156,7 +158,7 @@ export default async function OperationsDashboard(props: {
                       <span className="text-sm">{service.serviceName}</span>
                     </div>
                     <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                      <span>{service.status}</span>
+                      <span>{codeLabel(codes, 'serviceStatus', service.status)}</span>
                       <span>
                         {service.updatedAt
                           ? new Date(service.updatedAt).toLocaleString(locale)

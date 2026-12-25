@@ -108,7 +108,7 @@ export function RepresentationProtocolConsole({ userId }: { userId: string }) {
             <p className="text-sm">{t('Another administrator must approve the version you proposed.', 'Un autre administrateur doit approuver la version que vous avez proposée.')}</p>
           ) : (
             <Action disabled={busy} onClick={() => void change(async () => {
-              await screenRequest(URL, sending('POST', { action: 'approve', ...(latest ? { versionId: latest.versionId } : {}) }))
+              await screenRequest(URL, sending('POST', { action: 'approve', versionId: latest?.versionId ?? null }))
               return (after: State) => after.execution.executable && (!latest || after.versions.current?.versionId === latest.versionId)
             }, t('The protocol is approved and in force.', 'Le protocole est approuvé et en vigueur.'))}>{t('Approve this version', 'Approuver cette version')}</Action>
           )}

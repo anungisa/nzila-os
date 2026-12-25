@@ -33,7 +33,8 @@ for(const locale of ['en-CA','fr-CA'] as const)test(`Demo04 scoped referral, ind
   let profiles=demoArray(await packetPayload(await(await j.api('issuer')).get('/api/correspondence/signatures'))),signature=profiles.find(row=>row.isActive===true)
   if(!signature){
    expect(profiles).toEqual([]);await issuer.region.locator('summary').filter({hasText:w.profile}).press('Enter')
-   await issuer.region.getByRole('textbox',{name:w.name,exact:true}).fill('Synthetic referral executive '+j.runId)
+   // The signature carries the name on the signer's membership record; nothing is typed.
+   await expect(issuer.region.getByText(w.name,{exact:true})).toBeVisible()
    const saved=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/correspondence/signatures'&&r.request().method()==='POST')
    await pressWhenEnabled(issuer.region.getByRole('button',{name:w.save,exact:true}));await packetPayload(await saved)
    profiles=demoArray(await packetPayload(await(await j.api('issuer')).get('/api/correspondence/signatures')));signature=profiles.find(row=>row.isActive===true)

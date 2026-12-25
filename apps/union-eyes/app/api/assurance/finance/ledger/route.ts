@@ -10,6 +10,7 @@ import { withApi, ApiError } from '@/lib/api/framework';
 import { requireLiveFinancialMandate } from '@/lib/finance/require-live-financial-mandate';
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit';
 import { withRLSContext } from '@/lib/db/with-rls-context';
+import { requireContainedStorageAuthority } from '@/lib/reality/contained-storage';
 import { getLedgerEntries } from '@/services/platform-economics';
 
 export const dynamic = 'force-dynamic';
@@ -26,6 +27,7 @@ export const GET = withApi(
   },
   async ({ request, organizationId, userId }) => {
     if (!organizationId || !userId) throw ApiError.badRequest('Organization context required');
+    requireContainedStorageAuthority('platform_cost_ledger_entries');
     const url = new URL(request.url);
     const limit = Math.min(100, Math.max(1, parseInt(url.searchParams.get('limit') || '50', 10) || 50));
     const offset = Math.max(0, parseInt(url.searchParams.get('offset') || '0', 10) || 0);

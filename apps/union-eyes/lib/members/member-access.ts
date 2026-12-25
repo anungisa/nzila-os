@@ -10,6 +10,7 @@ import { z } from 'zod'
 import { organizationMembers } from '@/db/schema'
 import { ApiError, ErrorCode } from '@/lib/api/errors'
 import { withRLSContext } from '@/lib/db/with-rls-context'
+import { drizzleExecutor } from '@/lib/authority/store/route-adapter'
 import { organizationMemberAdminIn } from '@/lib/membership/lifecycle/service'
 import { isPrivilegedRole } from './privileged-role'
 import { reactivateMemberAccess, revokeMemberAccess } from '@/lib/services/member-access-revocation-service'
@@ -41,20 +42,25 @@ async function target(actor: Actor, membershipId: string) {
       .where(and(eq(organizationMembers.id, membershipId), eq(organizationMembers.organizationId, actor.organizationId), isNull(organizationMembers.deletedAt)))
       .limit(1)
     if (!row) throw ApiError.notFound('Member')
-    return row
+    // Access is decided on the canonical membership's title, which an accepted invitation can raise without touching the directory row: whoever
+    // holds an office in either record holds an office.
+    const { rows: titles } = await drizzleExecutor(tx).query<{ role: string | null }>(
+      'SELECT role FROM user_management.ue_authority_membership_rows($1::uuid,$2::text[])', [actor.organizationId, [row.userId]])
+    const { role, ...person } = row
+    return { ...person, office: isPrivilegedRole(role) || titles.some((held) => isPrivilegedRole(held.role)) }
   })
 }
 
 export async function readMemberAccess(actor: Actor, membershipId: string): Promise<MemberAccessView> {
   const row = await target(actor, membershipId)
-  return { memberId: row.id, access: row.status === 'inactive' ? 'ended' : 'open', own: row.userId === actor.userId, office: isPrivilegedRole(row.role) }
+  return { memberId: row.id, access: row.status === 'inactive' ? 'ended' : 'open', own: row.userId === actor.userId, office: row.office }
 }
 
 export async function changeMemberAccess(actor: Actor, membershipId: string, command: MemberAccessCommand): Promise<MemberAccessView> {
   const row = await target(actor, membershipId)
   if (row.userId === actor.userId) throw ApiError.conflict('Another administrator must change your own access')
   const ended = row.status === 'inactive'
-  const view = (access: MemberAccessView['access']): MemberAccessView => ({ memberId: row.id, access, own: false, office: isPrivilegedRole(row.role) })
+  const view = (access: MemberAccessView['access']): MemberAccessView => ({ memberId: row.id, access, own: false, office: row.office })
   const input = { membershipId: row.id, authUserId: row.userId, organizationId: actor.organizationId, actorUserId: actor.userId, reason: command.reason }
 
   // Repeated on purpose when access already ended: an earlier attempt may have stopped part-way, and ending it again is safe.
@@ -65,7 +71,7 @@ export async function changeMemberAccess(actor: Actor, membershipId: string, com
   }
 
   if (!ended) throw ApiError.conflict('This person’s access has not ended')
-  if (isPrivilegedRole(row.role)) throw ApiError.conflict('Restoring the access of someone who holds an office needs an independent approval')
+  if (row.office) throw ApiError.conflict('Restoring the access of someone who holds an office needs an independent approval')
   const result = await reactivateMemberAccess(input)
   if (result.success) return view('open')
   if (typeof result.dormantAuthority === 'number' && result.dormantAuthority > 0)

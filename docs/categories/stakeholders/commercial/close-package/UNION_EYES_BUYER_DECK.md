@@ -2,6 +2,8 @@
 
 > 13 slides. Boardroom-ready. Designed to be exported to PowerPoint or rendered as PDF after the demo.
 
+> **Not commitments.** The periods on this page are planning figures. They have not been approved or measured; only a signed agreement binds.
+
 **Audience:** Union President / Secretary-Treasurer / COO / Director of Operations / Pilot Sponsor + their Executive Board.
 
 **Use:** Day 0 follow-up to a 45-minute demo. Pair with the [Trust Visual Pack](./TRUST_VISUAL_PACK.md) and [Pilot ROI Calculator](./PILOT_ROI_CALCULATOR.md).
@@ -59,7 +61,7 @@
 
 ## Slide 4 — What Union Eyes Is
 
-**Title:** A purpose-built union OS, in production today
+**Title:** A purpose-built union OS
 
 **Bullets:**
 
@@ -70,7 +72,7 @@
 - Modern auth (passwordless, MFA, Entra SSO) — IT-approvable in days, not months
 - Canadian-hosted (Microsoft Azure, Canada Central)
 
-**Speaker notes:** "In production today" means we are not selling a roadmap. Every screen on the next two slides is a real shipped route.
+**Speaker notes:** Every screen on the next two slides is built and can be shown on synthetic data. Do not say "in production": `UE_SAAS_OPERATIONAL_READINESS` is `NO_GO` until the deployed proofs are collected.
 
 ---
 
@@ -197,7 +199,7 @@
 **Bullets:**
 
 - **Purpose-built**: knows the work, not a CRM with union labels
-- **Canadian-hosted**: PIPEDA-aligned, no US data transit
+- **Canadian-hosted**: data stored in Azure Canada Central; optional AI features process prompts in the United States
 - **Governed AI**: advisory only, every recommendation overridable
 - **Procurement-ready**: DPA, subprocessors, IR, audit log — pre-packaged
 - **Reversible**: 90-day pilot, full data export, no lock-in

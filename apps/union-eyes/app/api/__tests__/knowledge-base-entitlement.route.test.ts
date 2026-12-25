@@ -24,11 +24,17 @@ const m = vi.hoisted(() => ({
   conditions: [] as unknown[],
   sharedConditions: [] as unknown[],
   entitlementChecks: vi.fn(),
+  isAdmin: false,
+  maySeeSource: false,
+}))
+
+vi.mock('@/lib/ai/retrieval-authorization', () => ({
+  decideRetrievedKnowledge: async ({ candidates }: { candidates: unknown[] }) => candidates.map((item) => ({ item, allowed: m.maySeeSource })),
 }))
 
 vi.mock('@/lib/api/framework', async () => (await import('./support/with-api-stub')).frameworkModule)
 vi.mock('@/lib/api-auth-guard', () => ({
-  hasMinRole: async () => false,
+  hasMinRole: async (role: string) => role === 'admin' && m.isAdmin,
 }))
 vi.mock('@/lib/knowledge-transfer/governance/interview-access', () => ({
   resolveInterviewReader: async () => ({}),
@@ -36,6 +42,7 @@ vi.mock('@/lib/knowledge-transfer/governance/interview-access', () => ({
 }))
 vi.mock('@/lib/knowledge-transfer/governance/kb-visibility', () => ({
   knowledgeBaseOrganizationCondition: (orgId: string, parentId?: string) => { const c = { orgId, parentId }; m.conditions.push(c); return c },
+  boundToRestrictedSource: 'RESTRICTED',
   knowledgeBaseParentSharedCondition: (orgId: string, parentId: string) => { const c = { orgId, parentId }; m.sharedConditions.push(c); return c },
 }))
 // The hierarchy's own record names the parent (never a caller's claim); the lookup has its own coverage.
@@ -103,6 +110,8 @@ beforeEach(() => {
   m.sharedRows = [{ id: 'k-shared', title: 'National policy' }]
   m.ownItem = null
   m.sharedItem = null
+  m.isAdmin = false
+  m.maySeeSource = false
   m.systemReads = 0
   m.viewCountBumps = []
   m.conditions = []
@@ -169,6 +178,18 @@ describe('knowledge-base list', () => {
     expect(body).not.toHaveProperty('withheld')
   })
 
+  it('tells an administrator that a source made from a case exists, and nothing taken from the case', async () => {
+    m.isAdmin = true
+    m.parentId = null
+    m.ownRows = [
+      { id: 'k-case', title: 'Dismissal of A. Person', summary: 'She said', sourceUrl: 'https://files.invalid/x', tags: ['harassment'], restricted: true },
+      { id: 'k1', title: 'Own policy', restricted: false },
+    ]
+    const { GET } = await listRoute()
+    const body = await (await GET(get('/api/knowledge-base'))).json()
+    expect(body.data).toEqual([{ id: 'k1', title: 'Own policy' }, { id: 'k-case', title: null, summary: null, sourceUrl: null, tags: null, restricted: true }])
+  })
+
   it('is refused for a caller with no active organization, before anything is read', async () => {
     caller.organizationId = null
     const { GET } = await listRoute()
@@ -192,6 +213,17 @@ describe('knowledge-base item', () => {
     m.ownRows = []
     m.sharedRows = []
   })
+  it('answers the text of a case as not found to a member who may not read the case, and counts no view', async () => {
+    m.ownItem = { ...ownRow, sourceType: 'case', sourceId: OWN_ROW_ID, restricted: true }
+    expect((await open(OWN_ROW_ID)).status).toBe(404)
+    expect(m.audit).not.toHaveBeenCalled()
+    expect(m.viewCountBumps).toEqual([])
+    m.maySeeSource = true
+    const allowed = await open(OWN_ROW_ID)
+    expect(allowed.status).toBe(200)
+    expect((await allowed.json()).data).toEqual({ id: OWN_ROW_ID, title: 'Local policy', content: 'local text', sourceType: 'case' })
+  })
+
   it('declares what it asks of the wrapper: a signed-in member of an organization, reading in its tenant transaction', async () => {
     await itemRoute()
     const config = declared.find((entry) => entry.openapi?.summary === 'Read one knowledge base record with its full content')

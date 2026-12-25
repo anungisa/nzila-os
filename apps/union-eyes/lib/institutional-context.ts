@@ -70,6 +70,45 @@ export const institutionalModeProfiles: Record<InstitutionalMode, InstitutionalM
   },
 };
 
+/** The French words of the same profiles. The entry point is a key of the English pathway, not text on a page. */
+const FRENCH_WORDS: Record<InstitutionalMode, Omit<InstitutionalModeProfile, 'rhythmEntryPoint'>> = {
+  executive: {
+    label: 'Direction',
+    concern: 'Continuité et résilience',
+    continuityCallout: 'Un changement de direction ne devrait pas fragiliser la continuité.',
+    heroFraming: 'La continuité et la résilience d’abord, pour la confiance de la direction.',
+    methodologyFocus: 'Cadre d’intelligence de la continuité organisationnelle',
+  },
+  governance: {
+    label: 'Gouvernance',
+    concern: 'Explicabilité et reddition de comptes',
+    continuityCallout: 'La modernisation doit rester explicable et vérifiable.',
+    heroFraming: 'La supervision d’abord, pour préserver la légitimité de la gouvernance pendant le changement.',
+    methodologyFocus: 'Norme d’explicabilité de la gouvernance',
+  },
+  operations: {
+    label: 'Opérations',
+    concern: 'Coordination et cohérence de l’organisation',
+    continuityCallout: 'Avec le temps, la fragmentation aggrave la fragilité des opérations.',
+    heroFraming: 'La coordination d’abord, pour un travail stable et cohérent.',
+    methodologyFocus: 'Modèle de gouvernance contre la fragmentation',
+  },
+  procurement: {
+    label: 'Achats',
+    concern: 'Confiance et possibilité de vérifier',
+    continuityCallout: 'Une modernisation bien encadrée réduit le risque du déploiement.',
+    heroFraming: 'La confiance d’abord\u00a0: tout peut être examiné, et le déploiement se fait en sécurité.',
+    methodologyFocus: 'Cadre de confiance opérationnelle',
+  },
+  conference: {
+    label: 'Conférence',
+    concern: 'Un récit simple et facile à retenir',
+    continuityCallout: 'La continuité est une infrastructure, pas une charge de travail de plus.',
+    heroFraming: 'Un récit clair et facile à retenir, pour les rencontres en personne.',
+    methodologyFocus: 'Système de flux de continuité',
+  },
+};
+
 export function parseInstitutionalMode(input?: string | null): InstitutionalMode {
   if (input && institutionalModeSet.has(input)) {
     return input as InstitutionalMode;
@@ -78,8 +117,9 @@ export function parseInstitutionalMode(input?: string | null): InstitutionalMode
   return defaultInstitutionalMode;
 }
 
-export function getInstitutionalModeProfile(mode: InstitutionalMode): InstitutionalModeProfile {
-  return institutionalModeProfiles[mode];
+export function getInstitutionalModeProfile(mode: InstitutionalMode, locale = 'en-CA'): InstitutionalModeProfile {
+  const profile = institutionalModeProfiles[mode];
+  return locale.startsWith('fr') ? { ...profile, ...FRENCH_WORDS[mode] } : profile;
 }
 
 export function withInstitutionalContext(href: string, mode: InstitutionalMode): string {

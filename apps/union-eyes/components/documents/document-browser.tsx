@@ -18,7 +18,7 @@ import { authorizeBulkDownload, bulkOutcomeNotice, recordBrowserOpens } from '@/
 import { listDenied, requestAuthorizedDownload } from '@/lib/documents/document-repository-client';
 import { OCRUpload } from '@/components/documents/ocr-upload';
 import { TranscriptReview } from '@/components/documents/transcript-review';
-import { usePrivacyLabelWords } from '@/components/documents/privacy-label-words';
+import { useDocumentTagWords, usePrivacyLabelWords } from '@/components/documents/privacy-label-words';
 
 export type { BrowserDocument };
 
@@ -40,6 +40,7 @@ export function DocumentBrowser({
   const locale = useLocale();
   const copy = useMemo(() => browserCopy(locale), [locale]);
   const labelWords = usePrivacyLabelWords();
+  const tagWords = useDocumentTagWords();
   const denialCopy = useMemo(() => journeyCopy(locale), [locale]);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>(defaultView);
   const [documents, setDocuments] = useState<BrowserDocument[]>([]);
@@ -242,7 +243,7 @@ export function DocumentBrowser({
               )}
               <div className="min-w-0 flex-1">
                 <h3 className="truncate font-medium">{document.title}</h3>
-                <p className="text-xs text-muted-foreground">{document.documentType ?? '-'} · {labelWords(document.privacyLabel)}</p>
+                <p className="text-xs text-muted-foreground">{document.documentType ? tagWords(document.documentType) : '-'} · {labelWords(document.privacyLabel)}</p>
               </div>
             </div>
             <div className="mt-3 flex flex-wrap gap-2">
@@ -263,7 +264,7 @@ export function DocumentBrowser({
         <div role="dialog" aria-label={copy.preview} className="rounded border p-4">
           <h3 className="font-medium">{preview.title}</h3>
           <p className="text-sm">{copy.previewMeta}</p>
-          <p className="text-sm">{preview.documentType} · {labelWords(preview.privacyLabel)}</p>
+          <p className="text-sm">{preview.documentType ? tagWords(preview.documentType) : '-'} · {labelWords(preview.privacyLabel)}</p>
           <TranscriptReview key={preview.id} documentId={preview.id} />
           <Button type="button" className="mt-3" variant="outline" onClick={() => { previewRead.current?.abort(); previewRevision.current++; setPreview(null); setPreviewLoading(false); }}>{copy.close}</Button>
         </div>

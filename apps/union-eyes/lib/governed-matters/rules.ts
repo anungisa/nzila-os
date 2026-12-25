@@ -4,11 +4,15 @@
  * recorded, and which mandate kind and power a decision needs. Storage re-checks sequencing, party membership and audit.
  */
 import { z } from 'zod'
-import { actDefinition, DEFAULT_POLICY_GRIEVANCE_REMEDIES, MATTER_TYPES, type MatterTypeDefinition } from './definitions'
+import { actDefinition, COMMON_ACTS, DEFAULT_POLICY_GRIEVANCE_REMEDIES, MATTER_TYPES, RECORDERS, type MatterRole, type MatterTypeDefinition } from './definitions'
 
 export const GOVERNED_MATTER_POLICY_KEY = 'governed-matters'
 export const GOVERNED_MATTER_POLICY_SCHEMA = 'ue.governed-matters.v1'
 const MANDATE_KINDS = ['supervisory', 'executive_office', 'governance_review'] as const
+
+/** The decisions a policy may name for a type. One taken by several bodies is named once for each, as `<act>:<body>`. */
+export const decisionNames = (type: MatterTypeDefinition): string[] =>
+  Object.entries({ ...COMMON_ACTS, ...type.acts }).filter(([, d]) => d.decision).flatMap(([act, d]) => d.bodies?.names.map((body) => `${act}:${body}`) ?? [act])
 
 const decisionAuthority = z.object({ mandateKind: z.enum(MANDATE_KINDS), power: z.string().regex(/^[a-z][a-z0-9_.:-]{1,99}$/) }).strict()
 
@@ -33,24 +37,46 @@ export const governedMatterPolicySchema = z
         ctx.addIssue({ code: 'custom', path: ['types', type], message: `unknown matter type ${type}` })
         continue
       }
+      const names = decisionNames(definition)
       for (const act of Object.keys(entry.decisions))
-        if (!actDefinition(definition, act)?.decision)
-          ctx.addIssue({ code: 'custom', path: ['types', type, 'decisions', act], message: `${act} is not a decision of ${type}` })
+        if (!names.includes(act)) {
+          const perBody = names.filter((name) => name.startsWith(`${act}:`))
+          ctx.addIssue({ code: 'custom', path: ['types', type, 'decisions', act], message: perBody.length ? `${act} is decided by more than one body: name ${perBody.join(' and ')}` : `${act} is not a decision of ${type}` })
+        }
       // Distinct authority domains: decisions the type separates may never be adopted under the same mandate kind.
       for (const group of definition.separatedDecisions ?? []) {
         const kinds = group.map((act) => entry.decisions[act]?.mandateKind).filter((kind) => typeof kind === 'string')
         if (new Set(kinds).size !== kinds.length)
           ctx.addIssue({ code: 'custom', path: ['types', type, 'decisions'], message: `${group.join(' and ')} must be decided under different mandate kinds` })
       }
+      for (const group of definition.distinctAuthorities ?? []) {
+        const authorities = group.map((act) => entry.decisions[act]).filter(Boolean).map((a) => `${a.mandateKind}/${a.power}`)
+        if (new Set(authorities).size !== authorities.length)
+          ctx.addIssue({ code: 'custom', path: ['types', type, 'decisions'], message: `${group.join(' and ')} must be decided under different mandates` })
+      }
     }
   })
 export type GovernedMatterPolicy = z.infer<typeof governedMatterPolicySchema>
+
+/** An adopted policy as the rules read it. What a type's entry says unreadably confers nothing for that type; the others stand. */
+export function readGovernedMatterPolicy(content: unknown): GovernedMatterPolicy | null {
+  const whole = governedMatterPolicySchema.safeParse(content)
+  if (whole.success) return whole.data
+  const types = (content as { types?: unknown } | null)?.types
+  if (!types || typeof types !== 'object') return null
+  const readable = Object.entries(types).flatMap(([type, entry]) => {
+    const alone = governedMatterPolicySchema.safeParse({ ...(content as object), types: { [type]: entry } })
+    return alone.success ? Object.entries(alone.data.types) : []
+  })
+  return readable.length ? { schema: GOVERNED_MATTER_POLICY_SCHEMA, types: Object.fromEntries(readable) } : null
+}
 
 export interface RecordedAct {
   act: string
   revision: number
   payload: Record<string, unknown>
   recordedAt?: string
+  recordedBy?: string
 }
 
 export type ActRefusal =
@@ -59,6 +85,8 @@ export type ActRefusal =
   | 'OUT_OF_SEQUENCE'
   | 'EVIDENCE_REQUIRED'
   | 'HANDLER_REQUIRED'
+  | 'ROLE_CANNOT_RECORD'
+  | 'DECIDED_EARLIER'
   | 'INVALID_PAYLOAD'
   | 'DECISION_AUTHORITY_NOT_ADOPTED'
   | 'DECISION_MANDATE_REQUIRED'
@@ -91,6 +119,14 @@ export function rosterOf(history: readonly RecordedAct[]): Map<string, string> {
   return roster
 }
 
+/** Whether a roster role may record this act. A decision is open to whoever holds its mandate; the store asks for that. */
+export function mayRecord(type: MatterTypeDefinition, act: string, role: string | null, isOpener: boolean): boolean {
+  const definition = actDefinition(type, act)
+  if (!definition) return false
+  if (definition.handlerOnly) return role === 'handler' || (isOpener && act.startsWith('party_'))
+  return Boolean(definition.decision) || (definition.recordedBy ?? RECORDERS).includes(role as MatterRole)
+}
+
 export function admitAct(input: {
   type: MatterTypeDefinition
   history: readonly RecordedAct[]
@@ -99,6 +135,7 @@ export function admitAct(input: {
   evidenceRef: string | null
   actorRole: string | null
   actorIsOpener: boolean
+  actorUserId: string
   decisionMandateId: string | null
   policy: GovernedMatterPolicy | null
   openingPayload: Record<string, unknown>
@@ -113,8 +150,8 @@ export function admitAct(input: {
   } else if (closed) return { ok: false, refusal: 'MATTER_CLOSED' }
   if (definition.after?.length && !history.some((entry) => definition.after!.includes(entry.act)))
     return { ok: false, refusal: 'OUT_OF_SEQUENCE', detail: `requires ${definition.after.join(' or ')}` }
-  if (definition.handlerOnly && input.actorRole !== 'handler' && !(input.actorIsOpener && act.startsWith('party_')))
-    return { ok: false, refusal: 'HANDLER_REQUIRED' }
+  if (!mayRecord(type, act, input.actorRole, input.actorIsOpener))
+    return { ok: false, refusal: definition.handlerOnly ? 'HANDLER_REQUIRED' : 'ROLE_CANNOT_RECORD' }
   if (definition.evidenceRequired && !input.evidenceRef) return { ok: false, refusal: 'EVIDENCE_REQUIRED' }
   const parsed = definition.payload.safeParse(input.payload ?? {})
   if (!parsed.success) return { ok: false, refusal: 'INVALID_PAYLOAD', detail: parsed.error.issues.map((i) => i.message).join('; ') }
@@ -129,8 +166,10 @@ export function admitAct(input: {
   })
   if (failed) return { ok: false, refusal: 'PRECONDITION_FAILED', detail: failed[0], detailFr: failed[1] }
   if (!definition.decision) return { ok: true, payload, decision: null }
-  const authority = input.policy?.types[type.key]?.decisions[act]
+  const authority = input.policy?.types[type.key]?.decisions[definition.bodies ? `${act}:${String(payload[definition.bodies.field])}` : act]
   if (!authority) return { ok: false, refusal: 'DECISION_AUTHORITY_NOT_ADOPTED' }
   if (!input.decisionMandateId) return { ok: false, refusal: 'DECISION_MANDATE_REQUIRED' }
+  if (history.some((entry) => definition.independentOf?.includes(entry.act) && entry.recordedBy === input.actorUserId))
+    return { ok: false, refusal: 'DECIDED_EARLIER' }
   return { ok: true, payload, decision: authority }
 }

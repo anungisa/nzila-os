@@ -4,6 +4,9 @@
  * Single source of truth for the seven workspace tabs (Club360-style pattern).
  * Mirrors docs/workspace/UNION_EYES_TAB_SCHEMA.md — keep both in sync.
  *
+ * A tab has no Current State or Required Actions section: the hub reads no figure and no work item, and a section that could only say so is not drawn. Add one back
+ * together with the source it reads.
+ *
  * Doctrine: docs/workspace/UNION_EYES_WORKSPACE_DOCTRINE.md
  */
 
@@ -62,17 +65,6 @@ export const WORKSPACE_TELEMETRY_PAYLOAD_KEYS = [
 export type WorkspaceTelemetryPayloadKey =
   (typeof WORKSPACE_TELEMETRY_PAYLOAD_KEYS)[number];
 
-/**
- * A single Current State signal. The words of a tab are message keys of the `workspaceNav` catalog, never text. This page reads no source for a signal, so
- * its empty state says that and nothing about the records: "awaiting data" would be untrue for a union that has some.
- */
-export interface WorkspaceStateSignal {
-  /** Message key of what the signal is (`signals.openCases`). */
-  label: string;
-  /** Message key of what is shown while no source is read. */
-  emptyState: string;
-}
-
 /** A Deep Work link to an existing legacy route. Stored WITHOUT locale prefix. */
 export interface WorkspaceDeepWorkLink {
   /** Message key (`links.cases`). */
@@ -87,10 +79,6 @@ export interface WorkspaceTabConfig {
   label: string;
   /** Message key of the one operational question this tab answers. */
   question: string;
-  /** Current State signals (honest empty states until canonical sources exist). */
-  currentState: WorkspaceStateSignal[];
-  /** Required Actions section copy. */
-  requiredActions: { emptyState: string };
   /** Deep Work links into existing legacy execution surfaces. */
   deepWork: WorkspaceDeepWorkLink[];
 }
@@ -100,17 +88,6 @@ export const WORKSPACE_TABS: readonly WorkspaceTabConfig[] = [
     id: "overview",
     label: "tabs.overview.label",
     question: "tabs.overview.question",
-    currentState: [
-      { label: "signals.openCases", emptyState: "notRead" },
-      { label: "signals.activeGrievances", emptyState: "notRead" },
-      { label: "signals.outstandingActions", emptyState: "notRead" },
-      { label: "signals.upcomingGovernanceEvents", emptyState: "notRead" },
-      { label: "signals.continuityAlerts", emptyState: "notRead" },
-      { label: "signals.recentDocumentActivity", emptyState: "notRead" },
-    ],
-    requiredActions: {
-      emptyState: "actionsNotRead",
-    },
     // Overview invariant: Overview SUMMARIZES every tab but does not own any
     // deep workflow directly. Each link below points at a route already owned
     // by another tab (Cases→Case Operations, Members→Members,
@@ -127,15 +104,6 @@ export const WORKSPACE_TABS: readonly WorkspaceTabConfig[] = [
     id: "case-operations",
     label: "tabs.case-operations.label",
     question: "tabs.case-operations.question",
-    currentState: [
-      { label: "signals.openCases", emptyState: "notRead" },
-      { label: "signals.activeGrievances", emptyState: "notRead" },
-      { label: "signals.investigations", emptyState: "notRead" },
-      { label: "signals.appeals", emptyState: "notRead" },
-    ],
-    requiredActions: {
-      emptyState: "actionsNotRead",
-    },
     deepWork: [
       { label: "links.cases", href: "/dashboard/cases" },
       { label: "links.claims", href: "/dashboard/claims" },
@@ -148,14 +116,6 @@ export const WORKSPACE_TABS: readonly WorkspaceTabConfig[] = [
     id: "members",
     label: "tabs.members.label",
     question: "tabs.members.question",
-    currentState: [
-      { label: "signals.memberRoster", emptyState: "notRead" },
-      { label: "signals.representationStatus", emptyState: "notRead" },
-      { label: "signals.memberServiceRequests", emptyState: "notRead" },
-    ],
-    requiredActions: {
-      emptyState: "actionsNotRead",
-    },
     deepWork: [
       { label: "links.membersRoster", href: "/dashboard/members" },
       { label: "links.stewards", href: "/dashboard/stewards" },
@@ -166,15 +126,6 @@ export const WORKSPACE_TABS: readonly WorkspaceTabConfig[] = [
     id: "governance",
     label: "tabs.governance.label",
     question: "tabs.governance.question",
-    currentState: [
-      { label: "signals.policies", emptyState: "notRead" },
-      { label: "signals.meetingsResolutions", emptyState: "notRead" },
-      { label: "signals.compliancePosture", emptyState: "notRead" },
-      { label: "signals.decisionRecords", emptyState: "notRead" },
-    ],
-    requiredActions: {
-      emptyState: "actionsNotRead",
-    },
     deepWork: [
       { label: "links.governance", href: "/dashboard/governance" },
       { label: "links.governanceCenter", href: "/dashboard/governance-center" },
@@ -188,15 +139,6 @@ export const WORKSPACE_TABS: readonly WorkspaceTabConfig[] = [
     id: "continuity",
     label: "tabs.continuity.label",
     question: "tabs.continuity.question",
-    currentState: [
-      { label: "signals.continuityRiskProfile", emptyState: "notRead" },
-      { label: "signals.officerTransitions", emptyState: "notRead" },
-      { label: "signals.institutionalMemoryCapture", emptyState: "notRead" },
-      { label: "signals.recommendations", emptyState: "notRead" },
-    ],
-    requiredActions: {
-      emptyState: "actionsNotRead",
-    },
     deepWork: [
       { label: "links.organizationalContinuityRisk", href: "/organizational-continuity-risk" },
       { label: "links.institutionalContinuityRisk", href: "/institutional-continuity-risk" },
@@ -213,19 +155,9 @@ export const WORKSPACE_TABS: readonly WorkspaceTabConfig[] = [
     id: "financial",
     label: "tabs.financial.label",
     question: "tabs.financial.question",
-    currentState: [
-      { label: "signals.duesStatus", emptyState: "notRead" },
-      { label: "signals.revenueBudgets", emptyState: "notRead" },
-      { label: "signals.forecasts", emptyState: "notRead" },
-      { label: "signals.paymentStatus", emptyState: "notRead" },
-    ],
-    requiredActions: {
-      emptyState: "actionsNotRead",
-    },
     deepWork: [
       { label: "links.dues", href: "/dashboard/dues" },
       { label: "links.finance", href: "/dashboard/finance" },
-      { label: "links.financial", href: "/dashboard/financial" },
       { label: "links.strikeFund", href: "/dashboard/strike-fund" },
       { label: "links.pension", href: "/dashboard/pension" },
     ],
@@ -234,15 +166,6 @@ export const WORKSPACE_TABS: readonly WorkspaceTabConfig[] = [
     id: "documents",
     label: "tabs.documents.label",
     question: "tabs.documents.question",
-    currentState: [
-      { label: "signals.documentRepository", emptyState: "notRead" },
-      { label: "signals.collectiveAgreements", emptyState: "notRead" },
-      { label: "signals.templatesRetention", emptyState: "notRead" },
-      { label: "signals.evidenceFiles", emptyState: "notRead" },
-    ],
-    requiredActions: {
-      emptyState: "actionsNotRead",
-    },
     deepWork: [
       { label: "links.documents", href: "/dashboard/documents" },
       { label: "links.clauseLibrary", href: "/dashboard/clause-library" },

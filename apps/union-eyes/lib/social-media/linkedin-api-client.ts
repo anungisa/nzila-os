@@ -8,6 +8,40 @@
  * @see https://learn.microsoft.com/en-us/linkedin/
  */
 
+import { assertPublicHttpUrlResolved } from '@/lib/security/outbound-url';
+
+const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+
+/** The image's bytes, read piece by piece so that a larger answer is abandoned at the limit, not after it is in memory. */
+async function readImageBounded(response: Response): Promise<Uint8Array<ArrayBuffer>> {
+  const tooLarge = () => new Error('Blocked image URL: image larger than 8 MB');
+  if (Number(response.headers.get('content-length') ?? 0) > MAX_IMAGE_BYTES) {
+    await response.body?.cancel();
+    throw tooLarge();
+  }
+  const reader = response.body?.getReader();
+  if (!reader) throw new Error('Blocked image URL: the answer has no content');
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > MAX_IMAGE_BYTES) {
+      await reader.cancel();
+      throw tooLarge();
+    }
+    parts.push(value);
+  }
+  const image = new Uint8Array(size);
+  let at = 0;
+  for (const part of parts) {
+    image.set(part, at);
+    at += part.byteLength;
+  }
+  return image;
+}
+
 // Types for LinkedIn API responses
 export interface LinkedInOAuthTokenResponse {
   access_token: string;
@@ -451,38 +485,20 @@ export class LinkedInAPIClient {
    * Upload an image to LinkedIn
    */
   private async uploadImage(uploadUrl: string, imageUrl: string): Promise<void> {
-    // Validate image URL to prevent SSRF
-    const parsed = new URL(imageUrl);
-    if (!['http:', 'https:'].includes(parsed.protocol)) {
-      throw new Error(`Blocked image URL scheme: ${parsed.protocol}`);
-    }
-    const blockedHosts = ['localhost', '127.0.0.1', '0.0.0.0', '[::1]', 'metadata.google.internal'];
-    if (blockedHosts.includes(parsed.hostname)) {
-      throw new Error(`Blocked image URL host: ${parsed.hostname}`);
-    }
-    // Block private IP ranges
-    const ipMatch = parsed.hostname.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
-    if (ipMatch) {
-      const [, a, b] = ipMatch.map(Number);
-      if (a === 10 || a === 127 || (a === 172 && b! >= 16 && b! <= 31) || (a === 192 && b === 168) || (a === 169 && b === 254)) {
-        throw new Error(`Blocked private IP in image URL: ${parsed.hostname}`);
-      }
-    }
-
-    // Fetch the image
+    // The address was typed by a person. It must be a public one, as written and as its name resolves (lib/security/outbound-url.ts).
+    const source = await assertPublicHttpUrlResolved(imageUrl);
     // A redirect could leave the host that was just checked, so none is followed; only a bounded image is taken.
-    const imageResponse = await fetch(imageUrl, { redirect: 'error' });
+    const imageResponse = await fetch(source, { redirect: 'error' });
     if (!imageResponse.ok) throw new Error(`Image fetch failed with status ${imageResponse.status}`);
-    const imageType = imageResponse.headers?.get?.('content-type') ?? '';
-    if (imageType && !imageType.toLowerCase().startsWith('image/')) throw new Error('Blocked image URL: not an image');
-    const imageBuffer = await imageResponse.arrayBuffer();
-    if (imageBuffer.byteLength > 8 * 1024 * 1024) throw new Error('Blocked image URL: image larger than 8 MB');
+    const imageType = imageResponse.headers.get('content-type') ?? '';
+    if (!imageType.toLowerCase().startsWith('image/')) throw new Error('Blocked image URL: not an image');
+    const imageBuffer = await readImageBounded(imageResponse);
 
     // Upload to LinkedIn
     await fetch(uploadUrl, {
       method: 'PUT',
       headers: {
-        'Content-Type': 'image/jpeg',
+        'Content-Type': imageType,
         Authorization: `Bearer ${this.accessToken}`,
       },
       body: imageBuffer,

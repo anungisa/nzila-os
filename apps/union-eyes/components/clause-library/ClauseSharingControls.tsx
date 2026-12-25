@@ -6,6 +6,7 @@
  */
 
 import { useLocale, useTranslations } from 'next-intl';
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { useState, useEffect } from "react";
 import { Shield, Building2, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -82,6 +83,7 @@ export function ClauseSharingControls({
   onSave,
 }: ClauseSharingControlsProps) {
   const tx = useTranslations('screens.clauseSharingControls');
+  const code = useCodeLabel();
   const locale = useLocale();
   const sharingLevelText: Record<SharingLevel, { label: string; description: string }> = {
     private: { label: tx('private'), description: tx('onlyAccessibleToYourOrganization') },
@@ -211,7 +213,7 @@ export function ClauseSharingControls({
                     >
                       {org.organizationName}
                       <span className="text-muted-foreground ml-2">
-                        ({org.organizationLevel})
+                        ({code('organizationType', org.organizationLevel)})
                       </span>
                     </Label>
                   </div>

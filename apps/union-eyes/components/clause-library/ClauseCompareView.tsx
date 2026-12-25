@@ -178,13 +178,13 @@ export function ClauseCompareView({
                 {analysis.differences.sectors.length > 1 && (
                   <div>
                     <span className="font-medium">{tx('sectors2')}</span>{" "}
-                    {analysis.differences.sectors.join(", ")}
+                    {analysis.differences.sectors.map((sector) => code('clauseSector', sector)).join(", ")}
                   </div>
                 )}
                 {analysis.differences.provinces.length > 1 && (
                   <div>
                     <span className="font-medium">{tx('provinces2')}</span>{" "}
-                    {analysis.differences.provinces.join(", ")}
+                    {analysis.differences.provinces.map((province) => code('province', province)).join(", ")}
                   </div>
                 )}
                 {analysis.differences.dateRanges && (
@@ -196,7 +196,7 @@ export function ClauseCompareView({
                 {analysis.differences.sharingLevels.length > 1 && (
                   <div>
                     <span className="font-medium">{tx('sharingLevels')}</span>{" "}
-                    {analysis.differences.sharingLevels.join(", ")}
+                    {analysis.differences.sharingLevels.map((level) => code('sharingLevel', level)).join(", ")}
                   </div>
                 )}
               </div>
@@ -274,7 +274,7 @@ export function ClauseCompareView({
                     <Badge variant="outline">
                       {clauseTypeLabels[clause.clauseType] || clause.clauseType}
                     </Badge>
-                    <Badge variant="secondary">{clause.sharingLevel}</Badge>
+                    <Badge variant="secondary">{code('sharingLevel', clause.sharingLevel)}</Badge>
                   </div>
                 </div>
               </CardHeader>
@@ -291,13 +291,13 @@ export function ClauseCompareView({
                   {clause.sector && (
                     <div>
                       <div className="text-xs text-muted-foreground">{tx('sector')}</div>
-                      <div>{clause.sector}</div>
+                      <div>{code('clauseSector', clause.sector)}</div>
                     </div>
                   )}
                   {clause.province && (
                     <div>
                       <div className="text-xs text-muted-foreground">{tx('province')}</div>
-                      <div>{clause.province}</div>
+                      <div>{code('province', clause.province)}</div>
                     </div>
                   )}
                   {clause.effectiveDate && (
@@ -387,7 +387,7 @@ export function ClauseCompareView({
                   <td className="py-2 text-muted-foreground">{tx('sector')}</td>
                   {clauses.map((clause) => (
                     <td key={clause.id} className="py-2">
-                      {clause.sector || "-"}
+                      {clause.sector ? code('clauseSector', clause.sector) : "-"}
                     </td>
                   ))}
                 </tr>
@@ -395,7 +395,7 @@ export function ClauseCompareView({
                   <td className="py-2 text-muted-foreground">{tx('province')}</td>
                   {clauses.map((clause) => (
                     <td key={clause.id} className="py-2">
-                      {clause.province || "-"}
+                      {clause.province ? code('province', clause.province) : "-"}
                     </td>
                   ))}
                 </tr>
@@ -414,7 +414,7 @@ export function ClauseCompareView({
                   {clauses.map((clause) => (
                     <td key={clause.id} className="py-2">
                       <Badge variant="outline" className="text-xs">
-                        {clause.sharingLevel}
+                        {code('sharingLevel', clause.sharingLevel)}
                       </Badge>
                     </td>
                   ))}

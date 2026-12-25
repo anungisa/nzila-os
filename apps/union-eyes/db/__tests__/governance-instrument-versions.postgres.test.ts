@@ -235,12 +235,16 @@ describe.skipIf(!URL)('versioned governance instruments on the combined schema',
       },
     })
     const read = async () => (await call('protocol', 'GET', adminA)).json as Record<string, any>
+    /** The approver names the version they read. */
+    const approving = async () => ({ body: { action: 'approve', versionId: (await read()).versions.pending.at(-1).versionId as string } })
 
     it('a save is a pending version; its author cannot approve it; another administrator can', async () => {
       expect((await call('protocol', 'PUT', adminA, { body: protocol('steward') })).status).toBe(200)
       expect((await read()).execution.status).toBe('pending_approval')
-      expect((await call('protocol', 'POST', adminA)).status).toBe(403)
-      expect((await call('protocol', 'POST', adminB)).status).toBe(200)
+      const named = await approving()
+      expect((await call('protocol', 'POST', adminA, named)).status).toBe(403)
+      expect((await call('protocol', 'POST', adminB, { body: { action: 'approve' } })).status, 'an approval that names no version').toBe(400)
+      expect((await call('protocol', 'POST', adminB, named)).status).toBe(200)
       const r = await read()
       expect(r.execution.executable).toBe(true)
       expect(r.versions.current.version).toBe(1)
@@ -252,16 +256,21 @@ describe.skipIf(!URL)('versioned governance instruments on the combined schema',
       expect(during.execution.executable).toBe(true)
       expect(during.protocol.primaryRepresentative).toBe('steward')
       expect(during.versions.pending.map((v: { version: number }) => v.version)).toEqual([2])
-      expect((await call('protocol', 'POST', adminB)).status).toBe(200)
+      const named = await approving()
+      // Saved again after the approver read it: what they read is no longer what waits, and nothing is approved.
+      expect((await call('protocol', 'PUT', adminA, { body: protocol('lro') })).status).toBe(200)
+      expect((await call('protocol', 'POST', adminB, named)).status).toBe(409)
+      expect((await read()).versions.current.version).toBe(1)
+      expect((await call('protocol', 'POST', adminB, await approving())).status).toBe(200)
       const after = await read()
       expect(after.protocol.primaryRepresentative).toBe('lro')
-      expect(after.versions.current.version).toBe(2)
-      expect(after.versions.versions).toBe(2)
+      expect(after.versions.current.version).toBe(3)
+      expect(after.versions.versions).toBe(3)
     })
 
     it('a member cannot save or approve the protocol', async () => {
       expect((await thrown(call('protocol', 'PUT', author, { body: protocol('officer') })))?.code).toBe('FORBIDDEN')
-      expect((await thrown(call('protocol', 'POST', author)))?.code).toBe('FORBIDDEN')
+      expect((await thrown(call('protocol', 'POST', author, { body: { action: 'approve', versionId: null } })))?.code).toBe('FORBIDDEN')
     })
   })
 })

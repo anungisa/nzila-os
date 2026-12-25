@@ -1,4 +1,4 @@
-import type { ExtractedFeatures } from '@/services/case-intelligence/types';
+import type { ExtractedFeatures, MatchReason } from '@/services/case-intelligence/types';
 
 const WEIGHTS = {
   sameCase: 50,
@@ -28,17 +28,18 @@ export function computeBaseScore(features: ExtractedFeatures) {
   };
 
   const baseScore = Object.values(scoreBreakdown).reduce((total, value) => total + value, 0);
-  const reasons = [
-    features.sameCase ? 'Directly linked to this case' : null,
-    features.sameMember ? 'Same member' : null,
-    features.sameAgreement ? 'Same agreement' : null,
-    features.sameEmployer || features.sameWorksite ? 'Same employer/worksite' : null,
-    features.sharedTags > 0 ? 'Shared tags/topic' : null,
-    features.sameDocumentType ? 'Same document type' : null,
-    features.recentAccessByLRO ? 'Used by assigned LRO' : null,
-    features.usedInSimilarCase ? 'Used in similar case' : null,
-    features.isTemplateCandidate ? 'Template or precedent candidate' : null,
-  ].filter(Boolean) as string[];
+  const matched: Array<MatchReason | null> = [
+    features.sameCase ? 'same_case' : null,
+    features.sameMember ? 'same_member' : null,
+    features.sameAgreement ? 'same_agreement' : null,
+    features.sameEmployer || features.sameWorksite ? 'same_employer_or_worksite' : null,
+    features.sharedTags > 0 ? 'shared_tags' : null,
+    features.sameDocumentType ? 'same_document_type' : null,
+    features.recentAccessByLRO ? 'used_by_assigned_representative' : null,
+    features.usedInSimilarCase ? 'used_in_similar_case' : null,
+    features.isTemplateCandidate ? 'template_or_precedent' : null,
+  ];
+  const reasons = matched.filter((reason) => reason !== null);
 
   return {
     baseScore,

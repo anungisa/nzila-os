@@ -166,8 +166,11 @@ test('institution-people: a letter is approved by someone other than its author,
   const letter = await institution.must('officer', '/api/correspondence', { subject: `Synthetic letter ${run}`, body: 'Synthetic letter; nobody receives it.', type: 'letter', assignedSignerId: PEOPLE.vicePresident.userId,
     recipients: [{ name: 'Synthetic Employer', mailingAddress: '1 Synthetic Street' }] }, 200);
   const step = (who: Person, action: string, body: Record<string, unknown> = {}) => institution.post(who, `/api/correspondence/${letter.id}/${action}`, body);
-  const signature = async (who: Person, digit: string) => String((await institution.must(who, '/api/correspondence/signatures', { displayName: `Synthetic ${who}`, source: 'typed',
-    imageUrl: `https://files.nzila.test/synthetic-${who}.png`, imageHash: digit.repeat(64) }, 200)).id);
+  const profile = (who: Person, displayName: string, digit: string, displayTitle?: string) => ({ displayName, displayTitle, source: 'typed', imageUrl: `https://files.nzila.test/synthetic-${who}.png`, imageHash: digit.repeat(64) });
+  const nameOf = async (who: Person) => String((await institution.get(who, '/api/correspondence/signatures')).data.signer.name);
+  expect((await institution.post('vicePresident', '/api/correspondence/signatures', profile('vicePresident', await nameOf('president'), 'c'))).status, 'C16 not under someone else’s name').toBe(400);
+  expect((await institution.post('vicePresident', '/api/correspondence/signatures', profile('vicePresident', await nameOf('vicePresident'), 'c', 'President'))).status, 'C16 not with an office the signer does not hold').toBe(400);
+  const signature = async (who: Person, digit: string) => String((await institution.must(who, '/api/correspondence/signatures', profile(who, await nameOf(who), digit), 200)).id);
   const mine = await signature('vicePresident', 'a');
   const theirs = await signature('president', 'b');
   expect((await step('president', 'approve')).status, 'C16 nothing to approve yet').toBe(409);

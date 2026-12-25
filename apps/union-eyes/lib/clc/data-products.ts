@@ -30,7 +30,6 @@ export interface SectorSignal {
   clauseCount: number;
   precedentCount: number;
   totalCitations: number;
-  totalViews: number;
   uniqueOrgs: number;
   /** Emerging clause types in this sector */
   topClauseTypes: { clauseType: string; count: number }[];
@@ -53,7 +52,6 @@ export interface SharedKnowledgeIndex {
   totalClauses: number;
   totalPrecedents: number;
   totalCitations: number;
-  totalViews: number;
   uniqueOrgs: number;
   topCited: {
     id: string;
@@ -88,7 +86,7 @@ export interface DateFilter {
 
 export interface StrategicSignal {
   /** Type of strategic signal */
-  signalType: 'emerging-trend' | 'anomaly' | 'concentration' | 'gap';
+  signalType: 'emerging-trend' | 'anomaly' | 'concentration';
   /** Affected sector or dimension */
   dimension: string;
   /** Short headline */
@@ -140,22 +138,6 @@ export function deriveStrategicSignals(sectors: SectorSignal[]): StrategicSignal
     }
   }
 
-  // Detect gaps — sectors with views but very few clauses (demand ≫ supply)
-  for (const s of sectors) {
-    if (s.totalViews > 0 && s.clauseCount > 0) {
-      const viewsPerClause = s.totalViews / s.clauseCount;
-      if (viewsPerClause > 10 && s.clauseCount < 5) {
-        signals.push({
-          signalType: 'gap',
-          dimension: s.sector,
-          title: `${s.sector}: high demand, low supply`,
-          detail: `${s.totalViews} views on just ${s.clauseCount} clauses (${viewsPerClause.toFixed(0)} views/clause). More clause contributions needed for this sector.`,
-          confidence: 0.75,
-        });
-      }
-    }
-  }
-
   // Emerging trends — sectors where top clause type represents >60% of clauses
   for (const s of sectors) {
     if (s.topClauseTypes.length > 0 && s.clauseCount > 0) {
@@ -192,7 +174,6 @@ export async function querySectorSignals(
       sector: sharedClauseLibrary.sector,
       clauseCount: sql<number>`count(*)::int`,
       totalCitations: sql<number>`coalesce(sum(${sharedClauseLibrary.citationCount}), 0)::int`,
-      totalViews: sql<number>`coalesce(sum(${sharedClauseLibrary.viewCount}), 0)::int`,
       uniqueOrgs: sql<number>`count(distinct ${sharedClauseLibrary.sourceOrganizationId})::int`,
     })
     .from(sharedClauseLibrary)
@@ -244,7 +225,6 @@ export async function querySectorSignals(
     clauseCount: row.clauseCount,
     precedentCount: precedentMap.get(row.sector) ?? 0,
     totalCitations: row.totalCitations,
-    totalViews: row.totalViews,
     uniqueOrgs: row.uniqueOrgs,
     topClauseTypes: clauseTypeMap.get(row.sector ?? 'unknown') ?? [],
   }));
@@ -363,7 +343,6 @@ export async function querySharedKnowledgeIndex(
       totalClauses: 0,
       totalPrecedents: 0,
       totalCitations: 0,
-      totalViews: 0,
       uniqueOrgs: 0,
       topCited: [],
       clauseTypeDistribution: [],
@@ -386,7 +365,6 @@ export async function querySharedKnowledgeIndex(
         .select({
           total: sql<number>`count(*)::int`,
           citations: sql<number>`coalesce(sum(${sharedClauseLibrary.citationCount}), 0)::int`,
-          views: sql<number>`coalesce(sum(${sharedClauseLibrary.viewCount}), 0)::int`,
           orgs: sql<number>`count(distinct ${sharedClauseLibrary.sourceOrganizationId})::int`,
         })
         .from(sharedClauseLibrary)
@@ -397,7 +375,6 @@ export async function querySharedKnowledgeIndex(
         .select({
           total: sql<number>`count(*)::int`,
           citations: sql<number>`coalesce(sum(${arbitrationPrecedents.citationCount}), 0)::int`,
-          views: sql<number>`coalesce(sum(${arbitrationPrecedents.viewCount}), 0)::int`,
         })
         .from(arbitrationPrecedents)
         .where(precFilter)
@@ -472,7 +449,6 @@ export async function querySharedKnowledgeIndex(
     totalClauses: clauseStats?.total ?? 0,
     totalPrecedents: precStats?.total ?? 0,
     totalCitations: (clauseStats?.citations ?? 0) + (precStats?.citations ?? 0),
-    totalViews: (clauseStats?.views ?? 0) + (precStats?.views ?? 0),
     uniqueOrgs: clauseStats?.orgs ?? 0,
     topCited,
     clauseTypeDistribution: clauseTypeDist.map((d) => ({

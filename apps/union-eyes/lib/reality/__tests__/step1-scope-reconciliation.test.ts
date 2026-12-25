@@ -1,7 +1,11 @@
 import { readFileSync, existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { CAPABILITY_REGISTRY } from '../capability-registry'
+import { CAPABILITY_REGISTRY as WHOLE_REGISTRY } from '../capability-registry'
+import { SERVED_AREAS } from '../served-areas'
+
+/** The capabilities. A product area (served-areas.ts) says who owns a folder of routes; it is not a capability with a scope to decide. */
+const CAPABILITY_REGISTRY = WHOLE_REGISTRY.filter((row) => !SERVED_AREAS.includes(row))
 
 const root = resolve(__dirname, '../../../../..')
 const read = (path: string) => JSON.parse(readFileSync(resolve(root, path), 'utf8'))
@@ -28,6 +32,7 @@ const AWAITING_SCOPE_RECONCILIATION: ReadonlySet<string> = new Set([
   'UE-GOV-INSTRUMENT-VERSIONS',
   'UE-SUPPORT-ACCESS-GRANTS',
   'UE-INBOUND-INTEGRATION',
+  'UE-FIN-DUES-ADMINISTRATION',
   'UE-INGEST-MANIFEST-CROSSWALK-PROVENANCE',
   'UE-INGEST-HISTORICAL-ACCOUNTING-RECONCILIATION',
   'UE-MEMBER-LIFECYCLE-TRANSFERS-IDENTITY-REVIEW',
@@ -39,6 +44,8 @@ const AWAITING_SCOPE_RECONCILIATION: ReadonlySet<string> = new Set([
   'UE-GOV-GOVERNED-MATTERS',
   'UE-RETENTION-LEGAL-HOLDS',
   'UE-TENANT-EXIT-ORGANIZATION',
+  'UE-FIN-PENSION-BENEFIT-CLAIM-FILING',
+  'UE-KNOWLEDGE-CULTURE-AND-HABIT-ANALYSIS',
 ])
 
 // Historical corpus rows intentionally retain different record shapes.

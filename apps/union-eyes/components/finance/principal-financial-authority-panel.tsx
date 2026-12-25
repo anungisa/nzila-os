@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { useLocale, useTranslations } from 'next-intl'
+import { useCodeLabel } from '@/lib/client/code-labels'
 import { envelopeRows, isRecord, failureLanguage, userFailureText, apiFailureFrom, failureDetail } from '@/lib/client/api-envelope'
 
 interface RemittanceRow {
@@ -30,6 +31,7 @@ const KNOWN_DENIALS = new Set(['FINANCIAL_MANDATES_NOT_ISSUED', 'DUTY_NOT_HELD',
 
 export function PrincipalFinancialAuthorityPanel() {
   const t = useTranslations('financialAuthorityPage')
+  const codeLabel = useCodeLabel()
   const locale = useLocale();
   const tErrors = useTranslations('errors')
   const [state, setState] = useState<PanelState>({ kind: 'loading' })
@@ -98,7 +100,7 @@ export function PrincipalFinancialAuthorityPanel() {
               </span>
               <span>
                 <span className="block text-xs text-muted-foreground">{t('status')}</span>
-                {row.processingStatus ?? '—'}
+                {row.processingStatus ? codeLabel('remittanceStatus', row.processingStatus) : '—'}
               </span>
             </li>
           ))}

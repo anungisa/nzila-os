@@ -35,6 +35,7 @@ import { withRLSContext, type RLSTx } from '@/lib/db/with-rls-context'
 import type { RepresentationActor } from './service'
 import { authorizePacketRecipientIn } from './packet-recipient'
 import { packetDocumentsIn } from './packet-documents'
+import { readImportedHistory } from '@/lib/cases/imported-history'
 
 import { HANDOFF_PACKET_VERSION, sha256Of } from './packet-digest'
 export { HANDOFF_PACKET_VERSION, sha256Of } from './packet-digest'
@@ -171,11 +172,19 @@ export async function buildHandoffPacketIn(
       if (!handoff) throw ApiError.notFound('Final-level handoff record')
     }
 
-    const timeline = await queryRows<Record<string, unknown>>(
-      tx,
-      sql`SELECT id::text, event_type::text AS event_type, created_at
-      FROM grievance_events WHERE grievance_id = ${grievanceId}::uuid ORDER BY created_at, id`,
-    )
+    // The history an import brought from the previous system follows the platform's own events, each entry marked with where it
+    // comes from. An entry whose import was reversed is not part of the case's history and is not handed over. A case without
+    // imported history keeps exactly the payload it always had.
+    const timeline = [
+      ...await queryRows<Record<string, unknown>>(
+        tx,
+        sql`SELECT id::text, event_type::text AS event_type, created_at
+        FROM grievance_events WHERE grievance_id = ${grievanceId}::uuid ORDER BY created_at, id`,
+      ),
+      ...(await readImportedHistory(tx, org, grievanceId)).filter((entry) => entry.importReversedAt === null).map((entry) => ({
+        id: entry.id, origin: 'imported', kind: entry.kind, occurred_at: entry.occurredAt, source_system: entry.sourceSystem, imported_at: entry.importedAt, source_value: entry.value,
+      })),
+    ]
     const deadlines = await queryRows<Record<string, unknown>>(
       tx,
       sql`SELECT id::text, deadline_type, due_date, status, confirmation_status,

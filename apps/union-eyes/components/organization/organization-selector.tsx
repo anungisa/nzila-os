@@ -9,6 +9,7 @@
 
 import { useState, useEffect } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { Check, ChevronsUpDown, Building2, Users, Globe } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -54,6 +55,7 @@ type Fallback = { attempt: number } & ({ status: 'failed'; message: string } | F
 
 export function OrganizationSelector() {
   const t = useTranslations('organizationSelector');
+  const code = useCodeLabel();
   const locale = useLocale();
   const { 
     organizationId, 
@@ -279,7 +281,7 @@ export function OrganizationSelector() {
                     <div className="flex flex-col">
                       <span className="font-medium">{org.name}</span>
                       <span className="text-xs text-muted-foreground capitalize">
-                        {org.type}
+                        {org.type ? code('organizationType', org.type) : null}
                       </span>
                     </div>
                   </CommandItem>

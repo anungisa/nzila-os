@@ -77,6 +77,10 @@ describe('indexIngestedDocument', () => {
     expect(h.operation).toHaveBeenCalledWith(expect.objectContaining({ action: 'ai.ingest.embed', organizationId: 'org_1' }), expect.any(Function))
     expect(h.write).toHaveBeenCalledWith(tx, { id: 'kb_1', organizationId: 'org_1', embedding: [0.1, 0.2] })
     expect(result).toMatchObject({ status: 'indexed', embedded: true })
+    // The gateway is told what the text is: case material, or the union's confidential agreement.
+    expect(h.embed).toHaveBeenLastCalledWith(expect.objectContaining({ dataClass: 'grievance_legal' }))
+    await indexIngestedDocument({ ...input, target: { type: 'collective_agreement', id: CASE_ID } })
+    expect(h.embed).toHaveBeenLastCalledWith(expect.objectContaining({ dataClass: 'confidential' }))
   })
 
   it('reports the rows as stored without an embedding when the embedding cannot be stored, and claims none', async () => {

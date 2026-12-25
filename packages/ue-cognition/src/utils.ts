@@ -1,9 +1,10 @@
 /**
- * @nzila/ue-cognition — Internal utilities + file-backed store.
+ * @nzila/ue-cognition — Internal utilities + the optional file store.
  *
- * Storage shape mirrors @nzila/platform-cognition-core/memory/store and
- * @nzila/platform-growth-os/store: per-record JSON under
- * `ops/ue-cognition/{entity}/`, zod-validated on every read and write.
+ * The engines compute and return; nothing is kept unless a store is opened with `setUeCognitionStoreRoot`. The report command and the
+ * tests open one. The served product never does: a file on the server is shared by every organization, is lost with the instance and is
+ * outside the database's row security, backup, export and retention. With no store open a list is empty, so a caller that needs records
+ * passes them to the engine, and a figure that would need stored history is null.
  */
 import * as fs from 'node:fs'
 import * as path from 'node:path'
@@ -41,39 +42,43 @@ export function findRepoRoot(start?: string): string {
   return process.cwd()
 }
 
-let storeRootOverride: string | null = null
+let storeRoot: string | null = null
 
+/** Opens the file store at a directory; null closes it. */
 export function setUeCognitionStoreRoot(root: string | null): void {
-  storeRootOverride = root
+  storeRoot = root
 }
 
-export function ueCognitionRoot(): string {
-  return storeRootOverride ?? path.join(findRepoRoot(), 'ops', 'ue-cognition')
+/** The open store, or null when nothing is kept. */
+export function ueCognitionStoreRoot(): string | null {
+  return storeRoot
 }
 
-function entityDir(entity: string): string {
-  return path.join(ueCognitionRoot(), entity)
+/** Where the report command of this repository keeps its records. */
+export function repositoryStoreRoot(): string {
+  return path.join(findRepoRoot(), 'ops', 'ue-cognition')
 }
 
-function recordPath(entity: string, id: string): string {
-  return path.join(entityDir(entity), `${id}.json`)
-}
 
 export function writeRecord<T>(entity: string, id: string, value: T, schema: ZodType<T>): T {
   const validated = schema.parse(value)
-  fs.mkdirSync(entityDir(entity), { recursive: true })
-  fs.writeFileSync(recordPath(entity, id), JSON.stringify(validated, null, 2), 'utf-8')
+  if (storeRoot === null) return validated
+  const directory = path.join(storeRoot, entity)
+  fs.mkdirSync(directory, { recursive: true })
+  fs.writeFileSync(path.join(directory, `${id}.json`), JSON.stringify(validated, null, 2), 'utf-8')
   return validated
 }
 
 export function readRecord<T>(entity: string, id: string, schema: ZodType<T>): T | null {
-  const file = recordPath(entity, id)
+  if (storeRoot === null) return null
+  const file = path.join(storeRoot, entity, `${id}.json`)
   if (!fs.existsSync(file)) return null
   return schema.parse(JSON.parse(fs.readFileSync(file, 'utf-8')))
 }
 
 export function listRecords<T>(entity: string, schema: ZodType<T>): T[] {
-  const dir = entityDir(entity)
+  if (storeRoot === null) return []
+  const dir = path.join(storeRoot, entity)
   if (!fs.existsSync(dir)) return []
   const out: T[] = []
   for (const f of fs.readdirSync(dir)) {

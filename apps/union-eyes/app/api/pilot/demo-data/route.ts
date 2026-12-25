@@ -5,6 +5,7 @@
  * DELETE /api/pilot/demo-data — Purge demo data for the org
  */
 
+import { refuseWhileHeld } from '@/lib/retention/legal-holds';
 import { withOrganizationAuth } from "@/lib/organization-middleware";
 import { hasMinRole } from "@/lib/api-auth-guard";
 import { CAPE_AUDIT_EVENTS } from "@/lib/audit/cape-audit-events";
@@ -217,6 +218,7 @@ export const DELETE = withOrganizationAuth(async (_request, context) => {
         const { employerIds, grievanceIds } = existing;
 
         if (grievanceIds.length > 0) {
+          await refuseWhileHeld(tx, organizationId, grievanceIds.map((id) => ({ dataClass: 'case_file', resourceId: id })));
           await tx
             .delete(grievances)
             .where(and(eq(grievances.organizationId, organizationId), eq(grievances.demoSeedId, existing.id), inArray(grievances.id, grievanceIds)));

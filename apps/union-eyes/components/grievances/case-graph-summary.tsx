@@ -1,5 +1,6 @@
 "use client";
 import { useTranslations } from 'next-intl';
+import { useCodeLabel } from '@/lib/client/code-labels';
 
 export function CaseGraphSummary(props: {
   graph: {
@@ -9,6 +10,7 @@ export function CaseGraphSummary(props: {
   loading?: boolean;
 }) {
   const tx = useTranslations('screens.caseGraphSummary');
+  const code = useCodeLabel();
   if (props.loading) {
     return <div className="rounded-lg border bg-white p-4 text-xs text-gray-500">{tx('loadingKnowledgeGraph')}</div>;
   }
@@ -28,7 +30,7 @@ export function CaseGraphSummary(props: {
       <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-4">
         {Object.entries(counts).map(([type, count]) => (
           <div key={type} className="rounded bg-slate-50 px-2 py-1 text-[11px]">
-            <span className="font-medium">{type}</span>: {count}
+            <span className="font-medium">{code('caseRelation', type)}</span>: {count}
           </div>
         ))}
       </div>

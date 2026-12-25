@@ -1,13 +1,14 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { Inbox, MessageSquare } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ConversationPanel } from '@/components/messages/conversation-panel';
 import { logger } from '@/lib/logger';
-import { assignmentProblem, queueFrom, threadsFrom, type AssignmentProblem, type QueueEntry, type ThreadSummary } from '@/components/messages/messages-api';
+import { assignmentProblem, queueFrom, THREAD_STEP, threadsFrom, threadsUrl, type AssignmentProblem, type QueueEntry, type ThreadSummary } from '@/components/messages/messages-api';
 
 type Translate = (key: string, values?: Record<string, string | number>) => string;
 
@@ -31,6 +32,8 @@ export function StaffMessages({ userId, initialThreadId }: { userId: string; ini
   const refreshFailed = queueStale || threadsStale;
   const [activeId, setActiveId] = useState<string | null>(initialThreadId ?? null);
   const [showArchived, setShowArchived] = useState(false);
+  const limit = useRef(THREAD_STEP);
+  const [more, setMore] = useState(false);
 
   const loadQueue = useCallback(async (quiet = false) => {
     if (!quiet) setQueueState('loading');
@@ -56,9 +59,11 @@ export function StaffMessages({ userId, initialThreadId }: { userId: string; ini
   const loadThreads = useCallback(async (quiet = false) => {
     if (!quiet) setThreadState('loading');
     try {
-      const response = await fetch('/api/messages/threads');
+      const response = await fetch(threadsUrl(limit.current));
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      setThreads(threadsFrom(await response.json()).filter((thread) => thread.viewerRole === 'assignee'));
+      const page = threadsFrom(await response.json());
+      setThreads(page.threads.filter((thread) => thread.viewerRole === 'assignee'));
+      setMore(page.more);
       setThreadState('ready');
       setThreadsStale(false);
     } catch (err) {
@@ -137,14 +142,14 @@ export function StaffMessages({ userId, initialThreadId }: { userId: string; ini
                 <Button variant="outline" size="sm" className="mt-3" onClick={() => void loadThreads()}>{t('retry')}</Button>
               </div>
             )}
-            {threadState === 'ready' && threads.length === 0 && (
+            {threadState === 'ready' && threads.length === 0 && !more && (
               <div className="rounded-lg border border-dashed p-4 text-center" data-testid="assigned-empty">
                 <MessageSquare className="mx-auto mb-2 h-6 w-6 text-muted-foreground" aria-hidden />
                 <p className="font-medium">{t('assignedEmptyTitle')}</p>
                 <p className="text-sm text-muted-foreground">{t('assignedEmptyBody')}</p>
               </div>
             )}
-            {threadState === 'ready' && threads.length > 0 && (
+            {threadState === 'ready' && (threads.length > 0 || more) && (
               <>
                 {hasArchived && (
                   <label className="mb-2 flex items-center gap-2 text-sm">
@@ -153,6 +158,9 @@ export function StaffMessages({ userId, initialThreadId }: { userId: string; ini
                   </label>
                 )}
                 <ThreadList threads={visibleThreads} activeId={activeId} onOpen={setActiveId} t={t} />
+                {more && (
+                  <Button variant="outline" size="sm" className="mt-3 w-full" data-testid="more-conversations" onClick={() => { limit.current += THREAD_STEP; void loadThreads(true); }}>{t('showMore')}</Button>
+                )}
               </>
             )}
           </section>
@@ -213,6 +221,7 @@ function ThreadList({ threads, activeId, onOpen, t }: { threads: ThreadSummary[]
 
 function QueueRow({ item, userId, onAssigned }: { item: QueueEntry; userId: string; onAssigned: () => void }) {
   const t = useTranslations('staffMessages') as unknown as Translate;
+  const code = useCodeLabel();
   const locale = useLocale();
   const [other, setOther] = useState('');
   const [busy, setBusy] = useState(false);
@@ -250,8 +259,8 @@ function QueueRow({ item, userId, onAssigned }: { item: QueueEntry; userId: stri
         <p id={titleId} className="line-clamp-2 font-medium">{item.subject}</p>
         <p className="text-xs text-muted-foreground">
           {dateFormat.format(new Date(item.createdAt))}
-          {item.category ? ` · ${item.category}` : ''}
-          {item.priority ? ` · ${t('priority', { priority: item.priority })}` : ''}
+          {item.category ? ` · ${code('messageCategory', item.category)}` : ''}
+          {item.priority ? ` · ${t('priority', { priority: code('level', item.priority) })}` : ''}
         </p>
       </div>
       {problem && <p role="alert" className="text-sm text-destructive">{t(problem)}</p>}

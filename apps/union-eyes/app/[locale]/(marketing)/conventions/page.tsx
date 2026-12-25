@@ -563,7 +563,7 @@ export default async function ConventionsPage({
                 {content.proofIntro}
               </p>
             </div>
-            <Link href="/proof" className="inline-flex items-center gap-2 text-sm font-semibold text-electric hover:text-blue-700">
+            <Link href={`/${locale}/proof`} className="inline-flex items-center gap-2 text-sm font-semibold text-electric hover:text-blue-700">
               {copy.openProofPage} <ArrowRight className="h-4 w-4" />
             </Link>
           </div>

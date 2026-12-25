@@ -3,6 +3,7 @@
  * POST /api/documents/upload - Upload document files
  */
 
+import { FORM_BODY_REQUIRED, readFormBody } from '@/lib/api/multipart-body';
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createHash } from "crypto";
@@ -133,7 +134,8 @@ export const POST = withApi(
     }
 
     // Parse form data
-    const formData = await request.formData();
+    const formData = await readFormBody(request);
+    if (!formData) return standardErrorResponse(ErrorCode.VALIDATION_ERROR, FORM_BODY_REQUIRED);
     const file = formData.get("file") as File;
     const organizationIdFromForm = formData.get("organizationId") as string;
     const folderId = formData.get("folderId") as string | null;

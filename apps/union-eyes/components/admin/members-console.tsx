@@ -6,6 +6,7 @@
 
 import { useState, useEffect } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { Users, Download, Search, Filter } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -86,6 +87,7 @@ export function buildMembersExportCsv(members: Member[], locale = "en-CA"): stri
 
 export default function MembersConsole() {
   const tx = useTranslations('screens.membersConsole');
+  const code = useCodeLabel();
   const locale = useLocale();
   const french = locale.toLowerCase().startsWith("fr");
   const { toast } = useToast();
@@ -337,11 +339,11 @@ export default function MembersConsole() {
                     <TableCell className="font-medium">{member.name ?? '—'}</TableCell>
                     <TableCell>{member.email ?? '—'}</TableCell>
                     <TableCell>
-                      <Badge variant="outline">{member.role}</Badge>
+                      <Badge variant="outline">{code('role', member.role)}</Badge>
                     </TableCell>
                     <TableCell>
                       <Badge variant={member.status === 'active' ? 'default' : 'secondary'}>
-                        {member.status}
+                        {code('memberStatus', member.status)}
                       </Badge>
                     </TableCell>
                     <TableCell>{member.department ?? '—'}</TableCell>

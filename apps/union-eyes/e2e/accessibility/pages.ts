@@ -42,6 +42,6 @@ export const REACHED_PAGES: readonly ReachedPage[] = [
     '/admin/representation-protocol', '/admin/triage', '/audits', '/operations/controls', '/settings', '/settings/data-sharing', '/settings/health-safety-intake', '/settings/institution-exit', '/settings/tenant-exit', '/structure',
   ]),
   ...pages('adminPrimary', ['/admin/ai-usage'], { afterPilot: true }),
-  ...pages('assuranceAuditor', ['/admin', '/admin/pilots', '/integrations', '/operations', '/security', '/settings/integrations'], { role: 'app_owner' }),
+  ...pages('assuranceAuditor', ['/admin', '/admin/contact-messages', '/admin/pilots', '/integrations', '/operations', '/security', '/settings/integrations'], { role: 'app_owner' }),
   ...pages('federationExecutive', ['/trust']),
 ];

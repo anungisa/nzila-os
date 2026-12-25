@@ -4,7 +4,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { BOARD, OFFICE, PEOPLE, ServedInstitution, dayAhead, daysAhead, type MatterPolicies, type Person } from '../helpers/served-institution';
+import { BOARD, CONVENTION, OFFICE, PEOPLE, ServedInstitution, dayAhead, daysAhead, type MatterPolicies, type Person } from '../helpers/served-institution';
 
 const day = '2026-05-01';
 const decision = (outcome: string) => ({ outcome, reasons: 'Synthetic reasons' });
@@ -12,8 +12,8 @@ const decided = (...acts: string[]) => ({ decisions: Object.fromEntries(acts.map
 
 /** The institution's whole policy, adopted once: who decides what, and the periods and quorums its rules read. */
 const POLICY: MatterPolicies = {
-  jurisdiction_dispute: { decisions: { decided: OFFICE, appeal_decided: BOARD } },
-  internal_discipline: decided('decided', 'appeal_decided'),
+  jurisdiction_dispute: { decisions: { decided: OFFICE, 'appeal_decided:board': BOARD, 'appeal_decided:convention': CONVENTION }, parameters: { appealDays: 30 } },
+  internal_discipline: { decisions: { decided: OFFICE, appeal_decided: BOARD }, parameters: { appealDays: 30 } },
   release_from_duty: decided('decided'),
   essential_services_agreement: decided('national_review_decided', 'version_effective'),
   workforce_adjustment: decided('decided'),
@@ -39,12 +39,15 @@ interface Path {
   opening: Record<string, unknown>;
   subject?: Person;
   early: [string, Record<string, unknown>];
+  /** Who hears its appeal, beside the officer who decides. */
+  appeal?: Person;
   steps: Array<[act: string, payload: Record<string, unknown>, answer?: string]>;
 }
 const PATHS: Path[] = [
-  { name: 'internal membership discipline: hearing, decision and appeal', type: 'internal_discipline', subject: 'member', opening: { charges: 'Synthetic breach of the code of conduct', constitutionalRefs: ['Art. 12'] },
+  { name: 'internal membership discipline: hearing, decision and appeal', type: 'internal_discipline', subject: 'member', appeal: 'boardMember', opening: { charges: 'Synthetic breach of the code of conduct', constitutionalRefs: ['Art. 12'] },
     early: ['hearing_held', { summary: 'Before any hearing was scheduled' }],
-    steps: [['hearing_scheduled', { hearingDay: day, bodyRef: 'Trial committee' }], ['hearing_held', { summary: 'Heard both sides' }], ['decided', decision('reprimand')], ['appealed', { grounds: 'A witness was refused' }],
+    steps: [['hearing_scheduled', { hearingDay: day, bodyRef: 'Trial committee' }], ['hearing_held', { summary: 'Heard both sides' }], ['decided', decision('reprimand')],
+      ['closed', { finalDisposition: 'Closed before anyone could appeal' }, 'PRECONDITION_FAILED'], ['appealed', { grounds: 'A witness was refused' }],
       ['closed', { finalDisposition: 'Closed over an open appeal' }, 'PRECONDITION_FAILED'], ['appeal_decided', decision('upheld')], ['closed', { finalDisposition: 'Reprimand upheld' }]] },
   { name: 'essential services agreement: constituency to effective version', type: 'essential_services_agreement', opening: { bargainingUnitRef: 'Unit A', employerRef: 'Employer A', summary: 'Synthetic agreement' },
     early: ['consultation_recorded', { summary: 'Before any constituency' }],
@@ -123,16 +126,19 @@ test.describe('governed matters over HTTP', () => {
   });
 
   test('governed-matters: a jurisdiction dispute goes from the executive to the board to convention, whose decision is final', async () => {
-    const id = await institution.begin('jurisdiction_dispute', { claimantComponentRef: 'Local 1', respondentComponentRef: 'Local 2', summary: 'Synthetic boundary dispute' }, null, ['vicePresident', 'boardMember']);
+    const id = await institution.begin('jurisdiction_dispute', { claimantComponentRef: 'Local 1', respondentComponentRef: 'Local 2', summary: 'Synthetic boundary dispute' }, null, ['vicePresident', 'boardMember', 'officer']);
+    const convention = await institution.mandate('officer', CONVENTION.mandateKind, [CONVENTION.power], 'vicePresident', { scope: { resourceIds: [institution.organizationId] } });
     const step = institution.act.bind(institution);
     expect(await step('boardMember', id, 'decided', decision('claimant'), institution.byBoard())).toBe('DECISION_MANDATE_NOT_HELD');
     expect(await step('vicePresident', id, 'decided', decision('claimant'), institution.byOffice())).toBe(201);
     expect(await step('president', id, 'appealed', { forum: 'convention', grounds: 'Skipping the board' })).toBe('PRECONDITION_FAILED');
     expect(await step('president', id, 'appealed', { forum: 'board', grounds: 'Boundary misread' })).toBe(201);
-    expect(await step('vicePresident', id, 'appeal_decided', { forum: 'board', ...decision('upheld') }, institution.byOffice())).toBe('DECISION_MANDATE_NOT_HELD');
+    expect(await step('vicePresident', id, 'appeal_decided', { forum: 'board', ...decision('upheld') }, institution.byOffice())).toBe('DECIDED_EARLIER');
     expect(await step('boardMember', id, 'appeal_decided', { forum: 'board', ...decision('varied') }, institution.byBoard())).toBe(201);
     expect(await step('president', id, 'appealed', { forum: 'convention', grounds: 'Final appeal' })).toBe(201);
-    expect(await step('boardMember', id, 'appeal_decided', { forum: 'convention', ...decision('upheld') }, institution.byBoard())).toBe(201);
+    // The board does not hear the appeal from its own decision.
+    expect(await step('boardMember', id, 'appeal_decided', { forum: 'convention', ...decision('upheld') }, institution.byBoard())).toBe('DECIDED_EARLIER');
+    expect(await step('officer', id, 'appeal_decided', { forum: 'convention', ...decision('upheld') }, { decisionMandateId: convention })).toBe(201);
     expect(await step('president', id, 'appealed', { forum: 'convention', grounds: 'Once more' })).toBe('PRECONDITION_FAILED');
     expect(await step('president', id, 'closed', { finalDisposition: 'Territory split as varied' })).toBe(201);
     const record = (await institution.readMatter('vicePresident', id)).data;
@@ -142,13 +148,17 @@ test.describe('governed matters over HTTP', () => {
 
   for (const path of PATHS) {
     test(`governed-matters: ${path.name}`, async () => {
-      const id = await institution.begin(path.type, path.opening, path.subject ?? null);
+      const id = await institution.begin(path.type, path.opening, path.subject ?? null, ['vicePresident', ...(path.appeal ? [path.appeal] : [])]);
       expect(['OUT_OF_SEQUENCE', 'UNKNOWN_ACT']).toContain(await institution.act('president', id, path.early[0], path.early[1]));
       for (const [act, payload, answer = 201] of path.steps) {
+        const appeal = act === 'appeal_decided';
         const decides = act in (POLICY[path.type]?.decisions ?? {});
+        // Whoever decided does not hear the appeal, and the member it concerns neither runs their own hearing nor closes it.
+        if (appeal) expect(await institution.act('vicePresident', id, act, payload, institution.byOffice())).toBe('DECIDED_EARLIER');
+        if (path.appeal && !decides && act !== 'appealed') expect(await institution.act('member', id, act, payload)).toBe('ROLE_CANNOT_RECORD');
         // The person handling the matter holds no office: only its holder decides.
         if (decides) expect(await institution.act('president', id, act, payload, institution.byOffice()), `${act} by its handler`).not.toBe(201);
-        expect([act, await institution.act(decides ? 'vicePresident' : 'president', id, act, payload, decides ? institution.byOffice() : {})]).toEqual([act, answer]);
+        expect([act, await institution.act(appeal ? path.appeal! : decides ? 'vicePresident' : 'president', id, act, payload, appeal ? institution.byBoard() : decides ? institution.byOffice() : {})]).toEqual([act, answer]);
       }
       expect((await institution.readMatter('president', id)).data.closed).toBe(true);
       expect(await institution.act('president', id, 'note_recorded', { note: 'After the end' })).toBe('MATTER_CLOSED');

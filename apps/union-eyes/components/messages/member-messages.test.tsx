@@ -46,9 +46,9 @@ const messages = [
 ]
 const base = `/api/messages/threads/${T1}`
 const open = (over: Record<string, unknown> = {}, list: unknown[] = [thread()]): Routes => ({
-  'GET /api/messages/threads': () => ({ body: { data: { threads: list } } }),
+  'GET /api/messages/threads': () => ({ body: { data: { threads: list, more: false } } }),
   [`GET ${base}`]: () => ({ body: { data: { thread: detail(over) } } }),
-  [`GET ${base}/messages`]: () => ({ body: { data: { messages } } }),
+  [`GET ${base}/messages`]: () => ({ body: { data: { messages, earlier: false } } }),
   [`POST ${base}/read`]: () => ({ body: { data: { changed: true } } }),
 })
 
@@ -70,7 +70,7 @@ afterEach(() => {
 
 describe('MemberMessages (jsdom, mocked server)', () => {
   it('shows an honest empty state, in French when asked', async () => {
-    mockServer({ 'GET /api/messages/threads': () => ({ body: { data: { threads: [] } } }) })
+    mockServer({ 'GET /api/messages/threads': () => ({ body: { data: { threads: [], more: false } } }) })
     renderMember('fr-CA')
     expect(await screen.findByText('Aucune conversation pour l’instant')).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Messages')
@@ -81,7 +81,7 @@ describe('MemberMessages (jsdom, mocked server)', () => {
     server.fetchMock.mockImplementationOnce(() => json(500, {}))
     renderMember()
     expect(await screen.findByRole('alert')).toHaveTextContent('could not be loaded')
-    server.fetchMock.mockImplementation(() => json(200, { data: { threads: [thread()] } }))
+    server.fetchMock.mockImplementation(() => json(200, { data: { threads: [thread()], more: false } }))
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByRole('button', { name: /Overtime dispute/ })).toBeInTheDocument()
   })
@@ -99,6 +99,44 @@ describe('MemberMessages (jsdom, mocked server)', () => {
     expect(screen.getAllByText(/Union ·/).length).toBe(1)
     await waitFor(() => expect(server.calls.some((c) => c.key === `POST ${base}/read`)).toBe(true))
     expect(document.body.textContent).not.toMatch(/steward|staff-|member-1/i)
+  })
+
+  it('announces that a conversation goes further back, and brings the earlier messages without losing the ones on screen', async () => {
+    let fails = true
+    const older = { ...messages[0], id: 'm0', content: 'The first thing I wrote' }
+    const server = mockServer({
+      ...open(),
+      [`GET ${base}/messages`]: () => ({ body: { data: { messages, earlier: true } } }),
+      [`GET ${base}/messages?before=m1`]: () => (fails ? { status: 500 } : { body: { data: { messages: [older], earlier: false } } }),
+      [`POST ${base}/messages`]: () => ({ status: 201, body: { data: { message: {} } } }),
+    })
+    renderMember('en-CA', { initialThreadId: T1 })
+    fireEvent.click(await screen.findByRole('button', { name: 'Show earlier messages' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Earlier messages could not be loaded')
+    fails = false
+    fireEvent.click(screen.getByRole('button', { name: 'Show earlier messages' }))
+    expect(await screen.findByText('The first thing I wrote')).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'Messages in this conversation' })).getAllByRole('listitem').map((row) => row.querySelector('p:last-child')!.textContent))
+      .toEqual(['The first thing I wrote', 'Please check my hours', 'We are looking at it', 'Thank you'])
+    expect(screen.queryByRole('button', { name: 'Show earlier messages' })).not.toBeInTheDocument()
+    // Reading the latest page again, here after a reply, keeps them.
+    fireEvent.change(screen.getByLabelText('Reply'), { target: { value: 'One more' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+    await waitFor(() => expect(server.calls.filter((c) => c.key === `GET ${base}/messages`).length).toBeGreaterThan(1))
+    await waitFor(() => expect(screen.getByLabelText('Reply')).toHaveValue(''))
+    expect(screen.getByText('The first thing I wrote')).toBeInTheDocument()
+  })
+
+  it('offers the conversations that did not fit in the list', async () => {
+    const second = '22222222-2222-4222-8222-222222222222'
+    mockServer({
+      'GET /api/messages/threads': () => ({ body: { data: { threads: [thread()], more: true } } }),
+      'GET /api/messages/threads?limit=200': () => ({ body: { data: { threads: [thread(), thread({ id: second, subject: 'An old question' })], more: false } } }),
+    })
+    renderMember('fr-CA')
+    fireEvent.click(await screen.findByRole('button', { name: 'Afficher plus de conversations' }))
+    expect(await screen.findByText('An old question')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Afficher plus de conversations' })).not.toBeInTheDocument()
   })
 
   it('sends a reply with a client request id, then reloads the conversation', async () => {
@@ -129,7 +167,7 @@ describe('MemberMessages (jsdom, mocked server)', () => {
   })
 
   it('treats a conversation the server will not show as unavailable, never as a blank page', async () => {
-    mockServer({ 'GET /api/messages/threads': () => ({ body: { data: { threads: [] } } }) })
+    mockServer({ 'GET /api/messages/threads': () => ({ body: { data: { threads: [], more: false } } }) })
     renderMember('en-CA', { initialThreadId: T1 })
     expect(await screen.findByTestId('thread-unavailable')).toHaveTextContent('Conversation not available')
     expect(screen.queryByLabelText('Reply')).not.toBeInTheDocument()
@@ -170,7 +208,7 @@ describe('MemberMessages (jsdom, mocked server)', () => {
   })
 
   it('hides archived conversations until asked, and never offers staff controls', async () => {
-    mockServer({ 'GET /api/messages/threads': () => ({ body: { data: { threads: [thread(), thread({ id: 'b'.repeat(8) + '-1111-4111-8111-111111111111', subject: 'Old matter', isArchived: true, status: 'closed' })] } } }) })
+    mockServer({ 'GET /api/messages/threads': () => ({ body: { data: { threads: [thread(), thread({ id: 'b'.repeat(8) + '-1111-4111-8111-111111111111', subject: 'Old matter', isArchived: true, status: 'closed' })], more: false } } }) })
     renderMember()
     expect(await screen.findByRole('button', { name: /Overtime dispute/ })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Old matter/ })).not.toBeInTheDocument()

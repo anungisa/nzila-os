@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, or, sql, type SQL } from 'drizzle-orm'
+import { and, desc, eq, or, sql, type SQL } from 'drizzle-orm'
 import { messages, messageThreads } from '@/db/schema/messages-schema'
 import { inAppNotifications } from '@/db/schema'
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit'
@@ -28,6 +28,9 @@ export interface ConversationActor { userId: string; organizationId: string }
  */
 export const MAX_SUBJECT = 200
 export const MAX_BODY = 5000
+/** One reading of the conversation list, and of one conversation. What does not fit is announced (`more`, `earlier`) and can be asked for. */
+export const THREAD_PAGE = 100
+export const MESSAGE_PAGE = 200
 
 export function isOpenThread(thread: { status: string; isArchived: boolean | null }): boolean {
   return thread.status === 'open' && !thread.isArchived
@@ -86,16 +89,17 @@ const readByCounterpart = sql<boolean>`EXISTS (
   WHERE r.thread_id = messages.thread_id AND r.last_read_at >= messages.created_at
     AND (CASE WHEN messages.sender_id = rt.member_id THEN r.user_id <> rt.member_id ELSE r.user_id = rt.member_id END))`
 
-export async function listThreads(tx: RLSTx, actor: ConversationActor): Promise<ThreadView[]> {
+export async function threadPage(tx: RLSTx, actor: ConversationActor, limit = THREAD_PAGE): Promise<{ threads: ThreadView[]; more: boolean }> {
   const staffLive = await staffActing(tx, actor)
-  const threads = await tx
+  const found = await tx
     .select({ thread: messageThreads, lastActivity })
     .from(messageThreads)
     .where(threadReadScope(actor, staffLive))
     .orderBy(desc(sql`coalesce(${lastActivity}, ${messageThreads.createdAt})`))
-    .limit(100)
+    .limit(limit + 1)
+  const threads = found.slice(0, limit)
   const allowed = new Set((await readableRows(tx, actor, threads.map((row) => row.thread))).map((thread) => thread.id))
-  return threads.filter(({ thread: t }) => allowed.has(t.id)).map(({ thread: t, lastActivity: last }) => ({
+  const views = threads.filter(({ thread: t }) => allowed.has(t.id)).map(({ thread: t, lastActivity: last }) => ({
     id: t.id,
     subject: t.subject,
     status: t.status,
@@ -104,8 +108,9 @@ export async function listThreads(tx: RLSTx, actor: ConversationActor): Promise<
     createdAt: iso(t.createdAt)!,
     representativeAssigned: Boolean(t.staffId),
     viewerRole: t.memberId === actor.userId ? 'member' : 'assignee',
-    purpose: t.category === 'privacy_request' ? 'privacy_request' : 'general',
-  }))
+    purpose: t.category === 'privacy_request' ? 'privacy_request' as const : 'general' as const,
+  } satisfies ThreadView))
+  return { threads: views, more: found.length > limit }
 }
 
 export async function findReadableThread(tx: RLSTx, actor: ConversationActor, threadId: string) {
@@ -129,18 +134,25 @@ function toView(m: typeof messages.$inferSelect, actor: ConversationActor, read 
   }
 }
 
-export async function listThreadMessages(tx: RLSTx, actor: ConversationActor, threadId: string): Promise<MessageView[] | null> {
+/**
+ * The latest messages of one conversation, oldest first; `before` names the earliest message already on screen and answers the
+ * ones written before it. `earlier` says that there are more, so a long conversation is never cut short without a word.
+ */
+export async function messagePage(tx: RLSTx, actor: ConversationActor, threadId: string, before?: string, limit = MESSAGE_PAGE): Promise<{ messages: MessageView[]; earlier: boolean } | null> {
   const thread = await findReadableThread(tx, actor, threadId)
   if (!thread) return null
+  // The cursor is compared in the database: a JavaScript date would drop the microseconds the order depends on.
+  const older = before
+    ? sql`(messages.created_at, messages.id) < (SELECT c.created_at, c.id FROM messages c WHERE c.id = ${before}::uuid AND c.thread_id = ${thread.id}::uuid)`
+    : undefined
   const rows = await tx
     .select({ message: messages, read: readByCounterpart })
     .from(messages)
-    .where(eq(messages.threadId, thread.id))
-    .orderBy(asc(messages.createdAt))
-    .limit(500)
-  return rows.map((r) => toView(r.message, actor, Boolean(r.read)))
+    .where(and(eq(messages.threadId, thread.id), older))
+    .orderBy(desc(messages.createdAt), desc(messages.id))
+    .limit(limit + 1)
+  return { messages: rows.slice(0, limit).reverse().map((r) => toView(r.message, actor, Boolean(r.read))), earlier: rows.length > limit }
 }
-
 
 export async function createMemberThread(tx: RLSTx, actor: ConversationActor, input: { subject: string; body: string; clientRequestId?: string }) {
   return createConversation(tx, actor, input)

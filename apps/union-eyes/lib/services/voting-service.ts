@@ -1,3 +1,4 @@
+import { ApiError } from '@/lib/api/errors';
 import { votingSessionTitleSchema } from '@/lib/voting/session-input';
 /**
  * Voting Service - Election and Ballot Management
@@ -496,7 +497,8 @@ function generateAnonymousVoterId(
     return { voterId, voterHash };
   } catch (error) {
     logger.error("Failed to generate anonymous voter ID", { error, sessionId, memberId });
-    throw new Error("Voting system initialization failed - VOTING_SECRET not configured or invalid");
+    // The deployment holds no usable ballot secret: no ballot can be cast or looked up here, and the caller is told so.
+    throw ApiError.capabilityUnavailable('Voting is not available: this deployment is not configured to protect ballots');
   }
 }
 
@@ -584,6 +586,7 @@ export async function castVote(
   } catch (error) {
     // Two ballots sent at once: the second meets the one-ballot index after both passed the look-up above.
     if (isSecondBallot(error)) throw new Error("Vote already cast");
+    if (error instanceof ApiError) throw error;
     // Neither the member nor the option is logged: together they would disclose a secret ballot.
     logger.error("Error casting vote", { error, sessionId });
     throw new Error(error instanceof Error ? error.message : "Failed to cast vote");
@@ -607,6 +610,7 @@ export async function hasVoted(
 
     return !!vote;
   } catch (error) {
+    if (error instanceof ApiError) throw error;
     logger.error("Error checking if voted", { error, sessionId, memberId });
     throw new Error("Failed to check whether the member has voted");
   }

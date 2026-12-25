@@ -153,6 +153,23 @@ export function validateRetainedProfileResults(report, profile) {
     assert.equal(test.results?.length, 1); assert.equal(test.results[0].status, 'passed'); assert.equal(test.results[0].retry, 0)
   }
 }
+/** What a stopped profile may say in public: the stage, the source line of this programme, and which source-owned
+ * scenarios did not pass, at which line of the public test. Never a message: those can quote private state. */
+export function retainedProfileStop({ profile, stage, error, report }) {
+  const sourceLine = value => {
+    const found = /(run-ue-retained-proof-qualification\.mjs|[A-Za-z0-9.-]+\.(?:spec\.ts|ts|mts|mjs))(?:\?[^:)]*)?:(\d+)/.exec(String(value ?? ''))
+    return found ? found[1] + ':' + found[2] : 'unknown'
+  }
+  const stopped = []
+  const visit = suite => {
+    for (const spec of suite.specs ?? []) for (const test of spec.tests ?? []) for (const result of test.results ?? [])
+      if (result.status !== 'passed') stopped.push({ title: String(spec.title).slice(0, 200), status: String(result.status),
+        at: result.error?.location ? path.basename(String(result.error.location.file)) + ':' + Number(result.error.location.line) : sourceLine(result.error?.stack) })
+    for (const child of suite.suites ?? []) visit(child)
+  }
+  for (const suite of report?.suites ?? []) visit(suite)
+  return { schema: 'ue.retained-profile-stop.v1', profile, stage, at: sourceLine(error?.stack), scenarios: stopped }
+}
 export function retainedQualificationAdmission(env) {
   assert.equal(process.platform, 'linux', 'Actual Linux hosted qualification only')
   assert.equal(env.GITHUB_ACTIONS, 'true'); assert.equal(env.GITHUB_REPOSITORY, 'anungisa/nzila-os')
@@ -183,15 +200,18 @@ async function profileChild(configFile) {
   assert.ok(stat.isFile() && !stat.isSymbolicLink() && !(stat.mode & 0o077))
   const config = JSON.parse(readFileSync(configFile)), { profile, candidate, environment, id, origin } = config
   assert.ok(profiles.includes(profile)); assert.equal(candidate, retainedQualificationAdmission(process.env))
+  let stage = 'capacity'
   const safe = require(path.join(app, 'e2e/proof-recovery-enabled/producer-lineage-host.ts'))
   safe.assertPrivateProducerDirectory(environment.UE_RUNTIME_STATE_DIR); safe.assertPrivateProducerFile(config.custodyFile)
   writeFileSync(path.join(output, profile + '.before-build-capacity.json'), run(process.execPath, [path.join(root, 'tooling/scripts/prepare-ue-hosted-capacity.mjs'), '--apply'], { env: baseEnv(), timeout: 420000 }) + '\n', { flag: 'wx', mode: 0o600 })
+  stage = 'prepare-build'
   const prepared = await prepareQualifiedServedBuild({ stateDirectory: environment.UE_RUNTIME_STATE_DIR, sourceSha: candidate,
     engineeringDirectory: path.join(root, 'artifacts/ue-v2-next-ci'), operatorUrl: operatorUrl(environment) })
   // All three preparations complete before any Next child starts. Each opaque
   // handle verifies identical retained executable bytes at admission.
   write(path.join(environment.UE_RUNTIME_STATE_DIR, 'prepared.json'), { profile, candidate, runtimeArtifact: prepared.runtimeArtifact })
   await waitFor(() => { assert.ok(existsSync(path.join(sourceState, 'all-profiles-prepared.json'))) }, 180000)
+  stage = 'start-application'
   const launchIntent = path.join(environment.UE_RUNTIME_STATE_DIR, 'next-launch-intent.json')
   write(launchIntent, { candidate, profile, origin })
   let pid, record
@@ -202,6 +222,7 @@ async function profileChild(configFile) {
     write(path.join(environment.UE_RUNTIME_STATE_DIR, 'next-process.json'), record)
     await waitFor(async () => { const response = await fetch(new URL('/api/ready', origin), { signal: AbortSignal.timeout(10000) });
       const body = await response.json(); assert.ok(response.ok && body.checks?.fieldEncryption === 'ok') }, Math.min(480000, remainingBudget()))
+    stage = 'admit-runtime'
     const admission = await writeOwnedServedRuntimeAdmission({ prepared, pid, origin })
     const profileState = environment.UE_RUNTIME_STATE_DIR, fixture = path.join(profileState, 'served-manifest.json'), phaseId = 'proof-recovery-enabled-' + profile, report = path.join(profileState, 'served-phase-' + phaseId + '.json')
     const testing = { ...baseEnv(), ...environment, UE_RUNTIME_OPERATOR_DATABASE_URL: operatorUrl(environment),
@@ -211,8 +232,10 @@ async function profileChild(configFile) {
       UE_PROOF_RECOVERY_SERVED_ARTIFACTS: path.join(profileState, 'browser-artifacts'),
       UE_PROOF_RECOVERY_EXPECTED_ARTIFACT_ID: admission.runtimeBinding.servedBuild.artifactId,
       UE_PROOF_RECOVERY_CLONE_CUSTODY_FILE: config.custodyFile, UE_RUNTIME_CANDIDATE_SHA: candidate }
+    stage = 'prepare-manifest'
     run(process.execPath, ['--import', 'tsx', path.join(app, 'e2e/proof-recovery-enabled/prepare-manifest.ts'),
       path.join(sourceState, 'retained-original-producers', profile + '.producer-input.json'), fixture], { env: testing, timeout: 180000 })
+    stage = 'served-phase'
     run(process.execPath, ['--import', 'tsx', path.join(app, 'e2e/helpers/run-served-phase.ts'), '--run-owned', phaseId],
       { cwd: root, env: testing, timeout: Math.min(15 * 60000, remainingBudget()) })
     copyFileSync(path.join(profileState, 'served-phase-' + phaseId + '.receipt.json'), path.join(output, profile + '.phase-receipt.json'))
@@ -220,6 +243,13 @@ async function profileChild(configFile) {
     copyFileSync(report, path.join(output, profile + '.playwright.json'))
     copyFileSync(admission.bindingFile.path, path.join(output, profile + '.served-admission.json'))
     copyFileSync(config.custodyFile, path.join(output, profile + '.physical-restore.json'))
+  } catch (error) {
+    // Without this, five hours of work end in one fixed sentence that names neither the profile nor the stage.
+    const file = path.join(environment.UE_RUNTIME_STATE_DIR, 'served-phase-proof-recovery-enabled-' + profile + '.json')
+    let report
+    try { report = JSON.parse(readFileSync(file, 'utf8')) } catch { report = undefined }
+    write(path.join(output, profile + '.stopped.json'), retainedProfileStop({ profile, stage, error, report }))
+    throw error
   } finally {
     assertPrivateQualifiedCleanup(environment.UE_RUNTIME_STATE_DIR)
     if (record) await stopRecordedNext(record, Number(new URL(origin).port))

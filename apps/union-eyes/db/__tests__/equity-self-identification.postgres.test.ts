@@ -2,7 +2,7 @@
  * Equity self-identification on the canonical schema through the served routes (UEQ-SVC-04): voluntary and consent-bound,
  * readable only by the member, withdrawable with erasure, and disclosed only as suppressed aggregates under an explicit grant.
  */
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import type pg from 'pg'
 import postgres from 'postgres'
@@ -114,6 +114,10 @@ describe.skipIf(!URL)('equity self-identification on the canonical schema', () =
     for (const other of [peer, officer, foreign]) expect((await call('selfIdentify', 'GET', other)).data.data).toBeNull()
     const stored = (await admin.query(`SELECT encrypted_payload::text AS payload FROM equity_self_identification_records WHERE subject_user_id = $1`, [member.id])).rows[0].payload
     expect(stored).not.toContain('woman')
+    // The digest that outlives a withdrawal, on the record and in the audit log, is not of the answers: those could be guessed from it.
+    const ofAnswers = createHash('sha256').update(JSON.stringify(identity)).digest('hex')
+    expect((await admin.query(`SELECT payload_digest AS digest FROM equity_self_identification_records WHERE subject_user_id = $1`, [member.id])).rows[0].digest).not.toBe(ofAnswers)
+    expect((await admin.query(`SELECT count(*)::int AS n FROM audit_logs WHERE details::text LIKE '%' || $1 || '%'`, [ofAnswers])).rows[0].n).toBe(0)
     // Withdrawal erases the payload; the member reads nothing afterwards.
     expect((await call('consent', 'DELETE', member, { reason: 'I no longer consent' })).data).toMatchObject({ status: 'withdrawn', erasedRecords: 1 })
     expect((await admin.query(`SELECT encrypted_payload IS NULL AS erased, deleted_at IS NOT NULL AS deleted FROM equity_self_identification_records WHERE subject_user_id = $1`, [member.id])).rows[0])

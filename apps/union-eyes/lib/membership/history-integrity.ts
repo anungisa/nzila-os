@@ -1,4 +1,5 @@
 /** Member history is evidence, never membership, standing, assignment or access authority. */
+import { administrationSuspended } from '@/lib/auth/office-standing'
 import { randomUUID } from 'node:crypto'
 import { and, desc, eq, getTableColumns, lt, or, sql } from 'drizzle-orm'
 import { memberHistoryEvents } from '@/db/schema/member-profile-v2-schema'
@@ -75,7 +76,7 @@ async function authorize(tx: RLSTx, input: Context, writing: boolean) {
   )
   if (actor.length !== 1 || target.length !== 1)
     throw new MemberHistoryError(404, 'Member history not found')
-  const administrator = actor[0].role === 'admin'
+  const administrator = actor[0].role === 'admin' && !(await administrationSuspended({ userId: input.actorUserId, organizationId: input.organizationId }, tx))
   if ((writing || input.actorUserId !== input.memberUserId) && !administrator) {
     throw new MemberHistoryError(403, 'Direct organization administration is required')
   }

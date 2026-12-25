@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { useQuery } from "@tanstack/react-query";
 import { ApiShapeError, envelopeData, apiFailureFrom, failureLanguage, userFailureText } from "@/lib/client/api-envelope";
 import { useOperationalHealth } from "./use-operational-health";
@@ -97,6 +98,7 @@ function formatTime(dateStr: string | null, locale: string): string {
 
 export function IngestionMonitor() {
   const tx = useTranslations('screens.ingestionMonitor');
+  const code = useCodeLabel();
   const statusConfig: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline"; icon: typeof CheckCircle2 }> = {
     pending: { label: tx('pending'), variant: "outline", icon: Clock },
     running: { label: tx('running'), variant: "secondary", icon: Loader2 },
@@ -238,7 +240,7 @@ export function IngestionMonitor() {
                       </TableCell>
                       <TableCell>
                         <Badge variant="outline" className="text-xs">
-                          {job.triggerType}
+                          {code('ingestionTrigger', job.triggerType)}
                         </Badge>
                       </TableCell>
                       <TableCell>

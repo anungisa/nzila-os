@@ -9,6 +9,7 @@ import {
   getCorrespondenceById,
   signCorrespondence,
 } from "@/lib/services/correspondence-service";
+import { requireSignatureOnRecord } from "@/lib/correspondence/signer-identity";
 import { trustedClientAddress } from "@nzila/platform-auth/client-address";
 
 const signSchema = z.object({
@@ -30,6 +31,8 @@ export const POST = withApi(
     if (!existing || existing.organizationId !== organizationId) {
       throw ApiError.notFound("Correspondence");
     }
+
+    await requireSignatureOnRecord({ organizationId, userId: userId!, role: user?.role }, body.signatureId);
 
     const updated = await signCorrespondence(id, {
       signatureId: body.signatureId,

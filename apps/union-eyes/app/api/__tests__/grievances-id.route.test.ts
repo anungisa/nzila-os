@@ -12,6 +12,7 @@ const m = vi.hoisted(() => ({
   trackPilotEvent: vi.fn(),
   requireKernelCaseAction: vi.fn(),
   getCaseActor: vi.fn(),
+  readImportedHistory: vi.fn(),
 }))
 
 vi.mock(
@@ -26,6 +27,7 @@ vi.mock('@/lib/db/with-rls-context', () => ({
   withSystemContext: async (fn: any) => fn({}),
 }))
 
+vi.mock('@/lib/cases/imported-history', () => ({ readImportedHistory: m.readImportedHistory }))
 vi.mock('@/db/db', () => ({ db: m.db }))
 vi.mock('@/lib/services/case-access-service', () => ({
   getEffectiveCaseAccess: m.getEffectiveCaseAccess,
@@ -56,6 +58,7 @@ describe('grievances/[id] route', () => {
     resetCaller()
     caller.params = { id: G }
     m.selectQueue = []
+    m.readImportedHistory.mockResolvedValue([{ id: 'h-1', kind: 'event', value: { notes: 'Imported note' } }])
     m.getEffectiveCaseAccess.mockResolvedValue({
       canViewCase: true,
       canManageAssignments: true,
@@ -235,12 +238,14 @@ describe('grievances/[id] route', () => {
     expect(body.data).toMatchObject({
       title: 'Synthetic case',
       events: [{ notes: null }],
+      importedHistory: [],
       documents: [],
       collaborators: [],
       effectiveAccess: { canViewCase: true, canViewInternal: false },
     })
     expect(body.data).not.toHaveProperty('background')
     expect(JSON.stringify(body)).not.toContain('Internal staff note')
+    expect(m.readImportedHistory).not.toHaveBeenCalled()
     expect(m.requireKernelCaseAction).toHaveBeenCalledWith(
       expect.anything(),
       { userId: 'u1', organizationId: 'org_1' },

@@ -204,7 +204,7 @@ export function BenchmarkView({ canSaveSnapshot = false }: { canSaveSnapshot?: b
             <SelectContent>
               <SelectItem value="all">{t("jurisdictionAll")}</SelectItem>
               {JURISDICTIONS.map((j) => (
-                <SelectItem key={j} value={j}>{j}</SelectItem>
+                <SelectItem key={j} value={j}>{code('jurisdiction', j)}</SelectItem>
               ))}
             </SelectContent>
           </Select>
@@ -310,7 +310,7 @@ export function BenchmarkView({ canSaveSnapshot = false }: { canSaveSnapshot?: b
                           <TableCell className="font-medium">{c.title}</TableCell>
                           <TableCell>{c.employer}</TableCell>
                           <TableCell>{c.union}</TableCell>
-                          <TableCell>{c.jurisdiction || "—"}</TableCell>
+                          <TableCell>{c.jurisdiction ? code('jurisdiction', c.jurisdiction) : "—"}</TableCell>
                           <TableCell>
                             <Badge variant={c.comparability === "exact" ? "default" : "secondary"}>
                               {t(`comparability.${c.comparability}`)}

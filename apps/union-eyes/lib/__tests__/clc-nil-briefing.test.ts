@@ -31,7 +31,6 @@ function makeSectorSignal(overrides: Partial<SectorSignal> = {}): SectorSignal {
     clauseCount: 20,
     precedentCount: 5,
     totalCitations: 30,
-    totalViews: 100,
     uniqueOrgs: 4,
     topClauseTypes: [{ clauseType: 'wages', count: 12 }],
     ...overrides,
@@ -57,7 +56,6 @@ function makeKnowledgeIndex(overrides: Partial<SharedKnowledgeIndex> = {}): Shar
     totalClauses: 200,
     totalPrecedents: 50,
     totalCitations: 120,
-    totalViews: 800,
     uniqueOrgs: 8,
     topCited: [
       { id: 'c1', title: 'Wage parity clause', type: 'clause', citationCount: 15, sector: 'Healthcare' },

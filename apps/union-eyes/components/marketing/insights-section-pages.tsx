@@ -247,7 +247,7 @@ export function InsightsDoctrinePageView({ locale, contextMode = 'executive' }: 
           detail: 'Le contexte critique vit souvent dans les personnes plutôt que dans des systèmes organisationnels révisables.',
         },
         {
-          title: 'Accumulation de derive de gouvernance',
+          title: 'Accumulation de dérive de gouvernance',
           detail: 'Les variations d’interprétation s’accumulent jusqu’à ce qu’une transition expose une fragilité structurelle.',
         },
         {
@@ -257,7 +257,11 @@ export function InsightsDoctrinePageView({ locale, contextMode = 'executive' }: 
       ]
     : realizationMomentsEn;
 
-  const adaptiveNarrativePathway = rotateNarrativePathway(localizedNarrativePathway, contextMode);
+  // The entry point of a mode is named by the English stage, so the order is the same in both languages.
+  const adaptiveNarrativePathway = rotateNarrativePathway(
+    localizedNarrativePathway.map((shown, index) => ({ stage: narrativePathwayEn[index]!.stage, shown })),
+    contextMode,
+  ).map(({ shown }) => shown);
 
   return (
     <div className="institution-shell min-h-screen">

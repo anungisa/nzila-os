@@ -352,7 +352,7 @@ export function CommitteeWorkspace({
               variant={committee.status === "active" ? "default" : "secondary"}
               className="capitalize"
             >
-              {committee.status}
+              {code('committeeStatus', committee.status)}
             </Badge>
           </div>
         </div>
@@ -571,7 +571,7 @@ export function CommitteeWorkspace({
                                       variant={d.outcome === "carried" ? "default" : "secondary"}
                                       className="capitalize text-xs"
                                     >
-                                      {d.outcome}
+                                      {code('motionOutcome', d.outcome)}
                                     </Badge>
                                   )}
                                   <span>{d.description || <span className="italic text-muted-foreground">{tx('noDescriptionRecorded')}</span>}</span>
@@ -679,7 +679,7 @@ export function CommitteeWorkspace({
                         </div>
                       </div>
                       {doc.category && (
-                        <Badge variant="outline" className="capitalize text-xs">{doc.category}</Badge>
+                        <Badge variant="outline" className="capitalize text-xs">{code('committeeDocumentCategory', doc.category)}</Badge>
                       )}
                     </div>
                   ))}

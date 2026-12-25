@@ -62,10 +62,12 @@ describe('service probes', () => {
       process.env.UPSTASH_REDIS_REST_TOKEN = 'token';
       vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 503 })));
       expect(await probeCache()).toMatchObject({ state: 'degraded', note: 'ping returned 503' });
-      vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('socket hang up'); }));
+      vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('getaddrinfo ENOTFOUND store.internal'); }));
       const unreachable = await probeCache();
       expect(unreachable.state).toBe('degraded');
       expect(unreachable.note).toMatch(/unreachable/i);
+      // The note is shown on the public status page: it never names a host.
+      expect(JSON.stringify(unreachable)).not.toContain('store.internal');
     });
   });
 

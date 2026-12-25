@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { MATTER_TYPES, MATTER_TYPE_KEYS } from '../definitions'
-import { admitAct, governedMatterPolicySchema, isClosed, rosterOf, type RecordedAct } from '../rules'
+import { admitAct, decisionNames, governedMatterPolicySchema, isClosed, mayRecord, readGovernedMatterPolicy, rosterOf, type RecordedAct } from '../rules'
 
 const opened = (payload: Record<string, unknown> = {}): RecordedAct => ({
   act: 'opened', revision: 1, payload: { openedBy: 'handler-a', openerRole: 'handler', ...payload },
@@ -18,6 +18,7 @@ const base = {
   evidenceRef: null as string | null,
   actorRole: 'handler' as string | null,
   actorIsOpener: true,
+  actorUserId: 'handler-a',
   decisionMandateId: null as string | null,
   policy,
   openingPayload: {} as Record<string, unknown>,
@@ -226,7 +227,7 @@ describe('a step that depends on a decision depends on how it was decided', () =
       ...base, type: MATTER_TYPES[type], act, payload, openingPayload: opening, evidenceRef: 'owned:evidence', decisionMandateId: 'm',
       history: [opened(opening), ...acts.map(([name, body], i) => ({ act: name, revision: i + 2, payload: body }))],
       policy: governedMatterPolicySchema.parse({ schema: 'ue.governed-matters.v1', types: { [type]: { decisions: Object.fromEntries(
-        Object.entries(MATTER_TYPES[type].acts).filter(([, d]) => d.decision).map(([name], i) => [name, { mandateKind: i % 2 ? 'governance_review' : 'executive_office', power: 'approve' }])) } } }),
+        decisionNames(MATTER_TYPES[type]).filter((name) => name !== 'reopened').map((name, i) => [name, { mandateKind: i ? 'governance_review' : 'executive_office', power: `approve_${i}` }])) } } }),
     })
   const day = '2026-05-01'
   const refused = (r: ReturnType<typeof step>, en: RegExp) => {
@@ -279,9 +280,47 @@ describe('a step that depends on a decision depends on how it was decided', () =
 
   it('those who decided a dispute may not be adopted to hear its appeal', () => {
     const same = { mandateKind: 'executive_office', power: 'approve' }
-    const adopt = (appeal: Record<string, string>) => governedMatterPolicySchema.safeParse({ schema: 'ue.governed-matters.v1', types: { jurisdiction_dispute: { decisions: { decided: same, appeal_decided: appeal } } } }).success
-    expect(adopt(same)).toBe(false)
-    expect(adopt({ mandateKind: 'governance_review', power: 'approve' })).toBe(true)
+    const adopt = (decisions: Record<string, Record<string, string>>) => governedMatterPolicySchema.safeParse({ schema: 'ue.governed-matters.v1', types: { jurisdiction_dispute: { decisions: { decided: same, ...decisions } } } })
+    const board = { mandateKind: 'governance_review', power: 'issue_finding' }
+    expect(adopt({ 'appeal_decided:board': same }).success).toBe(false)
+    expect(adopt({ 'appeal_decided:convention': same }).success).toBe(false)
+    expect(adopt({ 'appeal_decided:board': board, 'appeal_decided:convention': board }).success, 'the board and convention are two bodies').toBe(false)
+    expect(adopt({ 'appeal_decided:board': board, 'appeal_decided:convention': { ...board, power: 'monitor' } }).success).toBe(true)
+    expect(adopt({ appeal_decided: board }).error?.issues[0].message).toMatch(/name appeal_decided:board and appeal_decided:convention/)
+  })
+
+  it('a type whose adopted entry can no longer be read confers nothing, and the others stand', () => {
+    const board = { mandateKind: 'governance_review', power: 'issue_finding' }
+    const read = readGovernedMatterPolicy({ schema: 'ue.governed-matters.v1', types: { jurisdiction_dispute: { decisions: { appeal_decided: board } }, release_from_duty: { decisions: { decided: board } } } })
+    expect(Object.keys(read!.types)).toEqual(['release_from_duty'])
+    for (const content of [null, {}, { schema: 'other', types: { release_from_duty: { decisions: { decided: board } } } }]) expect(readGovernedMatterPolicy(content)).toBeNull()
+  })
+
+  it('nobody who decided hears the appeal, and nobody closes a decision before it can be appealed', () => {
+    const type = MATTER_TYPES.internal_discipline
+    const at = (days: number) => new Date(Date.parse('2026-05-01T00:00:00Z') + days * 86_400_000)
+    const history: RecordedAct[] = [opened(), { act: 'hearing_held', revision: 2, payload: {} }, { act: 'decided', revision: 3, payload: { outcome: 'reprimand' }, recordedBy: 'body-c', recordedAt: at(0).toISOString() }]
+    const adopted = (parameters: Record<string, number>) => governedMatterPolicySchema.parse({ schema: 'ue.governed-matters.v1', types: { internal_discipline: { decisions: { appeal_decided: { mandateKind: 'governance_review', power: 'issue_finding' } }, parameters } } })
+    const close = (parameters: Record<string, number>, now: Date) => admitAct({ ...base, type, history, act: 'closed', payload: { finalDisposition: 'Final' }, policy: adopted(parameters), now })
+    refused(close({}, at(90)), /has not adopted appealDays/)
+    refused(close({ appealDays: 30 }, at(29)), /appeal period has not ended/)
+    expect(close({ appealDays: 30 }, at(30))).toMatchObject({ ok: true })
+    const appealed = [...history, { act: 'appealed', revision: 4, payload: {} }]
+    const hear = (actorUserId: string) => admitAct({ ...base, type, history: appealed, act: 'appeal_decided', payload: { outcome: 'upheld', reasons: 'Reviewed' }, policy: adopted({}), actorRole: 'body_member', actorUserId, decisionMandateId: 'm' })
+    expect(hear('body-c')).toEqual({ ok: false, refusal: 'DECIDED_EARLIER' })
+    expect(hear('body-d')).toMatchObject({ ok: true })
+  })
+
+  it('no reader of a matter records its steps: an observer nothing, the member concerned only what is theirs to say', () => {
+    for (const type of Object.values(MATTER_TYPES)) for (const [act, definition] of Object.entries(type.acts)) {
+      if (definition.decision) continue
+      expect(mayRecord(type, act, 'observer', false), `${type.key}.${act} by an observer`).toBe(false)
+      expect(mayRecord(type, act, null, false), `${type.key}.${act} by nobody`).toBe(false)
+      expect(mayRecord(type, act, 'handler', false), `${type.key}.${act} by its handler`).toBe(true)
+    }
+    const own = Object.values(MATTER_TYPES).flatMap((type) => Object.entries(type.acts).filter(([act, d]) => !d.decision && mayRecord(type, act, 'subject', false)).map(([act]) => `${type.key}.${act}`))
+    expect(own.sort()).toEqual(['access_request.authorization_recorded', 'election_conduct.appeal_recorded', 'internal_discipline.appealed', 'jurisdiction_dispute.appealed',
+      'release_from_duty.closed', 'release_from_duty.evidence_recorded', 'workforce_adjustment.choice_recorded'])
   })
 
   it('internal discipline takes one appeal at a time and does not close over a waiting one', () => {

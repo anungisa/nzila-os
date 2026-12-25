@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import '@testing-library/jest-dom/vitest'
 import { ProvisioningImport, organizationFileRows } from '../provisioning-import'
 
-vi.mock('next-intl', () => ({ useLocale: () => 'fr-CA' }))
+vi.mock('next-intl', async () => (await import('@/tests/support/catalog-next-intl')).catalogNextIntl(() => 'fr-CA'))
 const csv = 'code,parentCode,name,slug,type,region\nNAT,,National,national-example,union,ON\n001,NAT,Branche,branch-example,local,QC'
 const answer = (status: number, data: unknown) => new Response(JSON.stringify({ data }), { status, headers: { 'Content-Type': 'application/json' } })
 const fetchMock = vi.fn<typeof fetch>()

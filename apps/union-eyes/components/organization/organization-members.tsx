@@ -7,6 +7,7 @@
 
 import { useState, useEffect, useCallback } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -101,6 +102,7 @@ const EXPORT_COLUMNS: CSVColumn<Member>[] = [
 
 export function OrganizationMembers({ organizationId, className }: OrganizationMembersProps) {
   const tx = useTranslations('screens.organizationMembers');
+  const code = useCodeLabel();
   const locale = useLocale();
   const copy = locale.toLowerCase().startsWith("fr") ? COPY.fr : COPY.en;
   const [members, setMembers] = useState<Member[]>([]);
@@ -248,7 +250,7 @@ export function OrganizationMembers({ organizationId, className }: OrganizationM
                     </TableCell>
                     <TableCell>
                       <Badge variant={member.role === "admin" ? "default" : "secondary"}>
-                        {member.role}
+                        {code('role', member.role)}
                       </Badge>
                     </TableCell>
                     <TableCell>
@@ -259,7 +261,7 @@ export function OrganizationMembers({ organizationId, className }: OrganizationM
                           member.status === "inactive" && "border-gray-500 text-gray-700"
                         )}
                       >
-                        {member.status}
+                        {code('memberStatus', member.status)}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">

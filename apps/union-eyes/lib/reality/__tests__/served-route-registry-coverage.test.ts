@@ -1,9 +1,9 @@
 /**
  * What the registry says about the served routes.
  *
- * Complete for the families in SERVED_FAMILIES: every route in them is owned by a serving entry. Not complete for the whole
- * application: the top-level route families in FAMILIES_WITHOUT_AN_ENTRY have none yet. That list may only shrink, so a new
- * family without an entry fails. An entry that says NOT_IMPLEMENTED must own a route that refuses and that nothing schedules.
+ * Every route file has an owner: an entry that names it, or the product area of its folder (lib/reality/served-areas.ts). Every route
+ * that serves has an owner that says it serves. The families in SERVED_FAMILIES are held to more: their routes are named by an entry of
+ * their own. An entry that says NOT_IMPLEMENTED must own only routes that refuse and that nothing schedules.
  *
  * The registry is the one place the product states what a capability really does. A family of routes that is served but
  * owned by no entry (or only by an entry that says NOT_IMPLEMENTED) makes the registry silently wrong. The route set is read
@@ -14,6 +14,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import scheduled from '../../operations/scheduled-jobs.json'
 import { CAPABILITY_REGISTRY, type Capability } from '../capability-registry'
+import { SERVED_AREAS } from '../served-areas'
 
 const APP_ROOT = path.resolve(__dirname, '..', '..', '..')
 
@@ -122,54 +123,63 @@ describe('served capability families in the registry', () => {
   })
 })
 
-/** Top-level folders of app/api that no registry entry owns yet. Remove a name when its entry is written; never add one. */
-const FAMILIES_WITHOUT_AN_ENTRY = [
-  'activities', 'agreements', 'alerts', 'analytics', 'arbitration', 'arbitrations', 'arrears', 'assurance', 'audits',
-  'auth_core', 'bargaining', 'bargaining-notes', 'billing', 'breaks', 'bulk-import', 'calendar', 'calendars', 'case-studies',
-  'cba-intelligence', 'cbas', 'claim-deadlines', 'clause-library', 'clauses', 'clc', 'cnesst', 'cognition', 'committees',
-  'compliance', 'consent', 'contact', 'content', 'continuity', 'contracts', 'cope', 'currency', 'dashboard', 'deadlines',
-  'debug', 'deprecations', 'dispatch', 'docs', 'documents', 'education', 'employer-execution', 'employers', 'entitlements',
-  'evidence', 'executive', 'exports', 'extensions', 'external', 'external-data', 'feature-flags', 'federations',
-  'finance', 'gdpr', 'graphql', 'grievance-deadlines', 'health', 'healthwelfare', 'icra', 'intelligence', 'jurisdiction',
-  'jurisdiction-rules', 'labour-standards', 'locals', 'location', 'meeting-rooms', 'member', 'messages', 'messaging',
-  'metrics', 'ml', 'mobile', 'movement-insights', 'negotiations', 'oci', 'ocra', 'onboarding', 'org', 'organization',
-  'payments', 'portal', 'precedents', 'profile', 'ready', 'reconciliation', 'reports', 'reviews', 'rewards', 'satisfaction',
-  'scim', 'search', 'security', 'settings', 'signatures', 'staging-proof', 'status', 'storage', 'strike-fund', 'support',
-  'targets', 'tenant', 'test-auth', 'testimonials', 'union-eyes', 'units', 'upload', 'users', 'v2',
-  'version', 'vocabulary', 'voice', 'wcb', 'workbench', 'workbook', 'workflow', 'worksites', 'workspace',
-] as const
-
-describe('every route family against the registry', () => {
-  const allRoutes = routeFiles('app/api')
-  const ownedPaths = CAPABILITY_REGISTRY.flatMap((capability) => capability.ownedBy.map(normalize))
-  const familyOf = (route: string) => route.split('/')[2]
-  const families = [...new Set(allRoutes.map(familyOf))]
-  const hasEntry = (family: string) =>
-    allRoutes.some((route) => familyOf(route) === family && ownedPaths.some((owned) => owned === route || route.startsWith(`${owned.replace(/\/$/, '')}/`)))
-
-  it('finds no route family without an entry beyond the named backlog, and no name in the backlog that has one', () => {
-    expect(allRoutes.length).toBeGreaterThan(1000)
-    expect(families.filter((family) => !hasEntry(family)).sort()).toEqual([...FAMILIES_WITHOUT_AN_ENTRY].sort())
-  })
-})
-
 /** The helpers through which a handler answers HTTP 501, or states that a person must make the determination. */
-const REFUSAL = /\bnotImplemented\(|\b501\b|\bNOT_IMPLEMENTED\b|\b(?:retiredHandler|emergencyNotImplemented|capabilityNotImplementedResponse|recordsASendOnly|retiredFinancialRoute|requireContainedStorageAuthority)\(|LEGAL_REVIEW_REQUIRED/
+const REFUSAL = /\bnotImplemented\(|\b501\b|\bNOT_IMPLEMENTED\b|\b(?:retiredHandler|emergencyNotImplemented|capabilityNotImplementedResponse|recordsASendOnly|retiredFinancialRoute|requireContainedStorageAuthority|containedStorageHandlers|containedStorageRefusal|requireBaseFinancialAuthority|requireRewardsInstitutionalAuthority)\(|LEGAL_REVIEW_REQUIRED/
 const REFUSAL_HELPERS = [
   'lib/api/retired-route.ts', 'lib/emergency/not-implemented.ts', 'lib/finance/financial-authority.ts', 'lib/api/records-a-send-only.ts',
-  'lib/reality/contained-storage.ts',
+  'lib/reality/contained-storage.ts', 'lib/finance/base-release-boundary.ts',
 ]
 const withoutComments = (source: string) => source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
 const scheduledRoutes = new Set(scheduled.jobs.map((job) => `app${job.path}/route.ts`))
 
+/** Withdrawn routes, as the route scanner classifies them (lib/__tests__/route-coverage-manifest.test.ts keeps the manifest current). */
+const withdrawn = new Set(
+  (JSON.parse(readFileSync(path.join(APP_ROOT, '../../docs/union-eyes/convergence/register/ue-route-coverage-manifest.json'), 'utf8')) as { routes: { route: string; guard: string }[] })
+    .routes.filter((entry) => entry.guard === 'RETIRED').map((entry) => `app/api/${entry.route}`),
+)
+const refuses = (route: string) => withdrawn.has(route) || REFUSAL.test(withoutComments(readFileSync(path.join(APP_ROOT, route), 'utf8')))
+/** An entry owns a route by naming its file or a folder above it. */
+const owns = (capability: Pick<Capability, 'ownedBy'>, route: string) =>
+  capability.ownedBy.map(normalize).some((owned) => owned === route || route.startsWith(`${owned.replace(/\/$/, '')}/`))
+
+describe('every route against the registry', () => {
+  const allRoutes = routeFiles('app/api')
+
+  it('finds no route without an entry', () => {
+    expect(allRoutes.length).toBeGreaterThan(1000)
+    expect(allRoutes.filter((route) => !CAPABILITY_REGISTRY.some((capability) => owns(capability, route)))).toEqual([])
+  })
+
+  it('finds no route that serves and is owned only by entries that say it does not', () => {
+    const contradicted = allRoutes.filter((route) => !refuses(route)
+      && !CAPABILITY_REGISTRY.some((capability) => !NOT_SERVING.has(capability.state) && owns(capability, route)))
+    expect(contradicted).toEqual([])
+  })
+
+  it('names in every area only folders that exist, each with a route, once, and tests that exist', () => {
+    const folders = SERVED_AREAS.flatMap((area) => area.ownedBy)
+    expect(folders.filter((folder) => routeFiles(folder).length === 0)).toEqual([])
+    expect(new Set(folders).size).toBe(folders.length)
+    const cited = SERVED_AREAS.flatMap((area) => area.evidence.map((line) => line.split(' ')[0]!))
+    expect([...new Set(cited)].filter((file) => !existsSync(path.join(APP_ROOT, file)))).toEqual([])
+    // Beyond the two checks every area cites, at least one test of its own.
+    expect(SERVED_AREAS.filter((area) => area.evidence.length < 3).map((area) => area.id)).toEqual([])
+  })
+
+  it('claims of no area that it was observed on a deployment', () => {
+    expect(SERVED_AREAS.filter((area) => !['LIMITED', 'NOT_IMPLEMENTED'].includes(area.state))).toEqual([])
+  })
+})
+
 /** Why an entry that says NOT_IMPLEMENTED is wrong about the routes it owns. */
 function staleRefusals(capability: Pick<Capability, 'id' | 'ownedBy'>): string[] {
-  return capability.ownedBy.map(normalize).filter((owned) => owned.endsWith('/route.ts')).flatMap((route) => {
-    if (!existsSync(path.join(APP_ROOT, route))) return [`${capability.id}: ${route} does not exist`]
-    return [
-      ...(REFUSAL.test(withoutComments(readFileSync(path.join(APP_ROOT, route), 'utf8'))) ? [] : [`${capability.id}: ${route} never answers 501`]),
+  return capability.ownedBy.map(normalize).filter((owned) => owned.startsWith('app/api/')).flatMap((owned) => {
+    const routes = routeFiles(owned)
+    if (routes.length === 0) return [`${capability.id}: ${owned} does not exist`]
+    return routes.flatMap((route) => [
+      ...(refuses(route) ? [] : [`${capability.id}: ${route} never answers 501`]),
       ...(scheduledRoutes.has(route) ? [`${capability.id}: ${route} is scheduled`] : []),
-    ]
+    ])
   })
 }
 
@@ -182,6 +192,11 @@ describe('entries that say NOT_IMPLEMENTED', () => {
     expect(staleRefusals({ id: 'STALE', ownedBy: ['app/api/cron/billing-lifecycle/route.ts'] })).toEqual([
       'STALE: app/api/cron/billing-lifecycle/route.ts never answers 501',
       'STALE: app/api/cron/billing-lifecycle/route.ts is scheduled',
+    ])
+    // A folder is only as withdrawn as every route in it.
+    expect(staleRefusals({ id: 'STALE', ownedBy: ['app/api/worksites'] }).sort()).toEqual([
+      'STALE: app/api/worksites/[id]/route.ts never answers 501',
+      'STALE: app/api/worksites/route.ts never answers 501',
     ])
   })
 

@@ -39,6 +39,8 @@ export type MatterPolicies = Record<string, { decisions: Record<string, Decision
 
 export const OFFICE: Decision = { mandateKind: 'executive_office', power: 'approve' };
 export const BOARD: Decision = { mandateKind: 'governance_review', power: 'issue_finding' };
+/** A convention's own seat: not the power the board decides under. */
+export const CONVENTION: Decision = { mandateKind: 'governance_review', power: 'request_corrective_action' };
 export const daysAhead = (days: number): string => new Date(Date.now() + days * 86_400_000).toISOString();
 export const dayAhead = (days: number): string => daysAhead(days).slice(0, 10);
 

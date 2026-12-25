@@ -6,7 +6,9 @@ import { describe, expect, it } from 'vitest'
 
 const ROOT = resolve(__dirname, '../..')
 
-const documents = execFileSync('git', ['ls-files', '--', 'apps/union-eyes/*.md', 'docs/union-eyes/*.md'], { cwd: ROOT, encoding: 'utf8' })
+const documents = execFileSync('git', ['ls-files', '--', 'apps/union-eyes/*.md', 'docs/union-eyes/*.md',
+  // What a buyer receives.
+  'docs/categories/stakeholders/commercial/*.md', 'docs/categories/stakeholders/buyers/*.md', 'docs/categories/stakeholders/public/*.md'], { cwd: ROOT, encoding: 'utf8' })
   .split('\n')
   .filter((file) => file && existsSync(join(ROOT, file)))
 

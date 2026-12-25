@@ -81,6 +81,12 @@
       "timeoutSeconds": 100
     },
     {
+      "code": "ctmsg",
+      "path": "/api/cron/contact-submissions",
+      "schedule": "40 * * * *",
+      "timeoutSeconds": 300
+    },
+    {
       "code": "retain",
       "path": "/api/cron/retention-dispositions",
       "schedule": "25 * * * *",

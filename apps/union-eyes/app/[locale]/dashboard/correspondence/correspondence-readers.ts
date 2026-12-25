@@ -6,7 +6,7 @@
  * empty queue or a blank letter. The history of a letter carries the event, the actor and the time only: the route does not serve the network
  * address, user agent or hash of an entry, and nothing here asks for them.
  */
-import { ApiShapeError, envelopeRow, envelopeRows } from '@/lib/client/api-envelope';
+import { ApiShapeError, envelopeRow, envelopeRows, isRecord } from '@/lib/client/api-envelope';
 import { asRecord, optionalDate, optionalString, requiredDate, requiredString } from '@/lib/client/row-fields';
 
 export const CORRESPONDENCE_STATUSES = ['draft', 'pending_review', 'approved', 'signed', 'dispatched', 'delivered', 'returned', 'cancelled'] as const;
@@ -126,9 +126,12 @@ export interface SavedSignature {
   isDefault: boolean;
 }
 
-/** GET /api/correspondence/signatures returns { data: [signature, ...] }: the signer's saved signatures, newest first. */
+/**
+ * GET /api/correspondence/signatures returns { data: [signature, ...], signer }: the signer's saved signatures, newest first. One whose name or
+ * title is no longer on the signer's record cannot sign and is left out.
+ */
 export function readSignatures(body: unknown): SavedSignature[] {
-  return envelopeRows(body).map((item, index) => {
+  return envelopeRows(body).filter((item) => !(isRecord(item) && item.matchesRecord === false)).map((item, index) => {
     const row = asRecord(item, `signature ${index + 1}`);
     return {
       id: requiredString(row, 'id'),

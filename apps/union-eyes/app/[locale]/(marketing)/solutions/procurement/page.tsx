@@ -84,12 +84,12 @@ const PAGE_COPY = {
     maturityHeading: 'Operational maturity model',
     operationalMaturityPathway,
     maturityDimensionsHeading: 'Governance maturity dimensions',
-    governanceMaturityDimensions,
+    governanceMaturityDimensions: governanceMaturityDimensions['en-CA'],
     pacingHeading: 'Phased pacing for confidence',
     pacingBody:
       'Reviewers can see how deployment is staged over time, where governance stays engaged, and how continuity is protected during adoption.',
-    deploymentTimelines,
-    executiveScenarioModels,
+    deploymentTimelines: deploymentTimelines['en-CA'],
+    executiveScenarioModels: executiveScenarioModels['en-CA'],
     dueDiligenceHeading: 'Due diligence content as evidence provenance, not procurement theatre',
     dueDiligenceBody:
       'Procurement teams receive evidence organized for reviewability, trust, and deployment decisions under operational stewardship.',
@@ -155,13 +155,7 @@ const PAGE_COPY = {
     maturityHeading: 'Modèle de maturité opérationnelle',
     operationalMaturityPathway: ['Réactif', 'Coordonné', 'Explicable', 'Conscient de la continuité', 'Résilient organisationnellement'],
     maturityDimensionsHeading: 'Dimensions de maturité de gouvernance',
-    governanceMaturityDimensions: [
-      { key: 'continuity', label: 'Continuité', focus: 'Résilience organisationnelle' },
-      { key: 'governance', label: 'Gouvernance', focus: 'Explicabilité et surveillance' },
-      { key: 'operations', label: 'Opérations', focus: 'Coordination et cohérence' },
-      { key: 'memory', label: 'Mémoire organisationnelle', focus: 'Préservation et transfert' },
-      { key: 'trust', label: 'Confiance', focus: 'Révisabilité et transparence' },
-    ],
+    governanceMaturityDimensions: governanceMaturityDimensions['fr-CA'],
     pacingHeading: 'Rythme par phases pour la confiance',
     pacingBody:
       'Les évaluateurs peuvent voir comment le déploiement est séquencé, où la gouvernance reste engagée et comment la continuité est protégée.',
@@ -244,7 +238,7 @@ export default async function ProcurementPage({ params }: { params: Promise<{ lo
             <Link href={`/${locale}/organizational-continuity-risk`} className="inline-flex items-center justify-center px-7 py-3.5 bg-electric text-white font-bold rounded-xl hover:bg-blue-700 transition-all shadow-lg shadow-electric/30">
               {copy.primaryCta}
             </Link>
-            <Link href="../trust" className="inline-flex items-center justify-center px-7 py-3.5 bg-white/15 text-navy font-semibold rounded-xl border border-white/30 hover:bg-white/25 transition-all">
+            <Link href={`/${locale}/trust`} className="inline-flex items-center justify-center px-7 py-3.5 bg-white/15 text-navy font-semibold rounded-xl border border-white/30 hover:bg-white/25 transition-all">
               {copy.secondaryCta}
             </Link>
           </div>

@@ -83,6 +83,13 @@ describe('simulateContinuityImpact', () => {
     expect(result.domainImpacts.map((d) => d.domain)).toEqual(['a']);
   });
 
+  it('selects the nodes of an affected category', async () => {
+    mocks.interviews = [{ id: 'i1' }];
+    mocks.buildMap.mockResolvedValue(mapWith([n('a', 'vendor', true), n('b', 'system', false), n('c', 'vendor', false)]));
+    const result = await simulateContinuityImpact('org', { simulationType: 'vendor_loss', affectedNodeIds: [], affectedCategories: ['vendor'] });
+    expect(result.domainImpacts.map((d) => d.domain)).toEqual(['a', 'c']);
+  });
+
   // DEF-0B7-COGB-PROPAGATION-DEPENDENCIES-AND-SENSITIVITY-INFERRED-FROM-TAG-CO-OCCURRENCE: the simulation is a
   // scenario model over the exploratory graph, never a confirmed-impact claim. Every result discloses that basis
   // at the type level, and discloses how much of the specific scenario touches independently-verified evidence.

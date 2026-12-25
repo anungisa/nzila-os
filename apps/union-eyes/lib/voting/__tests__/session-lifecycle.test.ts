@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { checkSessionDeletion, checkSessionExtension, checkSessionUpdate, checkVotingInstrumentChange, type LoadedSessionExtensionGrant } from '../session-lifecycle'
@@ -76,7 +76,21 @@ describe('voting session lifecycle (UE-CONV-K-009)', () => {
 
   it('keeps the session route from treating a request field as an extension grant', () => {
     const source = readFileSync(join(__dirname, '..', '..', '..', 'app', 'api', 'voting', 'sessions', '[id]', 'route.ts'), 'utf8')
-    expect(source).toContain('checkSessionUpdate')
+    expect(source).toContain('requireSessionChange')
     expect(source).not.toContain('checkSessionExtension')
+  })
+
+  it.each(['requiresQuorum', 'quorumThreshold', 'totalEligibleVoters', 'allowAnonymous', 'type', 'meetingType', 'scheduledEndTime', 'a field added later'])(
+    'locks %s once the session has opened: it decides or describes the outcome', (field) => {
+      for (const status of ['active', 'paused', 'closed', 'cancelled']) expect(checkSessionUpdate(status, { [field]: false })).toMatchObject({ ok: false, code: 'TERMS_LOCKED' })
+      expect(checkSessionUpdate('draft', { [field]: false })).toEqual({ ok: true })
+    })
+
+  it('asks one decision in every route that changes a session', () => {
+    const api = join(__dirname, '..', '..', '..', 'app', 'api')
+    const writers = readdirSync(api, { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('route.ts'))
+      .filter((file) => /\.update\(votingSessions\)|updateVotingSession\(/.test(readFileSync(join(api, file), 'utf8')))
+    expect(writers.map((file) => file.replaceAll('\\', '/')).sort()).toEqual(['governance/elections/sessions/[id]/route.ts', 'voting/sessions/[id]/route.ts'])
+    for (const file of writers) expect(readFileSync(join(api, file), 'utf8')).toContain('await requireSessionChange(tx, ')
   })
 })

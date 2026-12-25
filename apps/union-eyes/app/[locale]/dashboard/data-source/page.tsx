@@ -2,10 +2,10 @@
  * Data Source Dashboard
  *
  * Platform-level view of all internal and external data sources.
- * Shows record counts, field metadata, sync history and health.
+ * Shows field metadata of the internal sources, and record counts, sync history and health of the external ones.
  *
- * Record counts are over every organization, so the page needs platform authority (isSystemAdmin) on top of the integration_manager role:
- * the role alone is an ordinary per-organization one.
+ * The internal sources hold each organization's own members and cases, so they are described and not counted (issue #1118). The external ones are
+ * public reference data. The page needs live platform-staff authority on top of the integration_manager role (lib/platform/platform-page.ts).
  *
  * @role integration_manager and above (Nzila platform roles)
  * @dashboard_path /dashboard/data-source
@@ -15,11 +15,13 @@ export const dynamic = 'force-dynamic';
 
 import { redirect } from 'next/navigation';
 import { getLocale, getTranslations } from 'next-intl/server';
-import { requireUser, hasMinRole, isSystemAdmin } from '@/lib/api-auth-guard';
+import { requireUser, hasMinRole } from '@/lib/api-auth-guard';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { loadDataSourceOverview, type SyncLogEntry } from '@/lib/dashboard-reads/data-source';
+import { readPlatformPage } from '@/lib/platform/platform-page';
+import { TenantContentNotice } from '@/components/platform/tenant-content-notice';
 import { getAllDataSources } from '@/lib/report-executor';
 import {
   Database, Table2, RefreshCw, Clock, CheckCircle2, XCircle,
@@ -59,6 +61,7 @@ const EXTERNAL_SOURCES: ExternalSourceInfo[] = [
   },
 ];
 
+/** The internal sources described here. What they hold belongs to each organization, so none is counted. */
 const ICON_MAP: Record<string, React.ReactNode> = {
   claims: <FileText className="h-5 w-5" />,
   organization_members: <Users className="h-5 w-5" />,
@@ -101,19 +104,14 @@ export default async function DataSourcePage() {
   const locale = await getLocale();
   const canAccess = await hasMinRole('integration_manager');
   if (!canAccess) redirect('/dashboard');
-  // The counts below are over every organization: that needs platform authority, not just a per-organization role.
-  if (!(await isSystemAdmin())) redirect('/dashboard');
 
-  // ── Data fetching (system role, platform authority checked above); a failed read is an error, not zero records ──
-  const {
-    internalCounts,
-    externalCounts,
-    syncLogs,
-    totalExternalRecords,
-  } = await loadDataSourceOverview();
+  // A failed read is an error, not zero records.
+  const { externalCounts, syncLogs, totalExternalRecords } = await readPlatformPage(
+    { name: 'data_source', capability: 'platform.stats.read', locale },
+    loadDataSourceOverview,
+  );
 
-  const internalSources = getAllDataSources().filter(source => Object.hasOwn(internalCounts, source.table));
-  const totalInternalRecords = Object.values(internalCounts).reduce((a, b) => a + b, 0);
+  const internalSources = getAllDataSources().filter(source => Object.hasOwn(ICON_MAP, source.table));
   const totalSources = internalSources.length + EXTERNAL_SOURCES.length;
 
   // Latest sync per external source
@@ -136,9 +134,10 @@ export default async function DataSourcePage() {
           {t('subtitle')}
         </p>
       </div>
+      <TenantContentNotice />
 
       {/* ── Summary cards ── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card>
           <CardHeader className="pb-2">
             <CardDescription>{t('totalSources')}</CardDescription>
@@ -150,18 +149,6 @@ export default async function DataSourcePage() {
                 internalCount: internalSources.length,
                 externalCount: EXTERNAL_SOURCES.length,
               })}
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-2">
-            <CardDescription>{t('internalRecords')}</CardDescription>
-            <CardTitle className="text-3xl">{formatNumber(totalInternalRecords, locale)}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-xs text-muted-foreground">
-              {t('acrossTables', { count: internalSources.length })}
             </p>
           </CardContent>
         </Card>
@@ -209,7 +196,6 @@ export default async function DataSourcePage() {
         <TabsContent value="internal" className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {internalSources.map((ds) => {
-              const count = internalCounts[ds.table];
               return (
                 <Card key={ds.id}>
                   <CardHeader className="pb-3">
@@ -223,9 +209,6 @@ export default async function DataSourcePage() {
                           <CardDescription className="text-xs font-mono">{ds.table}</CardDescription>
                         </div>
                       </div>
-                      <Badge variant="outline" className="text-sm font-mono">
-                        {t('rowsCount', { count: formatNumber(count, locale) })}
-                      </Badge>
                     </div>
                   </CardHeader>
                   <CardContent>

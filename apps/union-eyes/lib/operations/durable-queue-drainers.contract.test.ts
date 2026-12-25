@@ -82,6 +82,18 @@ describe('durable queues', () => {
     }
   })
 
+  it('works every table that states a deletion date or a copy still to be made, which no name gives away as a queue', () => {
+    // A row with retain_until promises its deletion; one with <system>_synced_at promises a copy. contact_submissions had both and no job.
+    const promised = sources('db/schema').flatMap((file) => [...read(file).matchAll(/pgTable\(\s*['"]([a-z_]+)['"]\s*,\s*\{([\s\S]*?)\n\}/g)]
+      .filter((match) => /['"](?:retain_until|crm_synced_at)['"]/.test(match[2]!)).map((match) => match[1]!))
+    expect([...new Set(promised)]).toEqual(['contact_submissions'])
+    const job = scheduled.jobs.find((candidate) => candidate.path === '/api/cron/contact-submissions')
+    expect(job).toBeDefined()
+    expect(job).not.toHaveProperty('environments')
+    expect(read('app/api/cron/contact-submissions/route.ts')).toContain('settleContactMessages()')
+    expect(read('lib/contact/submissions.ts')).toMatch(/\.delete\(contactSubmissions\)/)
+  })
+
   it('gives a reason for every job that does not run in every environment', () => {
     const partial = scheduled.jobs.filter((job) => 'environments' in job) as { path: string; environmentsReason?: string }[]
     expect(partial.filter((job) => (job.environmentsReason ?? '').length < 40).map((job) => job.path)).toEqual([])

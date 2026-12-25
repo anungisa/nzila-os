@@ -7,6 +7,7 @@
  * transaction) and let the database re-check structure. Issuing authority is
  * never the issued authority, and with no active rule nothing is issued.
  */
+import { approvalIdOfTerms, mandateApprovalTerms } from './approval-terms'
 import { randomUUID } from 'node:crypto'
 import { hasPrimaryCaseHandlerOnlyPower } from '../common'
 import { decideIssuance, DEFAULT_ISSUANCE_TEMPLATES, issuanceDomainApplies, PLACEHOLDER_INSTRUMENT, type IssuanceDecision, type IssuanceDomain, type IssuanceOperation, type IssuanceRule, type IssuanceRuleTemplate, type IssuanceRequest } from '../issuance'
@@ -14,7 +15,7 @@ import type { Capacity, Mandate, MandateKind, MandateScope, Membership, Resource
 import { auditAuthorityMutation } from './audit'
 import { enforceAuthority, type EnforcementDeps } from './enforce'
 import { AuthorityStoreError, bindSessionActor, type SqlExecutor } from './executor'
-import { declaredVacancyRefusal } from '@/lib/governed-matters/linked-records'
+import { declaredVacancyRefusal, officeWasVacated } from '@/lib/governed-matters/linked-records'
 import { refusalWords } from '@/lib/governed-matters/refusal-words'
 import { loadActiveIssuanceRule, loadAuthorityFacts, loadHolderMandates, loadIssuanceApproval, mapMandate, mapRecusal } from './facts'
 import {
@@ -343,7 +344,7 @@ async function requireFreeInstrument(exec: SqlExecutor, i: IssueMandateInput, so
   if (rows.length) throw new AuthorityStoreError('PRECONDITION', 'INSTRUMENT_ALREADY_HELD: this person already holds a live mandate of this kind under the same instrument')
 }
 
-/** Opens the independent approval an issuance rule requires, bound to the exact instrument id that will be issued. */
+/** Opens the independent approval an issuance rule requires, bound to the exact mandate that will be issued: its id and every one of its terms (approval-terms.ts). */
 export async function requestIssuanceApproval(
   exec: SqlExecutor,
   deps: EnforcementDeps,
@@ -357,7 +358,10 @@ export async function requestIssuanceApproval(
   if (decision.effect !== 'allow' || !rule) return refuse(decision)
   if (rule.requiredIndependentApprovals < 1) throw new AuthorityStoreError('PRECONDITION', 'this issuance does not require an approval')
   await requireFreeInstrument(exec, i, i.sourceInstrument ?? rule.sourceInstrument)
+  const terms = mandateApprovalTerms({ ...i, mandateId: i.instrumentId, sourceInstrument: i.sourceInstrument ?? rule.sourceInstrument })
   return openApprovalRequest(exec, {
+    id: approvalIdOfTerms(terms),
+    terms,
     organizationId: i.organizationId,
     subjectType: `issuance:${i.kind}`,
     subjectId: i.instrumentId,
@@ -369,7 +373,7 @@ export async function requestIssuanceApproval(
   })
 }
 
-export async function issueMandate(exec: SqlExecutor, deps: EnforcementDeps, i: IssueMandateInput): Promise<{ mandateId: string; decision: IssuanceDecision }> {
+export async function issueMandate(exec: SqlExecutor, deps: EnforcementDeps, i: IssueMandateInput, through: 'issuance' | 'succession' = 'issuance'): Promise<{ mandateId: string; decision: IssuanceDecision }> {
   requireUuids(i.organizationId, i.id, i.approvalRequestId, i.supersedesId)
   requirePrincipals(i.issuerUserId, i.holderUserId)
   const id = i.id ?? randomUUID()
@@ -379,6 +383,11 @@ export async function issueMandate(exec: SqlExecutor, deps: EnforcementDeps, i: 
   })
   if (decision.effect !== 'allow' || !rule) return refuse(decision)
   await requireFreeInstrument(exec, i, i.sourceInstrument ?? rule.sourceInstrument)
+  if (i.kind === 'executive_office' && through !== 'succession' && !i.supersedesId && !i.scope?.resourceIds?.length && await officeWasVacated(exec, i.organizationId, i.holderUserId, i.sourceInstrument ?? rule.sourceInstrument))
+    throw new AuthorityStoreError('PRECONDITION', `OFFICE_NEEDS_SUCCESSION: ${refusalWords('OFFICE_NEEDS_SUCCESSION').message}`)
+  // The approval was given for the exact terms its id stands for: another power, scope, amount, date or instrument is another mandate.
+  if (i.approvalRequestId && approvalIdOfTerms(mandateApprovalTerms({ ...i, mandateId: id, sourceInstrument: i.sourceInstrument ?? rule.sourceInstrument })) !== i.approvalRequestId.toLowerCase())
+    throw new AuthorityStoreError('PRECONDITION', 'APPROVAL_TERMS_DIFFER: the approval was given for other terms than these')
   let approvedBy: string | null = null
   if (i.kind === 'emergency_access' && i.approvalRequestId) {
     const a = await loadIssuanceApproval(exec, i.organizationId, i.approvalRequestId)
@@ -736,6 +745,6 @@ export async function succeedOffice(
   )).rows.map((r) => String(r.id))
   for (const d of delegations) await revokeDelegationGoverned(exec, deps, { organizationId: i.organizationId, issuerUserId: i.issuerUserId, delegationId: d })
   for (const m of offices) await changeMandate(exec, deps, { organizationId: i.organizationId, issuerUserId: i.issuerUserId, mandateId: m, change: 'revoke' })
-  const issued = await issueMandate(exec, deps, { ...i.incoming, organizationId: i.organizationId, issuerUserId: i.issuerUserId, kind: 'executive_office' })
+  const issued = await issueMandate(exec, deps, { ...i.incoming, organizationId: i.organizationId, issuerUserId: i.issuerUserId, kind: 'executive_office' }, 'succession')
   return { revokedMandates: offices, revokedDelegations: delegations, mandateId: issued.mandateId }
 }

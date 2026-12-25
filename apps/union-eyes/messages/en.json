@@ -59,6 +59,7 @@
     "action": "Action",
     "retry": "Retry with the original source record",
     "reviewQuarantine": "Review quarantined record",
+    "memberUnresolvedHelp": "No member carries this identifier for this source. Record it on the member through the member import, using “{source}” as the source name, then send the record again under a new event reference. This receipt stays as it is.",
     "originalRequired": "The signed inbox retains its original record. For a manual submission, choose the original file above. The recorded fingerprint and pinned mapping are checked before any case is linked.",
     "findCandidate": "Find the authorized matching case",
     "candidateFound": "A matching case is available within your authority.",
@@ -2126,7 +2127,7 @@
   },
   "sectorAnalyticsPage": {
     "title": "Sector Overview",
-    "subtitle": "Industry-wide trends, wage data, and sector context across the federation",
+    "subtitle": "Sectors and types of the organizations the platform serves",
     "tabs": {
       "overview": "Overview",
       "sectors": "Sector Breakdown",
@@ -2576,6 +2577,10 @@
     "title": "Usage telemetry is not collected",
     "body": "Union Eyes does not record page views, sign-ins or feature adoption, so usage figures are not shown. The other figures on this page are read from the database."
   },
+  "platformTenantContent": {
+    "title": "Organizations' own records are not shown",
+    "body": "Members, cases and collective agreements belong to each organization. A platform role is not a standing permission to see them, even as totals, so this page shows only what the platform itself records."
+  },
   "analyticsAdminPage": {
     "title": "Platform Analytics",
     "subtitle": "Cross-organization analytics",
@@ -2588,7 +2593,8 @@
       "table": {
         "organization": "Organization",
         "type": "Type",
-        "members": "Members"
+        "members": "Members",
+        "status": "Status"
       }
     },
     "platformSummary": {
@@ -2596,7 +2602,8 @@
       "organizations": "Organizations",
       "members": "Members",
       "grievances": "Grievances",
-      "agreements": "Agreements"
+      "agreements": "Agreements",
+      "activeOrganizations": "Active organizations"
     }
   },
   "educationCertificatesPage": {
@@ -3756,21 +3763,6 @@
     "statusColumn": "Status",
     "referenceColumn": "Reference",
     "dateColumn": "Date",
-    "invoiceStatus": {
-      "paid": "Paid",
-      "overdue": "Overdue",
-      "partially_paid": "Partially Paid",
-      "void": "Void",
-      "written_off": "Written Off",
-      "draft": "Draft",
-      "sent": "Sent"
-    },
-    "paymentStatus": {
-      "completed": "Completed",
-      "failed": "Failed",
-      "pending": "Pending",
-      "processing": "Processing"
-    },
     "paymentMethod": {
       "eft": "EFT",
       "wire": "Wire Transfer",
@@ -5554,7 +5546,13 @@
     "recentChargebacksTitle": "Recent Chargebacks",
     "localHeader": "Local",
     "netAmountHeader": "Net Amount (CAD)",
-    "costTypeBreakdownTitle": "Cost Type Breakdown"
+    "costTypeBreakdownTitle": "Cost Type Breakdown",
+    "duesAnomalies": {
+      "member_count_mismatch": "The locals add up to {localTotal} members; the organization counts {orgTotal}",
+      "arrears_spike": "{arrearsCount} of {totalMembers} members are in arrears",
+      "employer_missing": "No completed employer remittance is on record",
+      "remittance_gap": "Local {localId} has {memberCount} members and no remittance"
+    }
   },
   "adminOrganizationsDetailPage": {
     "organizationNotFound": "Organization not found",
@@ -7650,8 +7648,8 @@
       "module1Desc": "Audit trails, role enforcement, entitlement controls, and compliance dashboards.",
       "module2": "Case & Grievance Management",
       "module2Desc": "Intake to arbitration lifecycle with evidence packs, precedent research, and triage.",
-      "module3": "Financial Allocation & Billing",
-      "module3Desc": "Parent-level billing, local allocation, dues tracking, and treasury reconciliation.",
+      "module3": "Dues and Finance Stay in Your Systems",
+      "module3Desc": "UnionEyes does not collect, calculate, reconcile or remit dues, and it does not administer benefit or pension payments. Your existing finance system remains the authority.",
       "module4": "Member Portal & Engagement",
       "module4Desc": "Self-service claims, dues visibility, document management, and communications.",
       "module5": "Intelligence & Insights",
@@ -7813,7 +7811,7 @@
       },
       "step6": {
         "heading": "Executive briefing request received",
-        "body": "Thank you for your interest in UnionEyes. Our organizational modernization team will review your submission and connect within 2–3 business days to discuss program scope."
+        "body": "Thank you for your interest in UnionEyes. Our organizational modernization team will review your submission and contact you to discuss program scope."
       },
       "phase6": {
         "leadershipTitle": "Leadership transition continuity scenarios",
@@ -8235,7 +8233,7 @@
       "rightsTitle": "Your Rights",
       "rightsDesc": "Under Canadian privacy law, you have the right to access, correct, and delete your personal information. You can exercise these rights through your account settings or by contacting us at",
       "retentionTitle": "Data Retention",
-      "retentionDesc": "We retain your personal information only as long as necessary to provide our services and comply with legal obligations. When you delete your account, your data is permanently removed within 30 days.",
+      "retentionDesc": "We retain your personal information only as long as necessary to provide our services and comply with legal obligations. Closing an account does not delete its data by itself. You or your organization can ask for deletion; a record that a retention rule or a legal hold protects is kept until that rule or hold ends.",
       "contactTitle": "Contact Us",
       "contactDesc": "If you have questions about this privacy policy, please contact our Privacy Officer at"
     },
@@ -8252,7 +8250,7 @@
       "liabilityTitle": "Limitation of Liability",
       "liabilityDesc": "UnionEyes is provided \"as is\" without warranties of any kind. We are not liable for any indirect, incidental, or consequential damages arising from your use of the platform. Our total liability shall not exceed the fees paid by you in the twelve months preceding the claim.",
       "terminationTitle": "Termination",
-      "terminationDesc": "We may suspend or terminate your account if you violate these terms. Upon termination, your data will be retained for 30 days to allow export, after which it will be permanently deleted.",
+      "terminationDesc": "We may suspend or terminate your account if you violate these terms. Your organization can ask for an export of its data. Data is not deleted automatically when an account ends: deletion is a separate request, subject to retention rules and legal holds.",
       "contactTitle": "Contact",
       "contactDesc": "Questions about these terms? Contact us at"
     },
@@ -8819,8 +8817,7 @@
     },
     "exploreManage": "Explore & Manage",
     "links": {
-      "votingDescription": "View active ballots, past results, and your voting record.",
-      "financialDescription": "Financial reports, budgets, and expense tracking."
+      "votingDescription": "View active ballots, past results, and your voting record."
     }
   },
   "committeesPanel": {
@@ -11158,7 +11155,7 @@
   },
   "supportPage": {
     "title": "Support Operations",
-    "subtitle": "Help desk tickets, grievance pipeline, and customer satisfaction",
+    "subtitle": "Help desk tickets and customer satisfaction",
     "tabOverview": "Overview",
     "tabTickets": "Tickets",
     "tabGrievances": "Grievances",
@@ -11295,7 +11292,7 @@
     "statusNegotiating": "Negotiating",
     "statusExpired": "Expired",
     "customerHealthScoresTitle": "Customer Health Scores",
-    "customerHealthScoresDescription": "Composite score out of the signals that are recorded: organization status, active members, NPS, CLC affiliation and open grievances",
+    "customerHealthScoresDescription": "Composite score out of the signals the platform records: organization status, NPS and CLC affiliation",
     "tableOrganization": "Organization",
     "tableType": "Type",
     "tableHealth": "Health",
@@ -11322,7 +11319,8 @@
     "npsSurveyResponsesDescription": "Individual feedback from organization members",
     "npsPromoter": "Promoter",
     "npsPassive": "Passive",
-    "npsDetractor": "Detractor"
+    "npsDetractor": "Detractor",
+    "activeOrganizationsLabel": "{count} active"
   },
   "continuityNotes": {
     "trust": {
@@ -11720,6 +11718,9 @@
     "refreshError": "Your conversations could not be refreshed. What you see may be out of date.",
     "loading": "Loading…",
     "messagesLabel": "Messages in this conversation",
+    "showEarlier": "Show earlier messages",
+    "earlierError": "Earlier messages could not be loaded. Try again.",
+    "showMore": "Show more conversations",
     "actionsLabel": "Conversation actions",
     "member": "Member",
     "readByCounterpart": "Read by the union",
@@ -11786,6 +11787,9 @@
     "sendError": "Your reply was not sent. Check your connection and try again.",
     "closedNotice": "This conversation is closed. No further replies can be sent.",
     "messagesLabel": "Messages in this conversation",
+    "showEarlier": "Show earlier messages",
+    "earlierError": "Earlier messages could not be loaded. Try again.",
+    "showMore": "Show more conversations",
     "actionsLabel": "Conversation actions",
     "assignedToYou": "Assigned to you",
     "readByCounterpart": "Read by the member",

@@ -40,6 +40,7 @@ import {
   clcBoothNarrativeSystem,
   executiveBriefingPacks,
   executiveEngagementChoreography,
+  inLocale,
   leadClassificationSystem,
   objectionHandlingFramework,
   pilotConversationPathway,
@@ -99,7 +100,7 @@ const CLC_COPY = {
     narrativeHeading: 'Narratif distinctif de continuité pour la présence terrain CLC',
     stageLabel: 'Étape',
     engagementChoreography: 'Chorégraphie d’engagement exécutif',
-    engagementHeading: 'Points d’entrée par partie prenante sans théâtrale commerciale',
+    engagementHeading: 'Points d’entrée par partie prenante sans théâtre commercial',
     outcomeLabel: 'Résultat :',
     talkTrackHeading: 'Système de points de discussion par partie prenante',
     qrJourneyLabel: 'Architecture des parcours QR',
@@ -245,7 +246,7 @@ export default async function LocaleForCLCPage({
               </div>
               <h2 className="text-3xl font-bold text-navy mb-4">{copy.narrativeHeading}</h2>
               <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
-                {clcBoothNarrativeSystem.map((stage, index) => (
+                {inLocale(clcBoothNarrativeSystem, locale).map((stage, index) => (
                   <article key={stage} className="p-5 rounded-2xl border border-gray-100 bg-white shadow-sm">
                     <p className="text-[11px] uppercase tracking-widest text-gray-500 mb-1">{copy.stageLabel} {index + 1}</p>
                     <h3 className="text-sm font-bold text-navy">{stage}</h3>
@@ -263,7 +264,7 @@ export default async function LocaleForCLCPage({
               </div>
               <h2 className="text-3xl font-bold text-navy mb-4">{copy.engagementHeading}</h2>
               <div className="grid md:grid-cols-2 gap-4">
-                {executiveEngagementChoreography.map((item) => (
+                {inLocale(executiveEngagementChoreography, locale).map((item) => (
                   <article key={item.stakeholder} className="p-5 rounded-2xl border border-gray-100 bg-gray-50">
                     <p className="text-[11px] uppercase tracking-widest text-gray-500 mb-1">{item.emotionalEntry}</p>
                     <h3 className="text-sm font-bold text-navy mb-2">{item.stakeholder}</h3>
@@ -275,7 +276,7 @@ export default async function LocaleForCLCPage({
 
               <h3 className="text-xl font-bold text-navy mt-8 mb-3">{copy.talkTrackHeading}</h3>
               <div className="grid md:grid-cols-2 gap-4">
-                {stakeholderTalkTrackSystem.map((track) => (
+                {inLocale(stakeholderTalkTrackSystem, locale).map((track) => (
                   <article key={track.stakeholder} className="p-5 rounded-2xl border border-gray-100 bg-white">
                     <h4 className="text-sm font-bold text-navy mb-2">{track.stakeholder}</h4>
                     <ul className="space-y-1 text-sm text-gray-600">
@@ -297,7 +298,7 @@ export default async function LocaleForCLCPage({
               </div>
               <h2 className="text-3xl font-bold text-navy mb-4">{copy.qrJourneyHeading}</h2>
               <div className="grid md:grid-cols-2 gap-4">
-                {qrJourneyArchitecture.map((journey) => (
+                {inLocale(qrJourneyArchitecture, locale).map((journey) => (
                   <article key={journey.journey} className="p-5 rounded-2xl border border-gray-100 bg-white">
                     <h3 className="text-sm font-bold text-navy mb-2">{journey.journey}</h3>
                     <p className="text-xs text-gray-600 mb-2">{journey.purpose}</p>
@@ -310,7 +311,7 @@ export default async function LocaleForCLCPage({
 
               <h3 className="text-xl font-bold text-navy mt-8 mb-3">{copy.objectionHeading}</h3>
               <div className="space-y-3">
-                {objectionHandlingFramework.map((item) => (
+                {inLocale(objectionHandlingFramework, locale).map((item) => (
                   <article key={item.concern} className="p-4 rounded-xl border border-gray-100 bg-gray-50">
                     <p className="text-sm font-bold text-navy mb-1">{item.concern}</p>
                     <p className="text-xs uppercase tracking-widest text-gray-500 mb-1">{item.handling}</p>
@@ -321,7 +322,7 @@ export default async function LocaleForCLCPage({
 
               <h3 className="text-xl font-bold text-navy mt-8 mb-3">{copy.pilotPathwayHeading}</h3>
               <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                {pilotConversationPathway.map((step, index) => (
+                {inLocale(pilotConversationPathway, locale).map((step, index) => (
                   <div key={step} className="p-3 rounded-lg border border-gray-100 bg-white text-sm text-navy font-semibold">
                     {index + 1}. {step}
                   </div>
@@ -338,7 +339,7 @@ export default async function LocaleForCLCPage({
                   <span className="text-xs uppercase tracking-widest font-semibold">{copy.briefingPacksHeading}</span>
                 </div>
                 <div className="space-y-2 text-sm text-gray-700">
-                  {executiveBriefingPacks.map((item) => (
+                  {inLocale(executiveBriefingPacks, locale).map((item) => (
                     <div key={item} className="p-2 rounded bg-gray-50 border border-gray-100">{item}</div>
                   ))}
                 </div>
@@ -347,7 +348,7 @@ export default async function LocaleForCLCPage({
               <article className="p-6 rounded-2xl border border-gray-100 bg-gray-50">
                 <h3 className="text-lg font-bold text-navy mb-3">{copy.procurementHeading}</h3>
                 <div className="space-y-2 text-sm text-gray-700">
-                  {procurementFollowUpInfrastructure.map((item) => (
+                  {inLocale(procurementFollowUpInfrastructure, locale).map((item) => (
                     <div key={item} className="p-2 rounded bg-white border border-gray-100">{item}</div>
                   ))}
                 </div>
@@ -358,7 +359,7 @@ export default async function LocaleForCLCPage({
               <article className="p-6 rounded-2xl border border-gray-100 bg-white">
                 <h3 className="text-lg font-bold text-navy mb-3">{copy.leadClassificationHeading}</h3>
                 <div className="space-y-2">
-                  {leadClassificationSystem.map((item) => (
+                  {inLocale(leadClassificationSystem, locale).map((item) => (
                     <div key={item.segment} className="p-3 rounded-lg bg-gray-50 border border-gray-100">
                       <p className="text-sm font-semibold text-navy">{item.segment}</p>
                       <p className="text-xs text-gray-600">{item.meaning}</p>
@@ -370,7 +371,7 @@ export default async function LocaleForCLCPage({
               <article className="p-6 rounded-2xl border border-gray-100 bg-gray-50">
                 <h3 className="text-lg font-bold text-navy mb-3">{copy.postConferenceHeading}</h3>
                 <div className="space-y-2 text-sm text-gray-700">
-                  {postConferenceContinuityCampaigns.map((item) => (
+                  {inLocale(postConferenceContinuityCampaigns, locale).map((item) => (
                     <div key={item} className="p-2 rounded bg-white border border-gray-100">{item}</div>
                   ))}
                 </div>

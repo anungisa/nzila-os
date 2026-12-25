@@ -101,7 +101,7 @@ export const GET = withApi(
         : null;
 
       const critRows = Array.from(
-        await tx.execute(sql`SELECT count(*)::int AS cnt FROM workplace_incidents WHERE ${incidentFilter} AND severity = 'critical' AND status NOT IN ('closed','archived')`)
+        await tx.execute(sql`SELECT count(*)::int AS cnt FROM workplace_incidents WHERE ${incidentFilter} AND severity IN ('critical', 'fatal') AND status NOT IN ('closed','archived')`)
       );
       const criticalAlerts = Number((critRows[0] as Record<string, unknown>)?.cnt ?? 0);
 

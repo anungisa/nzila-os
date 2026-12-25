@@ -15,6 +15,7 @@
 "use client";
 
 import { useLocale, useTranslations } from 'next-intl';
+import { useDocumentTagWords } from '@/components/documents/privacy-label-words';
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -317,6 +318,7 @@ function TemplateCard({
 }) {
   const tx = useTranslations('screens.documentTemplateManager');
   const uiLocale = useLocale();
+  const tagWords = useDocumentTagWords();
   const variables = template.variables ?? [];
   return (
     <Card className="hover:shadow-md transition-shadow">
@@ -327,7 +329,7 @@ function TemplateCard({
               {template.name}
             </CardTitle>
             <Badge variant="secondary" className="mt-2">
-              {template.category}
+              {tagWords(template.category)}
             </Badge>
           </div>
           <FileText className="h-5 w-5 text-gray-400" />

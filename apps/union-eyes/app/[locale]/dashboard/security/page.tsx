@@ -407,7 +407,7 @@ export default async function SecurityDashboard({
                         )}
                       </div>
                       <Badge variant={statusVariant(event.status)} className="shrink-0">
-                        {event.status}
+                        {codeLabel(codes, 'securityEventStatus', event.status)}
                       </Badge>
                     </div>
                   ))}
@@ -500,7 +500,7 @@ export default async function SecurityDashboard({
                         </div>
                       </div>
                       <Badge variant={statusVariant(event.status)} className="shrink-0">
-                        {event.status}
+                        {codeLabel(codes, 'securityEventStatus', event.status)}
                       </Badge>
                     </div>
                   ))}

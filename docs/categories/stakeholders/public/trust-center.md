@@ -213,7 +213,7 @@ sharing, contact:
 - **Procurement / IT governance reviews:** partnership@
 - **Technical diligence briefings:** Available on request
 
-We respond to security disclosures within 48 hours.  
+No response time is promised until service targets are approved.  
 We will not use legal threats against good-faith researchers.
 
 ---

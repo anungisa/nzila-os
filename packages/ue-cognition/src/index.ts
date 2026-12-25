@@ -66,7 +66,7 @@ export {
 
 export {
   setUeCognitionStoreRoot,
-  ueCognitionRoot,
+  ueCognitionStoreRoot,
 } from './utils'
 
 export { ueCognitionAuditSchema, ueCognitionKpiSnapshotSchema } from './schemas'

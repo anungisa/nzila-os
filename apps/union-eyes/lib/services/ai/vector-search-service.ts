@@ -11,6 +11,7 @@
  * - Hybrid search (vector + keyword)
  */
 
+import { containedStorageRefusal, requireContainedStorageAuthority } from '@/lib/reality/contained-storage';
 import {
   getAiClient,
   toGatewayDataClass,
@@ -275,6 +276,7 @@ export async function semanticPrecedentSearch(
   if (!organizationId) {
     throw new Error('organizationId is required to search precedents');
   }
+  requireContainedStorageAuthority('arbitration_decisions');
 
   await requireVectorColumn(PRECEDENT_EMBEDDING);
 
@@ -366,7 +368,8 @@ export async function unifiedSemanticSearch(
 
   // One after the other: each search opens its own organization context, and two contexts must not interleave on one connection when this runs inside a transaction.
   const clauses = includeClauses ? await semanticClauseSearch(query, { limit, threshold, filters: { organizationId } }) : [];
-  const precedents = includePrecedents ? await semanticPrecedentSearch(query, { organizationId, limit, threshold }) : [];
+  // The precedent library is contained in the current source: a search across both sources answers from the clauses alone there.
+  const precedents = includePrecedents && !containedStorageRefusal('arbitration_decisions') ? await semanticPrecedentSearch(query, { organizationId, limit, threshold }) : [];
 
   // Combine and sort by similarity
   const combined = [...clauses, ...precedents]

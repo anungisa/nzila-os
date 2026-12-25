@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiShapeError } from '@/lib/client/api-envelope';
-import { createdThreadId, messagesFrom, queueFrom, threadDetailFrom, threadsFrom } from './messages-api';
+import { createdThreadId, messagesFrom, queueFrom, threadDetailFrom, threadsFrom, withLatest } from './messages-api';
 
 // The shapes the routes build (lib/messaging/thread-access ThreadView and MessageView, thread-read-state ThreadDetail, thread-assignment QueueItem).
 const thread = (over: Record<string, unknown> = {}) => ({
@@ -50,27 +50,28 @@ const bare = (data: unknown) => ({ data });
 
 describe('threadsFrom', () => {
   it('reads the conversations from either envelope', () => {
-    for (const body of [wrapped({ threads: [thread()] }), bare({ threads: [thread()] })]) {
-      expect(threadsFrom(body)).toEqual([thread()]);
+    for (const body of [wrapped({ threads: [thread()], more: false }), bare({ threads: [thread()], more: false })]) {
+      expect(threadsFrom(body)).toEqual({ threads: [thread()], more: false });
     }
   });
 
   it('reads a conversation that has no message yet, and an empty list as empty', () => {
-    expect(threadsFrom(wrapped({ threads: [thread({ lastMessageAt: null })] }))[0].lastMessageAt).toBeNull();
-    expect(threadsFrom(wrapped({ threads: [] }))).toEqual([]);
+    expect(threadsFrom(wrapped({ threads: [thread({ lastMessageAt: null })], more: false })).threads[0].lastMessageAt).toBeNull();
+    expect(threadsFrom(wrapped({ threads: [], more: false }))).toEqual({ threads: [], more: false });
   });
 
   it.each([
     ['a body with no data', { success: true }],
+    ['a list that does not say whether there is more', wrapped({ threads: [thread()] })],
     ['no list of conversations', wrapped({})],
-    ['a list that is not a list', wrapped({ threads: thread() })],
-    ['a bare list', { threads: [thread()] }],
-    ['a conversation with no subject', wrapped({ threads: [thread({ subject: undefined })] })],
-    ['a conversation with no archived flag', wrapped({ threads: [thread({ isArchived: undefined })] })],
-    ['a conversation whose viewer is neither the member nor the assignee', wrapped({ threads: [thread({ viewerRole: 'admin' })] })],
-    ['a creation time that is not a date', wrapped({ threads: [thread({ createdAt: 'yesterday' })] })],
-    ['a last message time that is not a date', wrapped({ threads: [thread({ lastMessageAt: 'soon' })] })],
-    ['an entry that is not a record', wrapped({ threads: ['x'] })],
+    ['a list that is not a list', wrapped({ threads: thread(), more: false })],
+    ['a bare list', { threads: [thread()], more: false }],
+    ['a conversation with no subject', wrapped({ threads: [thread({ subject: undefined })], more: false })],
+    ['a conversation with no archived flag', wrapped({ threads: [thread({ isArchived: undefined })], more: false })],
+    ['a conversation whose viewer is neither the member nor the assignee', wrapped({ threads: [thread({ viewerRole: 'admin' })], more: false })],
+    ['a creation time that is not a date', wrapped({ threads: [thread({ createdAt: 'yesterday' })], more: false })],
+    ['a last message time that is not a date', wrapped({ threads: [thread({ lastMessageAt: 'soon' })], more: false })],
+    ['an entry that is not a record', wrapped({ threads: ['x'], more: false })],
   ])('refuses %s, which an empty list would hide', (_what, body) => {
     expect(() => threadsFrom(body)).toThrow(ApiShapeError);
   });
@@ -96,22 +97,39 @@ describe('queueFrom', () => {
 
 describe('messagesFrom', () => {
   it('reads the messages, with a message that has no text as null', () => {
-    expect(messagesFrom(wrapped({ messages: [message(), message({ id: 'm2', content: null, senderKind: 'system' })] }))).toEqual([
-      message(),
-      message({ id: 'm2', content: null, senderKind: 'system' }),
-    ]);
+    expect(messagesFrom(wrapped({ messages: [message(), message({ id: 'm2', content: null, senderKind: 'system' })], earlier: true }))).toEqual({
+      messages: [message(), message({ id: 'm2', content: null, senderKind: 'system' })],
+      earlier: true,
+    });
   });
 
   it.each([
     ['no messages', wrapped({})],
-    ['messages that are not a list', wrapped({ messages: message() })],
-    ['a message from nobody the screen knows', wrapped({ messages: [message({ senderKind: 'bot' })] })],
-    ['a message whose text is not text', wrapped({ messages: [message({ content: 5 })] })],
-    ['a message with no read flag', wrapped({ messages: [message({ readByCounterpart: undefined })] })],
-    ['a message with no sender flag', wrapped({ messages: [message({ fromMe: 'yes' })] })],
-    ['a message time that is not a date', wrapped({ messages: [message({ createdAt: 'x' })] })],
+    ['messages that do not say whether earlier ones exist', wrapped({ messages: [message()] })],
+    ['messages that are not a list', wrapped({ messages: message(), earlier: false })],
+    ['a message from nobody the screen knows', wrapped({ messages: [message({ senderKind: 'bot' })], earlier: false })],
+    ['a message whose text is not text', wrapped({ messages: [message({ content: 5 })], earlier: false })],
+    ['a message with no read flag', wrapped({ messages: [message({ readByCounterpart: undefined })], earlier: false })],
+    ['a message with no sender flag', wrapped({ messages: [message({ fromMe: 'yes' })], earlier: false })],
+    ['a message time that is not a date', wrapped({ messages: [message({ createdAt: 'x' })], earlier: false })],
   ])('refuses %s, which a conversation with no messages would hide', (_what, body) => {
     expect(() => messagesFrom(body)).toThrow(ApiShapeError);
+  });
+});
+
+describe('withLatest', () => {
+  const page = (from: number, to: number, earlier = true) => ({ messages: Array.from({ length: to - from + 1 }, (_, i) => message({ id: `m${from + i}` })), earlier }) as ReturnType<typeof messagesFrom>;
+  const ids = (t: ReturnType<typeof messagesFrom>) => t.messages.map((m) => m.id);
+
+  it('keeps the earlier messages already on screen when the latest page is read again', () => {
+    const joined = withLatest(page(1, 4, false), page(3, 6));
+    expect(ids(joined)).toEqual(['m1', 'm2', 'm3', 'm4', 'm5', 'm6']);
+    expect(joined.earlier).toBe(false);
+  });
+
+  it('shows the latest page alone when it does not reach what was on screen, so that a gap is never hidden', () => {
+    expect(withLatest(page(1, 4, false), page(9, 10))).toEqual(page(9, 10));
+    expect(withLatest({ messages: [], earlier: false }, page(9, 10))).toEqual(page(9, 10));
   });
 });
 

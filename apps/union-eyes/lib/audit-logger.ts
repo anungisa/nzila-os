@@ -285,6 +285,8 @@ export async function auditDataMutation(params: {
   previousState?: Record<string, unknown>;
   newState?: Record<string, unknown>;
   ipAddress?: string;
+  /** `failure` for a change that was asked for and refused. */
+  outcome?: 'success' | 'failure';
 }): Promise<void> {
   const eventTypeMap = {
     create: AuditEventType.DATA_CREATE,
@@ -306,7 +308,7 @@ export async function auditDataMutation(params: {
       newState: params.newState,
     },
     ipAddress: params.ipAddress,
-    outcome: 'success',
+    outcome: params.outcome ?? 'success',
   });
 }
 

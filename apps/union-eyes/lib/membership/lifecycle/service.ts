@@ -1,3 +1,4 @@
+import { administrationSuspended } from '@/lib/auth/office-standing'
 import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import type { RLSTx } from '@/lib/db/with-rls-context'
@@ -67,7 +68,7 @@ export async function memberAuthorityIn(
   const targets = principals.filter((p) => p.user_id === member.userId)
   if (live.length !== 1 || targets.length !== 1)
     throw new MemberLifecycleError(404, 'Canonical member not found')
-  const canManage = live[0].role === 'admin'
+  const canManage = live[0].role === 'admin' && !(await administrationSuspended({ userId: actor.actorUserId, organizationId: actor.organizationId }, tx))
   if ((write || actor.actorUserId !== member.userId) && !canManage)
     throw new MemberLifecycleError(
       403,
@@ -214,7 +215,7 @@ export async function organizationMemberAdminIn(tx: RLSTx, actor: MemberActor, l
       [actor.organizationId],
     )
   ).rows[0]
-  if (row?.allowed !== true)
+  if (row?.allowed !== true || (await administrationSuspended({ userId: actor.actorUserId, organizationId: actor.organizationId }, tx)))
     throw new MemberLifecycleError(
       403,
       'Current organization membership administration is required',

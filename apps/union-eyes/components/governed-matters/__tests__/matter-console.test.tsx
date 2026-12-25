@@ -16,15 +16,21 @@ let acts: Array<Record<string, unknown>>
 let posts: Array<{ url: string; body: Record<string, unknown> }>
 let storeDifferentAct = false
 let matterType='human_rights_notice'
+let myRole='handler'
+let openedBy='officer-a'
+let page: Array<Record<string, unknown>> | null = null
 const matter = () => ({
-  id: MATTER, matterType, title: 'Notice to the commission', subjectMemberUserId: null, openedBy: 'officer-a',
-  openedAt: '2026-05-01T00:00:00.000Z', lastAct: String(acts.at(-1)!.act), revision: acts.length, closed: false, myRole: 'handler',
+  id: MATTER, matterType, title: 'Notice to the commission', subjectMemberUserId: null, openedBy,
+  openedAt: '2026-05-01T00:00:00.000Z', lastAct: String(acts.at(-1)!.act), revision: acts.length, closed: false, myRole,
   acts, roster: [{ principalUserId: 'officer-a', role: 'handler' }],
 })
 
 beforeEach(() => {
   language.locale='en-CA'
   matterType='human_rights_notice'
+  myRole='handler'
+  openedBy='officer-a'
+  page = null
   posts = []
   storeDifferentAct = false
   acts = [{ revision: 1, act: 'opened', payload: { recipientRef: 'Commission', statuteRef: 's. 40', relatedMatterRef: null, openedBy: 'officer-a', openerRole: 'handler' },
@@ -37,7 +43,8 @@ beforeEach(() => {
         decisionMandateId: null, recordedBy: 'officer-a', recordedAt: '2026-05-02T00:00:00.000Z' }]
       return ok(matter(), 201)
     }
-    if (url === '/api/governed-matters') return ok([matter()])
+    if (url === '/api/governed-matters') return ok(page ?? [matter()])
+    if (url.startsWith('/api/governed-matters?before=')) return ok([{ ...matter(), id: '33333333-3333-4333-8333-333333333333', title: 'An older notice' }])
     if (url === `/api/governed-matters/${MATTER}`) return ok(matter())
     if (url === '/api/governance/authority/mandates') return ok([])
     if (url.startsWith('/api/governed-matters/report?matterType=')) return ok({ matterType: url.split('=')[1], total: 3, open: 2, closed: 1, byLastAct: { opened: 2, decided: 1 }, byOutcome: { approved: 1 } })
@@ -89,6 +96,30 @@ describe('governed matters console', () => {
     expect(await screen.findByText('Recorded and read back from the server.')).toBeInTheDocument()
     expect(posts[0]).toMatchObject({ url: `/api/governed-matters/${MATTER}/acts`, body: {
       act: 'notice_served', expectedRevision: 1, payload: { servedDay: '2026-05-01', method: 'Registered mail' }, evidenceRef: 'receipt-1', decisionMandateId: null } })
+  })
+
+  it('offers a respondent only what a respondent may record', async () => {
+    myRole = 'respondent'
+    openedBy = 'officer-b'
+    const detail = await openMatter()
+    const offered = [...(detail.queryByLabelText('Next act') as HTMLSelectElement | null)?.options ?? []].map((o) => o.value).filter(Boolean)
+    expect(offered).not.toContain('notice_served')
+    expect(offered).not.toContain('party_added')
+  })
+
+  it('names what is withheld from the reader and who may read it, without a value', async () => {
+    acts = [{ ...acts[0], payload: { recipientRef: 'Commission' }, withheld: ['statuteRef'] }]
+    const detail = await openMatter()
+    expect(detail.getByText('Only the member and those who represent them can read this.')).toBeVisible()
+    expect(detail.queryByText('s. 40')).toBeNull()
+  })
+
+  it('reads the matters before the first 200 when asked', async () => {
+    page = Array.from({ length: 200 }, (_, i) => ({ ...matter(), id: `22222222-2222-4222-8222-${String(i).padStart(12, '0')}`, title: `Notice ${i}` }))
+    render(<GovernedMatterConsole organizationId={ORG} userId="officer-a" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Show earlier matters' }))
+    expect(await screen.findByText(/An older notice/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Show earlier matters' })).toBeNull()
   })
 
   it('does not claim success when the server holds a different act at that revision', async () => {

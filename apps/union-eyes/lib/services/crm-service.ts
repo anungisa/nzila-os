@@ -24,6 +24,9 @@ function getClient(): HubSpotClient | null {
   return client
 }
 
+/** Whether this deployment has a CRM to copy to. */
+export const crmConfigured = (): boolean => Boolean(process.env.HUBSPOT_API_KEY)
+
 /**
  * Upsert a contact in HubSpot. No-op if HUBSPOT_API_KEY is unset.
  */
@@ -33,11 +36,11 @@ export async function upsertContact(contact: HubSpotContact) {
 
   const result = await hs.upsertContact(contact)
   if (!result.ok) {
-    logger.error('HubSpot upsertContact failed', { error: result.error, email: contact.email })
+    logger.error('HubSpot upsertContact failed', { error: result.error })
     return null
   }
 
-  logger.info('HubSpot contact upserted', { contactId: result.id, email: contact.email })
+  logger.info('HubSpot contact upserted', { contactId: result.id })
   return result.id
 }
 
@@ -50,11 +53,11 @@ export async function createDeal(deal: HubSpotDeal) {
 
   const result = await hs.createDeal(deal)
   if (!result.ok) {
-    logger.error('HubSpot createDeal failed', { error: result.error, deal: deal.name })
+    logger.error('HubSpot createDeal failed', { error: result.error })
     return null
   }
 
-  logger.info('HubSpot deal created', { dealId: result.id, name: deal.name })
+  logger.info('HubSpot deal created', { dealId: result.id })
   return result.id
 }
 

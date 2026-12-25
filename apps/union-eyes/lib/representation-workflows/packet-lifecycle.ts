@@ -66,7 +66,7 @@ async function signingDelegationIn(tx: RLSTx, actor: RepresentationActor, row: P
     AND grievance_id=$2::uuid AND case_kind='grievance' AND record_kind='final_level_handoff' AND id=$3::uuid`,
   [actor.organizationId, row.grievance_id, row.handoff_record_id])).rows[0]
   if (!handoff?.delegation || handoff.recorded_by !== actor.userId) return null
-  return await signingDelegationRefusalIn(tx, actor, handoff.delegation) === null ? handoff.delegation : null
+  return await signingDelegationRefusalIn(tx, actor, handoff.delegation, row.grievance_id) === null ? handoff.delegation : null
 }
 async function lifecycleRecordsIn(tx: RLSTx, org: string, caseId: string, packetId: string) {
   return (await drizzleExecutor(tx).query<RecordRow>(`SELECT id::text,record_kind,parent_record_id::text,recorded_by,payload

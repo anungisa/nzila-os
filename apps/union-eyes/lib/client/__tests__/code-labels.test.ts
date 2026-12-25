@@ -18,6 +18,11 @@ import { FormalCaseDocumentInput } from '@/lib/documents/formal-case-document-co
 import { factKinds, factValues } from '@/lib/membership/lifecycle/contract';
 import { ADMISSIBLE_EMPLOYMENT_STATUSES, EMPLOYMENT_TYPES, MEMBER_RIGHTS } from '@/lib/membership/lifecycle/rights-policy';
 import { ExternalPacketDocumentClassSchema } from '@/lib/representation-workflows/external-packet-contract';
+import { billingAccountStatusEnum, invoiceStatusEnum, platformPaymentStatusEnum } from '@/db/schema/domains/finance/platform-billing';
+import { eventTypeEnum } from '@/db/schema/domains/scheduling/calendar';
+import { grievanceStatusEnum, grievanceTypeEnum } from '@/db/schema/domains/claims/grievances';
+import { CLAUSE_SHARING_LEVELS } from '@/lib/clause-library/clause-body';
+import { MATCH_REASONS } from '@/services/case-intelligence/types';
 import { codeKey, codeLabel, type CodeVocabulary } from '../code-labels';
 
 const VOCABULARIES: ReadonlyArray<[CodeVocabulary, readonly string[]]> = [
@@ -41,6 +46,16 @@ const VOCABULARIES: ReadonlyArray<[CodeVocabulary, readonly string[]]> = [
   ['factKind', factKinds],
   ['factValue', [...Object.values(factValues).flat(), ...EMPLOYMENT_TYPES, ...ADMISSIBLE_EMPLOYMENT_STATUSES]],
   ['securityCategory', ['authentication', 'authorization', 'data_access', 'configuration', 'suspicious']],
+  ['billingAccountStatus', billingAccountStatusEnum.enumValues],
+  ['invoiceStatus', invoiceStatusEnum.enumValues],
+  ['platformPaymentStatus', platformPaymentStatusEnum.enumValues],
+  ['calendarEventType', eventTypeEnum.enumValues],
+  ['grievanceType', grievanceTypeEnum.enumValues],
+  ['grievanceStatus', grievanceStatusEnum.enumValues],
+  ['sharingLevel', CLAUSE_SHARING_LEVELS],
+  ['documentType', FormalCaseDocumentInput.shape.documentType.options],
+  ['matchReason', MATCH_REASONS],
+  ['jurisdiction', ['federal', ...PROVINCES]],
 ];
 
 const words = (catalog: unknown, vocabulary: string): Record<string, string> => (catalog as { codeLabels: Record<string, Record<string, string>> }).codeLabels[vocabulary];

@@ -7,6 +7,7 @@ const m = vi.hoisted(() => ({
   withRLSContext: vi.fn(),
   putBlob: vi.fn(),
   deleteBlob: vi.fn(),
+  refuseWhileHeld: vi.fn(),
   persistAtomicAudit: vi.fn(),
   isMalwareScanError: vi.fn(),
   executeQueue: [] as unknown[][],
@@ -36,6 +37,7 @@ vi.mock('@/lib/api/errors', async () => {
   };
 });
 vi.mock('@/lib/db/with-rls-context', () => ({ withRLSContext: m.withRLSContext }));
+vi.mock('@/lib/retention/legal-holds', () => ({ refuseWhileHeld: m.refuseWhileHeld }));
 vi.mock('@/lib/blob-client', () => ({ putBlob: m.putBlob, deleteBlob: m.deleteBlob }));
 vi.mock('@/lib/audit/atomic-audit', () => ({ persistAtomicAudit: m.persistAtomicAudit }));
 vi.mock('@/lib/documents/case-submission', () => ({ acceptCaseSubmissionIntake: vi.fn() }));
@@ -68,7 +70,9 @@ describe('cases/[caseId]/evidence route', () => {
     m.persistAtomicAudit.mockResolvedValue(undefined);
     m.isMalwareScanError.mockReturnValue(false);
 
-    m.withRLSContext.mockImplementation(async (fn: (tx: any) => Promise<unknown>) => {
+    m.refuseWhileHeld.mockResolvedValue(undefined);
+    m.withRLSContext.mockImplementation(async (...args: unknown[]) => {
+      const fn = args.at(-1) as (tx: any) => Promise<unknown>;
       const tx = {
         execute: vi.fn(async (query: Parameters<PgDialect['sqlToQuery']>[0]) => {
           const statement = new PgDialect().sqlToQuery(query);
@@ -128,6 +132,22 @@ describe('cases/[caseId]/evidence route', () => {
     expect(m.putBlob).toHaveBeenCalled();
     expect(m.requireKernelCaseAction).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ userId: 'user_1' }), 'claim_1', 'case:upload_evidence');
     expect(m.persistAtomicAudit).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ action: 'case.attachment_uploaded', organizationId: 'org_1', userId: 'user_1' }));
+  });
+
+  it.each([
+    ['a program declared as a PDF', new Uint8Array([0x4d, 0x5a, 0x90, 0x00, 1, 2, 3, 4]), 'application/pdf'],
+    ['a PDF declared as an image', new TextEncoder().encode('%PDF-1.7 x'), 'image/png'],
+  ])('POST refuses %s and stores nothing', async (_what, bytes, type) => {
+    const { POST } = await loadRoute();
+    m.executeQueue.push([{ claimId: 'claim_1', claimNumber: 'CLM-1', attachments: [] }]);
+    const form = new FormData();
+    form.append('file', new File([bytes], 'evidence', { type }));
+    await expect(POST({
+      params: { caseId: 'CLM-1' }, organizationId: 'org_1', userId: 'user_1',
+      request: new NextRequest('http://localhost/api/cases/CLM-1/evidence', { method: 'POST', body: form }),
+    } as any)).rejects.toMatchObject({ status: 400, message: 'File content does not match its declared type' });
+    expect(m.putBlob).not.toHaveBeenCalled();
+    expect(m.persistAtomicAudit).not.toHaveBeenCalled();
   });
 
   it('DELETE removes matching attachment and returns deleted true', async () => {
@@ -244,7 +264,7 @@ describe('cases/[caseId]/evidence route', () => {
     expect(m.findReadableCase).toHaveBeenCalledWith(expect.anything(), expect.anything(), 'CLM-1', false, 'case:read_internal');
   });
 
-  it('rechecks authority after external upload and never persists a revoked append', async () => {
+  it('rechecks authority after external upload and leaves neither a record nor a stored file of a revoked append', async () => {
     const { POST } = await loadRoute();
     m.executeQueue.push([{ claimId: 'claim_1', attachments: [] }]);
     const { ApiError } = await import('@/lib/api/errors');
@@ -252,9 +272,28 @@ describe('cases/[caseId]/evidence route', () => {
       m.requireKernelCaseAction.mockRejectedValueOnce(ApiError.forbidden());
       return { url: 'https://blob/new-owned.pdf', pathname: 'cases/claim_1/new-owned.pdf' };
     });
-    const form = new FormData(); form.append('file', new File(['clean'], 'new.pdf', { type: 'application/pdf' }));
+    const form = new FormData(); form.append('file', new File(['%PDF-1.7 clean'], 'new.pdf', { type: 'application/pdf' }));
     await expect(POST({ params: { caseId: 'claim_1' }, organizationId: 'org_1', userId: 'user_1', request: new NextRequest('http://localhost/api/cases/claim_1/evidence', { method: 'POST', body: form }) } as any)).rejects.toMatchObject({ status: 403 });
-    expect(m.persistAtomicAudit).not.toHaveBeenCalled(); expect(m.deleteBlob).not.toHaveBeenCalled();
+    expect(m.persistAtomicAudit).not.toHaveBeenCalled(); expect(m.deleteBlob).toHaveBeenCalledExactlyOnceWith('cases/claim_1/new-owned.pdf');
+  });
+
+  it('keeps everything while a registered legal hold covers the case or every document', async () => {
+    const { DELETE } = await loadRoute();
+    const attachment = { url: 'https://blob/evidence.pdf', pathname: 'cases/claim_1/evidence.pdf', fileName: 'evidence.pdf' };
+    m.executeQueue.push([{ claimId: 'claim_1', attachments: [attachment] }], [{ attachments: [attachment] }]);
+    m.refuseWhileHeld.mockRejectedValueOnce(Object.assign(new Error('held'), { status: 409 }));
+    await expect(DELETE({ params: { caseId: 'claim_1' }, organizationId: 'org_1', userId: 'user_1', request: new NextRequest('http://localhost/api/cases/claim_1/evidence?fileUrl=https://blob/evidence.pdf', { method: 'DELETE' }) } as any)).rejects.toMatchObject({ status: 409 });
+    expect(m.refuseWhileHeld).toHaveBeenCalledWith(expect.anything(), 'org_1', [{ dataClass: 'case_file', resourceId: 'claim_1' }, { dataClass: 'document', resourceId: null }]);
+    expect(m.writes).toEqual([]); expect(m.persistAtomicAudit).not.toHaveBeenCalled(); expect(m.deleteBlob).not.toHaveBeenCalled();
+  });
+
+  it('records a stored copy the storage service did not remove', async () => {
+    const { DELETE } = await loadRoute();
+    const attachment = { url: 'https://blob/evidence.pdf', pathname: 'cases/claim_1/evidence.pdf', fileName: 'evidence.pdf' };
+    m.executeQueue.push([{ claimId: 'claim_1', attachments: [attachment] }], [{ attachments: [attachment] }]);
+    m.deleteBlob.mockRejectedValueOnce(new Error('storage unavailable'));
+    await expect(DELETE({ params: { caseId: 'claim_1' }, organizationId: 'org_1', userId: 'user_1', request: new NextRequest('http://localhost/api/cases/claim_1/evidence?fileUrl=https://blob/evidence.pdf', { method: 'DELETE' }) } as any)).resolves.toEqual({ deleted: true, storedCopyRemoved: false });
+    expect(m.persistAtomicAudit).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ action: 'case.attachment_storage_deletion_failed' }), 'failure');
   });
 
   it('honors a legal hold added after the initial read and before the locked removal', async () => {

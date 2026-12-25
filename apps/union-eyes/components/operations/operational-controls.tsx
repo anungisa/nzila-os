@@ -354,7 +354,7 @@ function Workspace({ copy, organizationId, userId }: { copy: Copy; organizationI
           {grants.map((grant) => (
             <li className="space-y-2 break-all" key={grant.id}>
               <p>
-                {grant.id} · {grant.granteeUserId} · {grant.status} · {grant.purpose} ·{' '}
+                {grant.id} · {grant.granteeUserId} · {copy.grantState[grant.status] ?? grant.status} · {grant.purpose} ·{' '}
                 {grant.expiresAt}
               </p>
               {(grant.status === 'requested'

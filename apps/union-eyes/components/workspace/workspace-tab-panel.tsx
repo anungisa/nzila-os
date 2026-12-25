@@ -3,14 +3,9 @@
 /**
  * Union Eyes Workspace — universal tab panel.
  *
- * Every workspace tab renders exactly three sections (Club360 pattern):
- *   Current State    — What is true right now?
- *   Required Actions — What needs attention?
- *   Deep Work        — Where do I go to execute the detailed workflow?
- *
- * Stub and unavailable tabs reuse WorkspaceEmptyState for the persona
- * explanation. They do not render metric placeholders that could be read
- * as live figures.
+ * A tab draws its question and Deep Work: where to go to execute the detailed
+ * workflow. A stub or unavailable tab says so first, once. No section is drawn
+ * for figures or work items, which the hub does not read.
  *
  * Doctrine: docs/workspace/UNION_EYES_WORKSPACE_DOCTRINE.md
  */
@@ -71,39 +66,6 @@ export function WorkspaceTabPanel({
           <WorkspaceEmptyState message={personaMessage} />
         </div>
       ) : null}
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">{tx('currentState')}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {orientationOnly ? (
-            <WorkspaceEmptyState message={personaMessage} />
-          ) : (
-            <div className="space-y-3">
-              {[...new Set(tab.currentState.map((signal) => signal.emptyState))].map((state) => (
-                <WorkspaceEmptyState key={state} message={t(state)} />
-              ))}
-              <ul className="grid list-disc gap-2 pl-5 text-sm text-foreground sm:grid-cols-2 lg:grid-cols-3">
-                {tab.currentState.map((signal) => (
-                  <li key={signal.label}>{t(signal.label)}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">{tx('requiredActions')}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <WorkspaceEmptyState
-            message={orientationOnly ? personaMessage : t(tab.requiredActions.emptyState)}
-          />
-        </CardContent>
-      </Card>
 
       <Card>
         <CardHeader>

@@ -9,6 +9,7 @@
  */
 
 import { db } from '@/db';
+import { requireContainedStorageAuthority } from '@/lib/reality/contained-storage';
 import {
   billingAccounts,
   billingPeriods,
@@ -208,6 +209,8 @@ export async function closeBillingPeriod(
 // ============================================================================
 
 export async function generateInvoice(input: GenerateInvoiceInput) {
+  // An invoice and its ledger entry commit together: without the ledger there is no invoice, and nothing is read or written first.
+  requireContainedStorageAuthority('platform_cost_ledger_entries');
   const account = await getBillingAccount(input.organizationId);
   if (!account) throw new Error(`No billing account for org ${input.organizationId}`);
 

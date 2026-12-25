@@ -28,7 +28,7 @@ This page is the executive summary. Detailed pages cover each area.
 | Lifecycle | Suspend / reactivate / deprovision flows revoke every active session immediately and write an audit row. |
 | Risk monitoring | Every login is risk-scored. New device, new IP, or privileged role triggers an MFA step-up. Repeated failures soft-lock the account. |
 | Audit | Every authentication and case event written to an append-only log with actor, target, IP, user-agent, and reason. |
-| AI | Advisory-only, org-scoped, runs in the same Canadian Azure tenant; no public-model training on customer data. |
+| AI | Advisory-only, org-scoped and optional: prompts are processed by Azure OpenAI in the United States when an organization turns it on. No public-model training on customer data. |
 
 ## What we do not claim
 
@@ -51,4 +51,4 @@ We list these so you do not have to ask.
 ## Contact
 
 Security issues: [security@unioneyes.app](mailto:security@unioneyes.app)
-24-hour acknowledgement, 72-hour patch target for critical issues.
+No acknowledgement or correction time is promised until service targets are approved ([proposed targets](../../../../union-eyes/step2/UE_PROPOSED_SERVICE_TARGETS.md)).

@@ -19,6 +19,7 @@
  * another member, or a member bound to another id, is reported and not imported. An already-bound stable source key resolves only to an existing canonical tenant membership. Source-keyed ambiguities are retained as review receipts. Nothing is matched on a name, merged or deleted.
  */
 import { withApi, ApiError } from '@/lib/api/framework'
+import { FORM_BODY_REQUIRED, readFormBody } from '@/lib/api/multipart-body'
 import { withRLSContext } from '@/lib/db/with-rls-context'
 import { persistAtomicAudit } from '@/lib/audit/atomic-audit'
 import {
@@ -82,7 +83,8 @@ export const POST = withApi(
       if (error instanceof MemberLifecycleError) throw ApiError.forbidden(error.message)
       throw error
     }
-    const formData = await request.formData()
+    const formData = await readFormBody(request)
+    if (!formData) throw ApiError.badRequest(FORM_BODY_REQUIRED)
     const file = formData.get('file') as File | null
     if (!file) throw ApiError.badRequest('No file provided')
     const sourceField = formData.get('source_system')

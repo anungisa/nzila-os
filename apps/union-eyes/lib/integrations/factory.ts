@@ -3,6 +3,7 @@
  * Creates and manages integration adapter instances
  */
 
+import { createHash } from 'node:crypto';
 import { logger } from '@/lib/logger';
 import { db } from '@/db/db';
 import { integrationConfigs, integrationProviderEnum, integrationTypeEnum } from '@/db/schema';
@@ -35,12 +36,19 @@ import { LinkedInLearningAdapter } from './adapters/lms/linkedin-learning-adapte
 import { resolveIntegrationCredentials } from './credential-store';
 
 /**
+ * What an instance was built from. Several application processes serve the same organization, and a change made through one of them reaches
+ * the others only through the database, so an instance is reused only while the stored configuration and credentials are still these.
+ */
+const buildFingerprint = (config: IntegrationConfig): string =>
+  createHash('sha256').update(JSON.stringify([config.settings ?? null, config.webhookUrl ?? null, config.credentials])).digest('hex');
+
+/**
  * Integration Factory
- * Singleton that creates and caches integration instances
+ * Singleton that creates integration instances and reuses them while their configuration is unchanged
  */
 export class IntegrationFactory {
   private static instance: IntegrationFactory;
-  private instances: Map<string, IIntegration> = new Map();
+  private instances: Map<string, { instance: IIntegration; fingerprint: string }> = new Map();
   private registry: IntegrationRegistry;
 
   private constructor() {
@@ -66,12 +74,6 @@ export class IntegrationFactory {
   ): Promise<IIntegration> {
     const cacheKey = `${organizationId}:${provider}`;
     
-    // Return cached instance if available
-    let instance = this.instances.get(cacheKey);
-    if (instance) {
-      return instance;
-    }
-
     // Check if provider is available
     if (!this.registry.isAvailable(provider)) {
       throw new IntegrationError(
@@ -83,6 +85,7 @@ export class IntegrationFactory {
 
     // Load configuration from database
     const config = await this.loadConfig(organizationId, provider);
+    if (!config?.enabled) this.instances.delete(cacheKey);
     if (!config) {
       throw new IntegrationError(
         `No configuration found for ${provider} in organization ${organizationId}`,
@@ -106,12 +109,16 @@ export class IntegrationFactory {
       credentials: await resolveIntegrationCredentials(db, organizationId, provider),
     };
 
+    const fingerprint = buildFingerprint(runtimeConfig);
+    const built = this.instances.get(cacheKey);
+    if (built?.fingerprint === fingerprint) return built.instance;
+
     // Create new instance
-    instance = this.createInstance(provider, organizationId, runtimeConfig);
+    const instance = this.createInstance(provider, organizationId, runtimeConfig);
     await instance.initialize(runtimeConfig);
 
     // Cache instance
-    this.instances.set(cacheKey, instance);
+    this.instances.set(cacheKey, { instance, fingerprint });
 
     logger.info('Integration instance created', {
       organizationId,

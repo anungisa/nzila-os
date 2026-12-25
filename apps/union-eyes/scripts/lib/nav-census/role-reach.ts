@@ -8,6 +8,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import ts from 'typescript'
+import { relativeLinksAt } from '../frontend-census/page-links'
 import { redirectingGuards, redirectsWithoutCaseHandlerRole } from './page-guards'
 
 const DYNAMIC = '\u0001'
@@ -16,6 +17,7 @@ const LINK = /^(?:\/?[\u0001\u0002])?(\/dashboard(?:\/[^\s?#]*)?)(?:[?#].*)?$/
 const HREF_TABLE_FILES = /\/lib\/(?:dashboard|executive\/executive-navigation|reality)\b/
 
 export interface GatedLink {
+  /** A dashboard path; or, where the module navigates to a relative address, that address as written. */
   path: string
   line: number
   /** The pages a wrapping `MayOpen` or `mayOpen(…)` asks about, when the link is drawn only for those who may open them. */
@@ -73,6 +75,7 @@ export function linksIn(file: string, text: string): GatedLink[] {
       visit(node.expression.expression, gates)
       return
     }
+    for (const relative of relativeLinksAt(node)) links.push({ path: relative, line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1, gates: inside })
     const named = textOf(node)
     const match = named === null ? null : LINK.exec(named.startsWith('/') || named.startsWith(DYNAMIC) || named.startsWith(LOCALE) ? named : '')
     if (match) {

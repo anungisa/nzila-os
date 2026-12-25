@@ -63,9 +63,11 @@ The single machine-readable source of truth for what each Union Eyes
 capability actually does is
 [`apps/union-eyes/lib/reality/capability-registry.ts`](../../apps/union-eyes/lib/reality/capability-registry.ts).
 
-It holds **168 entries, of which 2 are `REAL`**. It is a curated ledger, not an inventory of every navigation destination or of every
-`/api/**` route. Absence from the registry means *unclassified*, not *`REAL`*. The route families that have no entry are listed by name in
-`apps/union-eyes/lib/reality/__tests__/served-route-registry-coverage.test.ts`; that list can only shrink.
+It holds **218 entries, of which 2 are `REAL`**. It is not an inventory of every navigation destination. Every `/api/**` route has an
+owner in it: an entry that names the route, or the product area of its folder
+([`apps/union-eyes/lib/reality/served-areas.ts`](../../apps/union-eyes/lib/reality/served-areas.ts)). An area states what limits a whole
+folder; where a capability has an entry of its own, that entry is the more precise statement.
+`apps/union-eyes/lib/reality/__tests__/served-route-registry-coverage.test.ts` fails for a route without an owner.
 
 Allowed capability states, and only these:
 `REAL | LIMITED | DEGRADED | DISABLED | DEMO_ONLY | NOT_IMPLEMENTED | DEPRECATED | REMOVED`.

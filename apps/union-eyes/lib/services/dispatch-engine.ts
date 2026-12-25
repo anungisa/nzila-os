@@ -16,6 +16,7 @@ import {
   type DispatchRuleType,
 } from "@/db/schema/domains/dispatch/dispatch";
 import { organizationMembers } from "@/db/schema-organizations";
+import { employers } from "@/db/schema/union-structure-schema";
 import { eq, and, asc, desc, inArray } from "drizzle-orm";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -141,12 +142,19 @@ export function rankByDispatchRules(
 // ─── Service ─────────────────────────────────────────────────────────────────
 
 /**
- * Create a new dispatch request.
+ * Create a new dispatch request, for an employer this organization has on record. `employer_id` has no foreign key, so the employer is
+ * looked up here: a request for an unknown employer would sit in the queue with nobody behind it.
  */
 export async function createDispatchRequest(
   data: DispatchRequestInsert,
   exec: RLSTx = db,
 ) {
+  const [employer] = await exec
+    .select({ id: employers.id })
+    .from(employers)
+    .where(and(eq(employers.id, data.employerId), eq(employers.organizationId, data.orgId)))
+    .limit(1);
+  if (!employer) throw new DispatchRequestError("The employer is not on record in this organization.");
   const [row] = await exec
     .insert(dispatchRequests)
     .values(data)
@@ -231,6 +239,9 @@ export async function rankCandidates(
   }));
   return rankByDispatchRules(candidates, requiredSkills, rules);
 }
+
+/** A dispatch request that names no employer of the organization. */
+export class DispatchRequestError extends Error {}
 
 /** The refusals of an assignment, so a route can answer each with its own status. */
 export class DispatchAssignmentError extends Error {

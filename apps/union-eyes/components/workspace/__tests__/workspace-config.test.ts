@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import { catalogNextIntl } from "@/tests/support/catalog-next-intl";
@@ -70,17 +73,11 @@ describe("workspace-config", () => {
     }
   });
 
-  it("gives every tab the universal contract (Current State, Required Actions, Deep Work)", () => {
+  it("gives every tab a question and somewhere to go, and no section it has nothing to show in", () => {
     for (const tab of WORKSPACE_TABS) {
       expect(tab.question.length).toBeGreaterThan(0);
-      expect(tab.currentState.length).toBeGreaterThan(0);
-      expect(tab.requiredActions.emptyState.length).toBeGreaterThan(0);
       expect(tab.deepWork.length).toBeGreaterThan(0);
-      // Honest empty states only — never a fabricated number.
-      for (const signal of tab.currentState) {
-        expect(signal.emptyState.length).toBeGreaterThan(0);
-        expect(/^\d+$/.test(signal.emptyState.trim())).toBe(false);
-      }
+      expect(Object.keys(tab).sort()).toEqual(["deepWork", "id", "label", "question"]);
     }
   });
 
@@ -91,8 +88,6 @@ describe("workspace-config", () => {
       const keys = [
         tab.label,
         tab.question,
-        tab.requiredActions.emptyState,
-        ...tab.currentState.flatMap((signal) => [signal.label, signal.emptyState]),
         ...tab.deepWork.map((link) => link.label),
       ];
       for (const key of keys) {
@@ -101,15 +96,6 @@ describe("workspace-config", () => {
         expect(fr(key).length).toBeGreaterThan(0);
       }
       expect(fr(tab.question)).not.toBe(en(tab.question));
-    }
-  });
-
-  it("does not say that data is awaited: the hub reads none, so it cannot know", () => {
-    const en = catalogNextIntl(() => "en-CA").useTranslations("workspaceNav") as unknown as (key: string) => string;
-    for (const tab of WORKSPACE_TABS) {
-      for (const state of [tab.requiredActions.emptyState, ...tab.currentState.map((signal) => signal.emptyState)]) {
-        expect(en(state)).not.toMatch(/awaiting|not connected|no .* yet/i);
-      }
     }
   });
 
@@ -177,4 +163,11 @@ describe("workspace-config", () => {
     expect(isAllowedTelemetryRoute("/dashboard/secret-area")).toBe(false);
     expect(isAllowedTelemetryRoute("not-a-route")).toBe(false);
   });
+
+  it('is the schema that docs/workspace/UNION_EYES_TAB_SCHEMA.md states', () => {
+    const schema = readFileSync(join(process.cwd(), 'docs/workspace/UNION_EYES_TAB_SCHEMA.md'), 'utf8')
+    const sections = schema.split(/^## \d\. /m).slice(1).map((section) => section.split(/^## /m)[0]!)
+    const stated = sections.map((section) => [...section.matchAll(/^- [^\n]*→ `([^`]+)`/gm)].map((match) => match[1]!))
+    expect(stated).toEqual(WORKSPACE_TABS.map((tab) => tab.deepWork.map((link) => link.href)))
+  })
 });

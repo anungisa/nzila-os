@@ -10,7 +10,7 @@ import {
   listTriageQueue,
 } from './thread-assignment'
 import { grantDesignation, listDesignations, revokeDesignation, TRIAGE_MAX_DAYS } from '@/lib/triage/designations'
-import { createMemberThread, findReadableThread, listThreadMessages, listThreads } from './thread-access'
+import { createMemberThread, findReadableThread, messagePage, threadPage } from './thread-access'
 
 // Runs the real platform 0014 migration (tables, constraints and guard triggers) on PostgreSQL, then exercises the
 // assignment contract as a role holding only the privileges the storage-authority manifest grants. RLS itself is
@@ -141,6 +141,9 @@ const asOwner = async <T>(fn: () => Promise<T>) => {
     await pg.exec('SET ROLE rt')
   }
 }
+
+const listThreads = async (...args: Parameters<typeof threadPage>) => (await threadPage(...args)).threads
+const listThreadMessages = async (...args: Parameters<typeof messagePage>) => (await messagePage(...args))?.messages ?? null
 
 describe('triage queue visibility', () => {
   it('shows unassigned open conversations as metadata only, and only to a live designation holder', async () => {

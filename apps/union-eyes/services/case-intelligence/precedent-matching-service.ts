@@ -12,7 +12,7 @@ import { extractFeatures } from '@/services/case-intelligence/feature-extractor'
 import { computeMlScore, getCaseIntelligenceConfig } from '@/services/case-intelligence/ml-relevance-service';
 import { computeTokenOverlapSimilarity } from '@/services/case-intelligence/similarity-provider';
 import { computeBaseScore, mergeScores } from '@/services/case-intelligence/scoring-engine';
-import type { CaseSnapshot, DocumentCandidate, IntelligenceContext, RelatedDocumentRankResult, SimilarCaseResult } from '@/services/case-intelligence/types';
+import type { CaseSnapshot, DocumentCandidate, IntelligenceContext, MatchReason, RelatedDocumentRankResult, SimilarCaseResult } from '@/services/case-intelligence/types';
 import { grievances } from '@/db/schema/domains/claims/grievances';
 
 async function getCaseSnapshot(caseId: string, orgId: string) {
@@ -155,7 +155,7 @@ export async function findPrecedentDocuments(params: {
       mlEnabled: config.mlEnabled && ml.available,
     });
 
-    const reasons = [...new Set([...base.reasons, ...ml.reasons, 'Safe precedent match'])];
+    const reasons = [...new Set<MatchReason>([...base.reasons, ...ml.reasons, 'authorized_precedent'])];
     logger.info('Case intelligence precedent ranked', {
       caseId: params.context.caseId,
       documentId: candidate.id,

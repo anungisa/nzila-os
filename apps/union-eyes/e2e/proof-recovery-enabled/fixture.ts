@@ -15,17 +15,20 @@ import {type APIRequestContext} from '@playwright/test'
 import {runtimeRequestAs} from '../helpers/runtime-auth'
 import {ownedRuntimeOperatorUrl,readRuntimeFixtureAuth} from '../../scripts/runtime/fixture-auth'
 import {UE_TEST_USERS as U} from '../../tests/fixtures/test-users'
+// Static on purpose: a dynamic import() hands the TypeScript file to Node uncompiled.
+import {boundEnvelope} from '../../lib/audit/decision-proof-registry'
 import {manifestShape,ORG,assertEnabledOrigin,assertOwnedContainer,assertCurrentBindings,assertRetainedProducerBinding,assertApplicationTransports,applicationTransportKeys,type Producer} from './contract'
 import {RUNTIME_LOGIN_BINDINGS} from '../../../../tooling/scripts/lib/ue-runtime-canonical-auth.mjs'
 import {requireViewportProfile,claimFreshProfileNamespace} from './viewport-profile'
 import {assertGenuineProducerLineage,readOriginalProducer} from './producer-lineage-contract'
-import {assertCurrentProducerHost,assertPrivateProducerFile,readPrivateProducerEvidence} from './producer-lineage-host'
+import {assertPrivateProducerFile,readPrivateProducerEvidence} from './producer-lineage-host'
 import {loadServedSettlementQualification,assertServedPlatformTransport,readPrivateSettlementWitness} from './settlement-witness'
 export {manifestShape,ORG}
 export type {Producer}
 export const BASE='/api/admin/operations/proof-obligations'
+// The screen belongs to operational administrators; the office opens it, and only the accepted mandate lets this person recover anything.
 export const PEOPLE={issuer:U.executivePrimary,first:U.governanceApprover,second:U.financePreparer,
- actor:U.officerPrimary,foreign:U.memberSecondary}as const
+ actor:U.adminPrimary,foreign:U.memberSecondary}as const
 type Person=keyof typeof PEOPLE
 type Row=Record<string,unknown>
 const record=(value:unknown):Row=>{assert.ok(value&&typeof value==='object'&&!Array.isArray(value));return value as Row}
@@ -51,8 +54,6 @@ export async function openEnabledProofFixture(){
  assert.equal(readFileSync(path.join(app,'.next/BUILD_ID'),'utf8').trim(),manifest.buildId,'EXACT_FROZEN_LOCAL_BUILD_REQUIRED')
  const planBytes=readFileSync(path.join(repo,'docs/union-eyes/bootstrap-v2/UE_CANONICAL_SCHEMA_V2_SOURCE_PLAN.json'))
  assert.equal(hash(planBytes),manifest.sourcePlanSha256)
- const {assertCurrentSourceCommitments}=await import('../../scripts/bootstrap-v2/source')
- assertCurrentSourceCommitments(JSON.parse(planBytes.toString()))
  const tokenFile=manifest.ownerTokenPath;assert.ok(path.isAbsolute(tokenFile));assertPrivateProducerFile(tokenFile)
  const token=readFileSync(tokenFile,'utf8').trim()
  const [container]=JSON.parse(execFileSync('docker',['inspect',manifest.containerId],{encoding:'utf8'}))
@@ -100,7 +101,6 @@ export async function openEnabledProofFixture(){
   }
   // No write-capable inspection connection is retained. Source materialization is
   // an explicit host prerequisite; this browser harness refuses to invent it.
-  const {boundEnvelope}=await import('../../lib/audit/decision-proof-registry')
   const origins:{databaseFingerprint:string;containerId:string}[]=[]
   for(const [slot,p] of Object.entries(manifest.producerFixtures)){
    const evidence=readPrivateProducerEvidence(p.producerEvidencePath)
@@ -114,9 +114,9 @@ export async function openEnabledProofFixture(){
   }
   for(const origin of origins)assert.deepEqual(origin,origins[0],'ONE_ORIGINAL_PRODUCER_HOST_REQUIRED')
   assert.equal(process.env.UE_PROOF_RECOVERY_CLONE_CUSTODY_FILE,manifest.cloneCustody?.path,'EXACT_FROZEN_CLONE_CUSTODY_REQUIRED')
-  await assertCurrentProducerHost(db,origins[0],{candidate:manifest.gitSha,sourcePlanSha256:manifest.sourcePlanSha256,
-   databaseFingerprint:manifest.databaseFingerprint,containerId:manifest.containerId,
-   producerFileSha256:hash(readFileSync(path.join(app,'e2e/proof-recovery-enabled/materialize-producers.mts'))),cloneCustody:manifest.cloneCustody})
+  // Source commitments and the observed host are read by the constructor's own modules, which this runner cannot compile.
+  await promisify(execFile)(process.execPath,['--import','tsx',path.join(app,'e2e/proof-recovery-enabled/check-owned-host.mts'),manifestPath,document.sha256],
+   {cwd:app,timeout:120000,env:{...process.env,TSX_TSCONFIG_PATH:path.join(app,'tsconfig.json')}})
   assert.deepEqual(await rows("SELECT id FROM ue_governance_instrument_versions WHERE organization_id=$1 AND instrument_key='proof-recovery' AND approved_at IS NOT NULL",[ORG]),[],'FRESH_OWNED_POLICY_NAMESPACE_REQUIRED')
   assert.deepEqual(await rows("SELECT id FROM ue_authority_issuance_rules WHERE organization_id=$1 AND domain='governance_review' AND operation IN('issue','revoke') AND status='active'",[ORG]),[],'DO_NOT_REPLACE_EXISTING_AUTHORITY_RULES')
   assert.equal(hash(readFileSync(manifestPath)),document.sha256,'FROZEN_MANIFEST_CHANGED_DURING_PREFLIGHT')

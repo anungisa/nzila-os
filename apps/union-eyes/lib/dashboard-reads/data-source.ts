@@ -1,13 +1,14 @@
 /**
- * What the platform data-source dashboard reads: record counts of the internal and external data sources and the recent sync history.
+ * What the platform data-source dashboard reads: how many records of public reference data (wages, union density, cost of living, contribution
+ * rates) the platform holds, and the recent history of fetching them.
  *
- * This is a platform view: the counts are over every organization (claims, members and deadlines of all of them), so it is read as
- * the system role, and only after the page has checked platform authority (isSystemAdmin). Nothing here is swallowed: a table the system role may not
- * read, or one that does not exist, rejects and the caller shows the error state; the page used to turn each such failure into a zero and an empty
- * sync history, which is how a missing grant looked like "no data".
+ * It is read on the system transaction the page opens after establishing platform-staff authority (lib/platform/platform-page.ts). The
+ * organizations' own claims, members and deadlines are not counted: a platform title is no standing entitlement to their content, not even as a
+ * total (issue #1118). Nothing here is swallowed: a table the system role may not read, or one that does not exist, rejects and the caller shows the
+ * error state; the page used to turn each such failure into a zero and an empty sync history, which is how a missing grant looked like "no data".
  */
 import { sql } from 'drizzle-orm';
-import { withSystemContext } from '@/lib/db/with-rls-context';
+import type { RLSTx } from '@/lib/db/with-rls-context';
 import { SYNC_LOG_OVERVIEW_COLUMNS } from './data-source-contract';
 
 export interface SyncLogEntry {
@@ -27,7 +28,6 @@ export interface SyncLogEntry {
 }
 
 export interface DataSourceOverview {
-  internalCounts: Record<string, number>;
   externalCounts: Record<string, number>;
   syncLogs: SyncLogEntry[];
   totalExternalRecords: number;
@@ -36,12 +36,6 @@ export interface DataSourceOverview {
 type Row = Record<string, unknown>;
 
 // The tables named here are a fixed list, never a value from a request.
-const INTERNAL_COUNTS = {
-  claims: sql`SELECT COUNT(*)::int AS c FROM claims`,
-  organization_members: sql`SELECT COUNT(*)::int AS c FROM organization_members`,
-  claim_deadlines: sql`SELECT COUNT(*)::int AS c FROM claim_deadlines`,
-} as const;
-
 const EXTERNAL_COUNTS = {
   wage_benchmarks: sql`SELECT COUNT(*)::int AS c FROM wage_benchmarks`,
   union_density: sql`SELECT COUNT(*)::int AS c FROM union_density`,
@@ -49,33 +43,28 @@ const EXTERNAL_COUNTS = {
   contribution_rates: sql`SELECT COUNT(*)::int AS c FROM contribution_rates`,
 } as const;
 
-export function loadDataSourceOverview(): Promise<DataSourceOverview> {
-  return withSystemContext(async (tx) => {
-    const count = async (query: ReturnType<typeof sql>): Promise<number> => {
-      const rows = Array.from((await tx.execute(query)) as Iterable<Row>);
-      return Number(rows[0]?.c ?? 0);
-    };
+export async function loadDataSourceOverview(tx: RLSTx): Promise<DataSourceOverview> {
+  const count = async (query: ReturnType<typeof sql>): Promise<number> => {
+    const rows = Array.from((await tx.execute(query)) as Iterable<Row>);
+    return Number(rows[0]?.c ?? 0);
+  };
 
-    const internalCounts: Record<string, number> = {};
-    for (const [table, query] of Object.entries(INTERNAL_COUNTS)) internalCounts[table] = await count(query);
+  const externalCounts: Record<string, number> = {};
+  let totalExternalRecords = 0;
+  for (const [table, query] of Object.entries(EXTERNAL_COUNTS)) {
+    externalCounts[table] = await count(query);
+    totalExternalRecords += externalCounts[table];
+  }
 
-    const externalCounts: Record<string, number> = {};
-    let totalExternalRecords = 0;
-    for (const [table, query] of Object.entries(EXTERNAL_COUNTS)) {
-      externalCounts[table] = await count(query);
-      totalExternalRecords += externalCounts[table];
-    }
+  // Recent sync logs (last 20)
+  const syncLogs = Array.from(
+    (await tx.execute(sql`
+      SELECT ${sql.join(SYNC_LOG_OVERVIEW_COLUMNS.map(name => sql.identifier(name)), sql`, `)}
+      FROM external_data_sync_log
+      ORDER BY started_at DESC
+      LIMIT 20
+    `)) as Iterable<Row>,
+  ) as unknown as SyncLogEntry[];
 
-    // Recent sync logs (last 20)
-    const syncLogs = Array.from(
-      (await tx.execute(sql`
-        SELECT ${sql.join(SYNC_LOG_OVERVIEW_COLUMNS.map(name => sql.identifier(name)), sql`, `)}
-        FROM external_data_sync_log
-        ORDER BY started_at DESC
-        LIMIT 20
-      `)) as Iterable<Row>,
-    ) as unknown as SyncLogEntry[];
-
-    return { internalCounts, externalCounts, syncLogs, totalExternalRecords };
-  });
+  return { externalCounts, syncLogs, totalExternalRecords };
 }

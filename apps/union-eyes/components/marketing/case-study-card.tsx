@@ -6,6 +6,7 @@
  */
 
 import { useTranslations } from 'next-intl';
+import { useCodeLabel } from '@/lib/client/code-labels';
 import Link from 'next/link';
 import { CaseStudy } from '@/types/marketing';
 import { ImpactMetricCard } from './impact-metric-card';
@@ -22,6 +23,7 @@ export function CaseStudyCard({
   showMetrics = true,
 }: CaseStudyCardProps) {
   const tx = useTranslations('screens.caseStudyCard');
+  const code = useCodeLabel();
   const isPublished = !!caseStudy.publishedAt;
   const hasMetrics = caseStudy.metrics && caseStudy.metrics.length > 0;
 
@@ -34,7 +36,7 @@ export function CaseStudyCard({
         <div className="flex items-start justify-between mb-3">
           <div>
             <span className="inline-block px-3 py-1 text-xs font-medium bg-blue-100 text-blue-800 rounded-full mb-2">
-              {caseStudy.category}
+              {code('caseStudyCategory', caseStudy.category)}
             </span>
             <h3 className="text-lg font-bold text-gray-900 hover:text-blue-600 transition-colors">
               {caseStudy.title}
@@ -50,7 +52,7 @@ export function CaseStudyCard({
         </p>
 
         <div className="flex items-center justify-between text-sm">
-          <span className="text-gray-500">{caseStudy.organizationType}</span>
+          <span className="text-gray-500">{code('organizationType', caseStudy.organizationType)}</span>
         </div>
       </Link>
     );
@@ -64,7 +66,7 @@ export function CaseStudyCard({
           <div className="flex-1">
             <div className="flex items-center gap-2 mb-2">
               <span className="inline-block px-3 py-1 text-xs font-medium bg-blue-100 text-blue-800 rounded-full">
-                {caseStudy.category}
+                {code('caseStudyCategory', caseStudy.category)}
               </span>
               {!isPublished && (
                 <span className="px-2 py-1 text-xs font-medium bg-yellow-100 text-yellow-800 rounded">{tx('draft')}</span>
@@ -83,11 +85,11 @@ export function CaseStudyCard({
         <div className="flex flex-wrap gap-4 text-sm text-gray-600">
           <div>
             <span className="font-medium">{tx('organization')}</span>{' '}
-            {caseStudy.organizationType}
+            {code('organizationType', caseStudy.organizationType)}
           </div>
           <div>
             <span className="font-medium">{tx('category')}</span>{' '}
-            {caseStudy.category}
+            {code('caseStudyCategory', caseStudy.category)}
           </div>
         </div>
       </div>

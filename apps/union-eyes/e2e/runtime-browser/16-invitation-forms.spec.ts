@@ -30,7 +30,7 @@ for(const locale of ['en-CA','fr-CA'] as const)test(`invitation forms to first s
  await expect(panel).toBeVisible();await settleOptionalCookieNotice(page);await panel.getByRole('textbox',{name:fr?'Courriel':'Email',exact:true}).fill(email)
  await panel.getByRole('combobox',{name:fr?'Rôle':'Role',exact:true}).selectOption('member')
  const created=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/auth/invite/create'&&r.request().method()==='POST')
- const create=panel.getByRole('button',{name:fr?'Créer une invitation':'Create invitation',exact:true});await expect(create,'the current list has loaded').toBeEnabled();await create.press('Enter')
+ const create=panel.getByRole('button',{name:fr?'Créer une invitation':'Create invitation',exact:true});await expect(create,'the current list has loaded').toBeEnabled();await submitWithKeyboard(page,create,'/api/auth/invite/create')
  const creation=await created;expect(creation.status()).toBe(201);const offered=await creation.json()
  expect(offered.inviteId).toMatch(/^[a-f0-9-]{36}$/i);expect(offered).not.toHaveProperty('token');expect(offered.delivery).toBe('failed')
  const token=()=>{const file=path.join(directory,'invitation-outbox.jsonl');if(!existsSync(file))return undefined
@@ -60,7 +60,7 @@ for(const locale of ['en-CA','fr-CA'] as const)test(`invitation forms to first s
   await memberPage.locator('#new-case-incident-date').fill('2026-10-01');await memberPage.locator('#new-case-location').fill('Owned synthetic workplace')
   expect(await memberPage.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth)).toBeLessThanOrEqual(1)
   const filed=memberPage.waitForResponse(r=>new URL(r.url()).pathname==='/api/cases/intake'&&r.request().method()==='POST')
-  await expect(form.locator('button[type=submit]')).toBeEnabled();await form.locator('button[type=submit]').press('Enter');const filedResponse=await filed;expect(filedResponse.status()).toBe(201)
+  const file=form.locator('button[type=submit]');await expect(file).toBeEnabled();await submitWithKeyboard(memberPage,file,'/api/cases/intake');const filedResponse=await filed;expect(filedResponse.status()).toBe(201)
   const filing=await filedResponse.json();caseId=filing.claimId;expect(caseId).toMatch(/^[a-f0-9-]{36}$/i)
   await verifyInvitationFirstCase(filing,acceptance.user.id,org)
   const rows=await queryOwnedRuntime(`SELECT member_id,organization_id::text,metadata->>'title' AS title FROM public.claims WHERE claim_id=$1`,[caseId])

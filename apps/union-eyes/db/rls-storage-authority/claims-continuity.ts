@@ -404,9 +404,9 @@ export const claimsContinuityEntries: StorageAuthorityEntry[] = [
   {
     table: "pension_benefit_claims",
     classification: "TENANT_RLS_REQUIRED",
-    reason: "Verified 2026-09-01 (round 6, Phase-3A priority tranche): direct NOT NULL organization_id column, reachable via live HTTP route(s) app/api/pension/benefit-claims/route.ts. org-scoped pension benefit claim submission endpoint; SELECT+INSERT confirmed. Minimum runtime privilege set from confirmed DML verbs (crudRoutes handler destructuring and/or direct .insert/.update/.delete/.select call-site evidence), not defaulted to FULL_DML.",
+    reason: "Verified 2026-09-01 (round 6, Phase-3A priority tranche): direct NOT NULL organization_id column, reachable via live HTTP route(s) app/api/pension/benefit-claims/route.ts. org-scoped pension benefit claim submission endpoint; SELECT+INSERT confirmed. Minimum runtime privilege set from confirmed DML verbs (crudRoutes handler destructuring and/or direct .insert/.update/.delete/.select call-site evidence), not defaulted to FULL_DML. UPDATE added 2026-12-25: app/api/pension/benefits/[id]/transition/route.ts moves a claim through its reviewed states under a live trustee mandate, with the prior status in the predicate and an audit record in the same transaction.",
     supportingCapability: ["app/api/pension/benefit-claims/route.ts"],
-    requiredRuntimePrivileges: ["SELECT","INSERT"],
+    requiredRuntimePrivileges: ["SELECT","INSERT","UPDATE"],
     requiredSystemPrivileges: [],
     invocationAuthority: "TENANT_USER",
     dbExecutionPrincipal: "TENANT_RUNTIME",

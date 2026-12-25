@@ -62,6 +62,7 @@ export interface CaseMutationAuditParams {
  */
 export async function auditCaseMutation(p: CaseMutationAuditParams): Promise<void> {
   return auditDataMutation({
+    outcome: p.event === CaseAuditEvent.CASE_ACCESS_DENIED ? 'failure' : 'success',
     userId: p.userId,
     organizationId: p.organizationId,
     resource: 'claims',

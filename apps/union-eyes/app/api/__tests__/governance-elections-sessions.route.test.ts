@@ -65,7 +65,7 @@ describe('governance/elections/sessions route', () => {
     const { GET } = await loadRoute();
     const result = await GET({ request: new Request('http://localhost/api/governance/elections/sessions?page=1&limit=20'), organizationId: ORG });
 
-    expect(result).toEqual([{ id: 's1' }]);
+    expect(result).toEqual([{ id: 's1', externalResultRecorded: false }]);
     expect(m.whereClauses).toHaveLength(2);
     for (const where of m.whereClauses) expect(where).toEqual({ col: 'organizationId', val: ORG });
   });
@@ -78,7 +78,7 @@ describe('governance/elections/sessions route', () => {
   it('creates a draft in the caller\'s organization, ignoring a body organization and status, and audits it', async () => {
     const { POST } = await loadRoute();
     const result = await POST({
-      body: { title: 'Session', type: 'election', meetingType: 'virtual', organizationId: OTHER_ORG, status: 'closed' },
+      body: { title: 'Session', type: 'election', meetingType: 'special', organizationId: OTHER_ORG, status: 'closed' },
       userId: 'u1',
       organizationId: ORG,
     });
@@ -94,6 +94,6 @@ describe('governance/elections/sessions route', () => {
   it('does not create a session when its audit cannot be written', async () => {
     m.audit.mockRejectedValue(new Error('audit down'));
     const { POST } = await loadRoute();
-    await expect(POST({ body: { title: 'S', type: 'election', meetingType: 'virtual' }, userId: 'u1', organizationId: ORG })).rejects.toThrow('audit down');
+    await expect(POST({ body: { title: 'S', type: 'election', meetingType: 'special' }, userId: 'u1', organizationId: ORG })).rejects.toThrow('audit down');
   });
 });

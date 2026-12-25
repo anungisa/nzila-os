@@ -25,7 +25,7 @@ export const recordActBody = z.object({
   decisionMandateId: z.string().uuid().nullable(),
 }).strict()
 
-export const listMattersQuery = z.object({ matterType: z.enum(MATTER_TYPE_KEYS as [string, ...string[]]).optional() }).strict()
+export const listMattersQuery = z.object({ matterType: z.enum(MATTER_TYPE_KEYS as [string, ...string[]]).optional(), before: z.string().uuid().optional() }).strict()
 
 export async function runMatter<T>(actor: AuthorityActor, work: (tx: RLSTx) => Promise<T>, status = 200): Promise<NextResponse> {
   try {

@@ -7,10 +7,10 @@
 
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from "react";
+import { useCodeLabel } from "@/lib/client/code-labels";
 import { formatDay } from "@/lib/client/day";
 import type { ClauseDetailWire } from "@/lib/clause-library/clause-detail";
 import { 
-  Eye, 
   GitCompare, 
   Share2, 
   Edit, 
@@ -20,8 +20,7 @@ import {
   MapPin,
   Briefcase,
   Shield,
-  Tag,
-  TrendingUp
+  Tag
 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -65,6 +64,7 @@ export function ClauseViewer({
 }: ClauseViewerProps) {
   const tx = useTranslations('screens.clauseViewer');
   const uiLocale = useLocale();
+  const code = useCodeLabel();
   const clauseTypeLabels: Record<string, string> = {
     wages: tx('wagesCompensation'),
     benefits: tx('benefits'),
@@ -169,7 +169,7 @@ export function ClauseViewer({
           </CardHeader>
           <CardContent>
             <Badge className={SHARING_LEVEL_COLORS[clause.sharingLevel as keyof typeof SHARING_LEVEL_COLORS]}>
-              {clause.sharingLevel.charAt(0).toUpperCase() + clause.sharingLevel.slice(1)}
+              {code('sharingLevel', clause.sharingLevel)}
             </Badge>
           </CardContent>
         </Card>
@@ -187,23 +187,14 @@ export function ClauseViewer({
           </CardContent>
         </Card>
 
-        {/* Engagement */}
+        {/* Comparisons: the compare route counts them. Nothing counts views, so none are shown. */}
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">{tx('engagement')}</CardTitle>
-            <TrendingUp className="h-4 w-4 text-muted-foreground" />
+            <CardTitle className="text-sm font-medium">{tx('comparisons')}</CardTitle>
+            <GitCompare className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="flex gap-4 text-sm">
-              <div className="flex items-center gap-1">
-                <Eye className="h-3 w-3" />
-                <span>{clause.viewCount || 0}</span>
-              </div>
-              <div className="flex items-center gap-1">
-                <GitCompare className="h-3 w-3" />
-                <span>{clause.comparisonCount || 0}</span>
-              </div>
-            </div>
+            <div className="text-sm font-medium">{(clause.comparisonCount ?? 0).toLocaleString(uiLocale)}</div>
           </CardContent>
         </Card>
       </div>
@@ -236,11 +227,11 @@ export function ClauseViewer({
                 </div>
                 <div className="text-sm text-muted-foreground space-y-1">
                   {clause.effectiveDate && (
-                    <div>{tx('effectiveFormatday', { formatDay: formatDay(clause.effectiveDate, "en-CA") })}
+                    <div>{tx('effectiveFormatday', { formatDay: formatDay(clause.effectiveDate, uiLocale) })}
                     </div>
                   )}
                   {clause.expiryDate && (
-                    <div>{tx('expiryFormatday', { formatDay: formatDay(clause.expiryDate, "en-CA") })}
+                    <div>{tx('expiryFormatday', { formatDay: formatDay(clause.expiryDate, uiLocale) })}
                     </div>
                   )}
                 </div>
@@ -255,9 +246,9 @@ export function ClauseViewer({
                   <span>{tx('locationSector')}</span>
                 </div>
                 <div className="text-sm text-muted-foreground space-y-1">
-                  {clause.province && <div>{tx('provinceProvince', { province: clause.province })}</div>}
+                  {clause.province && <div>{tx('provinceProvince', { province: code('province', clause.province) })}</div>}
                   {clause.sector && (
-                    <div>{tx('sectorCharat', { charAt: clause.sector.charAt(0).toUpperCase() + clause.sector.slice(1) })}
+                    <div>{tx('sectorValue', { sector: code('clauseSector', clause.sector) })}
                     </div>
                   )}
                 </div>

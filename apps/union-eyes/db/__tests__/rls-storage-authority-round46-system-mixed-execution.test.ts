@@ -92,7 +92,7 @@ describe('round 46 TENANT_RLS_REQUIRED: push_devices (corrects round-45 MIXED ej
     const entry = storageAuthorityManifest.find((e) => e.table === 'push_devices');
     expect(entry, 'push_devices: no manifest entry found').toBeTruthy();
     expect(entry!.classification).toBe('TENANT_RLS_REQUIRED');
-    expect(entry!.requiredRuntimePrivileges).toEqual(['SELECT', 'INSERT']);
+    expect(entry!.requiredRuntimePrivileges).toEqual(['SELECT', 'INSERT', 'UPDATE', 'DELETE']);
     expect(entry!.requiredSystemPrivileges).toEqual([]);
     expect(entry!.invocationAuthority).toBe('TENANT_USER');
     expect(entry!.dbExecutionPrincipal).toBe('TENANT_RUNTIME');

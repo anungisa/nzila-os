@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { withRoleAuth, type BaseAuthContext } from "@/lib/api-auth-guard";
 import { logger } from "@/lib/logger";
 import { trackPilotEvent, trackCaseCreated, trackUpdateAdded } from "@/lib/services/pilot-tracking";
-import { claims } from "@/db/schema";
-import { and, eq } from "drizzle-orm";
+import type { CUPERole } from '@/lib/action-enforcer';
+import { findReadableCase } from "@/lib/cases/case-authorization";
 import { withRLSContext } from "@/lib/db/with-rls-context";
 import type { PilotEventType } from "@/lib/services/pilot-tracking";
 
@@ -18,7 +18,7 @@ const CLIENT_REPORTED_EVENT_TYPES: PilotEventType[] = [
   "user_action",
   "case_viewed",
 ];
-// These two are accepted only for a case that exists in the caller's organization.
+// These two are accepted only for a case the caller may read. To anyone else it answers as a case that does not exist.
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const CASE_BOUND_EVENT_TYPES: PilotEventType[] = ["case_created", "update_added"];
 
@@ -31,8 +31,8 @@ const CASE_BOUND_EVENT_TYPES: PilotEventType[] = ["case_created", "update_added"
  * user or organization is refused rather than honoured, so a member cannot write usage events into another
  * organization's pilot metrics.
  *
- * Only usage signals and the case-bound case_created and update_added are accepted from a browser; the case must exist in
- * the caller's organization, so a member cannot make an organization look active without filing a case. Any other event
+ * Only usage signals and the case-bound case_created and update_added are accepted from a browser; the caller must
+ * be able to read the case, so a member can neither make an organization look active without a case nor learn that one exists. Any other event
  * type is recorded by the server route that performs the action and is refused here.
  *
  * Special handling for case_created and update_added to auto-detect "first" variants.
@@ -96,11 +96,9 @@ export const POST = withRoleAuth('member', async (req, context: BaseAuthContext)
       }
       const caseId: string = metadata.caseId;
       const known = UUID_PATTERN.test(caseId)
-        ? await withRLSContext({ organizationId }, async (tx) =>
-            tx.select({ claimId: claims.claimId }).from(claims)
-              .where(and(eq(claims.claimId, caseId), eq(claims.organizationId, organizationId))).limit(1))
-        : [];
-      if (known.length === 0) {
+        ? await withRLSContext({ organizationId }, (tx) => findReadableCase(tx, { userId, organizationId, role: context.role as CUPERole }, caseId))
+        : null;
+      if (!known) {
         return NextResponse.json({ error: "Case not found" }, { status: 404 });
       }
     }

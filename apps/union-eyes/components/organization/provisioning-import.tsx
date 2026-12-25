@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useLocale } from 'next-intl'
+import { useCodeLabel } from '@/lib/client/code-labels'
 import Papa from 'papaparse'
 import { v5 as uuidv5 } from 'uuid'
 import { Button } from '@/components/ui/button'
@@ -28,6 +29,7 @@ export function organizationFileRows(text: string, fr = false): Row[] {
 
 export function ProvisioningImport({ onSuccess }: { onSuccess: () => void }) {
   const fr = useLocale().startsWith('fr')
+  const typeWords = useCodeLabel()
   const [allowed, setAllowed] = useState(false)
   const [rows, setRows] = useState<Row[]>([])
   const [preview, setPreview] = useState<Preview | null>(null)
@@ -78,7 +80,7 @@ export function ProvisioningImport({ onSuccess }: { onSuccess: () => void }) {
     }} />
     <Button disabled={!rows.length || busy} onClick={() => void submit('preview')}>{fr ? 'Examiner la structure' : 'Review structure'}</Button>
     {preview && <>
-      <ul>{preview.organizations.map(row => <li key={row.id}>{row.name} — {row.externalCode} — {row.organizationType}{row.parentId ? ` → ${preview.organizations.find(parent => parent.id === row.parentId)?.name ?? ''}` : ''}</li>)}</ul>
+      <ul>{preview.organizations.map(row => <li key={row.id}>{row.name} — {row.externalCode} — {typeWords('organizationType', row.organizationType)}{row.parentId ? ` → ${preview.organizations.find(parent => parent.id === row.parentId)?.name ?? ''}` : ''}</li>)}</ul>
       <p>{fr ? `${preview.toCreate.length} à créer; ${preview.alreadyPresent.length} déjà présente(s).` : `${preview.toCreate.length} to create; ${preview.alreadyPresent.length} already present.`}</p>
       <Button disabled={busy} onClick={() => void submit('apply')}>{fr ? 'Créer les organisations inactives' : 'Create inactive organizations'}</Button>
     </>}

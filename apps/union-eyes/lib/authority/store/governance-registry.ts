@@ -18,6 +18,7 @@
  * A caller who is not an active member of the organization reads nothing (NOT_AN_ACTIVE_MEMBER).
  */
 import type { EnforcementDeps } from './enforce'
+import { isMandateApproval, loadApprovalTerms, type MandateApprovalTerms } from './approval-terms'
 import { enforceAuthority } from './enforce'
 import { AuthorityStoreError, bindSessionActor, parsePgTextArray, type SqlExecutor } from './executor'
 import { canLiftRecusal, canRevokeInstrument } from './lifecycle'
@@ -126,6 +127,8 @@ export interface ApprovalQueueItem {
   /** The kernel's verdict for the caller right now; the decision route decides again. */
   canDecide: boolean
   denialReasons: string[]
+  /** For a mandate: exactly what is being approved. Null when the terms are not on record, and the request then cannot be approved. */
+  mandateTerms?: MandateApprovalTerms | null
 }
 
 export async function listApprovalQueue(
@@ -159,6 +162,7 @@ export async function listApprovalQueue(
       [i.organizationId, i.userId, capacities],
     )
   ).rows
+  const mandateTerms = await loadApprovalTerms(exec, i.organizationId, rows.filter((r) => isMandateApproval(String(r.subject_type))).map((r) => String(r.id)))
   const out: ApprovalQueueItem[] = []
   for (const r of rows) {
     const id = String(r.id)
@@ -186,6 +190,7 @@ export async function listApprovalQueue(
       myDecision: (r.my_decision as ApprovalQueueItem['myDecision']) ?? null,
       canDecide: verdict?.effect === 'allow',
       denialReasons: !verdict || verdict.effect === 'allow' ? [] : verdict.reasons.map((x) => x.code),
+      ...(isMandateApproval(String(r.subject_type)) ? { mandateTerms: mandateTerms.get(id) ?? null } : {}),
     })
   }
   return out

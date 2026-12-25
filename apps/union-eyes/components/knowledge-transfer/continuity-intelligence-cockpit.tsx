@@ -18,9 +18,10 @@
  * Framing: organizational continuity, not individual evaluation.
  */
 
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
+import { MayOpen } from '@/components/dashboard/dashboard-role';
 import { ContinuityHealthPanel } from './continuity-health-panel';
 import { GovernanceDriftTimelineContainer } from './governance-timeline/governance-drift-timeline';
 import { ExpertiseMap } from './expertise-map/expertise-map';
@@ -180,6 +181,7 @@ function SuccessionPanel() {
 }
 
 export function ContinuityIntelligenceCockpit() {
+  const locale = useLocale();
   const tx = useTranslations('screens.continuityIntelligenceCockpit');
   return (
     <div className="max-w-6xl mx-auto px-4 py-8 space-y-6">
@@ -190,14 +192,18 @@ export function ContinuityIntelligenceCockpit() {
           <p className="text-muted-foreground mt-1">{tx('organizationalKnowledgeFragilitySuccessionReadinessAnd')}</p>
         </div>
         <div className="flex gap-2 flex-wrap">
-          <Link
-            href="../knowledge-transfer"
-            className="rounded-md border px-3 py-1.5 text-sm font-medium hover:bg-muted transition-colors"
-          >{tx('knowledgeTransfer')}</Link>
-          <Link
-            href="../organizational-memory"
-            className="rounded-md bg-primary text-primary-foreground px-3 py-1.5 text-sm font-medium hover:bg-primary/90 transition-colors"
-          >{tx('exploreMemory')}</Link>
+          <MayOpen page="/dashboard/knowledge-transfer">
+            <Link
+              href={`/${locale}/dashboard/knowledge-transfer`}
+              className="rounded-md border px-3 py-1.5 text-sm font-medium hover:bg-muted transition-colors"
+            >{tx('knowledgeTransfer')}</Link>
+          </MayOpen>
+          <MayOpen page="/dashboard/organizational-memory">
+            <Link
+              href={`/${locale}/dashboard/organizational-memory`}
+              className="rounded-md bg-primary text-primary-foreground px-3 py-1.5 text-sm font-medium hover:bg-primary/90 transition-colors"
+            >{tx('exploreMemory')}</Link>
+          </MayOpen>
         </div>
       </div>
 

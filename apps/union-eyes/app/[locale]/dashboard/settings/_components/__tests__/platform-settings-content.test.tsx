@@ -57,7 +57,7 @@ const data = (values: Partial<PlatformSettingsValues> = {}): PlatformSettingsDat
     ...values,
   },
   apiKeys: [{ id: 'key-1', keyName: 'CI key', keyPrefix: 'ue_live_ab12', status: 'active', scopes: ['read'], requestCount: 12345 }],
-  integrations: [{ label: 'Database', status: 'healthy', detail: 'healthy' }],
+  integrations: [{ label: 'Database', status: 'healthy' }],
   featuresEnabled: ['claims'],
 });
 

@@ -9,19 +9,20 @@ you change one, change the other.
 
 ## Universal tab contract
 
-Following the Club360 pattern, **every** tab must render three sections:
+Every tab states its question and links to the pages that answer it:
 
 ```
-Current State     — What is true right now?
-Required Actions  — What needs attention?
 Deep Work         — Where does the user go to execute the detailed workflow?
 ```
 
 Deep Work links point at **existing legacy routes**. The workspace never
-duplicates a legacy execution page.
+duplicates a legacy execution page. A link that the signed-in role may not open
+is not drawn as a link, and a role with no section in role is sent to its own
+first page.
 
-Where no canonical data source is cleanly available, Current State and Required
-Actions render **honest empty states** (never fabricated numbers).
+> The first version also planned "Current State" and "Required Actions" panels.
+> No tab had a source for them, so they only said that nothing was connected.
+> They were removed on 2026-12-24. They return when a tab has a real source.
 
 ## Tab order (v1)
 
@@ -46,17 +47,6 @@ Intelligence is intentionally **not** a top-level tab in v1.
 **Invariant:** Overview summarizes every tab but **owns no deep workflow
 directly**. Each Deep Work link below points at a route already owned by another
 tab. (Enforced by the workspace config test.)
-
-**Current State (signals):**
-- open cases
-- active grievances
-- outstanding actions
-- upcoming governance events
-- continuity alerts
-- recent document activity
-
-**Required Actions:** cross-surface attention items (honest empty state until a
-canonical aggregate exists).
 
 **Deep Work (all owned by other tabs):**
 - Cases → `/dashboard/cases` (owned by Case Operations)
@@ -90,7 +80,6 @@ canonical aggregate exists).
 
 **Deep Work:**
 - Members roster → `/dashboard/members`
-- Member service → `/dashboard/member`
 - Stewards → `/dashboard/stewards`
 - Member requests (Inbox) → `/dashboard/inbox`
 
@@ -149,10 +138,12 @@ capture, OCI/OCRA assessments, risk profiles, recommendations, reassessments.
 
 **Owns:** dues, revenue, budgets, forecasts, payment status.
 
+> Dues collection, remittances and accounting are outside the product: these pages
+> say so, and the institution keeps them in its own systems.
+
 **Deep Work:**
 - Dues → `/dashboard/dues`
 - Finance → `/dashboard/finance`
-- Financial → `/dashboard/financial`
 - Strike Fund → `/dashboard/strike-fund`
 - Pension → `/dashboard/pension`
 
@@ -167,7 +158,6 @@ retention, evidence files.
 
 **Deep Work:**
 - Documents → `/dashboard/documents`
-- Agreements → `/dashboard/agreements`
 - Clause Library → `/dashboard/clause-library`
 - Knowledge Base → `/dashboard/knowledge-base`
 - Precedents → `/dashboard/precedents`

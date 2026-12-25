@@ -10,6 +10,7 @@
 'use client';
 
 import { useLocale, useTranslations } from 'next-intl';
+import { useCodeLabel } from '@/lib/client/code-labels';
 import React, { useState, useEffect } from 'react';
 import { format, startOfMonth, endOfMonth, startOfWeek, endOfWeek, addDays, isSameDay } from 'date-fns';
 import { Button } from '@/components/ui/button';
@@ -444,6 +445,7 @@ function AgendaView({
   onEventClick?: (event: CalendarEvent) => void;
 }) {
   const tx = useTranslations('screens.calendarView');
+  const code = useCodeLabel();
   const uiLocale = useLocale();
   // Group events by date
   const groupedEvents = events.reduce((acc, event) => {
@@ -495,7 +497,7 @@ function AgendaView({
                       )}
                     </div>
                     <Badge variant={event.status === 'confirmed' ? 'default' : 'secondary'}>
-                      {event.eventType}
+                      {code('calendarEventType', event.eventType)}
                     </Badge>
                   </div>
                 </div>

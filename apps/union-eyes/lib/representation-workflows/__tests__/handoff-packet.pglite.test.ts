@@ -112,6 +112,10 @@ beforeAll(async () => {
       'CREATE TABLE claims(id uuid primary key,claim_id uuid,organization_id uuid,status text,metadata jsonb)',
       `CREATE TABLE grievances (id uuid primary key, organization_id uuid not null references organizations(id), grievance_number text, type text, status text,
        priority text, step text, title text, description text, incident_date timestamptz, filed_date timestamptz, employer_id uuid, cba_id uuid, is_group_grievance boolean default false)`,
+      'CREATE TABLE grievance_timeline_events (id uuid primary key default gen_random_uuid(), organization_id uuid not null, grievance_id uuid not null, event_type text not null, event_date timestamptz not null, actor text, description text, source_system text, import_batch_id uuid, sequence_number integer default 0, created_at timestamptz not null default now())',
+      'CREATE TABLE ue_ingestion_historical_artefacts (id uuid primary key default gen_random_uuid(), organization_id uuid not null, batch_id uuid not null, grievance_id uuid not null, family text not null, source_value jsonb not null, source_occurred_at timestamptz, recorded_at timestamptz not null default now())',
+      'CREATE TABLE ue_ingestion_batch_manifests (batch_id uuid primary key, organization_id uuid not null, kind text not null, subject_batch_id uuid, source_system text)',
+      'CREATE TABLE ingestion_records (id uuid primary key default gen_random_uuid(), batch_id uuid not null, entity_id uuid, status text not null, processed_at timestamptz)',
       'CREATE TABLE grievance_events (id uuid primary key default gen_random_uuid(), grievance_id uuid not null, event_type text not null, created_at timestamptz not null default now())',
       `CREATE TABLE grievance_deadlines (id uuid primary key default gen_random_uuid(), grievance_id uuid not null, deadline_type text, due_date timestamptz not null, status text,
        confirmation_status text, calculated_due_date timestamptz, calculation_provenance jsonb)`,
@@ -213,6 +217,29 @@ describe('packet assembly and manifest', () => {
     expect(state.audits).toEqual([
       expect.objectContaining({ action: 'grievance_handoff_packet.assemble', outcome: 'success' }),
     ])
+  })
+
+  it('hands over the history the case was imported with, marked as the source’s, and leaves out what a reversed import had added', async () => {
+    const [STANDING, REVERSED, REVERSAL] = ['a1', 'a2', 'a3'].map((n) => `00000000-0000-4000-8000-0000000000${n}`)
+    await pg.exec(`INSERT INTO ue_ingestion_batch_manifests VALUES ('${STANDING}', '${ORG_A}', 'import', NULL, 'legacy-cases'), ('${REVERSED}', '${ORG_A}', 'import', NULL, 'legacy-cases'), ('${REVERSAL}', '${ORG_A}', 'reversal', '${REVERSED}', 'legacy-cases');
+      INSERT INTO ingestion_records (batch_id, entity_id, status, processed_at) VALUES ('${REVERSAL}', '${G}', 'succeeded', now());
+      INSERT INTO grievance_timeline_events (organization_id, grievance_id, event_type, event_date, actor, description, source_system, import_batch_id) VALUES
+        ('${ORG_A}', '${G}', 'meeting', '2025-01-10', 'Former steward', 'Met with the employer', 'legacy-cases', '${STANDING}'),
+        ('${ORG_A}', '${G}', 'meeting', '2025-01-11', 'Former steward', 'Meeting of another case', 'legacy-cases', '${REVERSED}');
+      INSERT INTO ue_ingestion_historical_artefacts (organization_id, batch_id, grievance_id, family, source_value, source_occurred_at) VALUES
+        ('${ORG_A}', '${STANDING}', '${G}', 'decision', '{"decision":"Referred to arbitration"}', '2025-04-02');`)
+    try {
+      const { packetId, manifest } = await assemble('national-full')
+      expect(manifest.sections.find((s) => s.name === 'timeline')!.count).toBe(4)
+      const { rows } = await pg.query<{ content: { timeline: Array<Record<string, unknown>> } }>(`SELECT content FROM grievance_handoff_packets WHERE id = '${packetId}'`)
+      expect(rows[0].content.timeline.slice(2)).toEqual([
+        expect.objectContaining({ origin: 'imported', kind: 'event', source_system: 'legacy-cases', source_value: { action: 'meeting', actor: 'Former steward', notes: 'Met with the employer' } }),
+        expect.objectContaining({ origin: 'imported', kind: 'decision', source_value: { decision: 'Referred to arbitration' } }),
+      ])
+      expect(JSON.stringify(rows[0].content)).not.toContain('Meeting of another case')
+    } finally {
+      await pg.exec('DELETE FROM grievance_timeline_events; DELETE FROM ue_ingestion_historical_artefacts; DELETE FROM ingestion_records; DELETE FROM ue_ingestion_batch_manifests;')
+    }
   })
 
   it('never includes a document linked to another grievance', async () => {

@@ -343,6 +343,30 @@ describe.skipIf(!URL)('durable inbound integration over the real case, receipt, 
     await expect(admin.query(`UPDATE ue_integration_inbound_receipts SET reason_code = 'X' WHERE id = $1`, [member.receiptId])).rejects.toThrow(/UE_INTEGRATION_RECEIPT_TERMINAL/)
   })
 
+  it('opens a case for the member who carries the source\'s identifier, and for nobody else (INT-01, INT-04)', async () => {
+    const listed = async (org: string, name: string, source: string | null, externalId: string | null) => {
+      const user = `inbound-${name}-${sfx}`
+      await seedDeclaredCanonicalActor(admin, user, org, 'member')
+      return (await one(`INSERT INTO organization_members (id, user_id, organization_id, name, email, role, status, is_primary, external_member_source, external_member_id, created_at, updated_at)
+        VALUES (gen_random_uuid(), $1, $2, $3, $4, 'member', 'active', true, $5, $6, now(), now()) RETURNING id::text`, [user, org, name, `${user}@example.test`, source, externalId])).id as string
+    }
+    const member = await listed(ORG, 'known', SOURCE, 'M-100')
+    await listed(ORG, 'other-source', 'payroll', 'M-200')
+    await listed(OTHER, 'other-local', SOURCE, 'M-300')
+
+    const opened = expectReceipt(await executor().execute(delivery(ORG, 'evt-member-known', payload('C-M100', { member: 'M-100' }))))
+    expect(opened).toMatchObject({ status: 'completed', effect: 'created' })
+    expect(await one(`SELECT grievant_id::text FROM grievances WHERE id = $1`, [opened.caseId])).toEqual({ grievant_id: member })
+    expect(await count(`SELECT count(*)::int n FROM grievances WHERE id = $1 AND represented_member_user_id = $2`, [opened.caseId, `inbound-known-${sfx}`])).toBe(1)
+
+    // The same number under another source, or in another local, is another person: the record waits for a decision and opens nothing.
+    for (const [key, number] of [['evt-member-source', 'M-200'], ['evt-member-local', 'M-300']]) {
+      const held = expectReceipt(await executor().execute(delivery(ORG, key, payload(`C-${number}`, { member: number }))))
+      expect(held, number).toMatchObject({ status: 'quarantined', reasonCode: 'MEMBER_IDENTITY_UNRESOLVED', caseId: null })
+      expect(await cases(ORG, `C-${number}`), number).toBe(0)
+    }
+  })
+
   it('keeps organizations apart: a foreign source is invisible and the same external id is another case (INT-05)', async () => {
     const otherSource = `other-${sfx}`
     await inTenantTx(OTHER, (tx) => inbound!.authorizeInboundSource(tx, { organizationId: OTHER, sourceKey: otherSource, actorId: ADMIN }))

@@ -7,12 +7,14 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ConversationPanel } from '@/components/messages/conversation-panel';
 import { logger } from '@/lib/logger';
-import { createdThreadId, MAX_BODY, MAX_SUBJECT, threadsFrom, type ThreadSummary } from '@/components/messages/messages-api';
+import { createdThreadId, MAX_BODY, MAX_SUBJECT, THREAD_STEP, threadsFrom, threadsUrl, type ThreadSummary } from '@/components/messages/messages-api';
 
 export function MemberMessages({ initialThreadId, compose }: { initialThreadId?: string; compose?: 'privacy' }) {
   const t = useTranslations('memberMessages');
   const locale = useLocale();
   const [threads, setThreads] = useState<ThreadSummary[]>([]);
+  const limit = useRef(THREAD_STEP);
+  const [more, setMore] = useState(false);
   const [listState, setListState] = useState<'loading' | 'ready' | 'error'>('loading');
   // The list on screen is the last one that was read; this says that a later read failed, so it may be out of date.
   const [refreshFailed, setRefreshFailed] = useState(false);
@@ -26,9 +28,11 @@ export function MemberMessages({ initialThreadId, compose }: { initialThreadId?:
   const loadThreads = useCallback(async (quiet = false) => {
     if (!quiet) setListState('loading');
     try {
-      const response = await fetch('/api/messages/threads');
+      const response = await fetch(threadsUrl(limit.current));
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      setThreads(threadsFrom(await response.json()));
+      const page = threadsFrom(await response.json());
+      setThreads(page.threads);
+      setMore(page.more);
       setListState('ready');
       setRefreshFailed(false);
     } catch (err) {
@@ -114,6 +118,9 @@ export function MemberMessages({ initialThreadId, compose }: { initialThreadId?:
                   </li>
                 ))}
               </ul>
+              {more && (
+                <Button variant="outline" size="sm" className="mt-3 w-full" data-testid="more-conversations" onClick={() => { limit.current += THREAD_STEP; void loadThreads(true); }}>{t('showMore')}</Button>
+              )}
             </>
           )}
         </section>

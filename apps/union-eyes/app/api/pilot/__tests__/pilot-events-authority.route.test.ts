@@ -10,9 +10,8 @@ const mocks = vi.hoisted(() => ({
   trackPilotEvent: vi.fn(),
   trackCaseCreated: vi.fn(),
   trackUpdateAdded: vi.fn(),
-  claimRows: [{ claimId: '11111111-1111-4111-8111-111111111111' }] as Array<{ claimId: string }>,
-  txSelect: vi.fn(),
-  tx: { select: vi.fn() },
+  findReadableCase: vi.fn(),
+  tx: {},
 }))
 
 vi.mock('@/lib/api-auth-guard', () => ({
@@ -29,11 +28,7 @@ vi.mock('@/lib/db/with-rls-context', () => ({
   withRLSContext: vi.fn(async (...args: any[]) => (args[1] ?? args[0])(mocks.tx)),
 }))
 
-vi.mock('@/db', () => ({
-  db: { select: () => ({ from: () => ({ where: () => ({ limit: async () => mocks.claimRows }) }) }) },
-}))
-
-vi.mock('@/db/schema', () => ({ claims: { claimId: 'claim_id', organizationId: 'organization_id' } }))
+vi.mock('@/lib/cases/case-authorization', () => ({ findReadableCase: mocks.findReadableCase }))
 
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }))
 
@@ -46,7 +41,7 @@ const post = (body: unknown, context: Record<string, unknown> = { userId: 'calle
 describe('pilot/events route — identity comes from the authenticated context', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    mocks.tx.select.mockImplementation(() => ({ from: () => ({ where: () => ({ limit: async () => mocks.claimRows }) }) }))
+    mocks.findReadableCase.mockResolvedValue({ claimId: CASE_ID_PLACEHOLDER })
     mocks.trackPilotEvent.mockResolvedValue(undefined)
   })
 
@@ -88,7 +83,7 @@ describe('pilot/events route — identity comes from the authenticated context',
 
     expect(res.status).toBe(200)
     expect(mocks.trackCaseCreated).toHaveBeenCalledWith('caller', 'caller-org', 's1', CASE_ID_PLACEHOLDER, mocks.tx)
-    expect(mocks.tx.select).toHaveBeenCalledTimes(1)
+    expect(mocks.findReadableCase).toHaveBeenCalledWith(mocks.tx, { userId: 'caller', organizationId: 'caller-org' }, CASE_ID_PLACEHOLDER)
   })
 })
 
@@ -97,7 +92,7 @@ describe('pilot/events route — a browser cannot assert what only the server do
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.trackPilotEvent.mockResolvedValue(undefined)
-    mocks.claimRows = [{ claimId: CASE_ID_PLACEHOLDER }]
+    mocks.findReadableCase.mockResolvedValue({ claimId: CASE_ID_PLACEHOLDER })
   })
 
   it.each(['first_case_created', 'org_created', 'user_invited', 'role_assigned', 'case_closed', 'first_update_added', 'sla_breached'])(
@@ -109,8 +104,8 @@ describe('pilot/events route — a browser cannot assert what only the server do
     },
   )
 
-  it('refuses case_created for a case that is not in the caller organization (404) and records nothing', async () => {
-    mocks.claimRows = []
+  it('answers a case the caller may not read as one that does not exist (404) and records nothing', async () => {
+    mocks.findReadableCase.mockResolvedValue(null)
     const res = await post({ eventType: 'case_created', sessionId: 's1', metadata: { caseId: CASE_ID_PLACEHOLDER } })
     expect(res.status).toBe(404)
     expect(mocks.trackCaseCreated).not.toHaveBeenCalled()

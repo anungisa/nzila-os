@@ -317,21 +317,23 @@ describe('Mutation resolvers', () => {
   });
 
   it('syncInsuranceProvider syncs a known provider', async () => {
-    const r = await M.syncInsuranceProvider(null, { provider: 'SUN_LIFE' });
+    const r = await M.syncInsuranceProvider(null, { provider: 'SUN_LIFE' }, { organizationId: 'org-7' });
+    expect(h.integrationFactory.getIntegration).toHaveBeenLastCalledWith('org-7', expect.anything());
     expect(r.connected).toBe(true);
     expect(r.claimsCount).toBe(5);
   });
 
   it('syncInsuranceProvider returns disconnected for an unknown provider', async () => {
-    const r = await M.syncInsuranceProvider(null, { provider: 'NOPE' });
+    const r = await M.syncInsuranceProvider(null, { provider: 'NOPE' }, { organizationId: 'org-7' });
     expect(r.connected).toBe(false);
     expect(r.claimsCount).toBe(0);
   });
 
   it('syncInsuranceProvider returns disconnected when the adapter throws', async () => {
     h.integrationFactory.getIntegration.mockRejectedValueOnce(new Error('sync fail'));
-    const r = await M.syncInsuranceProvider(null, { provider: 'MANULIFE' });
+    const r = await M.syncInsuranceProvider(null, { provider: 'MANULIFE' }, { organizationId: 'org-7' });
     expect(r.connected).toBe(false);
+    await expect(M.syncInsuranceProvider(null, { provider: 'MANULIFE' }, {})).rejects.toThrow('Organization context required');
   });
 });
 

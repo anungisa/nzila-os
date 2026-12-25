@@ -2,6 +2,9 @@
 
 import { useLocale } from 'next-intl';
 import { FileText, Shield } from 'lucide-react';
+import { usePrivacyLabelWords } from '@/components/documents/privacy-label-words';
+import { useLinkedEntityWords } from '@/components/grievances/linked-entity-words';
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { useAuthorizedDocumentOpen } from '@/lib/hooks/use-authorized-document-open';
 import type { RelatedDocumentRankResult } from '@/services/case-intelligence/types';
 
@@ -16,7 +19,7 @@ const PRECEDENT_COPY = {
   fr: {
     loading: 'Chargement des documents de précédent…',
     title: 'Documents de précédent',
-    hint: 'Précédents autorisés tirés de cas, de conventions et de modèles semblables',
+    hint: 'Précédents autorisés tirés de dossiers semblables, de conventions et de modèles',
     empty: 'Aucun document de précédent ne vous est accessible.',
     score: 'Score',
   },
@@ -24,6 +27,9 @@ const PRECEDENT_COPY = {
 
 export function PrecedentDocumentsPanel(props: { documents: RelatedDocumentRankResult[]; loading?: boolean }) {
   const { open, opening, notice, copy } = useAuthorizedDocumentOpen();
+  const code = useCodeLabel();
+  const labelWords = usePrivacyLabelWords();
+  const entityWords = useLinkedEntityWords();
   const text = PRECEDENT_COPY[useLocale().startsWith('fr') ? 'fr' : 'en'];
 
   if (props.loading) {
@@ -62,20 +68,20 @@ export function PrecedentDocumentsPanel(props: { documents: RelatedDocumentRankR
                 </button>
                 <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">
                   <Shield className="mr-1 inline h-3 w-3" />
-                  {doc.privacyLabel}
+                  {labelWords(doc.privacyLabel)}
                 </span>
                 <span className="ml-auto text-[11px] text-gray-500">{text.score} {doc.finalScore}</span>
               </div>
               <div className="mt-2 flex flex-wrap gap-1">
                 {doc.reasons.map((reason) => (
                   <span key={reason} className="rounded bg-violet-50 px-2 py-0.5 text-[11px] text-violet-700">
-                    {reason}
+                    {code('matchReason', reason)}
                   </span>
                 ))}
               </div>
               <div className="mt-2 flex flex-wrap gap-1">
                 {(doc.linkedEntities ?? []).map((entity) => (
-                  <span key={entity} className="rounded bg-gray-100 px-2 py-0.5 text-[11px] text-gray-700">{entity}</span>
+                  <span key={entity} className="rounded bg-gray-100 px-2 py-0.5 text-[11px] text-gray-700">{entityWords(entity)}</span>
                 ))}
               </div>
             </div>

@@ -199,7 +199,7 @@ function Reverse({ batch, onChanged }: { batch: ReviewedBatch; onChanged: () => 
           {answer.retained.length > 0 && <li>{t('Left as they are, changed since the import:', 'Laissés tels quels, modifiés depuis l’importation :')} {answer.retained.join(', ')}</li>}
           {answer.refused.map((row) => <li key={row.externalCaseId}>{row.externalCaseId}: {REFUSAL_WORDS[row.reason] ? t(...REFUSAL_WORDS[row.reason]) : t('its status could not be changed', 'son état n’a pas pu être modifié')}</li>)}
           <li>{t('Documents removed from use:', 'Documents retirés de l’usage :')} {answer.documentsRetired} · {t('put back:', 'rétablis :')} {answer.documentsRestored}{answer.documentsRetained.length > 0 && ` · ${t('left as they are:', 'laissés tels quels :')} ${answer.documentsRetained.join(', ')}`}</li>
-          {answer.historyKept.map((row) => <li key={row.externalCaseId}>{row.externalCaseId}: {t('history the import added stays on the record', 'l’historique ajouté par l’importation demeure au dossier')} ({row.timelineEvents + row.historicalRecords + row.documentLinks + row.documentVersions})</li>)}
+          {answer.historyKept.map((row) => <li key={row.externalCaseId}>{row.externalCaseId}: {t('the history the import added stays on file, marked as coming from a reversed import', 'l’historique ajouté par l’importation demeure versé, marqué comme provenant d’une importation annulée')} ({row.timelineEvents + row.historicalRecords + row.documentLinks + row.documentVersions})</li>)}
         </ul>
       )}
     </section>

@@ -13,6 +13,7 @@ import useSWR from "swr";
 import { useRouter } from "next/navigation";
 import { useTranslations } from 'next-intl';
 import { useOrganization } from "@/lib/hooks/use-organization";
+import { reportedCount } from "@/lib/organizations/reported-count";
 import {
   Building2,
   Globe,
@@ -98,9 +99,6 @@ interface OrganizationWithStats extends Organization {
   activeClaims?: number;
   parentName?: string;
 }
-
-/** A count the server reports per organization, or a dash: the list withholds member and claim counts for organizations the caller does not administer, and a withheld count is not zero. */
-const reported = (value: number | undefined): number | string => (typeof value === 'number' ? value : '—');
 
 /** The sum of a per-organization count, or a dash when any listed organization withheld it: a partial sum would understate the total. */
 function totalOf(organizations: OrganizationWithStats[], pick: (organization: OrganizationWithStats) => number | undefined): number | string {
@@ -430,14 +428,14 @@ export default function OrganizationsPage() {
                               )}
                             </TableCell>
                             <TableCell className="text-right">
-                              {reported(org.memberCount)}
+                              {reportedCount(org.memberCount)}
                             </TableCell>
                             <TableCell className="text-right">
-                              {reported(org.childCount)}
+                              {reportedCount(org.childCount)}
                             </TableCell>
                             <TableCell className="text-right">
                               <span className={org.activeClaims ? "text-orange-700 font-medium" : ""}>
-                                {reported(org.activeClaims)}
+                                {reportedCount(org.activeClaims)}
                               </span>
                             </TableCell>
                             <TableCell className="text-right">

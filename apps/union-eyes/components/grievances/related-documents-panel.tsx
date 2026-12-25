@@ -3,6 +3,9 @@
 import { FileText, Link2, Shield } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useAuthorizedDocumentOpen } from '@/lib/hooks/use-authorized-document-open';
+import { useDocumentTagWords, usePrivacyLabelWords } from '@/components/documents/privacy-label-words';
+import { useLinkedEntityWords } from '@/components/grievances/linked-entity-words';
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { MayOpen } from '@/components/dashboard/dashboard-role';
 import type { RelatedDocumentRankResult } from '@/services/case-intelligence/types';
 
@@ -12,6 +15,10 @@ export function RelatedDocumentsPanel(props: {
 }) {
   const t = useTranslations("relatedDocuments");
   const uiLocale = useLocale();
+  const code = useCodeLabel();
+  const tagWords = useDocumentTagWords();
+  const labelWords = usePrivacyLabelWords();
+  const entityWords = useLinkedEntityWords();
   const { documents, loading = false } = props;
   const { open, opening, notice, copy } = useAuthorizedDocumentOpen();
 
@@ -52,10 +59,10 @@ export function RelatedDocumentsPanel(props: {
                 >
                   {doc.title}
                 </button>
-                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px]">{doc.documentType || t("documentDefault")}</span>
+                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px]">{doc.documentType ? tagWords(doc.documentType) : t("documentDefault")}</span>
                 <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">
                   <Shield className="mr-1 inline h-3 w-3" />
-                  {doc.privacyLabel}
+                  {labelWords(doc.privacyLabel)}
                 </span>
                 <span className="ml-auto text-[11px] text-gray-500">{t("finalScore", { score: doc.finalScore })}</span>
               </div>
@@ -63,7 +70,7 @@ export function RelatedDocumentsPanel(props: {
               <div className="mt-2 flex flex-wrap gap-1">
                 {doc.reasons.map((reason) => (
                   <span key={reason} className="rounded bg-blue-50 px-2 py-0.5 text-[11px] text-blue-700">
-                    {reason}
+                    {code('matchReason', reason)}
                   </span>
                 ))}
               </div>
@@ -72,7 +79,7 @@ export function RelatedDocumentsPanel(props: {
                 {(doc.linkedEntities ?? []).map((entity) => (
                   <span key={entity} className="rounded bg-gray-100 px-2 py-0.5 text-[11px] text-gray-700">
                     <Link2 className="mr-1 inline h-3 w-3" />
-                    {entity}
+                    {entityWords(entity)}
                   </span>
                 ))}
               </div>

@@ -15,6 +15,7 @@ import { icraMaturityProfiles } from '@/db/schema/icra-schema'
 import { workbookCheckoutIntents, workbooks, workbookPurchases } from '@/db/schema/workbook-schema'
 import { generateClaimToken, computeClaimExpiry } from '@/lib/icra/claim-tokens'
 import { deliverIcraClaimCredential } from '@/lib/icra/claim-delivery'
+import { deliverWorkbookClaimCredential } from '@/lib/workbook/claim-delivery'
 import { eq, and, isNull, gt } from 'drizzle-orm'
 import type { InstitutionalContinuityProfile } from '@/lib/icra/types'
 import { auditLog, AuditEventType, AuditSeverity } from '@/lib/audit-logger'
@@ -738,6 +739,19 @@ export async function POST(request: NextRequest) {
               { received: false, error: 'Workbook fulfillment failed' },
               { status: 500 },
             )
+          }
+
+          // The buyer is sent the claim link once, by the delivery that owns the fulfilment, after the commit. A failed e-mail never fails
+          // the paid fulfilment; it is logged without the token for an operator to act on.
+          if (freshFulfillment && workbookId) {
+            const delivery = await deliverWorkbookClaimCredential({
+              workbookId,
+              claimToken,
+              buyerEmail: customerEmail,
+              locale: (session?.metadata?.locale as string | undefined) ?? (session?.locale as string | undefined),
+            }).catch(() => ({ delivered: false as const, reason: 'SEND_FAILED' as const }))
+            if (delivery.delivered) logger.info('[stripe-webhook] Workbook claim credential delivered', { workbookId })
+            else logger.error('[stripe-webhook] Workbook claim credential not delivered', { workbookId, reason: delivery.reason })
           }
 
           // CRM runs only after the transaction commits and only for fresh

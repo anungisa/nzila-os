@@ -10,6 +10,7 @@ import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { useCodeLabel } from '@/lib/client/code-labels';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -42,6 +43,7 @@ const PAGE_SIZE = 50;
 export default function InvoicesPage() {
   const t = useTranslations('financeInvoicesPage');
   const tCommon = useTranslations('common');
+  const code = useCodeLabel();
   const router = useRouter();
   const locale = useParams<{ locale: string }>().locale ?? 'en';
   const [invoices, setInvoices] = useState<Invoice[]>([]);
@@ -173,7 +175,7 @@ export default function InvoicesPage() {
                   <TableCell>{formatCurrency(Number(inv.amountPaid))}</TableCell>
                   <TableCell>{formatCurrency(Number(inv.totalAmount) - Number(inv.amountPaid))}</TableCell>
                   <TableCell>
-                    <Badge variant={statusColor(inv.status)}>{inv.status}</Badge>
+                    <Badge variant={statusColor(inv.status)}>{code('invoiceStatus', inv.status)}</Badge>
                   </TableCell>
                   <TableCell>{formatDay(inv.issueDate, undefined, 'numeric')}</TableCell>
                   <TableCell>{formatDay(inv.dueDate, undefined, 'numeric')}</TableCell>

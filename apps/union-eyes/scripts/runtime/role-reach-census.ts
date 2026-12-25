@@ -4,6 +4,7 @@
  * The menus are fixed per role, so a finished page can be admitted to a role and still have nothing leading to it, and a shared component can offer a link one of its readers is refused.
  * Both were found by hand once; this keeps the answer. A page that is meant to be opened only from outside the application, or that has nothing to offer yet, is recorded in UNLINKED with
  * its reason; a link that only some states or readers see is recorded in CONDITIONAL with the condition. A record that no longer matches anything is itself a finding.
+ * A relative link is a finding by itself: where it leads depends on the page that draws it, so it cannot be held to a guard.
  * It also holds the page directory (lib/dashboard/page-directory.ts) to the guards in the pages it lists. Read-only; needs no database.
  *
  * Usage (from apps/union-eyes):
@@ -16,11 +17,12 @@ import { isCaseHandlerRole } from '../../lib/cases/case-role-access'
 import { ADMINISTRATION_PAGES, PAGE_AUTHORITY, PERSONAL_PAGES, mayOpenPage, pagesFor } from '../../lib/dashboard/page-directory'
 import { canAccessDashboardPath, canonicalPageGuardRoleLevel, getDashboardExperience, getRoleLandingPath, getVisibleNavigationForExperience } from '../../lib/dashboard/role-experience'
 import { inboxPathFor } from '../../lib/notifications/inbox-links'
+import { isRelativeLink } from '../lib/frontend-census/page-links'
 import { DYNAMIC_SEGMENT, linksIn, modulesOf, onlyForwards, readGuard, type DashboardPage, type GatedLink } from '../lib/nav-census/role-reach'
 import { APP_ROOT } from './frontend-api-census'
 import { CONDITIONAL, UNLINKED } from './role-reach-records'
 
-export type RoleReachKind = 'LINK_REFUSED' | 'PAGE_UNREACHED' | 'DIRECTORY_DISAGREES' | 'RECORD_STALE'
+export type RoleReachKind = 'LINK_REFUSED' | 'LINK_RELATIVE' | 'PAGE_UNREACHED' | 'DIRECTORY_DISAGREES' | 'RECORD_STALE'
 
 export interface RoleReachFinding {
   kind: RoleReachKind
@@ -129,6 +131,7 @@ export function runCensus(root: string = APP_ROOT): RoleReachReport {
       if (page.route === '/dashboard' && experience !== 'member') continue
       if (page.route === '/dashboard/profile') pagesFor(directory, role, false).forEach((entry) => arrive(entry.href))
       for (const link of linksOn(page)) {
+        if (isRelativeLink(link.path)) { add(refused, 'LINK_RELATIVE', link.path.replaceAll(DYNAMIC_SEGMENT, '{}'), link.site, role); continue }
         if (link.gates.some((gate) => !mayOpenPage(role, gate, false))) continue
         const target = pageFor(link.path)
         if (!target || target.route === '/dashboard') continue

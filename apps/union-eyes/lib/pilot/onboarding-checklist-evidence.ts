@@ -13,7 +13,8 @@ import { organizations } from '@/db/schema'
 import { listOrganizationInvites } from '@nzila/platform-auth/invites'
 import { employers } from '@/db/schema/union-structure-schema'
 import { collectiveAgreements } from '@/db/schema/domains/agreements/collective-agreements'
-import { apiIntegrations } from '@/db/schema/integration-schema'
+import { integrationConfigs } from '@/db/schema'
+import { ueIntegrationSources } from '@/db/schema/domains/infrastructure/inbound-integration'
 import { hasAuditedAction } from '@/lib/audit/audit-reader'
 import type { RLSTx } from '@/lib/db/with-rls-context'
 import { productionEmployerCondition } from '@/lib/pilot/demo-provenance'
@@ -77,10 +78,16 @@ export async function verifyChecklistStep(
       return n > 0 ? { ok: true, evidence: { employers: n } } : { ok: false, missing: 'an employer record' }
     }
     case 'integrations-configured': {
-      const n = await countOf(
-        tx.select({ n: sql<number>`count(*)` }).from(apiIntegrations).where(eq(apiIntegrations.organizationId, organizationId)),
+      // A connection to a provider that is switched on, or an inbound source set up on the integration console.
+      const outbound = await countOf(
+        tx.select({ n: sql<number>`count(*)` }).from(integrationConfigs).where(and(eq(integrationConfigs.organizationId, organizationId), eq(integrationConfigs.enabled, true))),
       )
-      return n > 0 ? { ok: true, evidence: { integrations: n } } : { ok: false, missing: 'a configured integration' }
+      const inbound = await countOf(
+        tx.select({ n: sql<number>`count(*)` }).from(ueIntegrationSources).where(and(eq(ueIntegrationSources.organizationId, organizationId), eq(ueIntegrationSources.status, 'active'))),
+      )
+      return outbound + inbound > 0
+        ? { ok: true, evidence: { providerConnections: outbound, inboundSources: inbound } }
+        : { ok: false, missing: 'a configured integration' }
     }
     case 'export-verified': {
       const exported = await hasAuditedAction(tx, organizationId, '%export%', ['%unavailable%', '%reject%', '%denied%', '%.request'])

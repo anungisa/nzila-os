@@ -29,7 +29,8 @@ import {
   Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { Badge, badgeVariants } from "@/components/ui/badge";
+import { useDocumentTagWords } from "@/components/documents/privacy-label-words";
 import {
   Select,
   SelectContent,
@@ -136,6 +137,7 @@ export function DocumentBulkOperations({
 
   const language = failureLanguage(useLocale());
   const t = COPY[language];
+  const tagWords = useDocumentTagWords();
 
   if (selectedCount === 0) return null;
 
@@ -403,10 +405,11 @@ export function DocumentBulkOperations({
                     <Label className="mb-2 block">{t.existing}</Label>
                     <ScrollRegion className="flex flex-wrap gap-2 max-h-32 overflow-y-auto">
                       {availableTags.map((tag) => (
-                        <Badge
+                        <button
                           key={tag}
-                          variant={selectedTags.includes(tag) ? "default" : "outline"}
-                          className="cursor-pointer"
+                          type="button"
+                          aria-pressed={selectedTags.includes(tag)}
+                          className={badgeVariants({ variant: selectedTags.includes(tag) ? "default" : "outline" })}
                           onClick={() => {
                             setSelectedTags(
                               selectedTags.includes(tag)
@@ -415,8 +418,8 @@ export function DocumentBulkOperations({
                             );
                           }}
                         >
-                          {tag}
-                        </Badge>
+                          {tagWords(tag)}
+                        </button>
                       ))}
                     </ScrollRegion>
                   </div>
@@ -428,7 +431,7 @@ export function DocumentBulkOperations({
                     <div className="flex flex-wrap gap-2">
                       {selectedTags.map((tag) => (
                         <Badge key={tag} variant="secondary">
-                          {tag}
+                          {tagWords(tag)}
                           <button
                             type="button"
                             aria-label={`${t.removeTag}: ${tag}`}

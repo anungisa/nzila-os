@@ -3,6 +3,7 @@
  * Single notification operations — read, mark-as-read, delete.
  * Backed by inAppNotifications table (Drizzle ORM).
  */
+import { refuseWhileHeld } from '@/lib/retention/legal-holds';
 import { withApi, ApiError } from '@/lib/api/framework';
 import { db } from '@/db/db';
 import { inAppNotifications } from '@/db/schema';
@@ -106,6 +107,7 @@ export const DELETE = withApi(
     const { id } = await params;
 
     return withRLSContext({ organizationId }, async (tx) => {
+      await refuseWhileHeld(tx, organizationId, [{ dataClass: 'communication', resourceId: id }]);
       const [deleted] = await tx
         .delete(inAppNotifications)
         .where(

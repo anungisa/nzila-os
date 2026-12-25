@@ -241,11 +241,11 @@ export default async function StewardshipAppendixPage({
         </p>
 
         <div className="border-t border-gray-100 pt-10 flex flex-col sm:flex-row items-center gap-4">
-          <Link href="../" className="text-sm text-electric font-semibold hover:underline">
+          <Link href={`/${locale}/trust`} className="text-sm text-electric font-semibold hover:underline">
             ← {copy.backLink}
           </Link>
           <Link
-            href="../../contact"
+            href={`/${locale}/contact`}
             className="text-sm text-electric font-semibold hover:underline"
           >
             {copy.contactLink} →

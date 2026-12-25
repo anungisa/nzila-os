@@ -2024,7 +2024,7 @@
   },
   "sectorAnalyticsPage": {
     "title": "Análise do Setor",
-    "subtitle": "Tendências da indústria, dados salariais e inteligência estratégica em todos os setores",
+    "subtitle": "Setores e tipos das organizações atendidas pela plataforma",
     "tabs": {
       "overview": "Visão Geral",
       "sectors": "Divisão por Setor",
@@ -2474,6 +2474,10 @@
     "title": "A telemetria de uso não é coletada",
     "body": "O Union Eyes não registra visualizações de página, logins nem a adoção de funcionalidades, portanto os dados de uso não são exibidos. Os demais dados desta página são lidos do banco de dados."
   },
+  "platformTenantContent": {
+    "title": "Os registros próprios das organizações não são mostrados",
+    "body": "Membros, casos e acordos coletivos pertencem a cada organização. Uma função de plataforma não dá, por si só, o direito de vê-los, nem mesmo como totais: esta página mostra apenas o que a própria plataforma registra."
+  },
   "analyticsAdminPage": {
     "title": "Análise da Plataforma",
     "subtitle": "Análises entre organizações",
@@ -2486,7 +2490,8 @@
       "table": {
         "organization": "Organização",
         "type": "Tipo",
-        "members": "Membros"
+        "members": "Membros",
+        "status": "Status"
       }
     },
     "platformSummary": {
@@ -2494,7 +2499,8 @@
       "organizations": "Organizações",
       "members": "Membros",
       "grievances": "Reclamações",
-      "agreements": "Acordos"
+      "agreements": "Acordos",
+      "activeOrganizations": "Organizações ativas"
     }
   },
   "educationCertificatesPage": {
@@ -3590,21 +3596,6 @@
     "statusColumn": "Status",
     "referenceColumn": "Referência",
     "dateColumn": "Data",
-    "invoiceStatus": {
-      "paid": "Pago",
-      "overdue": "Vencido",
-      "partially_paid": "Parcialmente Pago",
-      "void": "Anulado",
-      "written_off": "Baixado",
-      "draft": "Rascunho",
-      "sent": "Enviado"
-    },
-    "paymentStatus": {
-      "completed": "Concluído",
-      "failed": "Falhou",
-      "pending": "Pendente",
-      "processing": "Processando"
-    },
     "paymentMethod": {
       "eft": "EFT",
       "wire": "Transferência Bancária",
@@ -7460,8 +7451,8 @@
       "module1Desc": "Trilhas de auditoria, aplicação de funções, controles de direitos e painéis de conformidade.",
       "module2": "Gestão de Casos & Reclamações",
       "module2Desc": "Ciclo de vida da entrada à arbitragem com pacotes de evidências, pesquisa de precedentes e triagem.",
-      "module3": "Alocação Financeira & Faturamento",
-      "module3Desc": "Faturamento em nível de matriz, alocação local, rastreamento de contribuições e reconciliação do tesouro.",
+      "module3": "Contribuições e finanças ficam nos seus sistemas",
+      "module3Desc": "A UnionEyes não cobra, calcula, reconcilia nem repassa contribuições, e não administra pagamentos de benefícios ou aposentadoria. O seu sistema financeiro atual continua sendo a referência.",
       "module4": "Portal do Membro & Engajamento",
       "module4Desc": "Reivindicações de autoatendimento, visibilidade de contribuições, gestão de documentos e comunicações.",
       "module5": "Inteligência & Insights",
@@ -7623,7 +7614,7 @@
       },
       "step6": {
         "heading": "Pedido de piloto recebido!",
-        "body": "Obrigado pelo seu interesse na UnionEyes. Nossa equipe de implantação revisará seu pedido e entrará em contato dentro de 2–3 dias úteis para discutir o escopo."
+        "body": "Obrigado pelo seu interesse na UnionEyes. Nossa equipe de implantação analisará seu pedido e entrará em contato para discutir o escopo."
       },
       "phase6": {
         "leadershipTitle": "Cenarios de continuidade em transicoes de lideranca",
@@ -7903,7 +7894,7 @@
         "rightsTitle": "Seus Direitos",
         "rightsDesc": "Sob a lei de privacidade canadense, você tem o direito de acessar, corrigir e excluir suas informações pessoais. Você pode exercer esses direitos através das configurações da sua conta ou entrando em contato conosco em",
         "retentionTitle": "Retenção de Dados",
-        "retentionDesc": "Mantemos suas informações pessoais apenas pelo tempo necessário para fornecer nossos serviços e cumprir obrigações legais. Quando você exclui sua conta, seus dados são removidos permanentemente dentro de 30 dias.",
+        "retentionDesc": "Mantemos suas informações pessoais apenas pelo tempo necessário para fornecer nossos serviços e cumprir obrigações legais. O encerramento de uma conta não exclui, por si só, os dados dela. Você ou sua organização podem pedir a exclusão; um registro protegido por uma regra de retenção ou por uma retenção legal é mantido até o fim dessa regra ou retenção.",
         "contactTitle": "Contate-Nos",
         "contactDesc": "Se você tiver perguntas sobre esta política de privacidade, entre em contato com nosso Oficial de Privacidade em"
       },
@@ -7920,7 +7911,7 @@
         "liabilityTitle": "Limitação de Responsabilidade",
         "liabilityDesc": "O UnionEyes é fornecido \"como está\" sem garantias de qualquer tipo. Não somos responsáveis por quaisquer danos indiretos, incidentais ou consequenciais decorrentes do uso da plataforma. Nossa responsabilidade total não excederá as taxas pagas por você nos doze meses anteriores à reclamação.",
         "terminationTitle": "Rescisão",
-        "terminationDesc": "Podemos suspender ou encerrar sua conta se você violar estes termos. Após a rescisão, seus dados serão retidos por 30 dias para permitir a exportação, após o que serão permanentemente excluídos.",
+        "terminationDesc": "Podemos suspender ou encerrar sua conta se você violar estes termos. Sua organização pode pedir uma exportação dos dados dela. Os dados não são excluídos automaticamente quando uma conta termina: a exclusão é um pedido separado, sujeito às regras de retenção e às retenções legais.",
         "contactTitle": "Contato",
         "contactDesc": "Dúvidas sobre estes termos? Entre em contato conosco em"
       },
@@ -7989,8 +7980,8 @@
       "rbacDesc": "Membros, delegados, oficiais, tesoureiros e administradores veem exatamente o que precisam. O acesso é delimitado por organização, função e direito — nunca por suposição.",
       "dataTitle": "Soberania de Dados Canadense",
       "dataDesc": "Todos os dados são armazenados em centros de dados Azure no Canadá. Os recursos opcionais de IA podem processar dados nos Estados Unidos. Projetado com base na PIPEDA e na legislação provincial de privacidade aplicável.",
-      "reconTitle": "Reconciliação Financeira",
-      "reconDesc": "A cobrança da plataforma é reconciliada com seus livros internos. A alocação é transparente. Cada dólar é contabilizado desde a fatura principal até o centro de custo local.",
+      "reconTitle": "Contribuições e finanças ficam nos seus sistemas",
+      "reconDesc": "A UnionEyes não cobra, calcula, reconcilia nem repassa contribuições, e não administra pagamentos de benefícios ou aposentadoria. O seu sistema financeiro atual continua sendo a referência.",
       "entitlementTitle": "Controle de Recursos Baseado em Direitos",
       "entitlementDesc": "Módulos e capacidades são ativados através do contrato de implantação. Nada é ativado por padrão. Os administradores da organização controlam o que está disponível e para quem.",
       "defensibilityTitle": "Defensável por Design",
@@ -9094,8 +9085,7 @@
     },
     "exploreManage": "Explorar & Gerenciar",
     "links": {
-      "votingDescription": "Veja cédulas ativas, resultados passados e seu histórico de votação.",
-      "financialDescription": "Relatórios financeiros, orçamentos e acompanhamento de despesas."
+      "votingDescription": "Veja cédulas ativas, resultados passados e seu histórico de votação."
     }
   },
   "qcBilingualBanner": {
@@ -9265,7 +9255,7 @@
   },
   "supportPage": {
     "title": "Operações de Suporte",
-    "subtitle": "Tickets de help desk, pipeline de queixas e satisfação do cliente",
+    "subtitle": "Tickets de help desk e satisfação do cliente",
     "tabOverview": "Visão Geral",
     "tabTickets": "Tickets",
     "tabGrievances": "Queixas",
@@ -9402,7 +9392,7 @@
     "statusNegotiating": "Negociando",
     "statusExpired": "Expirado",
     "customerHealthScoresTitle": "Pontuações de Saúde do Cliente",
-    "customerHealthScoresDescription": "Pontuação composta com base nos sinais registrados: status da organização, membros ativos, NPS, filiação ao CLC e reclamações abertas",
+    "customerHealthScoresDescription": "Pontuação composta com base nos sinais que a plataforma registra: status da organização, NPS e filiação ao CLC",
     "tableOrganization": "Organização",
     "tableType": "Tipo",
     "tableHealth": "Saúde",
@@ -9429,7 +9419,8 @@
     "npsSurveyResponsesDescription": "Feedback individual dos membros da organização",
     "npsPromoter": "Promotor",
     "npsPassive": "Passivo",
-    "npsDetractor": "Detrator"
+    "npsDetractor": "Detrator",
+    "activeOrganizationsLabel": "{count} ativas"
   },
   "adminDuesPage": {
     "title": "Administração de Contribuições",

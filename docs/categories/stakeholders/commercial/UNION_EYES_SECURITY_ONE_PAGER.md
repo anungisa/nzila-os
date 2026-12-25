@@ -11,7 +11,7 @@ _Last revised: 2026-04-24._
 
 | Concern | What we do |
 |---|---|
-| **Data residency** | Microsoft Azure Canada Central (Toronto). Cross-border transfer disabled in production. |
+| **Data residency** | Stored in Microsoft Azure Canada Central (Toronto). Optional AI prompts and transactional email leave Canada; see the subprocessor list. |
 | **Sign-in options** | Microsoft Entra SSO **and** local password **and** magic-link. Each org chooses which to allow. |
 | **MFA** | TOTP authenticator-app codes. Self-enroll. Admins can require MFA by role. 10 single-use recovery codes. |
 | **Org-level access policy** | Admins control per-org: SSO required, invite-only, allowed email domains, MFA-by-role, password reset on/off. |
@@ -19,7 +19,7 @@ _Last revised: 2026-04-24._
 | **Risk monitoring** | Every login risk-scored. New device or privileged role triggers MFA step-up. Brute-force attempts soft-lock the account. |
 | **Audit** | 25+ event types written to an append-only log with actor, target, IP, user-agent, and reason. |
 | **Encryption** | TLS 1.3 in transit; AES-256 at rest; AES-256-GCM column-level for MFA secrets; Argon2id for passwords and recovery codes. |
-| **AI** | Advisory-only; runs in same Canadian Azure tenant; no public-model training on customer data. |
+| **AI** | Advisory-only. Optional: when an organization turns it on, prompts are processed by Azure OpenAI in the United States. No public-model training on customer data. |
 | **Procurement** | DPA, subprocessor list, vendor risk pack available on request. PIPEDA-aligned. |
 
 **Not yet:** SOC 2 Type II (roadmap), third-party penetration test (planned), ISO 27001 (post-SOC 2).
@@ -141,7 +141,7 @@ Event types (incomplete list): `signup`, `login_success`,
 ## Responsible disclosure
 
 Security issues: [security@unioneyes.app](mailto:security@unioneyes.app).
-24-hour acknowledgement, 72-hour patch target for critical issues.
+No acknowledgement or correction time is promised until service targets are approved ([proposed targets](../../../union-eyes/step2/UE_PROPOSED_SERVICE_TARGETS.md)).
 
 Full security policy: [SECURITY.md](https://github.com/anungis437/nzila-os/blob/main/SECURITY.md).
 
@@ -152,4 +152,4 @@ Full security policy: [SECURITY.md](https://github.com/anungis437/nzila-os/blob/
 - Trust Center: [`trust-center/`](./trust-center/)
 - Procurement Q&A pack: [`sales-kit/AUTH_PROCUREMENT_QA.md`](./sales-kit/AUTH_PROCUREMENT_QA.md)
 - Access modes (commercial-friendly): [`UNION_EYES_ACCESS_MODES.md`](./UNION_EYES_ACCESS_MODES.md)
-- Auth model (technical): [`../security/UNION_EYES_AUTH_MODEL.md`](../security/UNION_EYES_AUTH_MODEL.md)
+- Auth model (technical): [`../security/UNION_EYES_AUTH_MODEL.md`](../../platform-and-operations/security/UNION_EYES_AUTH_MODEL.md)

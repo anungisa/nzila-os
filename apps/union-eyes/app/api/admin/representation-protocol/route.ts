@@ -164,24 +164,18 @@ export const POST = withApi(
     return standardErrorResponse(ErrorCode.VALIDATION_ERROR, "Organization and user context required");
   }
 
-  // No body approves the pending protocol, and a body names its action. A body that is not JSON, or names an action this route does not
-  // have, is a client error: it is never read as an approval.
+  // A body names its action. One that is missing, is not JSON, or names an action this route does not have is a client error: it is
+  // never read as an approval.
   const text = await request.text();
-  let body: { action?: unknown; versionId?: unknown } = {};
-  if (text.trim() !== "") {
-    try {
-      const parsed = JSON.parse(text);
-      body = typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? parsed : { action: "invalid" };
-    } catch {
-      return standardErrorResponse(ErrorCode.VALIDATION_ERROR, "Invalid JSON in request body");
-    }
+  let body: { action?: unknown; versionId?: unknown };
+  try {
+    const parsed = JSON.parse(text);
+    body = typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return standardErrorResponse(ErrorCode.VALIDATION_ERROR, "Invalid JSON in request body");
   }
-  if (body.action !== undefined && body.action !== "approve" && body.action !== "submit_legacy") {
-    return standardErrorResponse(ErrorCode.VALIDATION_ERROR, "Unknown action: use submit_legacy, or send no action to approve");
-  }
-  // An approver who names the version they read approves that version or nothing.
-  if (body.versionId !== undefined && !z.guid().safeParse(body.versionId).success) {
-    return standardErrorResponse(ErrorCode.VALIDATION_ERROR, "versionId must be the id of the version to approve");
+  if (body.action !== "approve" && body.action !== "submit_legacy") {
+    return standardErrorResponse(ErrorCode.VALIDATION_ERROR, "Unknown action: use approve or submit_legacy");
   }
   if (body.action === "submit_legacy") {
     const submitted = await submitLegacyRepresentationProtocolForApproval(organizationId, userId);
@@ -200,9 +194,12 @@ export const POST = withApi(
     return NextResponse.json({ ok: true, execution: { status: "pending_approval", executable: false } });
   }
 
-  const result = await (body.versionId === undefined
-    ? approveRepresentationProtocol(organizationId, userId)
-    : approveRepresentationProtocol(organizationId, userId, body.versionId as string));
+  // The approver names the version they read, and approves that version or nothing. `null` names the protocol stored before versions
+  // were recorded, which has no version to name.
+  if (body.versionId !== null && !z.guid().safeParse(body.versionId).success) {
+    return standardErrorResponse(ErrorCode.VALIDATION_ERROR, "versionId must be the id of the version to approve");
+  }
+  const result = await approveRepresentationProtocol(organizationId, userId, body.versionId as string | null);
 
   logApiAuditEvent({
     timestamp: new Date().toISOString(),

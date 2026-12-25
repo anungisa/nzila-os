@@ -42,6 +42,7 @@ import {
   Users,
 } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { ImportedHistory } from '@/components/grievances/imported-history'
 import { CaseIntelligencePanel } from '@/components/grievances/case-intelligence-panel'
 import { StewardRecommendations } from '@/components/steward-recommendations'
 import { ClauseSuggestions } from '@/components/clause-suggestions'
@@ -619,6 +620,8 @@ function GrievanceDetailWorkspace({
           )}
         </CardContent>
       </Card>
+
+      <ImportedHistory entries={grievance.importedHistory} />
 
       {/* Documents */}
       <Card>

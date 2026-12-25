@@ -40,7 +40,7 @@ export const GET = withApi(
       organizationId,
       userId,
       userRole: user?.role ?? 'member',
-      dataClass: 'internal',
+      dataClass: 'member_personal',
     });
     const messages = await chatbotService
       .getMessages(params.sessionId, {

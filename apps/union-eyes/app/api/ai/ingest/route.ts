@@ -91,7 +91,8 @@ export const POST = withRoleAuth('officer', async (request: NextRequest, context
     organizationId: context.organizationId,
     userId: context.userId,
     userRole: String(context.userRole ?? 'officer'),
-    dataClass: 'internal',
+    // Decided before the form is read, so it is the most sensitive of the two targets: a case document.
+    dataClass: 'grievance_legal',
   });
   // 5. Admission. Reserve upload memory before the body is read; shed load instead of queueing sockets.
   let releaseUpload: (() => void) | null = null;

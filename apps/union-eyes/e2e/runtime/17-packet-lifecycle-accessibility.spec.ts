@@ -71,7 +71,8 @@ test.describe('served exact packet: executive sign-off, scoped labour-relations 
   if(!active){
    expect(profiles,'a fixture must not deactivate somebody’s existing default profile').toEqual([])
    await issuer.panel.locator('summary').filter({hasText:w.profile}).press('Enter')
-   await issuer.panel.getByRole('textbox',{name:w.name,exact:true}).fill(`Synthetic executive ${journey.runId}`)
+   // The signature carries the name on the signer's membership record; nothing is typed.
+   await expect(issuer.panel.getByText(w.name,{exact:true})).toBeVisible()
    const saved=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/correspondence/signatures'&&r.request().method()==='POST')
    await pressWhenEnabled(issuer.panel.getByRole('button',{name:w.save,exact:true}));await packetPayload(await saved)
    const observed=await packetPayload(await(await journey.api('issuer')).get('/api/correspondence/signatures')) as Record<string,unknown>[]

@@ -15,6 +15,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 import { requireUser, hasMinRole } from '@/lib/api-auth-guard';
 import { getLocale, getTranslations } from 'next-intl/server';
+import { codeWords } from '@/lib/client/code-labels';
 import { Key, Webhook, Activity, CheckCircle2, XCircle, Clock, Plug, AlertTriangle } from 'lucide-react';
 import { isUuid } from '@/lib/page-data/uuid';
 import {
@@ -616,7 +617,7 @@ export default async function IntegrationsDashboard({
                       <div className="space-y-1 flex-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-sm font-semibold">{partner.name}</span>
-                          <Badge variant="outline" className="text-xs">{partner.category}</Badge>
+                          <Badge variant="outline" className="text-xs">{codeWords(partner.category)}</Badge>
                         </div>
                         {partner.description && (
                           <p className="text-sm text-muted-foreground">{partner.description}</p>

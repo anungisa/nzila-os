@@ -261,12 +261,14 @@ describe('source-bound operational sync projection', () => {
     )
     const body = page.slice(page.indexOf('export default async function'))
     expect(body.indexOf("hasMinRole('integration_manager')")).toBeGreaterThan(0)
-    expect(body.indexOf('await isSystemAdmin()')).toBeGreaterThan(
+    expect(body.indexOf('await readPlatformPage(')).toBeGreaterThan(
       body.indexOf("hasMinRole('integration_manager')"),
     )
-    expect(body.indexOf('await loadDataSourceOverview()')).toBeGreaterThan(
-      body.indexOf('await isSystemAdmin()'),
+    // The reader is handed to the gate, which calls it only after the authority and records the read with it.
+    expect(body.indexOf('loadDataSourceOverview,')).toBeGreaterThan(
+      body.indexOf('await readPlatformPage('),
     )
+    expect(body).not.toContain('loadDataSourceOverview(')
     const reader = readFileSync(
       path.resolve(import.meta.dirname, '../../lib/dashboard-reads/data-source.ts'),
       'utf8',
@@ -274,7 +276,8 @@ describe('source-bound operational sync projection', () => {
     expect(reader).toMatch(/sql\.join\(\s*SYNC_LOG_OVERVIEW_COLUMNS\.map/)
     expect(reader).not.toContain('FROM dues_assignments')
     expect(page).not.toContain('dues_assignments:')
-    expect(page).toMatch(/getAllDataSources\(\)\.filter\(source => Object\.hasOwn\(internalCounts, source\.table\)\)/)
-    expect(page).not.toContain('internalCounts[ds.table] ?? 0')
+    expect(page).toMatch(/getAllDataSources\(\)\.filter\(source => Object\.hasOwn\(ICON_MAP, source\.table\)\)/)
+    // Members, claims and deadlines are the organizations' own content (issue #1118): described, not counted.
+    expect(reader).not.toMatch(/FROM (claims|organization_members|claim_deadlines)\b/)
   })
 })

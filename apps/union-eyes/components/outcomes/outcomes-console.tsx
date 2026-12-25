@@ -11,7 +11,6 @@ import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import {
   Vote,
-  Receipt,
   ArrowRight,
   CheckCircle2,
   TrendingUp,
@@ -40,12 +39,6 @@ export function OutcomesConsole() {
       icon: <Vote size={20} className="text-purple-600" />,
       titleKey: "navigation.vote",
       description: tOut("links.votingDescription"),
-    },
-    {
-      href: `/${locale}/dashboard/financial`,
-      icon: <Receipt size={20} className="text-gray-600" />,
-      titleKey: "sidebar.financialManagement",
-      description: tOut("links.financialDescription"),
     },
   ];
 

@@ -160,7 +160,7 @@ export function InsightArticleView({
   backHref = `/${locale}/insights`,
   backLabel,
 }: InsightArticleViewProps) {
-  const profile = getInstitutionalModeProfile(contextMode);
+  const profile = getInstitutionalModeProfile(contextMode, locale);
   const copy = getArticleViewCopy(locale);
   const resolvedBackLabel = backLabel ?? copy.backLabel;
 

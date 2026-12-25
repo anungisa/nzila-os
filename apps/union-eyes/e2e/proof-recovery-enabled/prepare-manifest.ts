@@ -13,7 +13,8 @@ import {assertCurrentSourceCommitments} from '../../scripts/bootstrap-v2/source'
 import {manifestShape,ORG,assertOwnedContainer,assertEnabledOrigin} from './contract'
 import {requireViewportProfile} from './viewport-profile'
 import {assertGenuineProducerLineage,readOriginalProducer} from './producer-lineage-contract'
-import {assertCurrentProducerHost,assertPrivateProducerDirectory,assertPrivateProducerFile,readPrivateProducerEvidence} from './producer-lineage-host'
+import {assertPrivateProducerDirectory,assertPrivateProducerFile,readPrivateProducerEvidence} from './producer-lineage-host'
+import {assertCurrentProducerHost} from './producer-host-observation'
 import {loadServedSettlementQualification,readPrivateSettlementWitness,assertServedPlatformTransport} from './settlement-witness'
 
 const input=z.strictObject({decisionId:z.guid(),producerAuditId:z.guid(),producerEvidencePath:z.string().min(1)})

@@ -22,6 +22,7 @@ import { withRLSContext } from '@/lib/db/with-rls-context';
 import { getCaseActor, requireKernelCaseAction } from '@/lib/cases/case-authorization';
 import { allowedGrievanceStatuses } from '@/lib/workflow/grievance-transition-policy';
 import { memberGrievanceView, memberGrievanceEvents } from '@/lib/cases/member-grievance-view';
+import { readImportedHistory } from '@/lib/cases/imported-history';
 
 export const GET = withApi(
   {
@@ -136,6 +137,8 @@ export const GET = withApi(
     return standardSuccessResponse({
       ...(internal ? grievance : memberGrievanceView(grievance)),
       events: internal ? events : memberGrievanceEvents(events),
+      // The source's own history, kept beside the case by an import: internal case file, like the notes of the events.
+      importedHistory: internal ? await withRLSContext({ organizationId }, (tx) => readImportedHistory(tx, organizationId, grievanceId)) : [],
       documents: governedDocuments,
       governedDocuments,
       primaryLroId,

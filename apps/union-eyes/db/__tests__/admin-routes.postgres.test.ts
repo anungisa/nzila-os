@@ -284,14 +284,16 @@ describe.skipIf(!URL)('the admin routes on the combined schema, as the real role
     })
 
     it('is not approved by its author, nor by a body that is not an approval, and is approved by a different administrator, with the audit', async () => {
-      expect((await answer(await run(protocol!.POST, post(adminA, url)))).status).toBe(403)
-      for (const payload of ['{bad', JSON.stringify({ action: 'delete' }), JSON.stringify(['approve'])]) {
+      const versionId = (await answer(await run(protocol!.GET, as(secondAdminA, url)))).body.versions.pending[0].versionId
+      const approval = { action: 'approve', versionId }
+      expect((await answer(await run(protocol!.POST, post(adminA, url, approval)))).status).toBe(403)
+      for (const payload of ['{bad', JSON.stringify({ action: 'delete' }), JSON.stringify({ action: 'approve' }), JSON.stringify(['approve'])]) {
         expect((await answer(await run(protocol!.POST, post(secondAdminA, url, payload)))).status).toBe(400)
       }
       expect((await query(`SELECT version, authored_by, approved_by, content FROM ue_governance_instrument_versions WHERE instrument_kind = 'representation_protocol' AND organization_id = $1 ORDER BY version`, [ORG_A]))[0].approved_by).toBeNull()
 
       const before = harness.audits.length
-      const approved = await answer(await run(protocol!.POST, post(secondAdminA, url)))
+      const approved = await answer(await run(protocol!.POST, post(secondAdminA, url, approval)))
       expect(approved.status).toBe(200)
       expect(approved.body.execution).toEqual({ status: 'approved', executable: true })
       expect((await query(`SELECT version, authored_by, approved_by, content FROM ue_governance_instrument_versions WHERE instrument_kind = 'representation_protocol' AND organization_id = $1 ORDER BY version`, [ORG_A]))[0].approved_by).toBe(secondAdminA.userId)
@@ -299,7 +301,7 @@ describe.skipIf(!URL)('the admin routes on the combined schema, as the real role
     })
 
     it('has nothing to approve for an organization that saved nothing', async () => {
-      expect((await answer(await run(protocol!.POST, post(adminB, url)))).status).toBe(404)
+      expect((await answer(await run(protocol!.POST, post(adminB, url, { action: 'approve', versionId: null })))).status).toBe(404)
     })
   })
 

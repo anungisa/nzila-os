@@ -59,6 +59,7 @@
     "action": "Action",
     "retry": "Réessayer avec l’enregistrement source original",
     "reviewQuarantine": "Examiner l’enregistrement en quarantaine",
+    "memberUnresolvedHelp": "Aucun membre ne porte cet identifiant pour cette source. Consignez-le au dossier du membre au moyen de l’importation des membres, en indiquant « {source} » comme nom de la source, puis renvoyez l’enregistrement sous une nouvelle référence d’événement. Ce reçu demeure tel quel.",
     "originalRequired": "La file signée conserve l’enregistrement original. Pour une soumission manuelle, choisissez le fichier original ci-dessus. L’empreinte et la correspondance enregistrées sont vérifiées avant tout lien.",
     "findCandidate": "Trouver le dossier correspondant autorisé",
     "candidateFound": "Un dossier correspondant relève de vos droits.",
@@ -761,7 +762,7 @@
       "safety": "Préoccupation de sécurité",
       "wage": "Litige salarial",
       "hours": "Heures/Horaire",
-      "termination": "Résiliation",
+      "termination": "Congédiement",
       "other": "Autre"
     },
     "validation": {
@@ -2120,7 +2121,7 @@
   },
   "sectorAnalyticsPage": {
     "title": "Analyse du secteur",
-    "subtitle": "Tendances sectorielles, données salariales et intelligence stratégique dans tous les secteurs",
+    "subtitle": "Secteurs et types des organisations servies par la plateforme",
     "tabs": {
       "overview": "Aperçu",
       "sectors": "Répartition par secteur",
@@ -2570,6 +2571,10 @@
     "title": "La télémétrie d'utilisation n'est pas collectée",
     "body": "Union Eyes n'enregistre ni les consultations de pages, ni les connexions, ni l'adoption des fonctionnalités : les chiffres d'utilisation ne sont donc pas affichés. Les autres chiffres de cette page sont lus dans la base de données."
   },
+  "platformTenantContent": {
+    "title": "Les dossiers propres aux organisations ne sont pas affichés",
+    "body": "Les membres, les dossiers et les conventions collectives appartiennent à chaque organisation. Un rôle de plateforme ne donne pas en soi le droit de les voir, même sous forme de totaux : cette page ne montre donc que ce que la plateforme enregistre elle-même."
+  },
   "analyticsAdminPage": {
     "title": "Analytique de la plateforme",
     "subtitle": "Analytique inter-organisationnelle",
@@ -2582,7 +2587,8 @@
       "table": {
         "organization": "Organisation",
         "type": "Type",
-        "members": "Membres"
+        "members": "Membres",
+        "status": "Statut"
       }
     },
     "platformSummary": {
@@ -2590,7 +2596,8 @@
       "organizations": "Organisations",
       "members": "Membres",
       "grievances": "Griefs",
-      "agreements": "Accords"
+      "agreements": "Accords",
+      "activeOrganizations": "Organisations actives"
     }
   },
   "educationCertificatesPage": {
@@ -3693,21 +3700,6 @@
     "statusColumn": "Statut",
     "referenceColumn": "Référence",
     "dateColumn": "Date",
-    "invoiceStatus": {
-      "paid": "Payée",
-      "overdue": "En retard",
-      "partially_paid": "Partiellement payée",
-      "void": "Nulle",
-      "written_off": "Radiée",
-      "draft": "Brouillon",
-      "sent": "Envoyée"
-    },
-    "paymentStatus": {
-      "completed": "Terminé",
-      "failed": "Échoué",
-      "pending": "En attente",
-      "processing": "En cours de traitement"
-    },
     "paymentMethod": {
       "eft": "TEF",
       "wire": "Virement bancaire",
@@ -5491,7 +5483,13 @@
     "recentChargebacksTitle": "Rétrofacturations récentes",
     "localHeader": "Local",
     "netAmountHeader": "Montant net (CAD)",
-    "costTypeBreakdownTitle": "Répartition par type de coût"
+    "costTypeBreakdownTitle": "Répartition par type de coût",
+    "duesAnomalies": {
+      "member_count_mismatch": "Les sections locales totalisent {localTotal} membres; l’organisation en compte {orgTotal}",
+      "arrears_spike": "{arrearsCount} membres sur {totalMembers} ont des arriérés",
+      "employer_missing": "Aucune remise d’employeur traitée n’est consignée",
+      "remittance_gap": "La section locale {localId} compte {memberCount} membres et aucune remise"
+    }
   },
   "adminOrganizationsDetailPage": {
     "organizationNotFound": "Organisation non trouvée",
@@ -7587,8 +7585,8 @@
       "module1Desc": "Pistes d'audit, application des rôles, contrôles des droits et tableaux de bord de conformité.",
       "module2": "Gestion des cas et des griefs",
       "module2Desc": "Cycle de vie de l'accueil à l'arbitrage avec des dossiers de preuves, des recherches de précédents et un triage.",
-      "module3": "Allocation financière et facturation",
-      "module3Desc": "Facturation au niveau parent, allocation locale, suivi des cotisations et rapprochement du trésor.",
+      "module3": "Cotisations et finances : dans vos systèmes",
+      "module3Desc": "UnionEyes ne perçoit, ne calcule, ne rapproche ni ne remet de cotisations, et n’administre aucun versement de prestations ou de retraite. Votre système financier actuel demeure la référence.",
       "module4": "Portail des membres et engagement",
       "module4Desc": "Réclamations en libre-service, visibilité des cotisations, gestion des documents et communications.",
       "module5": "Intelligence et analyses",
@@ -7750,7 +7748,7 @@
       },
       "step6": {
         "heading": "Demande de pilote reçue !",
-        "body": "Merci pour votre intérêt pour UnionEyes. Notre équipe de déploiement examinera votre demande et vous contactera dans les 2 à 3 jours ouvrables pour discuter de la portée."
+        "body": "Merci pour votre intérêt envers UnionEyes. Notre équipe de déploiement examinera votre demande et communiquera avec vous pour discuter de la portée."
       },
       "phase6": {
         "leadershipTitle": "Scénarios de continuité lors des changements de direction",
@@ -8030,7 +8028,7 @@
         "rightsTitle": "Vos droits",
         "rightsDesc": "En vertu du droit canadien de la vie privée, vous avez le droit d'accéder à vos renseignements personnels, de les corriger et de les supprimer. Vous pouvez exercer ces droits via les paramètres de votre compte ou en nous contactant à",
         "retentionTitle": "Conservation des données",
-        "retentionDesc": "Nous conservons vos renseignements personnels uniquement aussi longtemps que nécessaire pour fournir nos services et respecter nos obligations légales. Lorsque vous supprimez votre compte, vos données sont définitivement supprimées dans les 30 jours.",
+        "retentionDesc": "Nous conservons vos renseignements personnels uniquement aussi longtemps que nécessaire pour fournir nos services et respecter nos obligations légales. La fermeture d’un compte n’efface pas ses données d’elle-même. Vous ou votre organisation pouvez en demander la suppression; un dossier protégé par une règle de conservation ou une mise en suspens juridique est conservé jusqu’à la fin de cette règle ou de cette mise en suspens.",
         "contactTitle": "Nous contacter",
         "contactDesc": "Si vous avez des questions sur cette politique de confidentialité, veuillez contacter notre responsable de la protection de la vie privée à"
       },
@@ -8047,7 +8045,7 @@
         "liabilityTitle": "Limitation de responsabilité",
         "liabilityDesc": "UnionEyes est fourni \"tel quel\" sans garantie d'aucune sorte. Nous ne sommes pas responsables des dommages indirects, accessoires ou consécutifs découlant de votre utilisation de la plateforme. Notre responsabilité totale ne dépassera pas les frais que vous avez payés au cours des douze mois précédant la réclamation.",
         "terminationTitle": "Résiliation",
-        "terminationDesc": "Nous pouvons suspendre ou résilier votre compte si vous enfreignez ces conditions. Lors de la résiliation, vos données seront conservées pendant 30 jours pour permettre l'exportation, après quoi elles seront définitivement supprimées.",
+        "terminationDesc": "Nous pouvons suspendre ou résilier votre compte si vous enfreignez ces conditions. Votre organisation peut demander une exportation de ses données. Les données ne sont pas supprimées automatiquement à la fin d’un compte : la suppression fait l’objet d’une demande distincte, sous réserve des règles de conservation et des mises en suspens juridiques.",
         "contactTitle": "Contact",
         "contactDesc": "Des questions sur ces conditions ? Contactez-nous à"
       },
@@ -8116,10 +8114,10 @@
       "rbacDesc": "Les membres, délégués, officiers, trésoriers et administrateurs voient exactement ce dont ils ont besoin. L'accès est défini par organisation, rôle et droit — jamais par présomption.",
       "dataTitle": "Souveraineté des Données Canadiennes",
       "dataDesc": "Toutes les données sont stockées dans des centres de données Azure au Canada. Les fonctions d’IA facultatives peuvent traiter des données aux États-Unis. Conçu en fonction de la LPRPDE et des lois provinciales applicables en matière de vie privée.",
-      "reconTitle": "Rapprochement Financier",
-      "reconDesc": "La facturation de la plateforme est rapprochée avec vos livres comptables internes. L'allocation est transparente. Chaque dollar est comptabilisé depuis la facture parent jusqu'au centre de coût local.",
-      "entitlementTitle": "Contrôle des Fonctionnalités Basé sur les Droits",
-      "entitlementDesc": "Les modules et capacités sont activés via le contrat de déploiement. Rien n'est activé par défaut. Les administrateurs de l'organisation contrôlent ce qui est disponible et pour qui.",
+      "reconTitle": "Cotisations et finances : dans vos systèmes",
+      "reconDesc": "UnionEyes ne perçoit, ne calcule, ne rapproche ni ne remet de cotisations, et n’administre aucun versement de prestations ou de retraite. Votre système financier actuel demeure la référence.",
+      "entitlementTitle": "Capacités activées par contrat",
+      "entitlementDesc": "Les modules et les capacités ne s’activent que par le contrat de déploiement : rien n’est activé par défaut. Les administrateurs de l’organisation décident de ce qui est offert et à qui, et chaque changement laisse une trace.",
       "defensibilityTitle": "Défendable par Conception",
       "defensibilityDesc": "Scellage des preuves, chaîne de garde des griefs et enregistrements à preuve de falsification. Lorsque vos décisions sont contestées, la plateforme fournit la preuve.",
       "phase6": {
@@ -8892,7 +8890,7 @@
       "typeOptionDisciplinary": "Disciplinaire",
       "typeOptionWorkplaceSafety": "Sécurité au travail",
       "typeOptionHarassment": "Harcèlement",
-      "typeOptionTermination": "Résiliation",
+      "typeOptionTermination": "Congédiement",
       "moreFiltersButton": "Plus de filtres",
       "tableColCaseNumber": "Numéro de dossier",
       "tableColMember": "Membre",
@@ -8919,7 +8917,7 @@
       "typeDisciplinary": "Action disciplinaire",
       "typeWorkplaceSafety": "Sécurité au travail",
       "typeHarassment": "Harcèlement",
-      "typeTermination": "Résiliation",
+      "typeTermination": "Congédiement",
       "typeWages": "Salaires/Avantages",
       "typeDiscrimination": "Discrimination",
       "typeOther": "Autre",
@@ -9221,8 +9219,7 @@
     },
     "exploreManage": "Explorer & Gérer",
     "links": {
-      "votingDescription": "Voir les bulletins actifs, les résultats passés et votre historique de vote.",
-      "financialDescription": "Rapports financiers, budgets et suivi des dépenses."
+      "votingDescription": "Voir les bulletins actifs, les résultats passés et votre historique de vote."
     }
   },
   "qcBilingualBanner": {
@@ -9391,7 +9388,7 @@
   },
   "supportPage": {
     "title": "Opérations de support",
-    "subtitle": "Tickets du service d'assistance, pipeline des griefs et satisfaction client",
+    "subtitle": "Billets du service d'assistance et satisfaction des clients",
     "tabOverview": "Aperçu",
     "tabTickets": "Tickets",
     "tabGrievances": "Griefs",
@@ -9528,7 +9525,7 @@
     "statusNegotiating": "En négociation",
     "statusExpired": "Expiré",
     "customerHealthScoresTitle": "Scores de santé du client",
-    "customerHealthScoresDescription": "Score composite établi à partir des signaux enregistrés : statut de l'organisation, membres actifs, NPS, affiliation au CTC et griefs en cours",
+    "customerHealthScoresDescription": "Score composite établi à partir des signaux que la plateforme enregistre : statut de l'organisation, NPS et affiliation au CTC",
     "tableOrganization": "Organisation",
     "tableType": "Type",
     "tableHealth": "Santé",
@@ -9555,7 +9552,8 @@
     "npsSurveyResponsesDescription": "Commentaires individuels des membres de l'organisation",
     "npsPromoter": "Promoteur",
     "npsPassive": "Passif",
-    "npsDetractor": "Détracteur"
+    "npsDetractor": "Détracteur",
+    "activeOrganizationsLabel": "{count, plural, one {# active} other {# actives}}"
   },
   "adminDuesPage": {
     "title": "Administration des cotisations",
@@ -9990,7 +9988,7 @@
       "safety": "Sécurité",
       "seniority": "Ancienneté",
       "discipline": "Discipline",
-      "termination": "Résiliation",
+      "termination": "Congédiement",
       "other": "Autre"
     },
     "submittedLabel": "Soumis : {date}",
@@ -11742,6 +11740,9 @@
     "refreshError": "Vos conversations n’ont pas pu être actualisées. Ce que vous voyez peut ne pas être à jour.",
     "loading": "Chargement…",
     "messagesLabel": "Messages de cette conversation",
+    "showEarlier": "Afficher les messages précédents",
+    "earlierError": "Les messages précédents n’ont pas pu être chargés. Réessayez.",
+    "showMore": "Afficher plus de conversations",
     "actionsLabel": "Actions sur la conversation",
     "member": "Membre",
     "readByCounterpart": "Lu par le syndicat",
@@ -11808,6 +11809,9 @@
     "sendError": "Votre réponse n’a pas été envoyée. Vérifiez votre connexion et réessayez.",
     "closedNotice": "Cette conversation est fermée. Aucune réponse ne peut plus être envoyée.",
     "messagesLabel": "Messages de cette conversation",
+    "showEarlier": "Afficher les messages précédents",
+    "earlierError": "Les messages précédents n’ont pas pu être chargés. Réessayez.",
+    "showMore": "Afficher plus de conversations",
     "actionsLabel": "Actions sur la conversation",
     "assignedToYou": "Attribuée à vous",
     "readByCounterpart": "Lu par le membre",
