@@ -40,7 +40,7 @@ const CASES: readonly Case[] = [
   { table: 'mobile_devices', feature: 'a person removes a mobile device', verbs: ['UPDATE', 'DELETE'], change: "platform = 'android'",
     values: { user_id: 'someone', device_token: '$unique', device_id: '$unique', platform: 'ios' } },
   { table: 'survey_responses', feature: 'a respondent finishes a survey', verbs: ['UPDATE'], change: "status = 'completed'",
-    values: { survey_id: '$uuid', questionnaire_version_id: '$uuid' } },
+    values: { survey_id: '$survey', questionnaire_version_id: '$questionnaire' } },
   { table: 'training_programs', feature: 'an administrator changes a programme', verbs: ['UPDATE'], change: "program_name = 'changed'",
     values: { program_name: 'Synthetic programme' } },
   { table: 'compliance_alerts', feature: 'an evaluation records an alert', verbs: ['INSERT', 'UPDATE'], owner: 'org_id', change: "source_revision = '2'",
@@ -62,6 +62,7 @@ describe.skipIf(!URL)('the verbs that served features need', () => {
   const FOREIGN = randomUUID()
   const ACTOR = `actor-${tag}`
   const employers = new Map<string, string>()
+  const surveys = new Map<string, { survey: string; questionnaire: string }>()
   let admin: pg.Client
   const rows = async (query: string, params: unknown[] = []) => (await admin.query(query, params)).rows as Record<string, unknown>[]
   const asRuntime = <T>(work: (tx: { execute: (query: never) => Promise<unknown> }) => Promise<T>) =>
@@ -75,6 +76,7 @@ describe.skipIf(!URL)('the verbs that served features need', () => {
       if (value === '$unique') columns[column] = `${tag}-${randomUUID()}`
       if (value === '$uuid') columns[column] = randomUUID()
       if (value === '$employer') columns[column] = employers.get(organizationId)
+      if (value === '$survey' || value === '$questionnaire') columns[column] = surveys.get(organizationId)![value === '$survey' ? 'survey' : 'questionnaire']
       if (value === '$enum') {
         const [label] = await rows(`SELECT e.enumlabel FROM pg_attribute a JOIN pg_enum e ON e.enumtypid = a.atttypid
           WHERE a.attrelid = to_regclass($1) AND a.attname = $2 ORDER BY e.enumsortorder LIMIT 1`, [`public.${entry.table}`, column])
@@ -112,11 +114,21 @@ describe.skipIf(!URL)('the verbs that served features need', () => {
       await admin.query('SET LOCAL session_replication_role = replica')
       await admin.query(`INSERT INTO employers (id, organization_id${needed.map((column) => `, "${column.name}"`).join('')})
         VALUES ('${employer}', '${id}'${needed.map((column) => (/char|text/.test(String(column.type)) ? `, 'Synthetic ${tag}'` : ', now()')).join('')})`)
+      // A change to a response needs the survey and the questionnaire it names to exist: the policy looks them up.
+      const asked = { survey: randomUUID(), questionnaire: randomUUID() }
+      surveys.set(id, asked)
+      await admin.query(`INSERT INTO surveys (id, organization_id, title) VALUES ($1, $2, $3)`, [asked.survey, id, `Synthetic ${tag}`])
+      await admin.query(`INSERT INTO survey_questionnaire_versions (id, organization_id, survey_id, version, content_digest, questions) VALUES ($1, $2, $3, 1, $4, '[]')`,
+        [asked.questionnaire, id, asked.survey, '0'.repeat(64)])
       await admin.query('COMMIT')
     }
     await savepointHarness.declare(ACTOR, ORG, 'admin')
   }, 120_000)
-  afterAll(() => savepointHarness.stop())
+  afterAll(async () => {
+    // The scheduled job below runs on the application's own system connection, which must be closed before the database goes.
+    await (await import('../system-db')).closeSystemClient()
+    await savepointHarness.stop()
+  })
 
   it.each(CASES.map((entry) => [entry.feature, entry] as const))('%s, on the organization’s own row only', async (_feature, entry) => {
     if (entry.verbs.includes('INSERT')) {

@@ -4,7 +4,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
 import { NextIntlClientProvider } from 'next-intl'
+import en from '../../../../../messages/en.json'
 import enCA from '../../../../../messages/en-CA.json'
+import { mergeMessages } from '@/lib/i18n/messages'
 
 const nav = vi.hoisted(() => ({ push: vi.fn() }))
 vi.mock('next/navigation', () => ({
@@ -27,7 +29,7 @@ const reply = (body: unknown, status = 200) => ({ ok: status >= 200 && status < 
 
 function renderPage(node: React.ReactNode) {
   return render(
-    <NextIntlClientProvider locale="en-CA" messages={enCA}>
+    <NextIntlClientProvider locale="en-CA" messages={mergeMessages(en, enCA)}>
       <Suspense fallback={null}>{node}</Suspense>
     </NextIntlClientProvider>,
   )

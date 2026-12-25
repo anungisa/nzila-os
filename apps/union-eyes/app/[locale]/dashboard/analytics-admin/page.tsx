@@ -18,9 +18,9 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { hasMinRole } from '@/lib/api-auth-guard';
 import { Building2, FileText } from 'lucide-react';
-import { db } from '@/db/db';
 import { sql } from 'drizzle-orm';
 import { readPlatformPage } from '@/lib/platform/platform-page';
+import type { RLSTx } from '@/lib/db/with-rls-context';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { TenantContentNotice } from '@/components/platform/tenant-content-notice';
 import { UsageTelemetryNotice } from '@/components/platform/usage-telemetry-notice';
@@ -42,8 +42,8 @@ interface AnalyticsStats {
 const TABS = ['overview', 'organizations'] as const;
 
 /* ─── data loaders ─── */
-async function loadStats(): Promise<AnalyticsStats> {
-  const result = await db.execute(sql`
+async function loadStats(tx: RLSTx): Promise<AnalyticsStats> {
+  const result = await tx.execute(sql`
     SELECT COUNT(*)::int AS total_organizations, COUNT(*) FILTER (WHERE status = 'active')::int AS active_organizations
     FROM organizations
     WHERE organization_type <> 'platform'
@@ -55,8 +55,8 @@ async function loadStats(): Promise<AnalyticsStats> {
   };
 }
 
-async function loadOrgInsights(): Promise<OrgInsight[]> {
-  const result = await db.execute(sql`
+async function loadOrgInsights(tx: RLSTx): Promise<OrgInsight[]> {
+  const result = await tx.execute(sql`
     SELECT o.id, o.name, o.slug, o.organization_type, o.status
     FROM organizations o
     WHERE o.organization_type <> 'platform'
@@ -89,8 +89,8 @@ export default async function AnalyticsAdminDashboard({
   const params = await searchParams;
   const activeTab = TABS.find((tab) => tab === params.tab) ?? 'overview';
 
-  const [stats, orgInsights] = await readPlatformPage({ name: 'analytics_admin', capability: 'platform.stats.read', locale }, () =>
-    Promise.all([loadStats(), loadOrgInsights()])
+  const [stats, orgInsights] = await readPlatformPage({ name: 'analytics_admin', capability: 'platform.stats.read', locale }, (tx) =>
+    Promise.all([loadStats(tx), loadOrgInsights(tx)])
   );
 
   return (

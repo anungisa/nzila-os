@@ -28,6 +28,7 @@ vi.mock('drizzle-orm', () => ({
   and: (...conditions: unknown[]) => ({ and: conditions }),
   or: (...conditions: unknown[]) => ({ or: conditions }),
   notInArray: (a: unknown, b: unknown) => ({ notInArray: [a, b] }),
+  isNull: (column: unknown) => ({ isNull: column }),
   desc: (column: unknown) => ({ desc: column }),
 }));
 vi.mock('@/lib/db/with-rls-context', () => ({

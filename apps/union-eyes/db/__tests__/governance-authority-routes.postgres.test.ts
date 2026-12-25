@@ -217,6 +217,29 @@ describe.skipIf(!URL)('governance authority routes on the combined schema', () =
     expect((await call('decisions', treas, { id: approvalRequestId, body: { decision: 'rejected' } })).status).toBe(201)
   }, 60_000)
 
+  it('the terms of a full queue are read at once, among many records of the same hour', async () => {
+    const { loadApprovalTerms } = await import('@/lib/authority/store/approval-terms')
+    const { drizzleExecutor } = await import('@/lib/authority/store/route-adapter')
+    const { withRLSContext } = await import('@/lib/db/with-rls-context')
+    const real = (await admin.query(`SELECT q.id::text AS id FROM public.ue_authority_approval_requests q JOIN public.audit_logs a ON a.resource_id = q.id::text
+      WHERE q.organization_id = $1 AND a.action = 'authority.approval.open' AND a.details ? 'terms' LIMIT 1`, [BRANCH])).rows[0] as { id: string }
+    // 100 more requests of the same hour, each with an entry that states other terms than its own, and 2,000 entries about other things.
+    await admin.query('BEGIN')
+    await admin.query('SET LOCAL session_replication_role = replica')
+    const copies = (await admin.query(`INSERT INTO public.ue_authority_approval_requests SELECT (jsonb_populate_record(q, jsonb_build_object('id', gen_random_uuid()))).*
+      FROM public.ue_authority_approval_requests q, generate_series(1, 100) WHERE q.id = $1 RETURNING id::text AS id`, [real.id])).rows as { id: string }[]
+    const copyOf = (fields: string) => `INSERT INTO public.audit_logs SELECT (jsonb_populate_record(a, jsonb_build_object('id', gen_random_uuid(), 'audit_id', gen_random_uuid()) || ${fields})).* FROM public.audit_logs a`
+    await admin.query(`${copyOf("jsonb_build_object('resource_id', copy.id)")}, unnest($2::text[]) AS copy(id) WHERE a.resource_id = $1 AND a.action = 'authority.approval.open'`, [real.id, copies.map(({ id }) => id)])
+    await admin.query(`${copyOf("jsonb_build_object('resource_id', gen_random_uuid())")}, generate_series(1, 2000) WHERE a.resource_id = $1 AND a.action = 'authority.approval.open'`, [real.id])
+    await admin.query('COMMIT')
+    await harness.declareCaller(treas.id, BRANCH, treas.role)
+    const started = performance.now()
+    const found = await withRLSContext({ organizationId: BRANCH, userId: treas.id }, (tx) => loadApprovalTerms(drizzleExecutor(tx as never), BRANCH, [real.id, ...copies.map(({ id }) => id)]))
+    const elapsed = performance.now() - started
+    expect([...found.keys()], 'an entry whose terms do not produce the id of its request is no record').toEqual([real.id])
+    expect(elapsed, 'milliseconds').toBeLessThan(3_000)
+  }, 120_000)
+
   it('wrong tenant and an affiliated-parent administrator reach nothing', async () => {
     // Another organization's president names this organization's mandate: it is not found in their organization.
     expect((await call('mandateState', foreignPres, { id: office.id, body: { change: 'revoke' } })).status).toBe(404)

@@ -96,12 +96,16 @@ export const isMandateApproval = (subjectType: string): boolean => /^issuance:(?
 export async function loadApprovalTerms(exec: SqlExecutor, organizationId: string, requestIds: readonly string[]): Promise<Map<string, MandateApprovalTerms>> {
   const found = new Map<string, MandateApprovalTerms>()
   if (requestIds.length === 0) return found
+  // Every column of the requests is worked out first, as plain text and times. The audit record can then be narrowed to the one entry of each
+  // request before its access rules are asked; compared with the request's own uuid, the rules ran once for every pair of request and entry.
   const { rows } = await exec.query<{ request_id: string; terms: MandateApprovalTerms | string | null }>(
-    `SELECT q.id::text AS request_id, a.details -> 'terms' AS terms
-       FROM public.ue_authority_approval_requests q
-       JOIN public.audit_logs a ON a.organization_id = q.organization_id AND a.created_at BETWEEN q.created_at - interval '1 hour' AND q.created_at + interval '1 hour'
-        AND a.action = 'authority.approval.open' AND a.resource_type = 'ue_authority_approval_requests' AND a.resource_id::text = q.id::text
-      WHERE q.organization_id = $1::uuid AND q.id = ANY($2::uuid[])`,
+    `WITH q AS MATERIALIZED (
+       SELECT id::text AS id, created_at - interval '1 hour' AS opened_after, created_at + interval '1 hour' AS opened_before
+         FROM public.ue_authority_approval_requests WHERE organization_id = $1::uuid AND id = ANY($2::uuid[]))
+     SELECT q.id AS request_id, a.details -> 'terms' AS terms
+       FROM q
+       JOIN public.audit_logs a ON a.organization_id = $1::uuid AND a.created_at >= q.opened_after AND a.created_at <= q.opened_before
+        AND a.action = 'authority.approval.open' AND a.resource_type = 'ue_authority_approval_requests' AND a.resource_id = q.id`,
     [organizationId, [...requestIds]],
   )
   for (const row of rows) {

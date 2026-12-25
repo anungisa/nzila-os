@@ -12,9 +12,9 @@ export const dynamic = 'force-dynamic';
 import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { db } from '@/db/db';
 import { sql } from 'drizzle-orm';
 import { readPlatformPage } from '@/lib/platform/platform-page';
+import type { RLSTx } from '@/lib/db/with-rls-context';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { TenantContentNotice } from '@/components/platform/tenant-content-notice';
 import { UsageTelemetryNotice } from '@/components/platform/usage-telemetry-notice';
@@ -43,9 +43,9 @@ interface Overview {
 }
 
 /* ── Data loaders ── */
-async function loadOverview(): Promise<Overview> {
+async function loadOverview(tx: RLSTx): Promise<Overview> {
   const rows = Array.from(
-    await db.execute(sql`
+    await tx.execute(sql`
       SELECT COUNT(*)::int as total_orgs,
         COUNT(*) FILTER (WHERE status = 'active')::int as active_orgs
       FROM organizations
@@ -55,7 +55,7 @@ async function loadOverview(): Promise<Overview> {
   const r = rows[0] as Record<string, unknown>;
   // Get distinct sectors
   const sectorRows = Array.from(
-    await db.execute(sql`
+    await tx.execute(sql`
       SELECT COUNT(DISTINCT s)::int as cnt
       FROM organizations, unnest(sectors) s
       WHERE organization_type NOT IN ('platform', 'congress')
@@ -69,9 +69,9 @@ async function loadOverview(): Promise<Overview> {
   };
 }
 
-async function loadOrganizations(): Promise<OrgRow[]> {
+async function loadOrganizations(tx: RLSTx): Promise<OrgRow[]> {
   return Array.from(
-    await db.execute(sql`
+    await tx.execute(sql`
       SELECT o.id, o.name, o.organization_type, o.sectors, o.status,
         COALESCE(o.clc_affiliated, false) as clc_affiliated,
         o.subscription_tier,
@@ -96,9 +96,9 @@ async function loadOrganizations(): Promise<OrgRow[]> {
   }));
 }
 
-async function loadSectorBreakdown(): Promise<SectorSummary[]> {
+async function loadSectorBreakdown(tx: RLSTx): Promise<SectorSummary[]> {
   return Array.from(
-    await db.execute(sql`
+    await tx.execute(sql`
       SELECT s as sector,
         COUNT(DISTINCT o.id)::int as org_count
       FROM organizations o, unnest(o.sectors) s
@@ -127,11 +127,11 @@ export default async function SectorAnalyticsPage(props: {
   const searchParams = await props.searchParams;
   const tab = typeof searchParams.tab === 'string' ? searchParams.tab : 'overview';
 
-  const [overview, orgs, sectors] = await readPlatformPage({ name: 'sector_analytics', capability: 'platform.stats.read', locale }, () =>
+  const [overview, orgs, sectors] = await readPlatformPage({ name: 'sector_analytics', capability: 'platform.stats.read', locale }, (tx) =>
     Promise.all([
-      loadOverview(),
-      loadOrganizations(),
-      loadSectorBreakdown(),
+      loadOverview(tx),
+      loadOrganizations(tx),
+      loadSectorBreakdown(tx),
     ])
   );
 

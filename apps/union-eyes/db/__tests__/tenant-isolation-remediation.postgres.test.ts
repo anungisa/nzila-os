@@ -519,12 +519,15 @@ describe.skipIf(!URL)('remediated routes on the combined schema, as the runtime 
       await enrol(ORG_A, 'Bob A', '5.0')
       await enrol(ORG_B, 'Zed B', '44.0')
       const { GET } = await import('../../app/api/pension/retirement-eligibility/route')
-      const call = (organizationId: string, threshold: string) =>
+      const call = (organizationId: string, threshold: string, role = 'secretary_treasurer') =>
         (GET as unknown as (c: unknown) => Promise<{ data: Array<Record<string, unknown>> }>)({
           request: new Request(`http://localhost/api/pension/retirement-eligibility${threshold}`),
           organizationId,
           userId: 'officer-1',
+          user: { id: 'officer-1', role },
         })
+      // Years of service and names are the members' pension records: an office without a financial duty does not open them.
+      for (const role of ['president', 'steward', 'admin']) await expect(call(ORG_A, '?threshold=25', role), role).rejects.toMatchObject({ status: 403 })
       await expect(call(ORG_A, '')).rejects.toMatchObject({ status: 400 })
       await expect(call(ORG_A, '?threshold=0')).rejects.toMatchObject({ status: 400 })
       await expect(call(ORG_A, '?threshold=61')).rejects.toMatchObject({ status: 400 })

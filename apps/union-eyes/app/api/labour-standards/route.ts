@@ -12,7 +12,7 @@ import {
   LRB_BOARDS,
   type CanadianJurisdiction,
 } from '@/lib/canadian-labour-standards';
-import { resolveStatutoryRules } from '@/lib/canadian-labour-standards/rule-resolver';
+import { resolveStatutoryRulesFor } from '@/lib/canadian-labour-standards/rule-resolver';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,15 +36,15 @@ const JURISDICTION_NAMES: Record<CanadianJurisdiction, string> = {
 const ALL_JURISDICTIONS = Object.keys(JURISDICTION_NAMES) as CanadianJurisdiction[];
 
 export const GET = withApi({
-  auth: { required: false },
+  auth: { required: true },
   openapi: {
     tags: ['Labour Standards'],
     summary: 'List the Canadian jurisdictions, their boards and whether a reviewed statutory rule is on record',
   },
 }, async () => {
-  const today = new Date();
-  return Promise.all(ALL_JURISDICTIONS.map(async (code) => {
-    const resolution = await resolveStatutoryRules(code, today);
+  const resolutions = await resolveStatutoryRulesFor(ALL_JURISDICTIONS, new Date());
+  return ALL_JURISDICTIONS.map((code) => {
+    const resolution = resolutions.get(code)!;
     return {
       code,
       name: JURISDICTION_NAMES[code],
@@ -53,5 +53,5 @@ export const GET = withApi({
       ruleStatus: resolution.status,
       reviewedRuleCount: resolution.rules.length,
     };
-  }));
+  });
 });

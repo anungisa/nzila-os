@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { readPlatformPage } from '@/lib/platform/platform-page';
-import { db } from '@/db/db';
+import type { RLSTx } from '@/lib/db/with-rls-context';
 import { sql } from 'drizzle-orm';
 import Link from 'next/link';
 import { TenantContentNotice } from '@/components/platform/tenant-content-notice';
@@ -69,9 +69,9 @@ interface ChannelBreakdown {
 }
 
 /* ── Data loaders ── */
-async function loadOverview(): Promise<OverviewStats> {
+async function loadOverview(tx: RLSTx): Promise<OverviewStats> {
   const [ticketStats] = Array.from(
-    await db.execute(sql`
+    await tx.execute(sql`
       SELECT
         COUNT(*) FILTER (WHERE status = 'open') as open_tickets,
         COUNT(*) FILTER (WHERE status = 'in_progress') as in_progress_tickets,
@@ -98,14 +98,14 @@ async function loadOverview(): Promise<OverviewStats> {
 /** The values of the ticket_status enum: a filter outside them is ignored, not sent to a column that would refuse it. */
 const TICKET_STATUSES = ['open', 'in_progress', 'waiting_customer', 'waiting_internal', 'resolved', 'closed', 'cancelled'];
 
-async function loadTickets(statusFilter?: string): Promise<TicketRow[]> {
+async function loadTickets(tx: RLSTx, statusFilter?: string): Promise<TicketRow[]> {
   const whereClause = statusFilter && TICKET_STATUSES.includes(statusFilter)
     ? sql`WHERE t.status = ${statusFilter}`
     : sql``;
 
   // A ticket records its channel as `source`, who raised it as the requestor, and who has it as the assignee's name.
   const rows = Array.from(
-    await db.execute(sql`
+    await tx.execute(sql`
       SELECT t.id, t.ticket_number, t.subject, t.category, t.status, t.priority,
              t.source AS channel,
              COALESCE(t.requestor_name, t.requestor_email, t.requestor_user_id) AS submitted_by,
@@ -136,9 +136,9 @@ async function loadTickets(statusFilter?: string): Promise<TicketRow[]> {
   return rows;
 }
 
-async function loadOrgBreakdown(): Promise<OrgBreakdown[]> {
+async function loadOrgBreakdown(tx: RLSTx): Promise<OrgBreakdown[]> {
   const rows = Array.from(
-    await db.execute(sql`
+    await tx.execute(sql`
       SELECT
         o.name as org_name,
         COUNT(t.id) FILTER (WHERE t.status IN ('open', 'in_progress')) as open_tickets,
@@ -159,9 +159,9 @@ async function loadOrgBreakdown(): Promise<OrgBreakdown[]> {
   return rows;
 }
 
-async function loadCategoryBreakdown(): Promise<CategoryBreakdown[]> {
+async function loadCategoryBreakdown(tx: RLSTx): Promise<CategoryBreakdown[]> {
   const rows = Array.from(
-    await db.execute(sql`
+    await tx.execute(sql`
       SELECT category, COUNT(*) as count
       FROM support_tickets
       GROUP BY category
@@ -174,9 +174,9 @@ async function loadCategoryBreakdown(): Promise<CategoryBreakdown[]> {
   return rows;
 }
 
-async function loadChannelBreakdown(): Promise<ChannelBreakdown[]> {
+async function loadChannelBreakdown(tx: RLSTx): Promise<ChannelBreakdown[]> {
   const rows = Array.from(
-    await db.execute(sql`
+    await tx.execute(sql`
       SELECT source AS channel, COUNT(*) as count
       FROM support_tickets
       GROUP BY source
@@ -219,13 +219,13 @@ export default async function SupportDashboard({
   const ticketFilter = params.status ?? 'all';
 
   const [overview, tickets, orgBreakdown, categories, channels] =
-    await readPlatformPage({ name: 'support', capability: 'platform.organization.manage', locale: routeLocale }, () =>
+    await readPlatformPage({ name: 'support', capability: 'platform.organization.manage', locale: routeLocale }, (tx) =>
       Promise.all([
-        loadOverview(),
-        loadTickets(tab === 'tickets' ? ticketFilter : undefined),
-        loadOrgBreakdown(),
-        loadCategoryBreakdown(),
-        loadChannelBreakdown(),
+        loadOverview(tx),
+        loadTickets(tx, tab === 'tickets' ? ticketFilter : undefined),
+        loadOrgBreakdown(tx),
+        loadCategoryBreakdown(tx),
+        loadChannelBreakdown(tx),
       ])
     );
 

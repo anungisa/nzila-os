@@ -19,7 +19,11 @@ const PEOPLE_ASKED = ['president', 'administrator', 'member'] as const satisfies
 const NOT_CONFIGURED: Readonly<Record<string, string>> = {
   'evidence/export': 'VERIFIED_EVIDENCE_UNAVAILABLE',
   'voice/disclosure': 'Voice transcription is unavailable until an approved notice is configured',
+  'calendar-sync/google/auth': 'SERVICE_UNAVAILABLE',
+  'calendar-sync/microsoft/auth': 'SERVICE_UNAVAILABLE',
 };
+/** Addresses that name something other than a record: a value that exists, so the handler goes on to its table. */
+const NAMED: Readonly<Record<string, string>> = { 'labour-standards': 'ON', insights: 'steward_capacity', instruments: 'policy', '[kind]': 'case-procedure', parts: '1' };
 interface ManifestRoute { route: string; methods: string[]; guard: string }
 
 const institution = new ServedInstitution();
@@ -60,7 +64,7 @@ test('institution-reads: every address the application reads from answers withou
     await Promise.all(Array.from({ length: 6 }, async () => {
       for (let next = queue.shift(); next; next = queue.shift()) {
         const parts = next.route.replace(/\/?route\.tsx?$/, '').split('/');
-        const path = `/api/${parts.map((part, index) => (part.startsWith('[') ? known.get(parts[index - 1]!) ?? NOBODY : part)).join('/')}`;
+        const path = `/api/${parts.map((part, index) => (part.startsWith('[') ? NAMED[parts[index - 1]!] ?? known.get(parts[index - 1]!) ?? NOBODY : part)).join('/')}`;
         try {
           const answer = await institution.get(person, path);
           statuses.set(answer.status, (statuses.get(answer.status) ?? 0) + 1);

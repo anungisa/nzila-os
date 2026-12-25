@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { hasWorkspace } from '@/components/workspace/workspace-persona-availability'
 import { getRoleLandingPath } from '@/lib/dashboard/role-experience'
+import { ROLE_HIERARCHY } from '@/lib/api-auth-guard'
 
 const session = vi.hoisted(() => ({ role: null as string | null }))
 vi.mock('@nzila/platform-auth/entra/server', () => ({ auth: async () => ({ userId: 'u-1', orgId: 'org-1', orgRole: session.role }) }))
@@ -20,7 +22,13 @@ const open = (role: string | null) => {
 beforeEach(() => { session.role = null })
 
 describe('the workspace hub', () => {
-  it.each(['admin', 'clerk', 'bargaining_committee', 'health_safety_rep', 'member'])('sends %s, for whom no section is in role, to their own first page', async (role) => {
+  const without = Object.keys(ROLE_HIERARCHY).filter((role) => !hasWorkspace(role))
+
+  it('has roles for whom no section is in role', () => {
+    expect(without).toEqual(expect.arrayContaining(['admin', 'bargaining_committee', 'health_safety_rep']))
+  })
+
+  it.each(['member', ...without])('sends %s, for whom no section is in role, to their own first page', async (role) => {
     await expect(open(role)).rejects.toThrow(`redirect /fr-CA${getRoleLandingPath(role)}`)
   })
 

@@ -28,10 +28,13 @@ describe('Gate 0 incident and personal calendar disclosure controls', () => {
   it('personal calendar listing and item access enforce owner, visibility and tenant predicates', () => {
     const collection = source('calendar/events');
     const item = source('calendar/events/[id]');
-    expect(collection).toContain('eq(calendarEvents.organizationId, organizationId)');
-    expect(collection).toContain('eq(calendars.organizationId, organizationId)');
-    expect(collection).toContain('eq(calendars.ownerId, userId)');
-    expect(collection).toContain('eq(calendarEvents.organizerId, userId)');
+    // Every list of events takes the one rule (lib/calendar/visible-events.ts; its cases are in lib/calendar/__tests__/visible-events.pglite.test.ts).
+    expect(collection).toContain('visibleCalendarEvents(organizationId, userId)');
+    const rule = readFileSync(join(__dirname, '../../../lib/calendar/visible-events.ts'), 'utf8');
+    expect(rule).toContain('eq(calendarEvents.organizationId, organizationId)');
+    expect(rule).toContain('eq(calendars.organizationId, organizationId)');
+    expect(rule).toContain('eq(calendars.ownerId, userId)');
+    expect(rule).toContain('eq(calendarEvents.organizerId, userId)');
     expect(item).toContain('canSeeCalendarEvent(event, userId)');
     expect(item).toContain('canModifyCalendarEvent(event, userId)');
     expect(item).toContain('withRLSContext({ organizationId, userId }');

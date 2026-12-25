@@ -52,7 +52,7 @@ const ESA_NAMES: Record<CanadianJurisdiction, string> = {
 const VALID_JURISDICTIONS = new Set<string>(Object.keys(JURISDICTION_NAMES));
 
 export const GET = withApi({
-  auth: { required: false },
+  auth: { required: true },
   openapi: {
     tags: ['Labour Standards'],
     summary: 'Get full labour standards profile for a Canadian jurisdiction',

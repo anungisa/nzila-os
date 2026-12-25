@@ -38,7 +38,9 @@ describe('UnionEyes AI copilot boundary contract', () => {
     expect(post).toContain("entitlement: 'ai_advanced_insights'");
     expect(post).toContain('guardAiFeature(AI_FEATURES.STEWARD_COPILOT');
     expect(post).toContain("enforceAISafety({ origin: 'copilot-query'");
-    expect(post).toContain("dataClass: 'internal'");
+    // The question and its answer are about grievances: the check states their class, never the ordinary internal one.
+    expect(post).toContain("dataClass: 'grievance_legal'");
+    expect(post).not.toContain("dataClass: 'internal'");
   });
 
   it('keeps copilot output advisory and audit referenced', () => {

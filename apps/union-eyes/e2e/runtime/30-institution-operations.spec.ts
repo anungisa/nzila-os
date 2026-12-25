@@ -196,9 +196,10 @@ test('institution-operations: cases taken away are only those the person may exp
 test('institution-operations: a source of knowledge that is withdrawn is gone from the next answer', async () => {
   const id = randomUUID();
   const title = `Synthetic licensed source ${run}`;
-  // No screen registers a licensed source: this one is put there as an import would, and everything after it is served.
+  // No screen registers a licensed source: this one is put there as an import would, and everything after it is served. It is a publication, not a
+  // stored document: text taken from a stored document stays with that document and is never in the general library.
   await queryOwnedRuntime(`INSERT INTO public.knowledge_base (id, organization_id, title, document_type, content, summary, source_type, created_by, licence, approved_purpose, attribution)
-    VALUES ($1, $2, $3, 'guide', 'Synthetic content', 'Synthetic summary', 'document', $4, 'Synthetic licence', 'member_guidance', 'Synthetic publisher')`, [id, institution.organizationId, title, PEOPLE.administrator.userId]);
+    VALUES ($1, $2, $3, 'guide', 'Synthetic content', 'Synthetic summary', 'licensed_publication', $4, 'Synthetic licence', 'member_guidance', 'Synthetic publisher')`, [id, institution.organizationId, title, PEOPLE.administrator.userId]);
   const found = async (who: Person) => JSON.stringify((await institution.get(who, `/api/knowledge-base?q=${encodeURIComponent(title)}`)).data).includes(id);
   expect(await found('member'), 'SRC-03').toBe(true);
   expect(await found('foreigner')).toBe(false);

@@ -59,7 +59,7 @@ export default async function WorkspacePage({ params }: WorkspacePageProps) {
     resolvedRole,
   });
 
-  // Members have no orientation hub, and neither have the roles no section is in role for (administrators, clerks, the bargaining committee,
+  // Members have no orientation hub, and neither have the roles no section is in role for (administrators, office staff, the bargaining committee,
   // health and safety representatives): they start at their own first page.
   if (getDashboardExperience(role) === "member" || !hasWorkspace(role)) {
     redirect(`/${locale}${getRoleLandingPath(role)}`);

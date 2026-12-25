@@ -16,8 +16,7 @@
    "ROLE_AUTH": 105,
    "SESSION_AUTH": 69,
    "WEBHOOK_SIGNATURE": 5,
-   "WITH_API": 576,
-   "WITH_API_PUBLIC": 2
+   "WITH_API": 578
   },
   "mutatingByGuard": {
    "ADMIN_AUTH": 7,
@@ -10730,7 +10729,7 @@
     "GET"
    ],
    "mutating": false,
-   "guard": "WITH_API_PUBLIC",
+   "guard": "WITH_API",
    "kernel": false,
    "subordinate": null,
    "data": "NONE",
@@ -10742,7 +10741,7 @@
     "GET"
    ],
    "mutating": false,
-   "guard": "WITH_API_PUBLIC",
+   "guard": "WITH_API",
    "kernel": false,
    "subordinate": null,
    "data": "NONE",
